@@ -3,6 +3,7 @@ import type { ChildGate } from 'footprintjs/child-continuation';
 import { ownData } from '../lib/boundedJson.js';
 import type { Tool, ToolExecutionContext } from '../tools/tools.js';
 import { PauseRequest } from './pause.js';
+import { loadChildContinuation } from './nestedToolEngine.js';
 
 /**
  * The application owns this registration. Change `implementation` whenever the
@@ -164,8 +165,8 @@ export async function runNestedToolLeg(
     (resume.wait.implementation !== implementation || resume.wait.occurrence !== occurrence)
   )
     throw nestedToolUnavailable();
-  // Only an opted-in and admitted call loads the optional engine entry.
-  const { createChildContinuation } = await import('./nestedToolEngine.js');
+  const createChildContinuation = await loadChildContinuation();
+  if (createChildContinuation === undefined) throw nestedToolUnavailable();
   const child = createChildContinuation(
     { occurrence, implementation },
     (selected) => {

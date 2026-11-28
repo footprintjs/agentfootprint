@@ -6,7 +6,7 @@ title: runbookAsTool
 
 > **runbookAsTool**(`opts`): [`Tool`](/docs/api/interfaces/Tool)
 
-Defined in: [src/core/runbook/runbookAsTool.ts:189](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/runbookAsTool.ts#L189)
+Defined in: [src/core/runbook/runbookAsTool.ts:195](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/runbookAsTool.ts#L195)
 
 Wrap a footprintjs procedure as a `Tool` whose every answer carries the
 honesty spine. See the module header for the envelope; see

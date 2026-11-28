@@ -6,7 +6,7 @@ title: FlowchartResultMapper
 
 > **FlowchartResultMapper** = (`snapshot`) => `string`
 
-Defined in: [src/core/flowchartAsTool.ts:183](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L183)
+Defined in: [src/core/flowchartAsTool.ts:195](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L195)
 
 Optional result mapper. Receives the flowchart's final snapshot
 (pruned to `FlowchartToolSnapshot`) and returns the string the LLM

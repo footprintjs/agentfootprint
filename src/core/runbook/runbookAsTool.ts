@@ -57,9 +57,9 @@
  *     plus the projection this run assembled) are reserved, and a report
  *     field spelling one of them is discarded and NAMED in `report_note`.
  *
- * Pause: NOT yet bridged. A paused inner chart throws with the checkpoint
- * attached, exactly like `flowchartAsTool` — the approval-gate integration
- * is the next phase of the runbook program.
+ * Without `nestedApproval`, a paused inner chart throws with its checkpoint
+ * attached. With it, a native Agent tool offers the projected question and the
+ * host keeps the private checkpoint for the matching `Agent.resume` call.
  *
  * @example the smallest legal call — still yields the honest spine
  *   const tool = runbookAsTool({

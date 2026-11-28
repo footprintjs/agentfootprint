@@ -39,10 +39,11 @@
  *      retained record is retained memory (bounded LRU, default 20
  *      invocations, `keepRecordLimit` to change it).
  *
- *   4. **Inner chart pauses.** The wrapped chart throws an Error with its
- *      checkpoint. A direct `execute` caller can read it. An Agent handles
- *      the throw as a tool error and carries no inner checkpoint in its
- *      events or outcomes. `runbookAsTool` uses the same contract.
+ *   4. **Inner chart pauses.** Without `nestedApproval`, the wrapper throws
+ *      an Error and a direct `execute` caller can read its checkpoint.
+ *      An Agent handles the throw as a tool error. With `nestedApproval`,
+ *      the Agent serves the projected question and retains the private
+ *      continuation in its host-held checkpoint. Both wrappers use this contract.
  *
  * Pattern: Adapter (GoF) over `FlowChartExecutor.run()`. Translates
  *          `Tool.execute(args, ctx)` into `executor.run({ input: args,
@@ -197,6 +198,7 @@ export type FlowchartResultMapper = (snapshot: FlowchartToolSnapshot) => string;
  * Options for `flowchartAsTool`.
  */
 export interface FlowchartAsToolOptions {
+  /** Opt a static Agent tool into addressed child approvals on Node with FootPrintJS 14.8.0 or later. */
   readonly nestedApproval?: NestedToolApproval;
   /** Native inner-run observation retention and commit encoding. Omitted fields
    * keep native defaults; this changes no execution or redaction authority.
@@ -330,12 +332,10 @@ export interface FlowchartAsToolOptions {
    *    subflow's `treeContext.initialState` travels as
    *    footprintjs serves it: its seed is a commit of its own (`history[0]`),
    *    so that base is the nested runtime's pre-seed state.
-   * 2. The resume checkpoint. A paused run throws with `err.checkpoint`,
-   *    which holds real values because resumption must replay against them.
-   *    It reaches only a direct caller of `execute`. Inside an Agent the
-   *    throw becomes a tool error: the model reads the error's message, and
-   *    no agent event or outcome carries the checkpoint object (item 4 of
-   *    the file header), so its values are never sent to a model.
+   * 2. The resume checkpoint holds real values so the engine can replay them.
+   *    The ordinary tool error exposes this checkpoint only to a direct
+   *    `execute` caller. With nested approval, the host must hold the private
+   *    Agent checkpoint and serve only the projected question and request ID.
    * 3. What the LOG itself carries — footprintjs's law, not this option's,
    *    and since footprintjs 9.19.0 (this package's floor from 9.89.2) that
    *    law is one rule: a policy covers everything the run retains or serves
@@ -374,7 +374,7 @@ export interface FlowchartAsToolOptions {
  *      JSDoc for the shared-state / runId implications).
  *   3. Calls `executor.run({ input: args, env: { signal } })` with the
  *      LLM-supplied args + the agent's abort signal.
- *   4. If the run paused, throws an Error with the checkpoint attached
+ *   4. By default a paused run throws an Error with the checkpoint attached
  *      (`error.checkpoint`). The agent loop does NOT surface it: inside an
  *      Agent the throw becomes a tool error for the model (step 6), and the
  *      checkpoint reaches only a direct caller of `execute`.

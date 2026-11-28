@@ -357,3 +357,26 @@ it('runs the guide on fresh Agents, replaces the question, and declines with no 
   expect(denied.toolRows?.[1]?.content).not.toContain(financeReceipt);
   for (const result of [start, next, denied]) expectPrivate(result);
 });
+
+if (process.env.AF_TEST_ENGINE_PEER_FLOOR === '1') {
+  it.each(['chart', 'runbook'] as const)(
+    'refuses opted-in %s before entering the child on the engine peer floor',
+    async (variant) => {
+      const result = await leg(variant, true, undefined, undefined, { nested: true });
+      expect(result.kind).toBe('done');
+      expect(result.checkpoint).toBeUndefined();
+      expect(result.counts).toEqual({
+        lookup: 1,
+        orderRead: 0,
+        gateEntries: 0,
+        answers: 0,
+        effects: 0,
+      });
+      expectSlotOrder(result);
+      expect(result.toolRows?.[1]?.content).toContain('The nested tool approval is unavailable.');
+      expect(result.toolRows?.[1]?.content).not.toMatch(
+        /ERR_PACKAGE_PATH_NOT_EXPORTED|node_modules/,
+      );
+    },
+  );
+}

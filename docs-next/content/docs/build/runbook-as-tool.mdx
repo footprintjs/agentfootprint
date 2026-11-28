@@ -299,7 +299,7 @@ The consumer redeems it with the artifact op it already has — `{ op: 'artifact
 
 ## Wait for an approval inside the runbook
 
-With FootPrintJS 14.8.0 and the nested approval adapter, a statically registered tool can wait inside its chart and resume through `Agent.resume`. The example Finance chart can ask “Approve the threshold exception?” and then “Authorize the synthetic refund?”. Its `approvalQuestions` list holds those two exact strings. The projection returns only a question from that list, so extra fields in the chart's private pause data stay inside the host.
+On Node with FootPrintJS 14.8.0 or later, a statically registered tool can wait inside its chart and resume through `Agent.resume`. The example Finance chart can ask “Approve the threshold exception?” and then “Authorize the synthetic refund?”. Its `approvalQuestions` list holds those two exact strings. The projection returns only a question from that list, so extra fields in the chart's private pause data stay inside the host.
 
 Use `registerFinance(financeChart, 'runbook')` or `registerFinance(financeChart, 'chart')`, then register the resulting tool with `.tool(...)` on the Agent builder. Import the wrappers from `agentfootprint` and the `FlowChart` type from `footprintjs`. Give the tool a stable implementation revision and change that revision when the chart, question projection or tool policy changes.
 
