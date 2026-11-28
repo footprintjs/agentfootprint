@@ -2,6 +2,12 @@ import type { FlowchartCheckpoint } from 'footprintjs';
 import { readServedParties } from './servedParties.js';
 import { isArgumentAskPause } from '../arguments/askMarker.js';
 import { ownCall } from './batchParties.js';
+import { privateFieldsOfCheckpoint } from '../../../redaction/privateCheckpoint.js';
+import {
+  nestedInterruptQuestion,
+  nestedToolUnavailable,
+  readNestedToolWait,
+} from '../../nestedToolApproval.js';
 
 function own(value: unknown, key: PropertyKey): unknown {
   if (typeof value !== 'object' || value === null) return undefined;
@@ -15,6 +21,19 @@ export function requireArgumentPartyCheckpoint(checkpoint: FlowchartCheckpoint):
     throw new Error('Invalid checkpoint: subflowPath must be an array of strings.');
   const last = path.at(-1);
   const leaf = last === undefined ? checkpoint.sharedState : own(checkpoint.subflowStates, last);
+  const nested =
+    checkpoint.pausedBy === 'interrupt' ? nestedInterruptQuestion(checkpoint.pauseData) : undefined;
+  const rawWait = own(leaf, 'pausedNestedTool');
+  if (nested !== undefined || rawWait !== undefined) {
+    const wait = readNestedToolWait(rawWait);
+    if (
+      wait.question.requestId !== nested?.requestId ||
+      wait.question.question !== nested.question ||
+      privateFieldsOfCheckpoint(checkpoint)?.keys.includes('pausedNestedTool') !== true
+    ) {
+      throw nestedToolUnavailable();
+    }
+  }
   const askPause = isArgumentAskPause(checkpoint.pauseData);
   const pausedId = own(leaf, 'pausedToolCallId'),
     pausedName = own(leaf, 'pausedToolName');

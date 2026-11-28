@@ -169,6 +169,7 @@ export interface RunbookRecordingOptions {
 /** Everything `runbookAsTool` accepts. Smallest legal call:
  *  `{ name, description, procedure }` — and it still yields the spine. */
 export interface RunbookAsToolOptions {
+  readonly nestedApproval?: import('../nestedToolApproval.js').NestedToolApproval;
   /** Tool name the LLM dispatches by. */
   readonly name: string;
   /** REQUIRED — a description-less tool is invisible to the model. */

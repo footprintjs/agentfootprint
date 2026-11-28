@@ -9,6 +9,7 @@ export interface PausedGatePolicy {
 }
 
 export interface PauseState {
+  pausedNestedTool?: unknown;
   // Pause checkpoint — set when a tool calls `pauseHere()`, consumed on resume.
   pausedToolCallId: string;
   pausedToolName: string;

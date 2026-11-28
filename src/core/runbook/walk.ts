@@ -109,6 +109,7 @@ export interface WalkMintFacts {
   readonly toolCallId: string;
   readonly runId?: string;
   readonly stepsExecuted: number;
+  readonly segment?: WalkDescriptor['walk_segment'];
 }
 
 /**
@@ -129,7 +130,7 @@ export async function mintWalk(
     shown: projected.shown,
     total: projected.total,
     complete: projected.complete,
-    walk_segment: 'full' as const,
+    walk_segment: facts.segment ?? 'full',
   };
   if (!ctx.hasArtifacts || projected.rows.length === 0) {
     return {

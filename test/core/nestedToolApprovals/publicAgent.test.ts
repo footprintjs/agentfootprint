@@ -6,10 +6,14 @@ import { approvalQuestions, financeReceipt, vipResult, type FinanceCounters } fr
 
 type Variant = 'chart' | 'runbook' | 'mounted' | 'plain-agent';
 type Result = {
-  kind: 'paused' | 'done';
+  kind: 'paused' | 'done' | 'refused';
   question?: unknown;
+  recorded?: unknown[];
+  snapshot?: unknown;
+  error?: string;
   checkpoint?: FlowchartCheckpoint;
   providerCalls?: number;
+  sawPrivateModelInput?: boolean;
   toolRows?: Array<{ id: string; content: string }>;
   afterResults?: string[];
   settlements?: Array<{ id: string; errored: boolean }>;
@@ -29,11 +33,24 @@ async function leg(
   requireApprovals: boolean,
   checkpoint?: FlowchartCheckpoint,
   answer?: unknown,
+  options: {
+    nested?: boolean;
+    original?: boolean;
+    implementation?: string;
+    captureRefusal?: boolean;
+    policyName?: string;
+  } = {},
 ): Promise<Result> {
   const { stdout } = await runInChildProcess(
     worker,
     {
-      AF_NESTED_APPROVAL_FIXTURE: JSON.stringify({ variant, requireApprovals, checkpoint, answer }),
+      AF_NESTED_APPROVAL_FIXTURE: JSON.stringify({
+        variant,
+        requireApprovals,
+        checkpoint,
+        answer,
+        ...options,
+      }),
     },
     { timeoutMs: 10_000 },
   );
@@ -138,3 +155,159 @@ it.each([true, false])(
     expect(done.receipt).toBe(lastApproval ? financeReceipt : undefined);
   },
 );
+
+type Offered = { reason: string; expects: { kind: string; requestId: string } };
+function expectPrivate(result: Result): void {
+  const served = JSON.stringify([
+    result.question,
+    result.recorded,
+    result.toolRows,
+    result.snapshot,
+  ]);
+  expect(served).not.toMatch(/PRIVATE_FINANCE_CHECKPOINT|RAW_APPROVAL|offline-finance-policy-v1/);
+  expect(result.sawPrivateModelInput).toBe(false);
+}
+function offered(result: Result, reason: string): Offered {
+  expectPrivate(result);
+  expect(result.question).toEqual({
+    reason,
+    expects: { kind: 'nested-tool-approval', requestId: expect.any(String) },
+  });
+  return result.question as Offered;
+}
+
+describe.each(['chart', 'runbook'] as const)('opted-in %s', (variant) => {
+  it.each([false, true])(
+    'resumes two addressed approvals and settles only the final receipt (original %s)',
+    async (original) => {
+      const options = { nested: true, original };
+      const start = await leg(variant, true, undefined, undefined, options);
+      const first = offered(start, approvalQuestions[0]);
+      expect(start.providerCalls).toBe(1);
+      expect(start.afterResults).toEqual(['vip_lookup']);
+      expect(start.settlements?.map(({ errored }) => errored)).toEqual([false]);
+      expect(start.counts).toEqual({ ...initialCounts, gateEntries: 1 });
+      const firstCheckpoint = checkpointOf(start);
+      expect(JSON.stringify(firstCheckpoint)).toContain('PRIVATE_FINANCE_CHECKPOINT');
+      const next = await leg(
+        variant,
+        true,
+        firstCheckpoint,
+        {
+          requestId: first.expects.requestId,
+          answer: { approved: true, token: 'FIRST_RAW_APPROVAL' },
+        },
+        options,
+      );
+      const second = offered(next, approvalQuestions[1]);
+      expect(second.expects.requestId).not.toBe(first.expects.requestId);
+      expect(next.providerCalls).toBe(0);
+      expect(next.afterResults).toEqual([]);
+      expect(next.settlements).toEqual([]);
+      expect(next.counts).toEqual({
+        lookup: 0,
+        orderRead: 0,
+        gateEntries: 1,
+        answers: 1,
+        effects: 0,
+      });
+      const done = await leg(
+        variant,
+        true,
+        checkpointOf(next),
+        {
+          requestId: second.expects.requestId,
+          answer: { approved: true, token: 'SECOND_RAW_APPROVAL' },
+        },
+        options,
+      );
+      expect(new Set([start.pid, next.pid, done.pid]).size).toBe(3);
+      expect(done.kind).toBe('done');
+      expect(done.providerCalls).toBe(1);
+      expect(done.afterResults).toEqual(['finance']);
+      expect(done.settlements?.map(({ errored }) => errored)).toEqual([false]);
+      expect(done.counts).toEqual({
+        lookup: 0,
+        orderRead: 0,
+        gateEntries: 0,
+        answers: 1,
+        effects: 1,
+      });
+      expectSlotOrder(done);
+      expect(done.toolRows?.[1]?.content).toContain(financeReceipt);
+      if (variant === 'runbook')
+        expect(done.toolRows?.[1]?.content).toContain('"walk_segment":"post-resume"');
+      expect(done.toolRows?.[1]?.content.startsWith('served:')).toBe(!original);
+      expectPrivate(done);
+    },
+  );
+});
+
+it('refuses stale, missing and changed registrations without entering Finance or calling the model', async () => {
+  const options = { nested: true, captureRefusal: true };
+  const start = await leg('runbook', true, undefined, undefined, { nested: true });
+  const first = offered(start, approvalQuestions[0]);
+  const next = await leg(
+    'runbook',
+    true,
+    checkpointOf(start),
+    { requestId: first.expects.requestId, answer: { approved: true } },
+    { nested: true },
+  );
+  const second = offered(next, approvalQuestions[1]);
+  const nextCheckpoint = checkpointOf(next);
+  const reply = { requestId: second.expects.requestId, answer: { approved: true } };
+  const damaged = structuredClone(nextCheckpoint);
+  const frame = damaged.subflowPath.at(-1);
+  const state = frame === undefined ? damaged.sharedState : damaged.subflowStates?.[frame];
+  expect(state?.pausedNestedTool).toBeDefined();
+  delete (state as Record<string, unknown>).pausedNestedTool;
+
+  for (const refused of [
+    await leg(
+      'runbook',
+      true,
+      nextCheckpoint,
+      { ...reply, requestId: first.expects.requestId },
+      options,
+    ),
+    await leg('runbook', true, nextCheckpoint, reply, {
+      ...options,
+      implementation: 'different-policy-v2',
+    }),
+    await leg('runbook', true, nextCheckpoint, reply, { ...options, nested: false }),
+    await leg('runbook', true, nextCheckpoint, reply, { ...options, policyName: 'updated policy' }),
+    await leg('runbook', true, damaged, reply, options),
+  ]) {
+    expect(refused.kind).toBe('refused');
+    expect(refused.error).toMatch(/unavailable|plain data object/);
+    expect(refused.providerCalls).toBe(0);
+    expect(refused.counts).toEqual({
+      lookup: 0,
+      orderRead: 0,
+      gateEntries: 0,
+      answers: 0,
+      effects: 0,
+    });
+    expect(refused.afterResults).toEqual([]);
+  }
+
+  const denied = await leg(
+    'runbook',
+    true,
+    nextCheckpoint,
+    {
+      ...reply,
+      answer: { approved: false, token: 'DENIED_RAW_APPROVAL' },
+    },
+    { nested: true },
+  );
+  expect(denied.kind).toBe('done');
+  expect(denied.counts.effects).toBe(0);
+  expect(denied.afterResults).toEqual(['finance']);
+  expectSlotOrder(denied);
+  expect(denied.toolRows?.[1]?.content).not.toContain(financeReceipt);
+  expect(JSON.stringify([denied.recorded, denied.snapshot, denied.toolRows])).not.toContain(
+    'DENIED_RAW_APPROVAL',
+  );
+});

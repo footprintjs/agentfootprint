@@ -29,7 +29,11 @@ export function lookupVip(counts: FinanceCounters): string {
   return vipResult;
 }
 
-export function financeChart(counts: FinanceCounters, requireApprovals: boolean) {
+export function financeChart(
+  counts: FinanceCounters,
+  requireApprovals: boolean,
+  privatePause = false,
+) {
   function gate(
     question: string,
     decision: 'thresholdApproved' | 'refundApproved',
@@ -41,7 +45,7 @@ export function financeChart(counts: FinanceCounters, requireApprovals: boolean)
           return;
         }
         counts.gateEntries += 1;
-        return { question };
+        return privatePause ? { question, internal: 'PRIVATE_FINANCE_CHECKPOINT' } : { question };
       },
       resume(scope, input: unknown) {
         counts.answers += 1;

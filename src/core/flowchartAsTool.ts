@@ -139,7 +139,12 @@ import {
 } from './innerRunRecords.js';
 import { unionRedactionPolicies } from '../redaction/policy.js';
 import { redactionMarker } from '../redaction/marker.js';
-import { modelFacingState, servableSnapshot, watchRunRule } from './servableSnapshot.js';
+import {
+  extractNarrative,
+  modelFacingState,
+  servableSnapshot,
+  watchRunRule,
+} from './servableSnapshot.js';
 import { argsRedactedBy, SHOWN_ARGS } from './toolShownArgs.js';
 import {
   chartToolExecutorOptions,
@@ -147,6 +152,12 @@ import {
   type ChartToolObservability,
 } from './chartToolObservability.js';
 import { defineTool } from '../tools/tools.js';
+import {
+  nestedToolRegistration,
+  registerNestedTool,
+  runNestedToolLeg,
+  type NestedToolApproval,
+} from './nestedToolApproval.js';
 import type { Tool, ToolExecutionContext } from '../tools/tools.js';
 
 /**
@@ -186,6 +197,7 @@ export type FlowchartResultMapper = (snapshot: FlowchartToolSnapshot) => string;
  * Options for `flowchartAsTool`.
  */
 export interface FlowchartAsToolOptions {
+  readonly nestedApproval?: NestedToolApproval;
   /** Native inner-run observation retention and commit encoding. Omitted fields
    * keep native defaults; this changes no execution or redaction authority.
    * Summary writes also summarize native `onCommit` observations. */
@@ -419,6 +431,7 @@ export function flowchartAsTool(opts: FlowchartAsToolOptions): Tool {
       ? innerRunStore(opts.keepRecordLimit ?? DEFAULT_INNER_RUN_LIMIT)
       : undefined;
 
+  const approval = nestedToolRegistration(opts.nestedApproval, 'chart');
   const tool = defineTool<Record<string, unknown>, string>({
     name: opts.name,
     description: opts.description,
@@ -500,9 +513,10 @@ export function flowchartAsTool(opts: FlowchartAsToolOptions): Tool {
       const env: { signal?: AbortSignal } = {};
       if (ctx.signal) env.signal = ctx.signal;
       try {
-        await executor.run({ input: args, env });
+        if (approval === undefined) await executor.run({ input: args, env });
+        else await runNestedToolLeg(approval, ctx, executor, { input: args, env });
       } catch (e) {
-        keepRecordOf('error');
+        if (approval === undefined) keepRecordOf('error');
         throw e;
       }
       if (executor.isPaused()) {
@@ -558,40 +572,8 @@ export function flowchartAsTool(opts: FlowchartAsToolOptions): Tool {
   // LLM, invisible to `Tool`'s shape, and found by `innerRunsOf()`. The
   // Agent builder collects it at `.build()` and hands it to the trace
   // artifacts, so the descent needs no wiring from the consumer.
+  registerNestedTool(tool, approval);
   if (store === undefined) return opts.redact === undefined ? tool : { ...tool, ...shown };
   const keepsRecords: Tool & KeepsInnerRuns = { ...tool, ...shown, [INNER_RUN_RECORDS]: store };
   return keepsRecords;
-}
-
-/**
- * Pull the narrative entries off the snapshot or executor in a
- * defensive way — footprintjs's snapshot shape is RuntimeSnapshot but
- * the public field names vary across minor versions. We probe known
- * shapes and fall back to an empty array.
- *
- * The executor exposes `getNarrativeEntries()` which is the canonical
- * source today; we prefer that, then fall back to snapshot fields.
- */
-function extractNarrative(
-  raw: unknown,
-  executor: { getNarrativeEntries?: () => readonly unknown[] } | undefined,
-): readonly { readonly type?: string; readonly text?: string }[] {
-  if (executor && typeof executor.getNarrativeEntries === 'function') {
-    try {
-      const entries = executor.getNarrativeEntries();
-      if (Array.isArray(entries)) {
-        return entries as readonly { readonly type?: string; readonly text?: string }[];
-      }
-    } catch {
-      // fall through to snapshot probe
-    }
-  }
-  if (!raw || typeof raw !== 'object') return [];
-  const candidate =
-    (raw as { narrative?: unknown }).narrative ??
-    (raw as { narrativeEntries?: unknown }).narrativeEntries;
-  if (Array.isArray(candidate)) {
-    return candidate as readonly { readonly type?: string; readonly text?: string }[];
-  }
-  return [];
 }

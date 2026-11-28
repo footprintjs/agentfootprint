@@ -189,3 +189,36 @@ function stateOf(snapshot: unknown): Readonly<Record<string, unknown>> {
     {}
   );
 }
+
+/**
+ * Pull the narrative entries off the snapshot or executor in a
+ * defensive way — footprintjs's snapshot shape is RuntimeSnapshot but
+ * the public field names vary across minor versions. We probe known
+ * shapes and fall back to an empty array.
+ *
+ * The executor exposes `getNarrativeEntries()` which is the canonical
+ * source today; we prefer that, then fall back to snapshot fields.
+ */
+export function extractNarrative(
+  raw: unknown,
+  executor: { getNarrativeEntries?: () => readonly unknown[] } | undefined,
+): readonly { readonly type?: string; readonly text?: string }[] {
+  if (executor && typeof executor.getNarrativeEntries === 'function') {
+    try {
+      const entries = executor.getNarrativeEntries();
+      if (Array.isArray(entries)) {
+        return entries as readonly { readonly type?: string; readonly text?: string }[];
+      }
+    } catch {
+      // fall through to snapshot probe
+    }
+  }
+  if (!raw || typeof raw !== 'object') return [];
+  const candidate =
+    (raw as { narrative?: unknown }).narrative ??
+    (raw as { narrativeEntries?: unknown }).narrativeEntries;
+  if (Array.isArray(candidate)) {
+    return candidate as readonly { readonly type?: string; readonly text?: string }[];
+  }
+  return [];
+}

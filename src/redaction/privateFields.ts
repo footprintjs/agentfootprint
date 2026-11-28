@@ -20,6 +20,7 @@ export const PRIVATE_FIELD_ROOTS = Object.freeze([
   'argumentAnswersKept',
   'argumentResolutions',
   'pausedCheckInArgs',
+  'pausedNestedTool',
   'innerCallPolicyArgs',
   ...CITATION_PRIVATE_ROOTS,
 ] as const);

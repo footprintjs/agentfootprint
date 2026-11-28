@@ -22,6 +22,11 @@ type Variant = Wrapper | 'plain-agent' | 'mounted';
 type Input = {
   variant: Variant;
   requireApprovals: boolean;
+  nested?: boolean;
+  original?: boolean;
+  implementation?: string;
+  captureRefusal?: boolean;
+  policyName?: string;
   checkpoint?: FlowchartCheckpoint;
   answer?: unknown;
 };
@@ -59,17 +64,27 @@ async function runMounted() {
 
 function wrappedFinance(variant: Exclude<Variant, 'mounted'>) {
   const definition = { name: 'finance', description: 'Read the synthetic Finance result' };
+  const optIn = input.nested
+    ? {
+        nestedApproval: {
+          implementation: input.implementation ?? 'offline-finance-policy-v1',
+          projectQuestion: (data: unknown) => (data as { question?: string }).question,
+        },
+      }
+    : {};
   switch (variant) {
     case 'chart':
       return flowchartAsTool({
         ...definition,
-        flowchart: financeChart(counts, input.requireApprovals),
+        ...optIn,
+        flowchart: financeChart(counts, input.requireApprovals, input.nested),
         resultMapper: (snapshot) => JSON.stringify((snapshot.values as FinanceState).report),
       });
     case 'runbook':
       return runbookAsTool({
         ...definition,
-        procedure: () => financeChart(counts, input.requireApprovals),
+        ...optIn,
+        procedure: () => financeChart(counts, input.requireApprovals, input.nested),
       });
     case 'plain-agent':
       return defineTool({
@@ -84,6 +99,8 @@ async function runAgent(variant: Exclude<Variant, 'mounted'>) {
   const afterResults: string[] = [];
   const settlements: Array<{ id: string; errored: boolean }> = [];
   let providerCalls = 0;
+  let sawPrivateModelInput = false;
+  const recorded: unknown[] = [];
   const proposal = {
     toolCalls: [
       { id: 'vip-slot', name: 'vip_lookup', args: {} },
@@ -96,6 +113,12 @@ async function runAgent(variant: Exclude<Variant, 'mounted'>) {
     ...scripted,
     complete: (request: Parameters<typeof scripted.complete>[0]) => {
       providerCalls += 1;
+      if (input.nested) {
+        sawPrivateModelInput ||=
+          /PRIVATE_FINANCE_CHECKPOINT|RAW_APPROVAL|offline-finance-policy-v1/.test(
+            JSON.stringify(request),
+          );
+      }
       if (providerCalls > 2) throw new Error('Fixture permits only two model calls');
       toolRows.push(
         ...request.messages
@@ -118,30 +141,48 @@ async function runAgent(variant: Exclude<Variant, 'mounted'>) {
     )
     .tool(wrappedFinance(variant))
     .toolMiddleware({
-      name: 'label completed Finance result',
+      name: input.policyName ?? 'label completed Finance result',
       onToolResult({ toolName, result, error }) {
         afterResults.push(toolName);
-        if (toolName !== 'finance' || error === true || variant === 'plain-agent') return allow();
+        if (toolName !== 'finance' || error === true || variant === 'plain-agent' || input.original)
+          return allow();
         const raw = typeof result === 'string' ? result : JSON.stringify(result);
         return allow('served:' + raw, 'labelled by the offline result policy');
       },
     })
     .build();
   agent.on('*', ({ type, payload }) => {
+    if (input.nested) recorded.push({ type, payload });
     if (type === 'agentfootprint.stream.tool_end') {
       settlements.push({ id: payload.toolCallId, errored: payload.error === true });
     }
   });
 
+  const evidenceOf = () => ({
+    providerCalls,
+    sawPrivateModelInput,
+    toolRows,
+    afterResults,
+    settlements,
+    recorded,
+    ...(input.nested && { snapshot: agent.getSnapshot() }),
+  });
   try {
     const result =
       input.checkpoint === undefined
-        ? await agent.run({ message: 'Check VIP and obtain Finance approval', identity })
+        ? await agent.run(
+            { message: 'Check VIP and obtain Finance approval', identity },
+            input.nested ? { redact: { keys: ['privateFinance'] } } : undefined,
+          )
         : await agent.resume(input.checkpoint, input.answer, { identity });
-    const evidence = { providerCalls, toolRows, afterResults, settlements };
+    if (input.captureRefusal) throw new Error('Fixture expected Agent.resume to refuse.');
+    const evidence = evidenceOf();
     return isPaused(result)
       ? { kind: 'paused', question: result.pauseData, checkpoint: result.checkpoint, ...evidence }
       : { kind: 'done', output: result, ...evidence };
+  } catch (error) {
+    if (!input.captureRefusal || !(error instanceof Error)) throw error;
+    return { kind: 'refused', error: error.message, ...evidenceOf() };
   } finally {
     await agent.shutdown();
   }
