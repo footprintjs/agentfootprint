@@ -1,5 +1,6 @@
 import { withdrawProvenWindow } from './provenWindowCheckpoint.js';
 import { startRunRecording } from '../recording/recording.js';
+import { nestedInterruptQuestion, readNestedToolAnswer } from '../../../nestedToolApproval.js';
 import type { AgentRunOptions } from '../runOptions/options.js';
 import { refuseKnownSpentAnswer, refuseMissingPlainAnswer } from '../../resumeAnswer.js';
 import { throughAroundTurn } from '../../aroundTurn/index.js';
@@ -283,6 +284,9 @@ export async function resumeLeg(
   // the same door and before any state moves, because a resume that has begun
   // is a resume that has already used the value.
   assertDecisionIsNotStale(checkpoint.pauseData, input);
+  const nested =
+    checkpoint.pausedBy === 'interrupt' ? nestedInterruptQuestion(checkpoint.pauseData) : undefined;
+  if (nested !== undefined) readNestedToolAnswer(nested, input);
   if (gate === undefined && awaitingInput === undefined)
     refuseMissingPlainAnswer(checkpoint, input);
   // A native-admitted answer settles the old question even if its leg fails.
@@ -302,7 +306,7 @@ export async function resumeLeg(
   // (native setup → `prepareRunRedaction`); nothing per-run is held on the instance.
   const resumeLeg = this.native.emitPauseResume(
     checkpoint,
-    input,
+    nested === undefined ? input : { requestId: nested.requestId },
     unionRedactionPolicies(carriedRedaction, sessionResumeOptions?.redact),
   );
   const resumeOptions: AgentRunOptions | undefined =

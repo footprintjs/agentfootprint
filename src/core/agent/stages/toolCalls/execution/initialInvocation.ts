@@ -18,7 +18,7 @@ import type { buildToolArtifactsOperations } from './artifactsOperations.js';
 import type { InputsDispatch } from '../contracts/inputsDispatch.js';
 import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../../../types.js';
-import { commitSettledToolHistory } from '../../../honesty/settledToolCalls.js';
+import { checkInvocationPauseComponent, commitInvocationPause } from './invocationPause.js';
 import { markWantedResultsRead } from '../../../honesty/libraryResultLimits.js';
 import { noteExecutionEntry } from '../../../scripts/executionEvidence.js';
 import { recordToolEntry } from '../../../honesty/enteredToolCalls.js';
@@ -33,7 +33,6 @@ import {
   startNegativeCall,
   captureNegativeResult,
   keepNegativeResultOut,
-  pauseNegativeCall,
 } from '../../../negativeClaims/capture.js';
 import {
   explainStatusOnlyNearMiss,
@@ -41,6 +40,12 @@ import {
   unknownStatusWarning,
 } from '../../../../../semantics/toolEffects.js';
 import { isPauseRequest } from '../../../../pause.js';
+import { nestedToolWaitOf } from '../../../../nestedToolApproval.js';
+import {
+  bindInitialNestedTool,
+  saveNestedToolWait,
+  type NestedToolAdmission,
+} from './nestedTool.js';
 import { throwIfAborted } from '../../../../../lib/abort.js';
 import { bindOuterCall } from '../../../innerCallOuter.js';
 import { toolPauseData } from './toolPauseData.js';
@@ -117,7 +122,8 @@ export async function invokeInitialTool(
     | 'currentRun'
     | 'isRunRetired'
     | 'answerLayer'
-  >,
+  > &
+    NestedToolAdmission,
   frame: InvokeInitialToolFrame,
 ) {
   let toolInvoked = false;
@@ -225,6 +231,14 @@ export async function invokeInitialTool(
     // `Tool.search`: the result identity is reserved and the dispatch
     // instant taken just BEFORE the call runs (the row's address,
     // never the provider's call id; a relative window's clock).
+    bindInitialNestedTool(
+      scope,
+      deps,
+      frame.tc,
+      frame.tool,
+      executionContext,
+      frame.oneQuestionAsked,
+    );
     const searchDispatch = frame.searchFunnel.dispatch(scope, frame.tool, callTime);
     frame.execution.negativeDispatch =
       deps.negativeClaimsArmed === true
@@ -419,27 +433,13 @@ export async function invokeInitialTool(
     // (`oneQuestionAsked`), the tool's own pause cannot be given: the
     // call settles as an error below, with the refusal sentence.
     if (innerHalt === undefined && paused && !frame.oneQuestionAsked) {
-      // The typed half of the question (9.24.0): a tool that raised
-      // `askHuman({ question, component })` nominated a screen
-      // component, and the nomination is judged HERE — the raise
-      // site — before the pause is allowed to happen. The tool
-      // usually minted `propsRef` via ctx.artifacts moments ago;
-      // this validates the ref it chose to carry still resolves in
-      // this run's scope, so the throw (which fails the run loudly,
-      // naming the fix) lands in the author's lap and never in the
-      // answering person's. Pauses without a component skip this
-      // entirely — byte-identical.
-      if (typeof err.data === 'object' && err.data !== null) {
-        const rawComponent = (err.data as { component?: unknown }).component;
-        if (rawComponent !== undefined) {
-          await frame.assertComponentDeliverable(
-            scope,
-            frame.tc.name,
-            rawComponent,
-            `askHuman in tool '${frame.tc.name}'`,
-          );
-        }
-      }
+      const delivery = checkInvocationPauseComponent(
+        scope,
+        frame.tc.name,
+        err.data,
+        frame.assertComponentDeliverable,
+      );
+      if (delivery !== undefined) await delivery;
       const declaration =
         typeof err.data === 'object' && err.data !== null
           ? (err.data as { inputRequest?: unknown }).inputRequest
@@ -459,21 +459,21 @@ export async function invokeInitialTool(
       // `null` is the field omitted (`inputRequest.ts` ·
       // `validateInputDeclaration`).
       //
-      // The pause writes: partial state, so resume() can find the
-      // history intact.
-      const writePause = (): void => {
-        if (frame.execution.negativeDispatch !== undefined)
-          pauseNegativeCall(scope, frame.execution.negativeDispatch.resultId);
-        commitSettledToolHistory(scope, frame.newHistory);
-        scope.pausedToolCallId = frame.tc.id;
-        scope.pausedToolName = frame.tc.name;
-        scope.pausedToolStartMs = frame.startMs;
-        // The args the tool WAS RUNNING WITH (post-transform), for
-        // the after-tool moment on the far side of the pause
-        // (8.13.0) — the same reason the three sibling pauses carry
-        // theirs.
-        scope.pausedToolArgs = frame.callArguments.callArgs;
-      };
+      const writePause = () =>
+        commitInvocationPause(
+          scope,
+          frame.tc,
+          frame.startMs,
+          frame.callArguments.callArgs,
+          frame.newHistory,
+          frame.execution.negativeDispatch?.resultId,
+        );
+      const nested = nestedToolWaitOf(err);
+      if (nested !== undefined) {
+        saveNestedToolWait(scope, nested);
+        writePause();
+        return nested.question;
+      }
       const carriesAbsence =
         typeof declaration === 'object' &&
         declaration !== null &&

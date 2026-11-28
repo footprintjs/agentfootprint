@@ -16,4 +16,5 @@ export interface ResumeConsentFrame extends ResumeCallFrame {
 
 export interface ResumeResultFrame extends ResumeCallFrame {
   readonly input: unknown;
+  readonly answerRecorded?: true;
 }

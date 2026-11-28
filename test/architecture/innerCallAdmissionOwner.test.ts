@@ -8,6 +8,7 @@ const execution = 'src/core/agent/stages/toolCalls/execution';
 const owners = [
   ['initialInvocation.ts', 'frame.tool.execute', 'frame.env.signal'],
   ['resumedInvocation.ts', 'tool.execute', 'env.signal'],
+  ['nestedTool.ts', 'tool.execute', 'signal'],
 ] as const;
 
 function awaitedCall(node: ts.Node | undefined): ts.CallExpression | undefined {

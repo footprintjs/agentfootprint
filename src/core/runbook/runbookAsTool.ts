@@ -57,9 +57,9 @@
  *     plus the projection this run assembled) are reserved, and a report
  *     field spelling one of them is discarded and NAMED in `report_note`.
  *
- * Pause: NOT yet bridged. A paused inner chart throws with the checkpoint
- * attached, exactly like `flowchartAsTool` — the approval-gate integration
- * is the next phase of the runbook program.
+ * Without `nestedApproval`, a paused inner chart throws with its checkpoint
+ * attached. With it, a native Agent tool offers the projected question and the
+ * host keeps the private checkpoint for the matching `Agent.resume` call.
  *
  * @example the smallest legal call — still yields the honest spine
  *   const tool = runbookAsTool({
@@ -112,6 +112,12 @@ import {
   resolveChartToolObservability,
 } from '../chartToolObservability.js';
 import { defineTool, type Tool, type ToolExecutionContext } from '../../tools/tools.js';
+import {
+  isNestedToolResume,
+  nestedToolRegistration,
+  registerNestedTool,
+  runNestedToolLeg,
+} from '../nestedToolApproval.js';
 import {
   carriedProvenanceOf,
   chartCoverageOf,
@@ -322,6 +328,7 @@ export function runbookAsTool(opts: RunbookAsToolOptions): Tool {
       ? innerRunStore(opts.keepRecordLimit ?? DEFAULT_INNER_RUN_LIMIT)
       : undefined;
 
+  const approval = nestedToolRegistration(opts.nestedApproval, 'runbook');
   const tool = defineTool<Record<string, unknown>, unknown>({
     name: opts.name,
     description: opts.description,
@@ -407,7 +414,8 @@ export function runbookAsTool(opts: RunbookAsToolOptions): Tool {
       const env: { signal?: AbortSignal } = {};
       if (ctx.signal) env.signal = ctx.signal;
       try {
-        await executor.run({ input: args, env });
+        if (approval === undefined) await executor.run({ input: args, env });
+        else await runNestedToolLeg(approval, ctx, executor, { input: args, env });
       } catch (e) {
         const signal = absenceSignalOf(e);
         if (signal !== undefined) {
@@ -419,7 +427,7 @@ export function runbookAsTool(opts: RunbookAsToolOptions): Tool {
           keepRecordOf('error');
           return signal.absence;
         }
-        keepRecordOf('error');
+        if (approval === undefined) keepRecordOf('error');
         throw e;
       }
       if (executor.isPaused()) {
@@ -458,6 +466,7 @@ export function runbookAsTool(opts: RunbookAsToolOptions): Tool {
         toolCallId: ctx.toolCallId,
         ...(ctx.runId !== undefined && { runId: ctx.runId }),
         stepsExecuted: walkRecorder.stepCount,
+        ...(approval !== undefined && isNestedToolResume(ctx) && { segment: 'post-resume' }),
       });
 
       // ── The recording, beside the walk (opt-in) ─────────────────────────
@@ -576,6 +585,7 @@ export function runbookAsTool(opts: RunbookAsToolOptions): Tool {
   // event may show (`../toolShownArgs.ts` · `argsRedactedBy`) — the
   // `flowchartAsTool` rule, one rule for both halves of the call.
   const shown = opts.redact !== undefined ? { [SHOWN_ARGS]: argsRedactedBy(opts.redact) } : {};
+  registerNestedTool(tool, approval);
   if (store === undefined) return opts.redact === undefined ? tool : { ...tool, ...shown };
   const keepsRecords: Tool & KeepsInnerRuns = { ...tool, ...shown, [INNER_RUN_RECORDS]: store };
   return keepsRecords;

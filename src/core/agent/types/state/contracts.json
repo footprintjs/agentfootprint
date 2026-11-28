@@ -49,6 +49,7 @@
       "pausedCheckInArgs": ["3b2a7bb452e9ff9d68f4c93124b1eb97038cfa7a7fbb626bed3e0449cad809fc",true,false],
       "pausedRequest": ["bd400b02061e1f1cdf98a3aec27fc1f75ecd782d447cad2632232ac9ecf78816",true,false],
       "pausedGatePolicy": ["b94a67db4309b2b7483887486f8b355831c12043ff031aae008e3048d4c9e119",true,false],
+      "pausedNestedTool": ["e778feefee96d9c6422affc44189ac6bd8c1d6b8e5f3efda52225cfc8c4f5f78",true,false],
       "pausedComponentId": ["8a77582ff19aa66b62f6add9bf629519548a815112e647f2889e4c30bd5d94e1",true,false],
       "pausedAsk": ["3b4c223ff55b39025cefdafb25bd0e5131735182688da0b3f11f896a28ac6357",true,false],
       "pausedAskArgs": ["3b2a7bb452e9ff9d68f4c93124b1eb97038cfa7a7fbb626bed3e0449cad809fc",true,false],

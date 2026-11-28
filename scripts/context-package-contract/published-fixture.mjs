@@ -46,7 +46,7 @@ export function publishedFixture(t, hooks = {}) {
   });
   write(join(base, 'keep-parent.txt'), 'keep parent');
   write(join(sourceRoot, 'keep-source.txt'), 'keep source');
-  const versions = { footprintjs: '14.6.0', foottrace: '2.3.2', contextfootprint: '0.1.1' };
+  const versions = { footprintjs: '14.8.0', foottrace: '2.3.2', contextfootprint: '0.1.1' };
   const archives = {},
     payloads = {},
     selected = {};

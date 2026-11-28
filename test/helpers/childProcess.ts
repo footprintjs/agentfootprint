@@ -14,6 +14,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,50 +43,69 @@ export async function runInChildProcess(
   env: Record<string, string>,
   options: { readonly timeoutMs?: number } = {},
 ): Promise<ChildResult> {
+  const fixture = await prepareChildProcess(entry);
+  try {
+    return fixture.run(env, options);
+  } finally {
+    fixture.dispose();
+  }
+}
+
+/** Prepare one bundle for a fixture that must start several independent Node processes. */
+export async function prepareChildProcess(entry: string) {
   const esbuild = (await import('esbuild')) as typeof import('esbuild');
   mkdirSync(BUILD_DIR, { recursive: true });
-  const outfile = join(BUILD_DIR, `child-${process.pid}-${Date.now()}.mjs`);
-
-  await esbuild.build({
-    entryPoints: [entry],
-    outfile,
-    bundle: true,
-    platform: 'node',
-    format: 'esm',
-    target: 'node20',
-    // Everything in node_modules stays external and resolves at run time.
-    packages: 'external',
-    // The library loads a few optional modules through `lazyRequire`, which is
-    // a real `require` at run time. An ESM bundle has none, and esbuild's shim
-    // throws rather than guess — so give the bundle the same `createRequire`
-    // the package's own ESM build gets from `scripts/postbuild-esm.mjs`. The
-    // banner lands above esbuild's shim, which then finds a real `require` and
-    // uses it. Without this the child cannot open `node:sqlite`, which is the
-    // one thing it exists to do.
-    banner: {
-      js: [
-        "import { createRequire as __createRequire } from 'node:module';",
-        'const require = __createRequire(import.meta.url);',
-      ].join('\n'),
-    },
-    logLevel: 'silent',
-  });
+  const outfile = join(BUILD_DIR, `child-${process.pid}-${randomUUID()}.mjs`);
+  const dispose = () => rmSync(outfile, { force: true });
 
   try {
-    const stdout = execFileSync(process.execPath, [outfile], {
-      env: { ...process.env, ...env },
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      ...(options.timeoutMs !== undefined && { timeout: options.timeoutMs }),
+    await esbuild.build({
+      entryPoints: [entry],
+      outfile,
+      bundle: true,
+      platform: 'node',
+      format: 'esm',
+      target: 'node20',
+      // Everything in node_modules stays external and resolves at run time.
+      packages: 'external',
+      // The library loads a few optional modules through `lazyRequire`, which is
+      // a real `require` at run time. An ESM bundle has none, and esbuild's shim
+      // throws rather than guess — so give the bundle the same `createRequire`
+      // the package's own ESM build gets from `scripts/postbuild-esm.mjs`. The
+      // banner lands above esbuild's shim, which then finds a real `require` and
+      // uses it. Without this the child cannot open `node:sqlite`, which is the
+      // one thing it exists to do.
+      banner: {
+        js: [
+          "import { createRequire as __createRequire } from 'node:module';",
+          'const require = __createRequire(import.meta.url);',
+        ].join('\n'),
+      },
+      logLevel: 'silent',
     });
-    return { stdout, stderr: '' };
-  } catch (err) {
-    const e = err as { stderr?: Buffer | string; stdout?: Buffer | string };
-    throw new Error(
-      `child process failed.\n--- stderr ---\n${String(e.stderr ?? '')}\n` +
-        `--- stdout ---\n${String(e.stdout ?? '')}`,
-    );
-  } finally {
-    rmSync(outfile, { force: true });
+  } catch (error) {
+    dispose();
+    throw error;
   }
+
+  return {
+    dispose,
+    run(env: Record<string, string>, options: { readonly timeoutMs?: number } = {}): ChildResult {
+      try {
+        const stdout = execFileSync(process.execPath, [outfile], {
+          env: { ...process.env, ...env },
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'pipe'],
+          ...(options.timeoutMs !== undefined && { timeout: options.timeoutMs }),
+        });
+        return { stdout, stderr: '' };
+      } catch (err) {
+        const e = err as { stderr?: Buffer | string; stdout?: Buffer | string };
+        throw new Error(
+          `child process failed.\n--- stderr ---\n${String(e.stderr ?? '')}\n` +
+            `--- stdout ---\n${String(e.stdout ?? '')}`,
+        );
+      }
+    },
+  };
 }

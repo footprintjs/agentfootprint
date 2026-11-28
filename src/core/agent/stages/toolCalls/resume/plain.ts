@@ -87,7 +87,7 @@ export function buildResumePlain(
     if (input === undefined) {
       throw new PauseAnswerRequiredError({ toolName, toolCallId });
     }
-    deps.resources?.answer.record();
+    if (frame.answerRecorded !== true) deps.resources?.answer.record();
     const iteration = scope.iteration as number;
     const env = scope.$getEnv();
     const tool = links.lookupTool(toolName);

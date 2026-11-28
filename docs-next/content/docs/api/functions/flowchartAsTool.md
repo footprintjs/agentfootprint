@@ -6,7 +6,7 @@ title: flowchartAsTool
 
 > **flowchartAsTool**(`opts`): [`Tool`](/docs/api/interfaces/Tool)
 
-Defined in: [src/core/flowchartAsTool.ts:380](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L380)
+Defined in: [src/core/flowchartAsTool.ts:392](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L392)
 
 Wrap a footprintjs `FlowChart` as a `Tool` the Agent's LLM can call.
 
@@ -19,7 +19,7 @@ On execute:
      JSDoc for the shared-state / runId implications).
   3. Calls `executor.run({ input: args, env: { signal } })` with the
      LLM-supplied args + the agent's abort signal.
-  4. If the run paused, throws an Error with the checkpoint attached
+  4. By default a paused run throws an Error with the checkpoint attached
      (`error.checkpoint`). The agent loop does NOT surface it: inside an
      Agent the throw becomes a tool error for the model (step 6), and the
      checkpoint reaches only a direct caller of `execute`.

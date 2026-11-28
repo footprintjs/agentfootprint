@@ -169,6 +169,8 @@ export interface RunbookRecordingOptions {
 /** Everything `runbookAsTool` accepts. Smallest legal call:
  *  `{ name, description, procedure }` — and it still yields the spine. */
 export interface RunbookAsToolOptions {
+  /** Opt a static Agent tool into addressed child approvals on Node with FootPrintJS 14.8.0 or later. */
+  readonly nestedApproval?: import('../nestedToolApproval.js').NestedToolApproval;
   /** Tool name the LLM dispatches by. */
   readonly name: string;
   /** REQUIRED — a description-less tool is invisible to the model. */
@@ -264,11 +266,9 @@ export interface WalkDescriptor {
   readonly total: number;
   readonly complete: boolean;
   /**
-   * WHICH SEGMENT of the run this walk covers. `'full'` for an un-gated run
-   * (all of phase 1). When approval gates land, a resumed run's recorders
-   * start empty on the fresh executor — its walk will say `'post-resume'`
-   * and its counters will count only that segment; the discriminant ships
-   * NOW so the wire does not break then.
+   * Which segment this walk covers. `'full'` for an uninterrupted run.
+   * The recorders start empty on a fresh executor resumed through nested
+   * approval. Its walk says `'post-resume'` and counts only that segment.
    */
   readonly walk_segment: 'full' | 'pre-pause' | 'post-resume';
   /** The human sentence: what the walk is, and (when projected) what the
