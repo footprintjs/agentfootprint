@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [20.9.0] - 2026-11-28
+
+### Added
+
+- **Claim nested tool approvals durably in a dedicated SQLite standing host.** An authenticated host can opt in to one claimant per approval and receipt-only recovery after a failed worker. The tool uses the service-issued receipt only after durable acceptance and an application permission check. Existing session stores and direct Agent resume keep their contracts.
+
+### Fixed
+
+- **Mask policy-selected skill guard summaries in new records.** The winning and refused guard rows in run events, bounded audits and saved recordings now observe the active redaction policy for the value that was evaluated, including a guard value read from a withheld tool result. Guard decisions and authored thresholds are preserved. Earlier exports retain the data they already recorded.
+
 ## [20.8.0] - 2026-11-28
 
 ### Added
