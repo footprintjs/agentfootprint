@@ -9,6 +9,7 @@ import {
   type NestedToolWait,
 } from '../../../../nestedToolApproval.js';
 import { isPauseRequest } from '../../../../pause.js';
+import { nestedResultPolicyIdentity } from '../../../../nestedToolResultPolicy.js';
 import {
   readCallOccurrenceKey,
   storedCallOccurrenceField,
@@ -17,6 +18,7 @@ import {
   canStorePrivateFields,
   markPrivateFields,
   policyInForce,
+  privateFieldsInForce,
 } from '../../../../../redaction/runRedaction.js';
 import type { LLMMessage } from '../../../../../provider-contract/types.js';
 import type { Tool, ToolExecutionContext } from '../../../../../tools/tools.js';
@@ -62,10 +64,21 @@ function admit(scope: Scope, deps: NestedToolAdmission, name: string, tool: Tool
     throw nestedToolUnavailable();
 }
 
-function resultPolicyOf(deps: NestedToolAdmission): string {
-  const names = JSON.stringify(deps.toolMiddleware?.map(({ name }) => name) ?? []);
-  if (names.length > 4096) throw nestedToolUnavailable();
-  return names;
+function resultPolicyOf(
+  deps: NestedToolAdmission,
+  registration: NonNullable<ReturnType<typeof registrationOf>>,
+): string {
+  const identity = nestedResultPolicyIdentity(deps.toolMiddleware ?? [], registration.resultPolicy);
+  if (identity === undefined) throw nestedToolUnavailable();
+  return identity;
+}
+
+/** A plain batch never reads the feature's working field. */
+export function hasNestedToolWait(scope: Scope): boolean {
+  return (
+    privateFieldsInForce(scope)?.keys.includes('pausedNestedTool') === true &&
+    scope.pausedNestedTool !== undefined
+  );
 }
 
 export function bindInitialNestedTool(
@@ -76,11 +89,12 @@ export function bindInitialNestedTool(
   context: ToolExecutionContext,
   asked: boolean,
 ): void {
-  if (registrationOf(tool) === undefined) return;
+  const registration = registrationOf(tool);
+  if (registration === undefined) return;
   admit(scope, deps, call.name, tool);
   const occurrence = readCallOccurrenceKey(call);
   if (asked || typeof occurrence !== 'string') throw nestedToolUnavailable();
-  bindNestedToolLeg(context, { occurrence, resultPolicy: resultPolicyOf(deps) });
+  bindNestedToolLeg(context, { occurrence, resultPolicy: resultPolicyOf(deps, registration) });
 }
 
 export function saveNestedToolWait(scope: Scope, wait: NestedToolWait): void {
@@ -113,10 +127,10 @@ export async function resumeNestedTool(
   if (!proposal || readCallOccurrenceKey(proposal) !== wait.occurrence)
     throw nestedToolUnavailable();
   const tool = operations.resolveTool(toolName).tool;
-  if (!tool || registrationOf(tool)?.implementation !== wait.implementation)
-    throw nestedToolUnavailable();
+  const registration = tool === undefined ? undefined : registrationOf(tool);
+  if (!tool || registration?.implementation !== wait.implementation) throw nestedToolUnavailable();
   admit(scope, deps, toolName, tool);
-  const resultPolicy = resultPolicyOf(deps);
+  const resultPolicy = resultPolicyOf(deps, registration);
   if (wait.resultPolicy !== resultPolicy) throw nestedToolUnavailable();
   const input = interrupt(scope, offered(wait));
   const answer = readNestedToolAnswer(wait.question, input);

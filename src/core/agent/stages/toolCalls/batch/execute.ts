@@ -20,7 +20,11 @@ import type { DispatchCallRunner } from '../contracts/dispatchCall.js';
 import { resultRowsetsOf } from '../../../../../tools/resultRowsets.js';
 import { noteUnansweredRowsets } from '../../../resultRowsets/judge.js';
 import type { DispatchCall } from '../contracts/batchCall.js';
-import { interruptNestedTool, resumeNestedTool } from '../execution/nestedTool.js';
+import {
+  hasNestedToolWait,
+  interruptNestedTool,
+  resumeNestedTool,
+} from '../execution/nestedTool.js';
 
 /** The existing native batch handler: original waits, one serial call loop, and defined pause propagation. */
 export function buildToolBatchExecution(
@@ -65,7 +69,7 @@ export function buildToolBatchExecution(
     if (deps.time !== undefined) {
       (await import('../../timeLayer.js')).recordClockOnResume(scope, deps.time);
     }
-    if (scope.pausedNestedTool !== undefined) {
+    if (hasNestedToolWait(scope)) {
       await resumeNestedTool(scope, deps, operations);
       return;
     }
@@ -302,7 +306,7 @@ export function buildToolBatchExecution(
           partyOf: (name) => operations.resolveTool(name).party,
           paused: { id: tc.id, name: tc.name },
         });
-        if (scope.pausedNestedTool !== undefined) interruptNestedTool(scope);
+        if (hasNestedToolWait(scope)) interruptNestedTool(scope);
         return result.pause;
       }
       if (result.kind === 'halted') return undefined;

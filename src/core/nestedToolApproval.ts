@@ -1,20 +1,23 @@
 import type { FlowChartExecutor, RunOptions } from 'footprintjs';
 import type { ChildGate } from 'footprintjs/child-continuation';
-import { ownData } from '../lib/boundedJson.js';
+import { measureBoundedJson, ownData } from '../lib/boundedJson.js';
 import type { Tool, ToolExecutionContext } from '../tools/tools.js';
 import { PauseRequest } from './pause.js';
 import { loadChildContinuation } from './nestedToolEngine.js';
+import { captureNestedResultPolicy, type NestedToolResultRule } from './nestedToolResultPolicy.js';
 
 /**
- * The application owns this registration. Change `implementation` whenever the
- * chart, its approval projection or applicable tool policy changes.
+ * The application owns these revisions. Change `implementation` when the
+ * chart, its captured configuration or its approval projection changes.
  */
 export interface NestedToolApproval {
   readonly implementation: string;
   readonly projectQuestion: (privatePauseData: unknown) => string | undefined;
+  /** Frozen result middleware registrations in Agent declaration order. Omit for an empty chain. */
+  readonly resultPolicy?: readonly NestedToolResultRule[];
 }
 
-type Registration = NestedToolApproval;
+type Registration = NestedToolApproval & { readonly resultPolicy: readonly NestedToolResultRule[] };
 type Question = {
   readonly kind: 'nested-tool-approval';
   readonly requestId: string;
@@ -40,7 +43,9 @@ const registrations = new WeakMap<Tool['execute'], Registration>();
 const legs = new WeakMap<ToolExecutionContext, Leg>();
 const waits = new WeakMap<PauseRequest, NestedToolWait>();
 const MAX_QUESTION = 1024;
-const MAX_SAVED = 2 * 1024 * 1024;
+// Limit serialized private state, including the unmodified gate and the saved
+// engine checkpoint, which itself contains a copy of that gate.
+const MAX_WAIT_BYTES = 2 * 1024 * 1024;
 
 export function nestedToolUnavailable(): TypeError {
   return new TypeError('The nested tool approval is unavailable.');
@@ -57,7 +62,13 @@ export function nestedToolRegistration(
   const { implementation, projectQuestion } = options;
   if (!nonempty(implementation, 256) || typeof projectQuestion !== 'function')
     throw nestedToolUnavailable();
-  return Object.freeze({ implementation: wrapper + ':' + implementation, projectQuestion });
+  const resultPolicy = captureNestedResultPolicy(options.resultPolicy ?? []);
+  if (resultPolicy === undefined) throw nestedToolUnavailable();
+  return Object.freeze({
+    implementation: wrapper + ':' + implementation,
+    projectQuestion,
+    resultPolicy,
+  });
 }
 
 export function registerNestedTool(tool: Tool, registration: Registration | undefined): void {
@@ -122,16 +133,16 @@ export function readNestedToolWait(value: unknown): NestedToolWait {
     record.version !== 1 ||
     !nonempty(record.occurrence, 80) ||
     !nonempty(record.implementation, 264) ||
-    !nonempty(record.saved, MAX_SAVED) ||
+    !nonempty(record.saved, MAX_WAIT_BYTES) ||
     !nonempty(record.resultPolicy, 4096) ||
-    !nonempty(gate.id, 256) ||
+    !nonempty(gate.id, MAX_WAIT_BYTES) ||
     typeof gate.revision !== 'number' ||
     !Number.isSafeInteger(gate.revision) ||
     gate.revision < 1 ||
     question === undefined
   )
     throw nestedToolUnavailable();
-  return {
+  const wait: NestedToolWait = {
     version: 1,
     occurrence: record.occurrence,
     implementation: record.implementation,
@@ -140,6 +151,12 @@ export function readNestedToolWait(value: unknown): NestedToolWait {
     question,
     gate: { id: gate.id, revision: gate.revision },
   };
+  try {
+    measureBoundedJson(wait, MAX_WAIT_BYTES, 2, {});
+  } catch {
+    throw nestedToolUnavailable();
+  }
+  return wait;
 }
 
 export function readNestedToolAnswer(question: Question, input: unknown): unknown {
@@ -186,7 +203,7 @@ export async function runNestedToolLeg(
         },
   );
   if (outcome.kind === 'finished') return;
-  if (outcome.kind !== 'waiting' || !nonempty(outcome.saved, MAX_SAVED))
+  if (outcome.kind !== 'waiting' || !nonempty(outcome.saved, MAX_WAIT_BYTES))
     throw nestedToolUnavailable();
 
   const question = projectQuestion(outcome.pauseData);
@@ -196,8 +213,7 @@ export async function runNestedToolLeg(
     requestId: globalThis.crypto.randomUUID(),
     question,
   };
-  const pause = new PauseRequest(offered);
-  waits.set(pause, {
+  const wait = readNestedToolWait({
     version: 1,
     occurrence,
     implementation,
@@ -206,5 +222,7 @@ export async function runNestedToolLeg(
     gate: outcome.gate,
     question: offered,
   });
+  const pause = new PauseRequest(offered);
+  waits.set(pause, wait);
   throw pause;
 }

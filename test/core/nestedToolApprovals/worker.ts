@@ -7,6 +7,8 @@ import {
   flowchartAsTool,
   isPaused,
   runbookAsTool,
+  type ToolResultContext,
+  type ToolResultMiddleware,
 } from '../../../src/index.js';
 import { mock } from '../../../src/llm-providers.js';
 import { registerFinance, resumeFinance, startFinance } from './financeGuide.js';
@@ -24,10 +26,12 @@ type Input = {
   variant: Variant;
   requireApprovals: boolean;
   nested?: boolean;
+  longGate?: boolean;
   original?: boolean;
   implementation?: string;
   captureRefusal?: boolean;
   policyName?: string;
+  policyReplacement?: 'unattested' | 'new-revision';
   guide?: { currentRequestId?: string };
   checkpoint?: FlowchartCheckpoint;
   answer?: unknown;
@@ -64,13 +68,17 @@ async function runMounted() {
   return { kind: 'done', vip, receipt };
 }
 
-function wrappedFinance(variant: Exclude<Variant, 'mounted'>) {
+function wrappedFinance(
+  variant: Exclude<Variant, 'mounted'>,
+  policy: { readonly middleware: ToolResultMiddleware; readonly revision: string },
+) {
   const definition = { name: 'finance', description: 'Read the synthetic Finance result' };
   if (input.nested && variant !== 'plain-agent') {
     return registerFinance(
-      financeChart(counts, input.requireApprovals, true),
+      financeChart(counts, input.requireApprovals, true, input.longGate),
       variant,
       input.implementation,
+      [policy],
     );
   }
   switch (variant) {
@@ -130,6 +138,35 @@ async function runAgent(variant: Exclude<Variant, 'mounted'>) {
       return scripted.complete(request);
     },
   };
+  const hostRule: ToolResultMiddleware = Object.freeze({
+    name: input.policyName ?? 'label completed Finance result',
+    onToolResult({ toolName, result, error }: ToolResultContext) {
+      afterResults.push(toolName);
+      if (toolName !== 'finance' || error === true || variant === 'plain-agent' || input.original)
+        return allow();
+      const raw = typeof result === 'string' ? result : JSON.stringify(result);
+      return allow('served:' + raw, 'labelled by the offline result policy');
+    },
+  });
+  const actualRule =
+    input.policyReplacement === undefined
+      ? hostRule
+      : Object.freeze({
+          ...hostRule,
+          onToolResult() {
+            afterResults.push('finance');
+            return allow();
+          },
+        });
+  const policy = {
+    middleware: input.policyReplacement === 'unattested' ? hostRule : actualRule,
+    revision:
+      input.policyReplacement === 'new-revision'
+        ? 'finance-result-v2'
+        : input.original
+        ? 'finance-original-v1'
+        : 'finance-rewrite-v1',
+  };
   const agent = Agent.create({ provider, model: 'mock', reactMode: 'dynamic', maxIterations: 3 })
     .tool(
       defineTool({
@@ -138,20 +175,11 @@ async function runAgent(variant: Exclude<Variant, 'mounted'>) {
         execute: () => lookupVip(counts),
       }),
     )
-    .tool(wrappedFinance(variant))
-    .toolMiddleware({
-      name: input.policyName ?? 'label completed Finance result',
-      onToolResult({ toolName, result, error }) {
-        afterResults.push(toolName);
-        if (toolName !== 'finance' || error === true || variant === 'plain-agent' || input.original)
-          return allow();
-        const raw = typeof result === 'string' ? result : JSON.stringify(result);
-        return allow('served:' + raw, 'labelled by the offline result policy');
-      },
-    })
+    .tool(wrappedFinance(variant, policy))
+    .toolMiddleware(actualRule)
     .build();
   agent.on('*', ({ type, payload }) => {
-    if (input.nested) recorded.push({ type, payload });
+    if (input.nested || variant === 'plain-agent') recorded.push({ type, payload });
     if (type === 'agentfootprint.stream.tool_end') {
       settlements.push({ id: payload.toolCallId, errored: payload.error === true });
     }

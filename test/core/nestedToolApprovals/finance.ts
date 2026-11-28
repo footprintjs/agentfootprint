@@ -33,6 +33,7 @@ export function financeChart(
   counts: FinanceCounters,
   requireApprovals: boolean,
   privatePause = false,
+  longGate = false,
 ) {
   function gate(
     question: string,
@@ -66,12 +67,12 @@ export function financeChart(
     .addPausableFunction(
       'Threshold review',
       gate(approvalQuestions[0], 'thresholdApproved'),
-      'threshold-review',
+      longGate ? 'threshold-review-'.padEnd(120, 't') : 'threshold-review',
     )
     .addPausableFunction(
       'Refund authorization',
       gate(approvalQuestions[1], 'refundApproved'),
-      'refund-authorization',
+      longGate ? 'refund-authorization-'.padEnd(120, 'r') : 'refund-authorization',
     )
     .addFunction(
       'Issue a synthetic refund receipt',

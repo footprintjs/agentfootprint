@@ -5,6 +5,7 @@ import {
   runbookAsTool,
   type Agent,
   type AgentInput,
+  type RunbookAsToolOptions,
 } from '../../../src/index.js';
 import { approvalQuestions } from './finance.js';
 
@@ -13,12 +14,14 @@ export function registerFinance(
   chart: FlowChart,
   wrapper: 'runbook' | 'chart',
   implementation = 'offline-finance-policy-v1',
+  resultPolicy?: NonNullable<RunbookAsToolOptions['nestedApproval']>['resultPolicy'],
 ) {
   const options = {
     name: 'finance',
     description: 'Review a refund and return the Finance receipt',
     nestedApproval: {
       implementation,
+      resultPolicy,
       projectQuestion(data: unknown) {
         if (data === null || typeof data !== 'object' || !('question' in data)) return;
         // Allow only the two customer-safe questions defined by this chart.
