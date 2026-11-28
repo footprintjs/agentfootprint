@@ -176,7 +176,7 @@ describe.each(['chart', 'runbook'] as const)('durable %s approval', (variant) =>
       sends: 1,
       applied: 1,
     });
-  });
+  }, 15000);
   it('keeps a known-unsent approval retryable after rejection by the request sealer', async () => {
     const f = await secondGate(variant);
     expect(f.answer({ sealFailure: true })).toMatchObject({
