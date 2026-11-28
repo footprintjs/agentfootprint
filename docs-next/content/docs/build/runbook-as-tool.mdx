@@ -341,6 +341,14 @@ addressed Boolean answer before the same native chart or runbook resumes. Use
 `sessions.runEffect()` at the final approved effect. Its implementation revision
 must change when the configured effect or its projection changes.
 
+`SqliteApprovalSessionsOptions` supplies the database path, authorization
+callback and effect. The callback receives a `DurableApprovalAuthority` with
+the verified caller, session and phase. `DurableApprovalEffect` dispatches or
+looks up the original key and projects the service's `DurableApprovalReceipt`.
+That receipt carries the original effect key and stable service receipt ID.
+Keep private receipt data out of the projected string. The returned
+`SqliteApprovalSessions` owns the store, effect and recovery entry points.
+
 <CodeFile path="examples/features/134-durable-nested-approval.ts" region="durable-host" title="Configure an authenticated host's approval store and Finance tool" />
 
 After stopping a failed worker, the application may call
