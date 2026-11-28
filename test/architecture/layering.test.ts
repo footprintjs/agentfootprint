@@ -750,26 +750,33 @@ describe('the ESLint zones', () => {
   });
 
   it('forbid exactly the pairs the table forbids: every upward import not named as type-only', () => {
-    const forbidden = new Set<string>();
-    for (const z of zones)
-      for (const t of [z.target].flat())
-        for (const f of z.from) forbidden.add(`${rel(t)} -> ${rel(f)}`);
-    const names = new Set(
-      (TYPE_ONLY_ALLOWANCES as ReadonlyArray<Allowance>).map((a) => `${a.from} -> ${a.to}`),
-    );
-    const rank = new Map(files.map((f) => [f, rankOf(f) as number]));
-    let expected = 0;
-    const missing: string[] = [];
-    for (const a of files) {
-      for (const b of files) {
-        const key = `${a} -> ${b}`;
-        if (rank.get(b)! <= rank.get(a)! || names.has(key)) continue;
-        expected++;
-        if (!forbidden.has(key)) missing.push(key);
+    const ranks = new Map(files.map((file) => [file, rankOf(file) as number]));
+    const higherByRank = new Map<number, string[]>();
+    for (const { rank } of LAYERS as ReadonlyArray<{ rank: number }>) {
+      higherByRank.set(rank, files.filter((file) => ranks.get(file)! > rank).sort());
+    }
+    const allowed = new Map<string, Set<string>>();
+    for (const { from, to } of TYPE_ONLY_ALLOWANCES as ReadonlyArray<Allowance>) {
+      const targets = allowed.get(from) ?? new Set();
+      targets.add(to);
+      allowed.set(from, targets);
+    }
+    for (const zone of zones) {
+      // A grouped zone shares one from-list. Compare it once per ordinary
+      // rank, and compare each exception against its exact reduced list.
+      const actual = zone.from.map(rel).sort();
+      const checkedRanks = new Set<number>();
+      for (const file of [zone.target].flat().map(rel)) {
+        const rank = ranks.get(file)!;
+        const exceptions = allowed.get(file);
+        if (exceptions === undefined && checkedRanks.has(rank)) continue;
+        const higher = higherByRank.get(rank)!;
+        const expected =
+          exceptions === undefined ? higher : higher.filter((to) => !exceptions.has(to));
+        expect(actual, file).toEqual(expected);
+        if (exceptions === undefined) checkedRanks.add(rank);
       }
     }
-    expect(missing).toEqual([]);
-    expect(forbidden.size).toBe(expected);
   });
 
   it('the lint is LIVE: an upward import is an error, value or type; a downward or named one is not (the real config, run for real)', async () => {
