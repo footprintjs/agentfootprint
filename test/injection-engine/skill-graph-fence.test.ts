@@ -299,6 +299,8 @@ const HOST_ZONE = [
   // module is part of the standalone skill-graph host contract.
   `${IE}/evaluationCatalog.ts`,
   `${IE}/routingEntries.ts`,
+  `${IE}/guardEvidence/index.ts`,
+  `${IE}/guardEvidence/audit.test.ts`,
   `${IE}/devWarnHost.ts`,
   `${IE}/index.ts`,
   `${IE}/leases.ts`,
