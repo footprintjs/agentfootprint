@@ -22,6 +22,7 @@ not in this table, search `src/index.ts` for the nearest noun before writing cod
 
 | If you are about to build… | It is | Where | Since |
 |---|---|---|---|
+| Pause an opted-in tool chart for approval and resume its current question | `flowchartAsTool` | `src/core/flowchartAsTool.ts` | 20.8.0 |
 | explain a node inside one exact child flow of an authorized completed Agent turn, using its live or saved record | `why` | `src/core/Agent.ts` | 20.7.0 |
 | Record a Sequence's group standing and assessment coverage | `groupAssessment` | `src/core-flow/Sequence.ts` | 20.7.0 |
 | tracing why an Agent produced an answer and what it missed in a specific authorized completed turn, including saved recordings | `why / whatWasNotRead` | `src/core/Agent.ts` | 20.5.0 |
