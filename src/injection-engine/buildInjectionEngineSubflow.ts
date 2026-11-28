@@ -749,7 +749,11 @@ function makeEvaluateStage(
               ...(move.witness.keyword !== undefined && { keyword: move.witness.keyword }),
             },
           }),
-          ...guardEvidence(scope, move),
+          ...guardEvidence(
+            scope,
+            move,
+            baseCtx.toolResults === undefined ? 'lastToolResult' : 'toolResults',
+          ),
           ...resolvedMenu,
         }
       : undefined;

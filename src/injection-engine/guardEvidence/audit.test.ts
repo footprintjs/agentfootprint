@@ -111,15 +111,28 @@ async function recordGuardRun(redact?: Redact) {
 
 describe('public skill guard evidence', () => {
   it.each([
-    ['no policy', undefined, selected],
-    ['an unrelated key', { keys: ['unrelated'] }, selected],
-    ['the guard key', { keys: ['userMessage'] }, selectedPlaceholder],
-    ['a pattern covering the guard key', { patterns: [/^userMessage$/] }, selectedPlaceholder],
-  ] satisfies [string, Redact | undefined, string][])(
+    ['no policy', undefined, [selected, control]],
+    ['an unrelated key', { keys: ['unrelated'] }, [selected, control]],
+    // The native rule also keeps the result carrier out under these two policies.
+    ['the guard key', { keys: ['userMessage'] }, [selectedPlaceholder, selectedPlaceholder]],
+    [
+      'a pattern covering the guard key',
+      { patterns: [/^userMessage$/] },
+      [selectedPlaceholder, selectedPlaceholder],
+    ],
+    ['the tool result field name', { keys: ['fixtureControl'] }, [selected, selectedPlaceholder]],
+    ['the whole result', { keys: ['result'] }, [selected, selectedPlaceholder]],
+    [
+      'a pattern covering the whole result',
+      { patterns: [/^result$/] },
+      [selected, selectedPlaceholder],
+    ],
+    ['the native batch source', { keys: ['toolResults'] }, [selected, selectedPlaceholder]],
+  ] satisfies [string, Redact | undefined, [string, string]][])(
     'serves the actual summary with %s',
-    async (_name, policy, summary) => {
+    async (_name, policy, [summary, controlSummary]) => {
       const rows = await recordGuardRun(policy);
-      const controlRow = { op: 'ne', value: 0, passed: true, actualSummary: control };
+      const controlRow = { op: 'ne', value: 0, passed: true, actualSummary: controlSummary };
       for (const surface of rows) {
         expect(surface).toHaveLength(1);
         expect(surface[0]).toMatchObject({
