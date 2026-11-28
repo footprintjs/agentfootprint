@@ -1,4 +1,4 @@
-# Guard evidence
+**Lens** — projects the guard evidence a recorder may read.
 
 The Injection Engine's Evaluate stage calls this projection when it records the chosen move and considered refusals. It asks the active run's redaction rule about each condition's original key before the summary is emitted under `actualSummary`. The graph resolver owns comparison, edge order and the decision. The projection keeps authored thresholds and uses detached rows for observers.
 
