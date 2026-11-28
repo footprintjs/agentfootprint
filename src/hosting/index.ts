@@ -165,6 +165,14 @@ export {
 // barrel on purpose: they exist to type the adapter's internal test seam, and a
 // name on the public door is a name somebody will build on.
 export type { SqliteSessions, SqliteSessionsOptions } from './sqliteSessions.js';
+export { sqliteApprovalSessions } from './durableApproval/runtime.js';
+export type {
+  DurableApprovalAuthority,
+  DurableApprovalEffect,
+  DurableApprovalReceipt,
+  SqliteApprovalSessions,
+  SqliteApprovalSessionsOptions,
+} from './durableApproval/types.js';
 export {
   toEnvelope,
   envelopeOwner,

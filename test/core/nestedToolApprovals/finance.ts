@@ -34,6 +34,7 @@ export function financeChart(
   requireApprovals: boolean,
   privatePause = false,
   longGate = false,
+  refund?: () => Promise<string>,
 ) {
   function gate(
     question: string,
@@ -79,6 +80,10 @@ export function financeChart(
       (scope) => {
         if (scope.thresholdApproved && scope.refundApproved && scope.total === 140) {
           counts.effects += 1;
+          if (refund !== undefined)
+            return refund().then((effectReceipt) => {
+              scope.report = { effectReceipt };
+            });
           scope.report = { effectReceipt: financeReceipt };
         }
       },

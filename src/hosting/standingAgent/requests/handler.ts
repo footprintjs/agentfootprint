@@ -1,3 +1,5 @@
+import { durableApprovalPort } from '../../durableApproval/runtime.js';
+import { DurableApprovalError } from '../../durableApproval/binding.js';
 import { AdmissionRefusedError } from '../../errors.js';
 import { type ArtifactWireHandler } from '../artifacts/wire.js';
 import { type Configuration } from '../configuration/read.js';
@@ -75,6 +77,18 @@ export function createRequestHandler({
     // said, unchanged since 9.12.0.
     const userId = verified?.userId ?? request.userId;
     const identified: HostRequest = userId === request.userId ? request : { ...request, userId };
+
+    if (
+      durableApprovalPort(sessions) &&
+      (!verified ||
+        identified.sessionId === undefined ||
+        identified.session !== undefined ||
+        identified.artifact !== undefined ||
+        identified.protocol !== undefined)
+    ) {
+      reply.fail(new DurableApprovalError());
+      return;
+    }
 
     // ── Reading history is not a turn either ──────────────────────────
     if (identified.session !== undefined) {
