@@ -1,4 +1,4 @@
-# Durable nested approval
+**Support** — durable nested approval in a standing host.
 
 The standing host uses this capability only for the dedicated SQLite store. It
 verifies the caller through its existing identity door, then binds the approved

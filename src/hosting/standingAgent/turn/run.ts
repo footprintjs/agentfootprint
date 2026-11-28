@@ -1,5 +1,5 @@
 import { approvalBinding, DurableApprovalError } from '../../durableApproval/binding.js';
-import { durableApprovalPort, DURABLE_RECEIPT_WITHHELD } from '../../durableApproval/runtime.js';
+import { durableApprovalPort } from '../../durableApproval/runtime.js';
 import { terminalReply, type DurableApprovalPort } from '../../durableApproval/types.js';
 import { type AgentRunCheckpoint } from '../../../core/runCheckpoint.js';
 import { type AgentRunOptions } from '../../../core/Agent.js';
@@ -332,12 +332,13 @@ export function createTurnRunner({
             held,
             request.decision,
             request.signal,
-            async (decision) => {
+            withSealedRequest,
+            async (decision, resumeOptions) => {
               const turn = hostedTurnOf(runner);
               const completed = await turn.resume(
                 held.checkpoint,
                 decision,
-                await withSealedRequest(),
+                resumeOptions,
                 bind,
                 false,
               );
@@ -540,10 +541,8 @@ export function createTurnRunner({
     // the run's own recording carries on its `origin` — so stamping a host's
     // filing costs no second snapshot.
     await offerTurnArtifacts(runner, reply, offer, () => conversation?.runId, completed.recording);
-    const canServe = approval === undefined || (await approval.authorizeReply());
-    reply.complete(
-      canServe ? (typeof output === 'string' ? output : String(output)) : DURABLE_RECEIPT_WITHHELD,
-    );
+    const refusal = approval === undefined ? undefined : await approval.receiptReplyRefusal();
+    reply.complete(refusal ?? (typeof output === 'string' ? output : String(output)));
     offerEvidence?.(completed);
   }
   return answerOne;

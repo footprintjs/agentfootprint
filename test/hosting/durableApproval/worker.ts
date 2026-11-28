@@ -7,11 +7,13 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { Agent, askHuman, defineTool } from '../../../src/index.js';
 import { mock } from '../../../src/llm-providers.js';
 import {
+  nodeHost,
   sqliteApprovalSessions,
   standingAgent,
   type DurableApprovalReceipt,
+  type NodeHostHandle,
 } from '../../../src/hosting/index.js';
-import { inProcessHost } from '../testHost.js';
+import { inProcessHost, type DeliveredReply } from '../testHost.js';
 import { ALICE, BOB, verifier } from '../turnArtifactsHarness.js';
 import { financeChart, lookupVip } from '../../core/nestedToolApprovals/finance.js';
 import { registerFinance } from '../../core/nestedToolApprovals/financeGuide.js';
@@ -24,7 +26,10 @@ type Input = {
   approved?: boolean;
   foreign?: boolean;
   effectRevision?: string;
-  phase?: 'dispatch' | 'serve' | 'reply';
+  phase?: 'claim' | 'dispatch' | 'serve' | 'reply';
+  authOutage?: boolean;
+  http?: boolean;
+  sealFailure?: boolean;
   mode?: 'crash' | 'pending';
   barrier?: 'a' | 'b';
 };
@@ -65,6 +70,7 @@ const store = sqliteApprovalSessions({
         ? input.phase === 'serve' || (++serves === 2 && input.phase === 'reply')
         : phase === input.phase;
     authorizations.push(phase + ':' + (denied ? 'refuse' : 'allow'));
+    if (denied && input.authOutage) throw new Error('PRIVATE_AUTH_PROVIDER_SENTINEL');
     return userId === 'alice' && !denied;
   },
   effect: {
@@ -170,15 +176,20 @@ async function run() {
   const transport = inProcessHost();
   const host = await standingAgent({
     agent,
-    host: transport,
+    host: input.http ? nodeHost({ port: 0, hostname: '127.0.0.1' }) : transport,
     sessions: store,
     identity: verifier(),
+    ...(input.sealFailure && {
+      sealRequest: () => {
+        throw new Error('PRIVATE_SEALER_SENTINEL');
+      },
+    }),
   });
   try {
-    const reply = await transport.deliver({
+    const headers = input.foreign ? BOB : ALICE;
+    const message = {
       input: input.answer ? '' : 'Check VIP and obtain approval',
       sessionId: id,
-      headers: input.foreign ? BOB : ALICE,
       ...(input.answer && {
         decision: plain
           ? 'ordinary-reply'
@@ -187,7 +198,20 @@ async function run() {
               answer: { approved: input.approved === true },
             },
       }),
-    });
+    };
+    let httpStatus: number | undefined;
+    let reply: DeliveredReply;
+    if (input.http) {
+      const response = await fetch(`${(host as NodeHostHandle).url}/invoke`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...headers },
+        body: JSON.stringify(message),
+      });
+      httpStatus = response.status;
+      reply = (await response.json()) as DeliveredReply;
+    } else {
+      reply = await transport.deliver({ ...message, headers });
+    }
     assert.ok(!JSON.stringify(reply).includes(secret));
     return {
       ...effectCounts(),
@@ -202,6 +226,7 @@ async function run() {
       waiting: reply.awaiting !== undefined,
       output: reply.output,
       code: reply.code,
+      httpStatus,
       error: reply.error,
     };
   } finally {

@@ -17,6 +17,7 @@ type Result = {
   pid: number;
   output?: string;
   code?: string;
+  httpStatus?: number;
   error?: string;
   modelValues?: string[];
   modelCalls?: number;
@@ -34,7 +35,10 @@ type Step = {
   approved?: boolean;
   foreign?: boolean;
   effectRevision?: string;
-  phase?: 'dispatch' | 'serve' | 'reply';
+  phase?: 'claim' | 'dispatch' | 'serve' | 'reply';
+  authOutage?: boolean;
+  http?: boolean;
+  sealFailure?: boolean;
   mode?: 'crash' | 'pending';
   barrier?: 'a' | 'b';
 };
@@ -45,7 +49,7 @@ afterAll(async () => {
   compiled?.dispose();
   await Promise.all(directories.map((dir) => rm(dir, { recursive: true, force: true })));
 });
-async function fixture(variant: Variant) {
+async function fixture(variant: Variant, http = false) {
   const dir = await mkdtemp(join(tmpdir(), 'af-durable-test-'));
   directories.push(dir);
   const db = new DatabaseSync(join(dir, 'effect.sqlite'));
@@ -57,7 +61,7 @@ async function fixture(variant: Variant) {
     db.close();
   }
   const input = (step: Step) => ({
-    AF_DURABLE_APPROVAL_FIXTURE: JSON.stringify({ dir, variant, ...step }),
+    AF_DURABLE_APPROVAL_FIXTURE: JSON.stringify({ dir, variant, http, ...step }),
   });
   const parse = (stdout: string) => JSON.parse(stdout.trim().split('\n').at(-1)!) as Result;
   const timeout = { timeoutMs: 15000 };
@@ -66,8 +70,8 @@ async function fixture(variant: Variant) {
     parse((await compiled.runAsync(input(step), timeout)).stdout);
   return { run, launch };
 }
-async function secondGate(variant: Exclude<Variant, 'ordinary'>) {
-  const f = await fixture(variant);
+async function secondGate(variant: Exclude<Variant, 'ordinary'>, http = false) {
+  const f = await fixture(variant, http);
   const first = f.run();
   expect(first).toMatchObject({ waiting: true, sends: 0, counts: { lookup: 1 } });
   expect(first.requestId).toBeTruthy();
@@ -132,6 +136,13 @@ describe.each(['chart', 'runbook'] as const)('durable %s approval', (variant) =>
   it('recovers the service-issued receipt after process exit without another dispatch', async () => {
     const f = await secondGate(variant);
     crashResume(f, 'crash');
+    expect(f.answer({ sealFailure: true })).toMatchObject({
+      code: 'ERR_REQUEST_NOT_SEALED',
+      sends: 1,
+      applied: 1,
+      modelCalls: 0,
+      counts: { answers: 0 },
+    });
     const state = f.run({ op: 'inspect' });
     expect(state).toMatchObject({ sends: 1, applied: 1, acceptedReceiptId: null });
     expect(state.receiptId).toBeTruthy();
@@ -147,7 +158,7 @@ describe.each(['chart', 'runbook'] as const)('durable %s approval', (variant) =>
     expect(recovered.authorizations).not.toContain('dispatch:allow');
     expect(JSON.stringify(recovered.nativePayloads)).not.toContain(expected);
     expect(f.run({ op: 'inspect' }).acceptedReceiptId).toBe(state.receiptId);
-  });
+  }, 15000);
   it('leaves an unresolved send pending without retry, then reconciles the original receipt', async () => {
     const f = await secondGate(variant);
     crashResume(f, 'pending');
@@ -166,6 +177,57 @@ describe.each(['chart', 'runbook'] as const)('durable %s approval', (variant) =>
       applied: 1,
     });
   });
+  it('keeps a known-unsent approval retryable after rejection by the request sealer', async () => {
+    const f = await secondGate(variant);
+    expect(f.answer({ sealFailure: true })).toMatchObject({
+      code: 'ERR_REQUEST_NOT_SEALED',
+      sends: 0,
+      applied: 0,
+      modelCalls: 0,
+      counts: { answers: 0 },
+    });
+    expect(f.run({ op: 'prepare-recovery', answer: f.second.requestId }).prepared).toBe(false);
+    expect(f.answer()).toMatchObject({
+      output: expect.stringMatching(/^Receipt /),
+      sends: 1,
+      applied: 1,
+      counts: { answers: 1 },
+    });
+  }, 15000);
+  it.each([false, true])(
+    'keeps authorization outages private (HTTP = %s)',
+    async (http) => {
+      const before = await secondGate(variant, http);
+      const refused = before.answer({ phase: 'claim', authOutage: true, sealFailure: true });
+      expect(refused).toMatchObject({
+        sends: 0,
+        applied: 0,
+        modelCalls: 0,
+        code: 'ERR_RESUME_DECISION',
+        error: 'Approval authorization is temporarily unavailable.',
+      });
+      if (http) expect(refused.httpStatus).toBe(409);
+      const dispatch = before.answer({ phase: 'dispatch', authOutage: true });
+      expect(dispatch).toMatchObject({ sends: 0, applied: 0 });
+      expect(dispatch.authorizations).toEqual(['claim:allow', 'dispatch:refuse']);
+
+      const beforeProjection = await secondGate(variant, http);
+      const hidden = beforeProjection.answer({ phase: 'serve', authOutage: true });
+      expect(hidden.output).toBe('Approval authorization is temporarily unavailable.');
+      expect(hidden.modelValues?.[0]).toContain(
+        'Approval authorization is temporarily unavailable.',
+      );
+      const beforeReply = await secondGate(variant, http);
+      const withheld = beforeReply.answer({ phase: 'reply', authOutage: true });
+      expect(withheld.output).toBe('Approval authorization is temporarily unavailable.');
+      expect(withheld.modelValues?.[0]).toMatch(/Receipt /);
+      if (http) expect(withheld.httpStatus).toBe(200);
+      for (const result of [refused, dispatch, hidden, withheld]) {
+        expect(JSON.stringify(result)).not.toContain('PRIVATE_AUTH_PROVIDER_SENTINEL');
+      }
+    },
+    15000,
+  );
   it('checks dispatch and both model and reply serving independently', async () => {
     const before = await secondGate(variant);
     const refused = before.answer({ phase: 'dispatch' });
@@ -201,7 +263,7 @@ describe.each(['chart', 'runbook'] as const)('durable %s approval', (variant) =>
       'serve:allow',
       'serve:refuse',
     ]);
-  });
+  }, 15000);
 });
 it('keeps the ordinary answer path independent of the durable effect service', async () => {
   const f = await fixture('ordinary');

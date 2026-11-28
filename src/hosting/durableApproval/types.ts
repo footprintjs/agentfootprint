@@ -55,15 +55,16 @@ export interface ApprovalBinding {
 
 export interface DurableApprovalPort {
   closed(sessionId: string): boolean;
-  answer(
+  answer<T>(
     sessionId: string,
     userId: string,
     paused: PausedRun,
     input: unknown,
     signal: AbortSignal | undefined,
-    continueAnswer: (decision: ApprovalDecision) => Promise<void>,
+    prepare: () => Promise<T>,
+    continueAnswer: (decision: ApprovalDecision, prepared: T) => Promise<void>,
   ): Promise<void>;
-  authorizeReply(): Promise<boolean>;
+  receiptReplyRefusal(): Promise<string | undefined>;
 }
 
 export interface SessionRow {

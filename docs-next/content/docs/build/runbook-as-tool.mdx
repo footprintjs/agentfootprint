@@ -356,7 +356,11 @@ After stopping a failed worker, the application may call
 answer through the ordinary host. Recovery reads the authoritative service
 receipt for the original key. If that lookup cannot positively establish the
 outcome, the host reports pending reconciliation. A recovery never reissues a
-dispatch. A failure before the host records a send needs operator resolution.
+dispatch. If request sealing explicitly refuses before native resume, the same
+current question can be answered again. An interruption during native resume
+before the host records a send needs operator resolution. If the authorization
+callback fails, the caller sees a fixed unavailable message and the application
+keeps its private diagnostic.
 The demo service is in memory. Real recovery needs a service with a durable,
 immutable receipt. Authorize each new effect at dispatch and each
 receipt projection at serving. The host check happens before the effect call.

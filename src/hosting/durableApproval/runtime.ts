@@ -12,7 +12,22 @@ import type {
 } from './types.js';
 
 const ports = new WeakMap<SessionLifecycle, DurableApprovalPort>();
-export const DURABLE_RECEIPT_WITHHELD = 'The approval result is unavailable.';
+const DURABLE_RECEIPT_WITHHELD = 'The approval result is unavailable.';
+const APPROVAL_AUTHORITY_UNAVAILABLE = 'Approval authorization is temporarily unavailable.';
+
+type Authority = 'allowed' | 'denied' | 'unavailable';
+
+function requireAuthority(authority: Authority): void {
+  if (authority !== 'allowed')
+    throw new DurableApprovalError(
+      authority === 'unavailable' ? APPROVAL_AUTHORITY_UNAVAILABLE : undefined,
+    );
+}
+
+function receiptRefusal(authority: Authority): string | undefined {
+  if (authority === 'unavailable') return APPROVAL_AUTHORITY_UNAVAILABLE;
+  return authority === 'denied' ? DURABLE_RECEIPT_WITHHELD : undefined;
+}
 
 export function durableApprovalPort(store: SessionLifecycle): DurableApprovalPort | undefined {
   return ports.get(store);
@@ -63,11 +78,17 @@ export function sqliteApprovalSessions(
   const { AsyncLocalStorage } = lazyRequire<typeof import('node:async_hooks')>('node:async_hooks');
   const context = new AsyncLocalStorage<ActiveAnswer>();
   const database = openApprovalDatabase(file);
-  async function allowed(
+  async function authority(
     claim: Pick<ApprovalClaim, 'userId' | 'sessionId'>,
     phase: 'claim' | 'dispatch' | 'serve',
-  ): Promise<boolean> {
-    return (await authorize({ userId: claim.userId, sessionId: claim.sessionId, phase })) === true;
+  ): Promise<Authority> {
+    try {
+      const granted = await authorize({ userId: claim.userId, sessionId: claim.sessionId, phase });
+      return granted === true ? 'allowed' : 'denied';
+    } catch {
+      // The application owns private diagnostics. The host only sees the category.
+      return 'unavailable';
+    }
   }
 
   const sessions: SqliteApprovalSessions = {
@@ -85,7 +106,8 @@ export function sqliteApprovalSessions(
       const { claim } = answer;
       let receipt = answer.recovered;
       if (receipt === undefined) {
-        if (!(await allowed(claim, 'dispatch')) || !answer.active) throw new DurableApprovalError();
+        requireAuthority(await authority(claim, 'dispatch'));
+        if (!answer.active) throw new DurableApprovalError();
         claim.signal?.throwIfAborted();
         database.sent(claim);
         try {
@@ -97,9 +119,10 @@ export function sqliteApprovalSessions(
       if (!answer.active) throw new DurableApprovalError();
       database.accept(claim, receipt.receiptId);
       answer.acceptedEffect = true;
-      const serve = await allowed(claim, 'serve');
+      const refused = receiptRefusal(await authority(claim, 'serve'));
       database.assertServable(claim);
-      if (!serve || !answer.active) return DURABLE_RECEIPT_WITHHELD;
+      if (!answer.active) return DURABLE_RECEIPT_WITHHELD;
+      if (refused !== undefined) return refused;
       let output: string;
       try {
         output = project(receipt);
@@ -115,12 +138,12 @@ export function sqliteApprovalSessions(
 
   ports.set(sessions, {
     closed: database.closed,
-    async answer(sessionId, userId, paused, input, signal, continueAnswer) {
+    async answer(sessionId, userId, paused, input, signal, prepare, continueAnswer) {
       const binding = approvalBinding(paused);
-      if (!binding || !(await allowed({ sessionId, userId }, 'claim')))
-        throw new DurableApprovalError();
-      signal?.throwIfAborted();
+      if (!binding) throw new DurableApprovalError();
       const decision = approvalDecision(input, binding);
+      requireAuthority(await authority({ sessionId, userId }, 'claim'));
+      signal?.throwIfAborted();
       const claim = database.claim(
         sessionId,
         userId,
@@ -129,6 +152,14 @@ export function sqliteApprovalSessions(
         revision,
         signal,
       );
+      let prepared: Awaited<ReturnType<typeof prepare>>;
+      try {
+        prepared = await prepare();
+      } catch (error) {
+        // This boundary has not entered native resume or touched the service.
+        database.rejectBeforeResume(claim);
+        throw error;
+      }
       let recovered: DurableApprovalReceipt | undefined;
       if (claim.recovery) {
         try {
@@ -151,16 +182,18 @@ export function sqliteApprovalSessions(
         ...(recovered !== undefined && { recovered }),
       };
       try {
-        await context.run(answer, () => continueAnswer(decision));
+        await context.run(answer, () => continueAnswer(decision, prepared));
       } finally {
         answer.active = false;
       }
     },
-    async authorizeReply() {
+    async receiptReplyRefusal() {
       const answer = context.getStore();
-      if (answer?.acceptedEffect !== true) return true;
-      const serve = await allowed(answer.claim, 'serve');
-      return answer.active && serve && database.currentGeneration(answer.claim);
+      if (answer?.acceptedEffect !== true) return;
+      const refused = receiptRefusal(await authority(answer.claim, 'serve'));
+      if (!answer.active || !database.currentGeneration(answer.claim))
+        return DURABLE_RECEIPT_WITHHELD;
+      return refused;
     },
   });
   return sessions;

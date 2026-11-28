@@ -61,6 +61,13 @@ export function openApprovalDatabase(file: string) {
   const change = (sql: string, ...args: readonly unknown[]) =>
     (db.prepare(sql).run(...args) as { changes: number }).changes === 1;
 
+  const reopenRecovery = (claim: ApprovalClaim) =>
+    change(
+      `UPDATE ${TABLE} SET phase='recoverable' WHERE sessionId=? AND generation=? AND phase='sent'`,
+      claim.sessionId,
+      claim.generation,
+    );
+
   function assertCurrent(claim: ApprovalClaim): SessionRow {
     const row = read(claim.sessionId);
     if (
@@ -152,9 +159,15 @@ export function openApprovalDatabase(file: string) {
         );
       });
     },
-    deferRecovery(claim: ApprovalClaim) {
+    deferRecovery: reopenRecovery,
+    rejectBeforeResume(claim: ApprovalClaim) {
+      if (claim.recovery) {
+        reopenRecovery(claim);
+        return;
+      }
       change(
-        `UPDATE ${TABLE} SET phase='recoverable' WHERE sessionId=? AND generation=? AND phase='sent'`,
+        `UPDATE ${TABLE} SET phase='waiting',answer=NULL,effectKey=NULL
+         WHERE sessionId=? AND generation=? AND phase='claimed'`,
         claim.sessionId,
         claim.generation,
       );
