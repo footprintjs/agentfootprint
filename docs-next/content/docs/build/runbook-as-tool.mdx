@@ -333,6 +333,32 @@ Everything ships from the main barrel:
 - **The projection helpers** — `verdictRowsOf(state)` reads the rowset off a final state; `renderVerdictTable(rows)` renders the one-cap markdown table.
 - **The declarations** — `Tool.composedOf` and `Tool.gates` (see above), with `assertComposedOf` and `assertGates` exported beside the other definition-time asserts for consumers assembling `Tool` objects by hand.
 
+## Claim approvals in a SQLite standing host
+
+Use `sqliteApprovalSessions` from `agentfootprint/hosting` with an authenticated
+`standingAgent` and a dedicated SQLite file. The host conditionally claims the
+addressed Boolean answer before the same native chart or runbook resumes. Use
+`sessions.runEffect()` at the final approved effect. Its implementation revision
+must change when the configured effect or its projection changes.
+
+<CodeFile path="examples/features/134-durable-nested-approval.ts" region="durable-host" title="Configure an authenticated host's approval store and Finance tool" />
+
+After stopping a failed worker, the application may call
+`sessions.prepareRecovery(sessionId, requestId)` and submit the same addressed
+answer through the ordinary host. Recovery reads the authoritative service
+receipt for the original key. If that lookup cannot positively establish the
+outcome, the host reports pending reconciliation. A recovery never reissues a
+dispatch. A failure before the host records a send needs operator resolution.
+The demo service is in memory. Real recovery needs a service with a durable,
+immutable receipt. Authorize each new effect at dispatch and each
+receipt projection at serving. The host check happens before the effect call.
+
+This option supports two workers on one machine with a dedicated file and one
+consequential effect on the final approval of a session. Give each new durable
+run its own session. Streaming, saved reads, other host protocols, database
+restore and external-service acceptance fencing are outside this option.
+Existing `sqliteSessions` users continue using their current store.
+
 ## Next steps
 
 - [Flowchart as tool](doc:flowchart-as-tool) — the thin wrapper this bridge supersedes for new procedures

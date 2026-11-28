@@ -1,0 +1,167 @@
+import { copyJson, ownData } from '../../lib/boundedJson.js';
+import { lazyRequire } from '../../lib/lazyRequire.js';
+import type { SessionLifecycle } from '../types.js';
+import { approvalBinding, approvalDecision, DurableApprovalError } from './binding.js';
+import { openApprovalDatabase } from './sqlite.js';
+import type {
+  ApprovalClaim,
+  DurableApprovalPort,
+  DurableApprovalReceipt,
+  SqliteApprovalSessions,
+  SqliteApprovalSessionsOptions,
+} from './types.js';
+
+const ports = new WeakMap<SessionLifecycle, DurableApprovalPort>();
+export const DURABLE_RECEIPT_WITHHELD = 'The approval result is unavailable.';
+
+export function durableApprovalPort(store: SessionLifecycle): DurableApprovalPort | undefined {
+  return ports.get(store);
+}
+
+interface ActiveAnswer {
+  readonly claim: ApprovalClaim;
+  readonly recovered?: DurableApprovalReceipt;
+  active: boolean;
+  invokedEffect: boolean;
+  acceptedEffect: boolean;
+}
+
+function receiptFor(value: unknown, claim: ApprovalClaim): DurableApprovalReceipt {
+  const record = copyJson(value, 64 * 1024, true, 16);
+  const { effectKey, receiptId, data } = ownData(record, ['effectKey', 'receiptId', 'data']);
+  if (
+    effectKey !== claim.effectKey ||
+    typeof receiptId !== 'string' ||
+    receiptId.length === 0 ||
+    receiptId.length > 256 ||
+    (claim.receiptId !== null && claim.receiptId !== receiptId)
+  )
+    throw new DurableApprovalError();
+  return { effectKey: claim.effectKey, receiptId, ...(data !== undefined && { data }) };
+}
+
+/**
+ * An opt-in, authenticated standing-host store for one local SQLite file.
+ * The configured effect must supply a stable, authoritative receipt and a safe projection.
+ */
+export function sqliteApprovalSessions(
+  options: SqliteApprovalSessionsOptions,
+): SqliteApprovalSessions {
+  const { file, authorize, effect } = options;
+  const { revision, dispatch, lookup, project } = effect;
+  if (
+    typeof authorize !== 'function' ||
+    typeof dispatch !== 'function' ||
+    typeof lookup !== 'function' ||
+    typeof project !== 'function' ||
+    typeof revision !== 'string' ||
+    revision.trim().length === 0 ||
+    revision.length > 256
+  )
+    throw new TypeError('Durable approvals require authorization and a versioned effect service.');
+
+  const { AsyncLocalStorage } = lazyRequire<typeof import('node:async_hooks')>('node:async_hooks');
+  const context = new AsyncLocalStorage<ActiveAnswer>();
+  const database = openApprovalDatabase(file);
+  async function allowed(
+    claim: Pick<ApprovalClaim, 'userId' | 'sessionId'>,
+    phase: 'claim' | 'dispatch' | 'serve',
+  ): Promise<boolean> {
+    return (await authorize({ userId: claim.userId, sessionId: claim.sessionId, phase })) === true;
+  }
+
+  const sessions: SqliteApprovalSessions = {
+    hydrate: async (id) => database.envelope(id),
+    persist: async (id, envelope) => {
+      const answer = context.getStore();
+      if (answer && !answer.active) throw new DurableApprovalError();
+      database.persist(id, envelope, answer?.claim, revision);
+    },
+    async runEffect() {
+      const answer = context.getStore();
+      if (!answer?.active || answer.invokedEffect || !answer.claim.approved)
+        throw new DurableApprovalError();
+      answer.invokedEffect = true;
+      const { claim } = answer;
+      let receipt = answer.recovered;
+      if (receipt === undefined) {
+        if (!(await allowed(claim, 'dispatch')) || !answer.active) throw new DurableApprovalError();
+        claim.signal?.throwIfAborted();
+        database.sent(claim);
+        try {
+          receipt = receiptFor(await dispatch(claim.effectKey), claim);
+        } catch {
+          throw new DurableApprovalError('The effect is pending reconciliation.');
+        }
+      }
+      if (!answer.active) throw new DurableApprovalError();
+      database.accept(claim, receipt.receiptId);
+      answer.acceptedEffect = true;
+      const serve = await allowed(claim, 'serve');
+      database.assertServable(claim);
+      if (!serve || !answer.active) return DURABLE_RECEIPT_WITHHELD;
+      let output: string;
+      try {
+        output = project(receipt);
+      } catch {
+        throw new DurableApprovalError();
+      }
+      if (typeof output !== 'string' || output.length > 16 * 1024) throw new DurableApprovalError();
+      return output;
+    },
+    prepareRecovery: database.prepareRecovery,
+    close: database.close,
+  };
+
+  ports.set(sessions, {
+    closed: database.closed,
+    async answer(sessionId, userId, paused, input, signal, continueAnswer) {
+      const binding = approvalBinding(paused);
+      if (!binding || !(await allowed({ sessionId, userId }, 'claim')))
+        throw new DurableApprovalError();
+      signal?.throwIfAborted();
+      const decision = approvalDecision(input, binding);
+      const claim = database.claim(
+        sessionId,
+        userId,
+        JSON.stringify(binding),
+        decision,
+        revision,
+        signal,
+      );
+      let recovered: DurableApprovalReceipt | undefined;
+      if (claim.recovery) {
+        try {
+          const observed = await lookup(claim.effectKey);
+          if (observed === undefined)
+            throw new DurableApprovalError('The effect is pending reconciliation.');
+          recovered = receiptFor(observed, claim);
+        } catch (error) {
+          database.deferRecovery(claim);
+          throw error instanceof DurableApprovalError
+            ? error
+            : new DurableApprovalError('The effect is pending reconciliation.');
+        }
+      }
+      const answer: ActiveAnswer = {
+        claim,
+        active: true,
+        invokedEffect: false,
+        acceptedEffect: false,
+        ...(recovered !== undefined && { recovered }),
+      };
+      try {
+        await context.run(answer, () => continueAnswer(decision));
+      } finally {
+        answer.active = false;
+      }
+    },
+    async authorizeReply() {
+      const answer = context.getStore();
+      if (answer?.acceptedEffect !== true) return true;
+      const serve = await allowed(answer.claim, 'serve');
+      return answer.active && serve && database.currentGeneration(answer.claim);
+    },
+  });
+  return sessions;
+}

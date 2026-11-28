@@ -1,3 +1,4 @@
+import { durableApprovalPort } from '../../durableApproval/runtime.js';
 import { type AnswerAccounts, answerAccounts } from '../../answerAccounts.js';
 import {
   DEFAULT_ARTIFACT_OPS_PER_SESSION,
@@ -19,6 +20,16 @@ export function readConfiguration<TH extends HostHandle>(options: StandingAgentO
   const identityOptions = options.identity;
   /** The admission policy (9.26.0), or `undefined`. */
   const admission = options.admission;
+  if (
+    durableApprovalPort(sessions) &&
+    (identityOptions === undefined ||
+      identityOptions.allowAnonymous === true ||
+      durability !== 'exit' ||
+      ('onCompletedTurn' in options && options.onCompletedTurn !== undefined))
+  )
+    throw new TypeError(
+      'Durable approvals require authenticated standing turns and exit persistence.',
+    );
   /**
    * The app's sealer for a request's own credential, checked once per run, or
    * `undefined` — no run carries a request, as before. Refused at

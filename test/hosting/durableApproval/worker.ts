@@ -1,0 +1,216 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { existsSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { setTimeout as delay } from 'node:timers/promises';
+import { Agent, askHuman, defineTool } from '../../../src/index.js';
+import { mock } from '../../../src/llm-providers.js';
+import {
+  sqliteApprovalSessions,
+  standingAgent,
+  type DurableApprovalReceipt,
+} from '../../../src/hosting/index.js';
+import { inProcessHost } from '../testHost.js';
+import { ALICE, BOB, verifier } from '../turnArtifactsHarness.js';
+import { financeChart, lookupVip } from '../../core/nestedToolApprovals/finance.js';
+import { registerFinance } from '../../core/nestedToolApprovals/financeGuide.js';
+
+type Input = {
+  dir: string;
+  variant: 'chart' | 'runbook' | 'ordinary';
+  op?: 'prepare-recovery' | 'inspect' | 'apply-pending';
+  answer?: string;
+  approved?: boolean;
+  foreign?: boolean;
+  effectRevision?: string;
+  phase?: 'dispatch' | 'serve' | 'reply';
+  mode?: 'crash' | 'pending';
+  barrier?: 'a' | 'b';
+};
+const input = JSON.parse(process.env.AF_DURABLE_APPROVAL_FIXTURE!) as Input;
+const id = 'finance-session';
+const effectDb = new DatabaseSync(join(input.dir, 'effect.sqlite'));
+effectDb.exec('PRAGMA busy_timeout=5000');
+const effectCounts = () => ({
+  sends: (effectDb.prepare('SELECT count(*) AS n FROM attempts').get() as { n: number }).n,
+  applied: (effectDb.prepare('SELECT count(*) AS n FROM receipts').get() as { n: number }).n,
+});
+const secret = 'PRIVATE_SERVICE_RECEIPT_SENTINEL';
+function receiptFor(key: string): DurableApprovalReceipt | undefined {
+  const row = effectDb.prepare('SELECT receiptId FROM receipts WHERE effectKey=?').get(key) as
+    | { receiptId: string }
+    | undefined;
+  return row && { effectKey: key, receiptId: row.receiptId, data: { private: secret } };
+}
+function apply(key: string): DurableApprovalReceipt {
+  effectDb.prepare('INSERT INTO receipts VALUES (?,?)').run(key, randomUUID());
+  return receiptFor(key)!;
+}
+let serves = 0;
+const authorizations: string[] = [];
+const store = sqliteApprovalSessions({
+  file: join(input.dir, 'host.sqlite'),
+  async authorize({ phase, userId }) {
+    if (phase === 'claim' && input.barrier) {
+      writeFileSync(join(input.dir, 'ready-' + input.barrier), 'ready');
+      const until = Date.now() + 12000;
+      while (!(existsSync(join(input.dir, 'ready-a')) && existsSync(join(input.dir, 'ready-b')))) {
+        assert.ok(Date.now() < until, 'second worker did not reach admission');
+        await delay(10);
+      }
+    }
+    const denied =
+      phase === 'serve'
+        ? input.phase === 'serve' || (++serves === 2 && input.phase === 'reply')
+        : phase === input.phase;
+    authorizations.push(phase + ':' + (denied ? 'refuse' : 'allow'));
+    return userId === 'alice' && !denied;
+  },
+  effect: {
+    revision: input.effectRevision ?? 'local-finance-refund-v1',
+    async dispatch(key) {
+      effectDb.prepare('INSERT INTO attempts VALUES (?)').run(key);
+      if (input.mode === 'pending') process.exit(73);
+      const receipt = apply(key);
+      if (input.mode === 'crash') process.exit(73);
+      return receipt;
+    },
+    async lookup(key) {
+      return receiptFor(key);
+    },
+    project: ({ receiptId }) => 'Receipt ' + receiptId,
+  },
+});
+const counts = { lookup: 0, orderRead: 0, gateEntries: 0, answers: 0, effects: 0 };
+async function run() {
+  if (input.op === 'prepare-recovery')
+    return { prepared: store.prepareRecovery(id, input.answer!) };
+  if (input.op === 'apply-pending') {
+    const row = effectDb.prepare('SELECT effectKey FROM attempts').get() as { effectKey: string };
+    apply(row.effectKey);
+    return effectCounts();
+  }
+  if (input.op === 'inspect') {
+    const receipt = effectDb.prepare('SELECT receiptId FROM receipts').get() as
+      | { receiptId: string }
+      | undefined;
+    const hostDb = new DatabaseSync(join(input.dir, 'host.sqlite'), { readOnly: true });
+    try {
+      const recorded = hostDb
+        .prepare('SELECT receiptId FROM durable_approval_sessions_v1 WHERE sessionId=?')
+        .get(id) as { receiptId: string | null } | undefined;
+      return {
+        ...effectCounts(),
+        receiptId: receipt?.receiptId,
+        acceptedReceiptId: recorded?.receiptId,
+      };
+    } finally {
+      hostDb.close();
+    }
+  }
+  const plain = input.variant === 'ordinary';
+  const finance = plain
+    ? defineTool({
+        name: 'finance',
+        description: 'Plain pause',
+        execute: () => askHuman({ question: 'Your value?' }),
+      })
+    : registerFinance(
+        financeChart(counts, true, true, false, () => store.runEffect()),
+        input.variant,
+      );
+  const proposal = {
+    toolCalls: [
+      { id: 'vip', name: 'vip_lookup', args: {} },
+      { id: 'finance', name: 'finance', args: {} },
+    ],
+  };
+  const final = { content: 'Scripted host turn finished' };
+  const scripted = mock({ replies: input.answer ? [final] : [proposal, final] });
+  const modelValues: string[] = [];
+  let modelCalls = 0;
+  const agent = Agent.create({
+    provider: {
+      ...scripted,
+      complete(request) {
+        modelCalls++;
+        assert.ok(!JSON.stringify(request).includes(secret));
+        for (const row of request.messages)
+          if (row.role === 'tool' && row.toolName === 'finance') {
+            modelValues.push(
+              typeof row.content === 'string' ? row.content : JSON.stringify(row.content),
+            );
+          }
+        const actual = modelValues.at(-1)?.match(/Receipt [a-f0-9-]{36}/)?.[0];
+        return actual
+          ? mock({ replies: [{ content: actual }] }).complete(request)
+          : scripted.complete(request);
+      },
+    },
+    model: 'mock',
+    reactMode: 'dynamic',
+    maxIterations: 3,
+    ...(plain ? {} : { redact: { keys: ['internal'] } }),
+  })
+    .tool(
+      defineTool({
+        name: 'vip_lookup',
+        description: 'Look up VIP',
+        execute: () => lookupVip(counts),
+      }),
+    )
+    .tool(finance)
+    .build();
+  const nativePayloads: unknown[] = [];
+  agent.on('agentfootprint.stream.tool_end', ({ payload }) => {
+    assert.ok(!JSON.stringify(payload).includes(secret));
+    nativePayloads.push(payload);
+  });
+  const transport = inProcessHost();
+  const host = await standingAgent({
+    agent,
+    host: transport,
+    sessions: store,
+    identity: verifier(),
+  });
+  try {
+    const reply = await transport.deliver({
+      input: input.answer ? '' : 'Check VIP and obtain approval',
+      sessionId: id,
+      headers: input.foreign ? BOB : ALICE,
+      ...(input.answer && {
+        decision: plain
+          ? 'ordinary-reply'
+          : {
+              requestId: input.answer,
+              answer: { approved: input.approved === true },
+            },
+      }),
+    });
+    assert.ok(!JSON.stringify(reply).includes(secret));
+    return {
+      ...effectCounts(),
+      counts,
+      modelCalls,
+      modelValues,
+      nativePayloads,
+      authorizations,
+      pid: process.pid,
+      requestId: (reply.awaiting?.pauseData as { expects?: { requestId?: string } } | undefined)
+        ?.expects?.requestId,
+      waiting: reply.awaiting !== undefined,
+      output: reply.output,
+      code: reply.code,
+      error: reply.error,
+    };
+  } finally {
+    await host.close();
+  }
+}
+try {
+  console.log(JSON.stringify(await run()));
+} finally {
+  store.close();
+  effectDb.close();
+}
