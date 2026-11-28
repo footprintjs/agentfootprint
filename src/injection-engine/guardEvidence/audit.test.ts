@@ -1,0 +1,147 @@
+import { describe, expect, it } from 'vitest';
+import { Agent, defineTool } from '../../index.js';
+import { defineSkill, skillGraph } from '../../doors/context.js';
+import {
+  auditExport,
+  packRecording,
+  recordRun,
+  unpackRecording,
+  verifyAuditBundle,
+} from '../../doors/observe.js';
+import { mock } from '../../doors/providers.js';
+import type { AgentfootprintEventMap } from '../../events/registry.js';
+
+const selected = 'ok';
+const control = 'partial';
+const selectedPlaceholder = '[REDACTED]';
+
+type Evaluation = AgentfootprintEventMap['agentfootprint.context.evaluated']['payload'];
+type Move = NonNullable<Evaluation['cursorMove']>;
+type Redact = NonNullable<Parameters<typeof Agent.create>[0]['redact']>;
+
+const skill = (id: string) => defineSkill({ id, description: id, body: 'Fixture ' + id });
+
+function guardMove(payload: unknown): Move[] {
+  const move = (payload as Evaluation).cursorMove;
+  return move?.guard ? [move] : [];
+}
+
+async function recordGuardRun(redact?: Redact) {
+  const a = skill('a');
+  const b = skill('b');
+  const c = skill('c');
+  const graph = skillGraph()
+    .entry(a)
+    .route(a, c, {
+      onToolReturn: 'probe',
+      guard: { userMessage: { eq: 'denied' }, fixtureControl: { ne: 0 } },
+    })
+    .route(a, b, {
+      onToolReturn: 'probe',
+      guard: { userMessage: { ne: 'error' }, fixtureControl: { ne: 0 } },
+    })
+    .build();
+
+  const provider = mock({
+    replies: [
+      { toolCalls: [{ id: 'fixture-call', name: 'probe', args: {} }] },
+      { content: 'done' },
+    ],
+  });
+  const prompts: (string | undefined)[] = [];
+  let dispatches = 0;
+  const agent = Agent.create({
+    provider: {
+      ...provider,
+      async complete(request) {
+        prompts.push(request.systemPrompt);
+        return provider.complete(request);
+      },
+    },
+    model: 'mock',
+    maxIterations: 4,
+    ...(redact && { redact }),
+  })
+    .tool(
+      defineTool({
+        name: 'probe',
+        description: 'Synthetic probe',
+        execute: () => {
+          dispatches++;
+          return JSON.stringify({ fixtureControl: control });
+        },
+      }),
+    )
+    .skillGraph(graph)
+    .build();
+
+  const audit = auditExport({ agent: 'synthetic-guard-probe' });
+  const stopAudit = agent.enable.observability({ strategy: audit });
+  const recording = recordRun(agent);
+  const live: Move[] = [];
+  const off = agent.on('agentfootprint.context.evaluated', ({ payload }) => {
+    live.push(...guardMove(payload));
+  });
+  try {
+    await agent.run({ message: selected });
+  } finally {
+    off();
+    stopAudit();
+    recording.stop();
+  }
+
+  expect(dispatches).toBe(1);
+  expect(prompts.at(-1)).toContain('Fixture b');
+  expect(prompts.at(-1)).not.toContain('Fixture c');
+  const bundle = JSON.parse(JSON.stringify(audit.bundle())) as ReturnType<typeof audit.bundle>;
+  expect(verifyAuditBundle(bundle).valid).toBe(true);
+  const audited = bundle.records.flatMap((row) =>
+    row.eventType === 'agentfootprint.context.evaluated' ? guardMove(row.payload) : [],
+  );
+  const captured = recording.toRecording();
+  const plain = unpackRecording(JSON.parse(JSON.stringify(captured)));
+  const packed = unpackRecording(JSON.parse(JSON.stringify(packRecording(captured))));
+  const saved = [plain, packed].map(({ events }) =>
+    events.flatMap((row) =>
+      row.type === 'agentfootprint.context.evaluated' ? guardMove(row.payload) : [],
+    ),
+  );
+  return [live, audited, ...saved];
+}
+
+describe('public skill guard evidence', () => {
+  it.each([
+    ['no policy', undefined, selected],
+    ['an unrelated key', { keys: ['unrelated'] }, selected],
+    ['the guard key', { keys: ['userMessage'] }, selectedPlaceholder],
+    ['a pattern covering the guard key', { patterns: [/^userMessage$/] }, selectedPlaceholder],
+  ] satisfies [string, Redact | undefined, string][])(
+    'serves the actual summary with %s',
+    async (_name, policy, summary) => {
+      const rows = await recordGuardRun(policy);
+      const controlRow = { op: 'ne', value: 0, passed: true, actualSummary: control };
+      for (const surface of rows) {
+        expect(surface).toHaveLength(1);
+        expect(surface[0]).toMatchObject({
+          by: 'route',
+          guard: {
+            verdict: true,
+            conditions: [
+              { op: 'ne', value: 'error', passed: true, actualSummary: summary },
+              controlRow,
+            ],
+          },
+          guardsClosed: [
+            {
+              verdict: false,
+              conditions: [
+                { op: 'eq', value: 'denied', passed: false, actualSummary: summary },
+                controlRow,
+              ],
+            },
+          ],
+        });
+      }
+    },
+  );
+});
