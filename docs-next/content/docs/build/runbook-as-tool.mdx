@@ -242,7 +242,7 @@ Summary tracking changes retained `stageReads`/`stageWrites` values and native `
 - The walk is minted through the run's artifact store, kind `recording/chart-walk`; the envelope carries the descriptor (ref + truthful counters), never the bytes.
 - **When it does not fit the cap** (default 500, `walk: { cap }`): a head slice would keep four hundred writes and drop every decision — so the **control flow survives** (stages, forks, subflows, every `condition` entry with its evidence), and `projection: 'control-flow'` says which one you are holding.
 - **No store, or a failed mint**: the descriptor still ships with its counters, and its `note` names why there is no ticket. A failed mint costs the ticket, never the answer.
-- `walk_segment` is `'full'` today. When approval gates land, a resumed run's walk will honestly say `'post-resume'` — the discriminant ships now so the wire does not break then.
+- `walk_segment` is `'full'` for an uninterrupted run. A runbook resumed through nested approval reports `'post-resume'` because its walk recorder covers the final leg.
 
 ## Drawing the walk: `walk: { recording }`
 
@@ -297,9 +297,25 @@ The consumer redeems it with the artifact op it already has — `{ op: 'artifact
 
 **`origin.toolCallId` is the outer call** on both parcels — the walk and the recording are two views of one tool call, so they carry the same join key and a consumer can pair them (and join either back to the call the model made).
 
-## What is not here yet
+## Wait for an approval inside the runbook
 
-- **Pause**. A wrapped chart attaches its checkpoint to a thrown error. A direct caller of `execute` can read that checkpoint. The Agent handles the throw through its tool-error path and does not create an Agent pause for it.
+With FootPrintJS 14.8.0 and the nested approval adapter, a statically registered tool can wait inside its chart and resume through `Agent.resume`. The example Finance chart can ask “Approve the threshold exception?” and then “Authorize the synthetic refund?”. Its `approvalQuestions` list holds those two exact strings. The projection returns only a question from that list, so extra fields in the chart's private pause data stay inside the host.
+
+Use `registerFinance(financeChart, 'runbook')` or `registerFinance(financeChart, 'chart')`, then register the resulting tool with `.tool(...)` on the Agent builder. Import the wrappers from `agentfootprint` and the `FlowChart` type from `footprintjs`. Give the tool a stable implementation revision and change that revision when the chart, question projection or tool policy changes.
+
+<CodeFile path="test/core/nestedToolApprovals/financeGuide.ts" region="register-finance" />
+
+The host authenticates the caller, checks that the pending approval belongs to this run and caller, and loads the current checkpoint from private storage. Supply that verified identity to each Agent call. The save callback persists the checkpoint and request ID under the same owner before the host shows the question. The client gets the projected question and request ID. Resume the selected question with `{ requestId, answer: { approved: true } }`, or send `approved: false` to decline. The example uses `isPaused`, `Agent` and `AgentInput` from `agentfootprint`, plus the `FlowchartCheckpoint` type from `footprintjs`.
+
+<CodeFile path="test/core/nestedToolApprovals/financeGuide.ts" region="continue-finance" />
+
+In the offline example, approving the first question returns the second with a new request ID. The save callback replaces the pending record before the second question is shown. Declining the second finishes with no synthetic refund. If the host receives a terminal outcome, it closes the pending record. The model receives the completed Finance result after result middleware runs.
+
+This path uses the ordinary serial tool batch. Earlier completed results, such as the VIP lookup, keep their slots and do not run again. The waiting tool keeps its slot, and tools after it remain undispatched in that batch. The host must keep checkpoint bytes out of browser state and logs, serialize replies and protect real effects against replay. The adapter's request ID selects the current question. The host owns durable claims across workers and authorization. The currently supported route uses static tools with record privacy and result middleware. A dynamic tool provider, configured permission checker or before-tool middleware requires a separate qualified route.
+
+## Other tool boundaries
+
+- **Default pause behavior**. Without `nestedApproval`, an inner pause still reaches the Agent as a tool error. A direct caller of `execute` can read the inner checkpoint attached to that error.
 - **Inner dispatch ceilings**: `checkIn` and `wants` tools refuse by name, and so does a middleware `ask` (an inner call cannot pause); a checker's `'halt'` refuses the inner call and ends the turn once the procedure's own call settles; composition depth stops at one (an inner tool does not get `ctx.tools`); a `tools` kept past the procedure's `execute` refuses every later call.
 
 ## The API surface

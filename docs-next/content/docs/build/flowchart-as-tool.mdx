@@ -5,7 +5,7 @@ description: Wrap a footprintjs FlowChart as one Agent tool. Compose existing mu
 
 > **Deprecated for new procedures** — [`runbookAsTool`](doc:runbook-as-tool) is the standard bridge now: same chart-as-tool idea, but every answer carries the honesty envelope (coverage folded from inner tools, rule provenance, the recorded walk as an artifact ticket). `flowchartAsTool` stays supported for compatibility; `resultMapper` users stay put, and nothing here changes.
 
-> A team has a working footprintjs flowchart for refund processing — `validate → look-up-order → decide-eligibility → process-refund → notify`, with `decide()` evidence captured at the eligibility step. The agent that needs to expose this as a tool **shouldn't have to flatten it into 5 separate tools**. `flowchartAsTool` wraps the existing chart as ONE tool the LLM can call. The flowchart's recorders and narrative continue to work as outside the agent; a pause inside it does not reach the agent (see [Pause inside a flowchart](#pause-inside-a-flowchart)).
+> A team has a working footprintjs flowchart for refund processing — `validate → look-up-order → decide-eligibility → process-refund → notify`, with `decide()` evidence captured at the eligibility step. The agent that needs to expose this as a tool **shouldn't have to flatten it into 5 separate tools**. `flowchartAsTool` wraps the existing chart as ONE tool the LLM can call. The flowchart's recorders and narrative continue to work as outside the agent; a pause becomes an Agent wait only when the tool opts into nested approvals. See [Pause inside a flowchart](#pause-inside-a-flowchart).
 
 ## What it does
 
@@ -83,7 +83,7 @@ If the mapper throws, the tool result is enveloped as `[mapper-error: <reason>]`
 
 ## Pause inside a flowchart
 
-If an inner `addPausableFunction` pauses, the wrapped chart throws an error. The Agent handles it on its tool-error path. The error message can reach the model. The inner checkpoint stays outside the Agent’s events and outcomes.
+By default, if an inner `addPausableFunction` pauses, the wrapped chart throws an error. The Agent handles it on its tool-error path. The error message can reach the model. The inner checkpoint stays outside the Agent’s events and outcomes.
 
 The checkpoint is attached to the thrown Error (`err.checkpoint`) only for code that calls the tool's `execute` itself, outside an agent:
 
@@ -100,7 +100,7 @@ try {
 }
 ```
 
-So do not put a step that must wait for a person inside a chart you hand to an agent through `flowchartAsTool` (or `runbookAsTool`, which behaves the same). For agent-native human-in-the-loop, use `askHuman` / `pauseHere` inside a tool and the `Agent`'s own pause/resume.
+To let the chart wait for a person, register it with `nestedApproval`. The [Finance approval example](doc:runbook-as-tool#wait-for-an-approval-inside-the-runbook) shows both wrappers, which use the same question and resume contract. For a tool that needs its caller to supply the tool result directly, use the Agent's ordinary `askHuman` / `pauseHere` path.
 
 ## Why this matters
 

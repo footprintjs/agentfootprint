@@ -8,6 +8,9 @@ type Variant = 'chart' | 'runbook' | 'mounted' | 'plain-agent';
 type Result = {
   kind: 'paused' | 'done' | 'refused';
   question?: unknown;
+  publicState?:
+    | { kind: 'waiting'; question: string; requestId: string }
+    | { kind: 'done'; output: unknown };
   recorded?: unknown[];
   snapshot?: unknown;
   error?: string;
@@ -39,6 +42,7 @@ async function leg(
     implementation?: string;
     captureRefusal?: boolean;
     policyName?: string;
+    guide?: { currentRequestId?: string };
   } = {},
 ): Promise<Result> {
   const { stdout } = await runInChildProcess(
@@ -310,4 +314,46 @@ it('refuses stale, missing and changed registrations without entering Finance or
   expect(JSON.stringify([denied.recorded, denied.snapshot, denied.toolRows])).not.toContain(
     'DENIED_RAW_APPROVAL',
   );
+});
+
+it('runs the guide on fresh Agents, replaces the question, and declines with no refund', async () => {
+  const start = await leg('runbook', true, undefined, undefined, { nested: true, guide: {} });
+  const first = start.publicState;
+  expect(first).toEqual({
+    kind: 'waiting',
+    question: approvalQuestions[0],
+    requestId: expect.any(String),
+  });
+  if (first?.kind !== 'waiting') throw new Error('Expected the first Finance question.');
+  const next = await leg(
+    'runbook',
+    true,
+    checkpointOf(start),
+    { requestId: first.requestId, answer: { approved: true } },
+    { nested: true, guide: { currentRequestId: first.requestId } },
+  );
+  const second = next.publicState;
+  expect(second).toEqual({
+    kind: 'waiting',
+    question: approvalQuestions[1],
+    requestId: expect.any(String),
+  });
+  if (second?.kind !== 'waiting') throw new Error('Expected the second Finance question.');
+  expect(second.requestId).not.toBe(first.requestId);
+  expect(next.afterResults).toEqual([]);
+  const denied = await leg(
+    'runbook',
+    true,
+    checkpointOf(next),
+    { requestId: second.requestId, answer: { approved: false } },
+    { nested: true, guide: { currentRequestId: second.requestId } },
+  );
+  expect(new Set([start.pid, next.pid, denied.pid]).size).toBe(3);
+  expect(denied.publicState?.kind).toBe('done');
+  expect(denied.checkpoint).toBeUndefined();
+  expect(denied.counts.effects).toBe(0);
+  expect(denied.afterResults).toEqual(['finance']);
+  expectSlotOrder(denied);
+  expect(denied.toolRows?.[1]?.content).not.toContain(financeReceipt);
+  for (const result of [start, next, denied]) expectPrivate(result);
 });

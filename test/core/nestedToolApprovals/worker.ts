@@ -9,6 +9,7 @@ import {
   runbookAsTool,
 } from '../../../src/index.js';
 import { mock } from '../../../src/llm-providers.js';
+import { registerFinance, resumeFinance, startFinance } from './financeGuide.js';
 import {
   financeChart,
   identity,
@@ -27,6 +28,7 @@ type Input = {
   implementation?: string;
   captureRefusal?: boolean;
   policyName?: string;
+  guide?: { currentRequestId?: string };
   checkpoint?: FlowchartCheckpoint;
   answer?: unknown;
 };
@@ -64,26 +66,23 @@ async function runMounted() {
 
 function wrappedFinance(variant: Exclude<Variant, 'mounted'>) {
   const definition = { name: 'finance', description: 'Read the synthetic Finance result' };
-  const optIn = input.nested
-    ? {
-        nestedApproval: {
-          implementation: input.implementation ?? 'offline-finance-policy-v1',
-          projectQuestion: (data: unknown) => (data as { question?: string }).question,
-        },
-      }
-    : {};
+  if (input.nested && variant !== 'plain-agent') {
+    return registerFinance(
+      financeChart(counts, input.requireApprovals, true),
+      variant,
+      input.implementation,
+    );
+  }
   switch (variant) {
     case 'chart':
       return flowchartAsTool({
         ...definition,
-        ...optIn,
         flowchart: financeChart(counts, input.requireApprovals, input.nested),
         resultMapper: (snapshot) => JSON.stringify((snapshot.values as FinanceState).report),
       });
     case 'runbook':
       return runbookAsTool({
         ...definition,
-        ...optIn,
         procedure: () => financeChart(counts, input.requireApprovals, input.nested),
       });
     case 'plain-agent':
@@ -168,6 +167,28 @@ async function runAgent(variant: Exclude<Variant, 'mounted'>) {
     ...(input.nested && { snapshot: agent.getSnapshot() }),
   });
   try {
+    if (input.guide !== undefined) {
+      let saved: FlowchartCheckpoint | undefined;
+      const save = async ({ checkpoint }: { checkpoint: FlowchartCheckpoint }) => {
+        saved = structuredClone(checkpoint);
+      };
+      const publicState =
+        input.checkpoint === undefined
+          ? await startFinance(agent, identity, save)
+          : await resumeFinance(
+              agent,
+              { requestId: input.guide.currentRequestId!, checkpoint: input.checkpoint },
+              input.answer as Parameters<typeof resumeFinance>[2],
+              identity,
+              save,
+            );
+      return {
+        kind: publicState.kind === 'waiting' ? 'paused' : 'done',
+        checkpoint: saved,
+        publicState,
+        ...evidenceOf(),
+      };
+    }
     const result =
       input.checkpoint === undefined
         ? await agent.run(
