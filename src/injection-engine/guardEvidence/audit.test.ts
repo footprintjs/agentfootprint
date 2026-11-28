@@ -26,7 +26,7 @@ function guardMove(payload: unknown): Move[] {
   return move?.guard ? [move] : [];
 }
 
-async function recordGuardRun(redact?: Redact) {
+async function recordGuardRun(redact?: Redact, splitResults = false) {
   const a = skill('a');
   const b = skill('b');
   const c = skill('c');
@@ -37,19 +37,28 @@ async function recordGuardRun(redact?: Redact) {
       guard: { userMessage: { eq: 'denied' }, fixtureControl: { ne: 0 } },
     })
     .route(a, b, {
-      onToolReturn: 'probe',
+      onToolReturn: splitResults ? 'followup' : 'probe',
       guard: { userMessage: { ne: 'error' }, fixtureControl: { ne: 0 } },
     })
     .build();
 
   const provider = mock({
     replies: [
-      { toolCalls: [{ id: 'fixture-call', name: 'probe', args: {} }] },
+      {
+        toolCalls: [
+          { id: 'fixture-call', name: 'probe', args: {} },
+          ...(splitResults ? [{ id: 'fixture-followup', name: 'followup', args: {} }] : []),
+        ],
+      },
       { content: 'done' },
     ],
   });
   const prompts: (string | undefined)[] = [];
   let dispatches = 0;
+  const execute = () => {
+    dispatches++;
+    return JSON.stringify({ fixtureControl: control });
+  };
   const agent = Agent.create({
     provider: {
       ...provider,
@@ -66,10 +75,14 @@ async function recordGuardRun(redact?: Redact) {
       defineTool({
         name: 'probe',
         description: 'Synthetic probe',
-        execute: () => {
-          dispatches++;
-          return JSON.stringify({ fixtureControl: control });
-        },
+        execute,
+      }),
+    )
+    .tool(
+      defineTool({
+        name: 'followup',
+        description: 'Independent synthetic result',
+        execute,
       }),
     )
     .skillGraph(graph)
@@ -90,7 +103,7 @@ async function recordGuardRun(redact?: Redact) {
     recording.stop();
   }
 
-  expect(dispatches).toBe(1);
+  expect(dispatches).toBe(splitResults ? 2 : 1);
   expect(prompts.at(-1)).toContain('Fixture b');
   expect(prompts.at(-1)).not.toContain('Fixture c');
   const bundle = JSON.parse(JSON.stringify(audit.bundle())) as ReturnType<typeof audit.bundle>;
@@ -128,6 +141,12 @@ describe('public skill guard evidence', () => {
       [selected, selectedPlaceholder],
     ],
     ['the native batch source', { keys: ['toolResults'] }, [selected, selectedPlaceholder]],
+    [
+      'the native result path',
+      { fields: { toolResults: ['0.result'] } },
+      [selected, selectedPlaceholder],
+    ],
+    ['an absent result path', { fields: { toolResults: ['1.result'] } }, [selected, control]],
   ] satisfies [string, Redact | undefined, [string, string]][])(
     'serves the actual summary with %s',
     async (_name, policy, [summary, controlSummary]) => {
@@ -157,4 +176,19 @@ describe('public skill guard evidence', () => {
       }
     },
   );
+  it('preserves the visible sibling when a batch policy withholds only the refused result', async () => {
+    const rows = await recordGuardRun({ fields: { toolResults: ['0.result'] } }, true);
+    for (const surface of rows) {
+      expect(surface).toHaveLength(1);
+      const move = surface[0];
+      expect(move?.guard?.conditions.map(({ actualSummary }) => actualSummary)).toEqual([
+        selected,
+        control,
+      ]);
+      expect(move?.guardsClosed).toHaveLength(1);
+      expect(move?.guardsClosed?.[0]?.conditions.map(({ actualSummary }) => actualSummary)).toEqual(
+        [selected, selectedPlaceholder],
+      );
+    }
+  });
 });
