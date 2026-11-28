@@ -16,7 +16,7 @@
  */
 import { decideFromFacts, decisionRecord, fixedRecord } from 'footprintjs';
 import { canonicalizeJson } from 'foottrace/canonical-json';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import { createLedger } from '../../src/llm-ledger/ledger.js';
 import { memoryLedgerStore } from '../../src/llm-ledger/memoryStore.js';
@@ -131,11 +131,16 @@ const tokensOfNote = (n: LedgerNote) => new Set([n.text, ...(n.values ?? [])].fl
 
 describe('generated sessions', () => {
   const SESSIONS = 300;
+  const sessions: [seed: number, observation: Awaited<ReturnType<typeof session>>][] = [];
+  beforeAll(async () => {
+    // Every property reads the same completed log and replies for each seed. Run
+    // each session once, retaining the individual property checks for all seeds.
+    for (let seed = 1; seed <= SESSIONS; seed++) sessions.push([seed, await session(seed)]);
+  });
 
-  it('for every rule set a host can open with, the value law holds on claims and on the draft', async () => {
+  it('for every rule set a host can open with, the value law holds on claims and on the draft', () => {
     let wouldPass = 0;
-    for (let seed = 1; seed <= SESSIONS; seed++) {
-      const { log, served, draft, ruleSet } = await session(seed);
+    for (const [seed, { log, served, draft, ruleSet }] of sessions) {
       const reader = readerOf({ seq: log.length, entries: log });
       expect((log[0] as { rules: string[] }).rules, `seed ${seed}`).toContain('traceable-values@2');
       const report = (served.at(-1) as Reply).report;
@@ -159,10 +164,9 @@ describe('generated sessions', () => {
     expect(wouldPass).toBeGreaterThan(20); // sessions pinning a set without the value law were exercised
   });
 
-  it('verdicts: never verified with a token no observed cited receipt holds; verified only on observed receipts', async () => {
+  it('verdicts: never verified with a token no observed cited receipt holds; verified only on observed receipts', () => {
     let verified = 0;
-    for (let seed = 1; seed <= SESSIONS; seed++) {
-      const { log, served } = await session(seed);
+    for (const [seed, { log, served }] of sessions) {
       const reader = readerOf({ seq: log.length, entries: log });
       const report = (served.at(-1) as Reply).report;
       for (const claim of report.claims) {
@@ -191,10 +195,9 @@ describe('generated sessions', () => {
     expect(verified).toBeGreaterThan(30);
   });
 
-  it('each stored decision equals decisionRecord(evidence) recomputed from the log', async () => {
+  it('each stored decision equals decisionRecord(evidence) recomputed from the log', () => {
     let compared = 0;
-    for (let seed = 1; seed <= SESSIONS; seed++) {
-      const { log } = await session(seed);
+    for (const [seed, { log }] of sessions) {
       const reader = readerOf({ seq: log.length, entries: log });
       for (const check of log.filter((e): e is LedgerCheck => e.kind === 'check')) {
         if (check.rule === 'acme/always@1') {
@@ -222,9 +225,8 @@ describe('generated sessions', () => {
     expect(compared).toBeGreaterThan(500);
   });
 
-  it('no receipt token is served; ask never appends; only the host writes supplied', async () => {
-    for (let seed = 1; seed <= SESSIONS; seed++) {
-      const { log, served, receiptOnly, queryOnly, askAppended } = await session(seed);
+  it('no receipt token is served; ask never appends; only the host writes supplied', () => {
+    for (const [seed, { log, served, receiptOnly, queryOnly, askAppended }] of sessions) {
       expect(JSON.stringify(served), `seed ${seed}`).not.toContain(receiptOnly);
       expect(JSON.stringify(served), `seed ${seed}`).not.toContain(queryOnly);
       expect(askAppended).toBe(0);

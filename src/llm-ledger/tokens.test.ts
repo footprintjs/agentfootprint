@@ -394,9 +394,7 @@ describe('readTokens — the receipt caps', () => {
     let widest = 0;
     // Only these three are offered: any other reach into the text fails the test.
     const watched = {
-      get length() {
-        return real.length;
-      },
+      length: real.length,
       charCodeAt(i: number) {
         counted++;
         return real.charCodeAt(i);
