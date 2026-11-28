@@ -1,3 +1,6 @@
+import { approvalBinding, DurableApprovalError } from '../../durableApproval/binding.js';
+import { durableApprovalPort } from '../../durableApproval/runtime.js';
+import { terminalReply, type DurableApprovalPort } from '../../durableApproval/types.js';
 import { type AgentRunCheckpoint } from '../../../core/runCheckpoint.js';
 import { type AgentRunOptions } from '../../../core/Agent.js';
 import {
@@ -62,6 +65,14 @@ export function createTurnRunner({
     note: IngressNote | undefined,
   ): Promise<void> {
     let request = inbound;
+    const approval = durableApprovalPort(store);
+    if (approval !== undefined) {
+      if (sessionId === undefined || verified === undefined) {
+        reply.fail(new DurableApprovalError());
+        return;
+      }
+      reply = terminalReply(reply);
+    }
     const runner = lane.agent;
     const captureEvidence =
       offerCompleted !== undefined && sessionId !== undefined && verified !== undefined;
@@ -113,6 +124,10 @@ export function createTurnRunner({
             // the state of a stranger's storage.
             if (!mayOpenSession(stored, verified)) {
               reply.fail(new SessionNotFoundError(sessionId));
+              return;
+            }
+            if (approval?.closed(sessionId)) {
+              reply.fail(new DurableApprovalError());
               return;
             }
             // Both readers throw by name on a format this runtime cannot read —
@@ -304,6 +319,45 @@ export function createTurnRunner({
             return;
           }
         }
+        if (
+          approval &&
+          sessionId !== undefined &&
+          verified !== undefined &&
+          approvalBinding(paused)
+        ) {
+          const held = paused;
+          await approval.answer(
+            sessionId,
+            verified.userId,
+            held,
+            request.decision,
+            request.signal,
+            withSealedRequest,
+            async (decision, resumeOptions) => {
+              const turn = hostedTurnOf(runner);
+              const completed = await turn.resume(
+                held.checkpoint,
+                decision,
+                resumeOptions,
+                bind,
+                false,
+              );
+              await deliver(
+                lane,
+                completed,
+                store,
+                reply,
+                sessionId,
+                offer,
+                held,
+                request,
+                undefined,
+                approval,
+              );
+            },
+          );
+          return;
+        }
         const resumeOptions = await withSealedRequest();
         // Opened before the answer is handed over: what it sees says whether a
         // failure below may have used the decision (`answeredPause.ts`).
@@ -413,6 +467,7 @@ export function createTurnRunner({
     priorPause?: PausedRun,
     request?: HostRequest,
     offerEvidence?: (completed: HostedTurn) => void,
+    approval?: DurableApprovalPort,
   ): Promise<void> {
     const runner = lane.agent;
     const { output, ownership } = completed;
@@ -486,7 +541,8 @@ export function createTurnRunner({
     // the run's own recording carries on its `origin` — so stamping a host's
     // filing costs no second snapshot.
     await offerTurnArtifacts(runner, reply, offer, () => conversation?.runId, completed.recording);
-    reply.complete(typeof output === 'string' ? output : String(output));
+    const refusal = approval === undefined ? undefined : await approval.receiptReplyRefusal();
+    reply.complete(refusal ?? (typeof output === 'string' ? output : String(output)));
     offerEvidence?.(completed);
   }
   return answerOne;

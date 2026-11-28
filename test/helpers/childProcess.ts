@@ -13,11 +13,14 @@
  * Only the library's own source is bundled; everything else stays external.
  */
 
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+
+const invokeChild = promisify(execFile);
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 /** Inside node_modules so package resolution works, and ignored by every tool. */
@@ -90,6 +93,16 @@ export async function prepareChildProcess(entry: string) {
 
   return {
     dispose,
+    runAsync(
+      env: Record<string, string>,
+      options: { readonly timeoutMs?: number } = {},
+    ): Promise<ChildResult> {
+      return invokeChild(process.execPath, [outfile], {
+        env: { ...process.env, ...env },
+        encoding: 'utf8',
+        ...(options.timeoutMs !== undefined && { timeout: options.timeoutMs }),
+      });
+    },
     run(env: Record<string, string>, options: { readonly timeoutMs?: number } = {}): ChildResult {
       try {
         const stdout = execFileSync(process.execPath, [outfile], {
