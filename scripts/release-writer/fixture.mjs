@@ -246,13 +246,17 @@ export function fixture(t) {
   const get = (name) => git(remote, 'rev-parse', '--verify', name);
   function makePreparation(
     version = '14.0.0',
-    { malformed = false, notes = 'Release notes' } = {},
+    { malformed = false, notes = 'Release notes', headingDate = '2026-11-28' } = {},
   ) {
     const base = get('refs/heads/main');
     git(producer, 'fetch', '--no-tags', 'origin', 'main');
     git(producer, 'checkout', '-B', 'release/next', base);
     redoVersion(version);
     writeFileSync(join(producer, 'notes'), notes + '\n');
+    writeFileSync(
+      join(producer, 'CHANGELOG.md'),
+      '# Changelog\n\n## [' + version + '] - ' + headingDate + '\n\n' + notes + '\n',
+    );
     git(producer, 'add', '-A');
     git(producer, 'commit', '-m', 'Prepare ' + version);
     if (malformed) git(producer, 'commit', '--allow-empty', '-m', 'Unexpected extra commit');
@@ -308,10 +312,19 @@ export function fixture(t) {
     git(runner, 'checkout', '--detach', input.base);
     const tmp = join(runner, 'tmp');
     const outputs = join(runner, 'outputs');
+    writeFileSync(outputs, '');
     mkdirSync(tmp);
     cpSync(input.dir, join(tmp, 'release-pr'), { recursive: true });
-    function invoke(phase, extra = {}) {
-      const result = spawnSync(process.execPath, [join(source, 'run.mjs'), phase], {
+    const open = JSON.parse(readFileSync(state)).open;
+    let headingSource = null;
+    if (open) {
+      const head = get(ref);
+      const { version } = JSON.parse(git(remote, 'show', head + ':package.json'));
+      if (input.version === version)
+        headingSource = { number: open.number, head, date: '2026-11-28' };
+    }
+    function invoke(phase, extra = {}, args = []) {
+      const result = spawnSync(process.execPath, [join(source, 'run.mjs'), phase, ...args], {
         cwd: runner,
         timeout: 12_000,
         encoding: 'utf8',
@@ -334,6 +347,7 @@ export function fixture(t) {
           GITHUB_OUTPUT: outputs,
           RUNNER_TEMP: tmp,
           BASE: input.base,
+          HEADING_SOURCE: JSON.stringify(headingSource),
           VERSION: input.version,
           ...options,
           ...extra,
@@ -352,6 +366,7 @@ export function fixture(t) {
       runner,
       dir: join(tmp, 'release-writer'),
       plan: () => invoke('plan'),
+      heading: () => invoke('heading', {}, [input.version]),
       output,
       apply: (extra = {}) =>
         invoke('apply', {

@@ -119,6 +119,13 @@ test('release route: positive: unprivileged preparation remains separate from th
   assert(/permission-pull-requests:\s*write/.test(job('release-pr')));
   assert(!/\bnpm\s+(?:ci|install|run)\b/.test(job('release-pr')));
 });
+test('release route: version-only preview uses the release bump without changing the tree', (t) => {
+  const f = preparation(t, 'version-preview', ['--version-only']);
+  assert.equal(f.output.stdout.trim(), '14.0.0');
+  assert.equal(JSON.parse(f.read('package.json')).version, '13.2.0');
+  assert(!f.read('CHANGELOG.md').includes('## [14.0.0]'));
+  assert.deepEqual(readdirSync(path.join(f.root, '.changes')), ['change.md']);
+});
 test('release route: positive: final release consumes fragments and stamps the stable version', (t) => {
   const f = preparation(t, 'final-control');
   assert.equal(JSON.parse(f.read('package.json')).version, '14.0.0');

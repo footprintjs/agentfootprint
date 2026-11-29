@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fixture } from './release-writer/fixture.mjs';
 import { digest } from './release-writer/github.mjs';
+import { releaseHeadingDate } from './release-writer/heading-date.mjs';
 
 function good(result) {
   assert.equal(result.status, 0, result.stderr || result.stdout);
@@ -270,6 +271,7 @@ test('verified published squash anchors next stable version automatically', (t) 
   f.git(f.remote, 'merge-base', '--is-ancestor', old, next);
   assert.equal(f.git(f.remote, 'rev-parse', next + '^1'), landed);
   assert.deepEqual(f.git(f.remote, 'diff', '--name-only', landed, next).split('\n'), [
+    'CHANGELOG.md',
     'notes',
     'package-lock.json',
     'package.json',
@@ -336,4 +338,67 @@ test('tag-only and incomplete or crossed publication holds before rollover effec
   assert.equal(ready.output('apply'), 'true');
   good(ready.apply());
   assert.deepEqual(names(f), ['push', 'create']);
+});
+
+test('exact same-version proposal contributes only its own heading day across midnight', (t) => {
+  const f = fixture(t);
+  const input = ordinary(f);
+  const reader = f.writer(input);
+  f.clearWrites();
+  good(reader.heading());
+  assert.equal(reader.output('date'), '2026-11-28');
+  assert.deepEqual(JSON.parse(reader.output('source')), {
+    number: 101,
+    head: input.head,
+    date: '2026-11-28',
+  });
+  const sameDay = f.writer(input, { HEADING_SOURCE: reader.output('source') });
+  good(sameDay.plan());
+  assert.equal(sameDay.output('apply'), undefined);
+  assert.equal(sameDay.output('retain'), undefined);
+  f.nextMain();
+  const overnight = f.makePreparation('14.0.0', { headingDate: '2026-11-29' });
+  const stale = f.writer(overnight, { HEADING_SOURCE: reader.output('source') });
+  refused(stale.plan(), /did not retain the verified date/);
+  const retained = f.makePreparation('14.0.0', { headingDate: '2026-11-28' });
+  const newer = f.writer(retained, { HEADING_SOURCE: reader.output('source') });
+  good(newer.plan());
+  assert.equal(newer.output('retain'), 'true');
+  refused(
+    f.writer(retained, { HEADING_SOURCE: 'null' }).plan(),
+    /source changed after preparation/,
+  );
+  const changed = f.makePreparation('14.0.0', { notes: 'A genuine change in public notes' });
+  refused(
+    f.writer(changed, { HEADING_SOURCE: reader.output('source') }).plan(),
+    /automatic merge conflicts/,
+  );
+  assert.equal(f.get(f.ref), input.head);
+  assert.deepEqual(names(f), []);
+});
+
+test('first and genuinely different versions keep their ordinary heading rule', (t) => {
+  const f = fixture(t);
+  const first = f.makePreparation();
+  const unopened = f.writer(first);
+  good(unopened.heading());
+  assert.equal(unopened.output('source'), 'null');
+  assert.equal(unopened.output('date'), undefined);
+  ordinary(f);
+  const bumped = f.writer(f.makePreparation('14.0.1'));
+  good(bumped.heading());
+  assert.equal(bumped.output('source'), 'null');
+  assert.equal(bumped.output('date'), undefined);
+});
+
+test('malformed or ambiguous headings cannot supply a retained date', () => {
+  assert.equal(releaseHeadingDate('## [1.2.3] - 2024-02-29\n', '1.2.3'), '2024-02-29');
+  for (const changelog of [
+    '## [1.2.3] - 2026-02-29\n',
+    '## [1.2.3] - 2026-11-28 trailing\n',
+    '## [1.2.3]\n',
+    '## [1.2.4] - 2026-11-28\n## [1.2.3] - 2026-11-28\n',
+    '## [1.2.3] - 2026-11-28\n##  [1.2.3 ] - 2026-11-29\n',
+  ])
+    assert.throws(() => releaseHeadingDate(changelog, '1.2.3'), /heading/);
 });
