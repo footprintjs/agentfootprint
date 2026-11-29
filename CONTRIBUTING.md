@@ -90,7 +90,9 @@ src/
 1. Merging a PR that carries a `.changes/` fragment starts the Release workflow. It computes the
    next version from the fragments, writes the CHANGELOG entry, bumps `package.json`,
    regenerates every generated doc, and opens (or updates) **one** PR, `chore: release vX.Y.Z`,
-   from the branch `release/next`. Later fragments update the same PR.
+   from the branch `release/next`. If fragments arrive while that PR is open, the
+   workflow retains the exact proposed update for the release operator to authorize
+   from the run summary. The replacement needs its own review and checks.
 2. That PR runs the full CI, except the docs-site build (`docs`), which it skips: the website
    never holds up a release. It waits for an exact-head review and all required checks before a **squash merge**.
 3. Its merge builds the package from the exact release tree, checks its packaging (publint,
@@ -131,8 +133,11 @@ to be green against the RC. If source changed after the RC, cut a new candidate
 first. **Squash-merge** the final release PR; rebasing a two-parent proposal would replay
 prior proposals. The final route computes the stable version and consumes fragments as usual.
 
-Normal Git pushes preserve prior proposals and reject a concurrent branch move.
-Repeated runs converge on one own-repository PR. After fixing a failed release or
+Normal Git pushes preserve prior proposals and require the expected old ref at
+the write. A verified squash lets the next version start automatically.
+If a push is acknowledged but creating the PR is uncertain, a later run
+can reconcile a visible exact App PR. If no PR is visible, it preserves the
+branch for the release operator to resolve. After fixing a failed release or
 publish job, use **Re-run failed jobs**; tags/releases already present are skipped,
 and npm refuses a duplicate version.
 
