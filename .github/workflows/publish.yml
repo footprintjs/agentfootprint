@@ -775,8 +775,12 @@ jobs:
     if: needs.plan.outputs.mode == 'propose' && !inputs.approved_proposal
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       version: ${{ steps.prepare.outputs.version }}
+      heading_source: ${{ steps.heading.outputs.source }}
     steps:
       - name: The release App is configured
         env:
@@ -798,13 +802,27 @@ jobs:
           node-version: 22
           package-manager-cache: false
 
+      - name: Read the date of an exact same-version App proposal
+        id: heading
+        env:
+          BASE: ${{ needs.plan.outputs.sha }}
+          BUMP: ${{ inputs.bump || 'auto' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="$(node scripts/release-prepare.mjs --bump "$BUMP" --version-only)"
+          node scripts/release-writer/run.mjs heading "$VERSION"
+
       - run: npm ci
 
       - name: Prepare version + CHANGELOG from .changes/
         id: prepare
         env:
           BUMP: ${{ inputs.bump || 'auto' }}
-        run: node scripts/release-prepare.mjs --bump "$BUMP" --notes-out "$RUNNER_TEMP/notes.md"
+          HEADING_DATE: ${{ steps.heading.outputs.date }}
+        run: |
+          args=(--bump "$BUMP" --notes-out "$RUNNER_TEMP/notes.md")
+          if [ -n "$HEADING_DATE" ]; then args+=(--date "$HEADING_DATE"); fi
+          node scripts/release-prepare.mjs "${args[@]}"
 
       - run: npm run build
 
@@ -853,6 +871,7 @@ jobs:
     env:
       BASE: ${{ needs.plan.outputs.sha }}
       VERSION: ${{ needs.propose.outputs.version }}
+      HEADING_SOURCE: ${{ needs.propose.outputs.heading_source }}
       APPROVED_PROPOSAL: ${{ inputs.approved_proposal }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

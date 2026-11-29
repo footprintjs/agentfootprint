@@ -5,6 +5,10 @@ its graph in the current main checkout. A prior proposal joins only when Git’s
 merge reproduces the prepared tree. A published squash can anchor its exact prior
 proposal before the next version. The exact stable GitHub release, npm version\nand archive provenance, and successful publisher attempt must identify that\nsquash before rollover. Every new merge is verified with Git.
 
+Before preparation, the exact same-version App proposal supplies its established
+changelog heading date. The writer checks the same source and date again. First
+proposals and different versions use the ordinary preparation date.
+
 The plan stage has read access only. An open proposal can be replaced only by the
 release operator through an exact intent retained by the trusted main workflow.
 The selector printed in the run summary identifies that run, artifact, archive digest

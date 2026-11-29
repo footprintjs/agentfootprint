@@ -21,7 +21,7 @@
  *
  * Usage:
  *   node scripts/release-prepare.mjs [--bump auto|patch|minor|major] [--date YYYY-MM-DD]
- *                                    [--notes-out <file>] [--dry-run]
+ *                                    [--notes-out <file>] [--dry-run | --version-only]
  * Prints the new version on the last line of stdout; also writes `version=` to
  * $GITHUB_OUTPUT when that is set.
  */
@@ -80,6 +80,10 @@ if (requested === 'auto') {
   bump = requested;
 }
 const version = incVersion(current, bump);
+if (process.argv.includes('--version-only')) {
+  console.log(version);
+  process.exit(0);
+}
 const hasHeading = changelog.includes(`## [${version}]`);
 
 let notes;

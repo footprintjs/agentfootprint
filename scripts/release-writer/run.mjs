@@ -26,6 +26,7 @@ import {
   reviewStamp,
   validVersion,
 } from './github.mjs';
+import { checkPreparedHeading, proposalHeadingSource } from './heading-date.mjs';
 
 const env = process.env;
 const ctx = {
@@ -103,10 +104,33 @@ function preflight(plan) {
   }
 }
 
+function chooseHeading() {
+  const old = checkedRefs();
+  const prior = openProposal(ctx, old);
+  if (prior) {
+    // The preparation checkout is shallow. Fetch the verified object without
+    // switching branches or consulting an unchecked successor of release/next.
+    git('fetch', '--no-tags', '--depth=1', '--no-write-fetch-head', 'origin', old);
+  }
+  const source = proposalHeadingSource(prior, process.argv[3]);
+  writeOutput('source', JSON.stringify(source));
+  if (source) {
+    writeOutput('date', source.date);
+    console.log(
+      'Retaining release heading ' +
+        source.date +
+        ' from App PR #' +
+        source.number +
+        ' at ' +
+        source.head,
+    );
+  }
+}
 function planFromPreparation() {
   const old = checkedRefs();
   const prior = openProposal(ctx, old);
   const prepared = preparedCommit(join(source, 'release.bundle'), ctx.base);
+  checkPreparedHeading(prior, env.VERSION, prepared, env.HEADING_SOURCE);
   const target = tree(prepared);
   if (prior && reusableHead(ctx.base, old, target)) {
     console.log('The exact App proposal is already current; reconciling read-only.');
@@ -236,6 +260,9 @@ try {
     );
   }
   switch (process.argv[2]) {
+    case 'heading':
+      chooseHeading();
+      break;
     case 'plan':
       if (selector) planAuthorized();
       else planFromPreparation();
