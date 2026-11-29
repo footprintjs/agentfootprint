@@ -275,7 +275,7 @@ describe('publish.yml · the jobs exempt from the hold step write no tag, releas
     const git = writer('git.mjs');
     const github = writer('github.mjs');
     const runner = writer('run.mjs');
-    const source = [git, github, runner].join('\n');
+    const source = [git, github, runner, writer('publication.mjs')].join('\n');
     expect(source, 'the delegated writer cannot tag, release or publish').not.toMatch(
       /\bgh release\b|\bnpm publish\b|\bgit tag\b|(?:git|gitResult)\(\s*(?:\[\s*)?['"]tag['"]/,
     );

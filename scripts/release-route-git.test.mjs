@@ -291,3 +291,49 @@ test('wrong published tag or incompatible open proposal stops', (t) => {
   refused(f.writer(f.makePreparation('14.0.1')).plan(), /published stable tag/);
   assert.deepEqual(names(f), []);
 });
+
+test('tag-only and incomplete or crossed publication holds before rollover effects', (t) => {
+  const f = fixture(t);
+  ordinary(f);
+  const { old, publication } = f.landing();
+  const upcoming = f.makePreparation('14.0.1', { notes: 'New fragment' });
+  f.clearWrites();
+  for (const [changes, failure] of [
+    [{ release: null, packument: null }, /request failed/],
+    [{ packument: null }, /npm evidence is unavailable/],
+    [
+      { packument: { ...publication.packument, version: '13.9.0' } },
+      /package identity or integrity differs/,
+    ],
+    [
+      {
+        packument: {
+          ...publication.packument,
+          dist: {
+            ...publication.packument.dist,
+            integrity: 'sha512-' + Buffer.alloc(64, 99).toString('base64'),
+          },
+        },
+      },
+      /does not match the exact archive/,
+    ],
+    [{ run: { ...publication.run, head_sha: old } }, /publisher attempt does not match/],
+    [
+      { jobs: { jobs: [{ name: 'publish', conclusion: 'failure', steps: [] }] } },
+      /publisher did not complete/,
+    ],
+  ]) {
+    f.api({ publication: { ...publication, ...changes } });
+    refused(f.writer(upcoming).plan(), failure);
+    assert.equal(f.get(f.ref), old);
+    assert.deepEqual(names(f), []);
+  }
+  // The absent public package can become visible later. Only a complete
+  // fresh read admits the ordinary next-version plan.
+  f.api({ publication });
+  const ready = f.writer(upcoming);
+  good(ready.plan());
+  assert.equal(ready.output('apply'), 'true');
+  good(ready.apply());
+  assert.deepEqual(names(f), ['push', 'create']);
+});

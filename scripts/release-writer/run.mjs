@@ -145,7 +145,6 @@ function planFromPreparation() {
     // No writer token is minted for an automatic open-proposal refresh.
     writeOutput('retain', 'true');
   } else {
-    preflight(plan);
     writeOutput('apply', 'true');
   }
 }
@@ -162,7 +161,11 @@ function planAuthorized() {
 
 function apply() {
   const bytes = readFileSync(intentPath);
-  if (env.APP_SLUG + '[bot]' !== releaseApp.login || env.VALIDATED_INTENT !== digest(bytes)) {
+  if (
+    !env.PROPOSAL_APP_TOKEN ||
+    env.APP_SLUG + '[bot]' !== releaseApp.login ||
+    env.VALIDATED_INTENT !== digest(bytes)
+  ) {
     throw new Error('Release App or verified intent changed before the write');
   }
   const plan = checkedPlan(JSON.parse(bytes.toString()));

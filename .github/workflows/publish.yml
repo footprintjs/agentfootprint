@@ -908,7 +908,8 @@ jobs:
       - name: Advance the exact release ref and reconcile the PR
         if: steps.writer.outputs.apply == 'true'
         env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
+          PROPOSAL_APP_TOKEN: ${{ steps.app.outputs.token }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
           VALIDATED_INTENT: ${{ steps.writer.outputs.intent }}
         run: node scripts/release-writer/run.mjs apply

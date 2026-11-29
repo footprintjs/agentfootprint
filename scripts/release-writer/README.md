@@ -3,7 +3,7 @@
 The unprivileged Release job produces one ordinary release commit. The writer checks
 its graph in the current main checkout. A prior proposal joins only when Git’s clean
 merge reproduces the prepared tree. A published squash can anchor its exact prior
-proposal before the next version. Every new merge is verified with Git.
+proposal before the next version. The exact stable GitHub release, npm version\nand archive provenance, and successful publisher attempt must identify that\nsquash before rollover. Every new merge is verified with Git.
 
 The plan stage has read access only. An open proposal can be replaced only by the
 release operator through an exact intent retained by the trusted main workflow.

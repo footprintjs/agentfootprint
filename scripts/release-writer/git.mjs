@@ -19,11 +19,12 @@ const baseEnv = {
 };
 
 function gitResult(args, env = {}, withAuth = false) {
+  const { PROPOSAL_APP_TOKEN: appToken, ...readEnvironment } = process.env;
   const authentication = withAuth
     ? ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential']
     : [];
   const result = spawnSync('git', [...authentication, ...args], {
-    env: { ...process.env, ...baseEnv, ...env },
+    env: { ...readEnvironment, ...baseEnv, ...env, ...(withAuth && { GH_TOKEN: appToken }) },
     encoding: 'utf8',
     timeout: 120_000,
     maxBuffer: 16 * 1024 * 1024,

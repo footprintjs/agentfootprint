@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ancestor, git, isOid, verifyLandedTree, zero } from './git.mjs';
+import { verifyPublication } from './publication.mjs';
 
 const workflow = '.github/workflows/publish.yml';
 export const releaseApp = { id: 350023304, login: 'agentfootprint-release[bot]' };
@@ -16,9 +17,11 @@ const version = /^[0-9]+\.[0-9]+\.[0-9]+$/;
 const maximum = 128 * 1024 * 1024;
 
 function exec(command, args) {
+  const { PROPOSAL_APP_TOKEN: _appToken, ...readEnvironment } = process.env;
   try {
     return execFileSync(command, args, {
       timeout: 90_000,
+      env: readEnvironment,
       maxBuffer: maximum,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -122,6 +125,7 @@ export function landedSquash(ctx, base, old) {
   ) {
     throw new Error('The exact published stable tag does not name the verified squash');
   }
+  verifyPublication(ctx, shipped, landing, (resource) => json(url(ctx.repo, resource)));
   return landing;
 }
 export function createProposal(ctx, plan, body) {
@@ -132,10 +136,12 @@ export function createProposal(ctx, plan, body) {
     body,
   });
   let row;
+  const { PROPOSAL_APP_TOKEN: appToken, ...readEnvironment } = process.env;
   try {
     row = JSON.parse(
       execFileSync('gh', ['api', '--method', 'POST', url(ctx.repo, 'pulls'), '--input', '-'], {
         input: request,
+        env: { ...readEnvironment, GH_TOKEN: appToken },
         timeout: 30_000,
         maxBuffer: 1024 * 1024,
         stdio: ['pipe', 'pipe', 'pipe'],
