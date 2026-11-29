@@ -125,10 +125,20 @@ Reserved envelope names a `report` may not take: `af_coverage`,
 `af_provenance`, `rule_version`, `walk`, `report_note`, and the projection
 keys of a verdict-shaped run.
 
-Phase boundaries (honest): pause is not yet bridged (a paused chart throws
-with the checkpoint attached — `walk_segment` ships now so the wire will not
-break when resumed segments arrive); inner dispatch refuses `checkIn` /
-`wants` tools by name and resolves `needs` on the non-interactive path only.
+## Pauses, resumption and walk segments
+
+With the ordinary wrapper, a paused procedure is a tool error. The wrapper
+attaches the inner checkpoint to that error. Inner dispatch refuses tools
+declaring `checkIn` or `wants` and resolves `needs` on the non-interactive
+path only.
+
+The released `nestedApproval` option opts into the native Agent approval
+bridge for a statically registered procedure. The configured
+`projectQuestion` supplies the question. `agent.resume` answers its
+addressed gate and can reach another question. The final result carries
+`walk.walk_segment: 'post-resume'` for the resumed leg. That descriptor
+covers the walk it actually observed. When no artifact store is attached,
+the result describes the recorded segment and reports that it was not filed.
 
 ## Why there is no runbook AUTHORING API — and what would reopen it
 
@@ -143,16 +153,14 @@ an authoring API would have concealed them, not fixed one of them.
 "Wait" is the option nothing forces you to revisit, so the trigger is written
 down here rather than left to be re-derived.
 
-**The strong trigger — a second consumer that is NOT a triage.** No `verdict/*`
-result kind, no rowset, no fan-out, and it raises an approval gate. That
-consumer exercises the half of this module that has never run, and the repo is
-visibly waiting for it: `WalkDescriptor.walk_segment` (`types.ts`) already ships
-`'pre-pause'`/`'post-resume'` purely so the wire will not break when resumed
-segments arrive, and `Tool.gates` (9.76.0, `tools/tools.ts`) already lets a
-procedure declare that it pauses — naming "the runbook grammar's compiler" as
-the reader that would keep a gating tool out of a fan-out branch. Neither has a
-reader in this repo today. A consumer needing both is the evidence that the
-spine generalises past triage, and the moment to design the grammar.
+**The strong trigger is a second application outside triage that needs
+the same authoring shape.** An approval-driven procedure with no verdict rowset or fan-out can
+already use a handwritten native chart and the released approval bridge.
+A compiler would still need declarations for how a procedure selects and
+routes its subjects, how it places approval gates, and how it projects
+reports and verdicts. `Tool.gates` can declare a tool's pause today. A
+Runbook grammar that uses those declarations to keep gating tools out of
+unsupported fan-out branches remains future work.
 
 **The weak trigger, and it is not the first one — a second consumer that IS
 another triage.** Two triages do not prove a general shape. What a second one
