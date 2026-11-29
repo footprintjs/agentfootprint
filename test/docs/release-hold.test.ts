@@ -23,6 +23,7 @@
  * that no later edit quietly takes the check out of the path or lets it fail open.
  */
 
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { jobBlock, jobIds, needsOf, readWorkflow, stepKey, stepsOf } from '../helpers/workflowText';
 
@@ -262,12 +263,31 @@ describe('publish.yml · the jobs exempt from the hold step write no tag, releas
     expect(withAppToken).toEqual(['release-pr']);
     const text = code(jobBlock(PUBLISH, 'release-pr'));
     expect(text, 'release-pr must never tag, release or publish').not.toMatch(RELEASE_WRITE);
-    const pushes = text.split('\n').filter((line) => /\bgit push\b/.test(line));
-    expect(pushes.map((line) => line.trim())).toEqual([
-      'git push origin release/next:refs/heads/release/next',
-    ]);
-    expect(text).toMatch(/gh pr create/);
-    expect(text).toMatch(/gh pr edit/);
+    const plan = 'run: node scripts/release-writer/run.mjs plan';
+    const apply = 'run: node scripts/release-writer/run.mjs apply';
+    expect(text).toContain(plan);
+    expect(text).toContain(apply);
+    expect(text.indexOf(plan)).toBeLessThan(text.indexOf('permission-contents: write'));
+    expect(text.indexOf(apply)).toBeGreaterThan(text.indexOf('permission-contents: write'));
+
+    const writer = (file: string) =>
+      code(readFileSync(new URL('../../scripts/release-writer/' + file, import.meta.url), 'utf8'));
+    const git = writer('git.mjs');
+    const github = writer('github.mjs');
+    const runner = writer('run.mjs');
+    const source = [git, github, runner].join('\n');
+    expect(source, 'the delegated writer cannot tag, release or publish').not.toMatch(
+      /\bgh release\b|\bnpm publish\b|\bgit tag\b|(?:git|gitResult)\(\s*(?:\[\s*)?['"]tag['"]/,
+    );
+    expect(git).toContain("export const releaseRef = 'refs/heads/release/next';");
+    expect(git.match(/'push',/g)).toHaveLength(1);
+    expect(git).toMatch(
+      /'push',\s*'--porcelain',\s*'--no-follow-tags',\s*'origin',\s*head \+ ':' \+ releaseRef,/,
+    );
+    expect(git).not.toMatch(/['"]--(?:force(?:-with-lease)?|no-verify)['"]/);
+    expect(github.match(/'POST'/g)).toHaveLength(1);
+    expect(github).toMatch(/'POST', url\(ctx\.repo, 'pulls'\)/);
+    expect(github).not.toMatch(/'PATCH'|'PUT'|'DELETE'/);
   });
 
   it('propose writes nothing outside its own checkout (a bundle and an artifact)', () => {
