@@ -1,355 +1,339 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  readFileSync,
-  writeFileSync,
-  mkdirSync,
-  mkdtempSync,
-  chmodSync,
-  rmSync,
-  renameSync,
-} from 'node:fs';
-import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import path from 'node:path';
-import os from 'node:os';
+import { readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fixture } from './release-writer/fixture.mjs';
+import { digest } from './release-writer/github.mjs';
 
-const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const workflow = readFileSync(path.join(ROOT, '.github/workflows/publish.yml'), 'utf8');
-const block = workflow.slice(workflow.indexOf('\n  release-pr:\n'));
-const marker = '        run: |\n',
-  at = block.lastIndexOf(marker);
-assert(at >= 0, 'release writer shell missing');
-const SCRIPT = block
-  .slice(at + marker.length)
-  .split('\n')
-  .map((l) => (l.startsWith('          ') ? l.slice(10) : l))
-  .join('\n');
-const GIT = '/usr/bin/git';
+function good(result) {
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+}
+function refused(result, expected) {
+  assert.equal(result.status, 1, result.stderr || result.stdout);
+  assert.match(result.stderr, expected);
+}
+const names = (f) => f.writes().map((entry) => entry[0]);
 
-function fixture(
-  t,
-  { prior = true, race = false, badBundle = false, ownPr = false, fork = false } = {},
-) {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'release-proposal-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const remote = path.join(root, 'remote.git'),
-    producer = path.join(root, 'producer');
-  const temp = path.join(root, 'temp'),
-    bin = path.join(root, 'bin');
-  const calls = path.join(root, 'calls'),
-    gitCalls = path.join(root, 'git-calls'),
-    state = path.join(root, 'pulls.json');
-  for (const dir of [producer, temp, bin]) mkdirSync(dir);
-  mkdirSync(path.join(temp, 'release-pr'));
-  for (const file of [calls, gitCalls]) writeFileSync(file, '');
-  writeFileSync(state, JSON.stringify(ownPr ? [{ number: 101, isCrossRepository: false }] : []));
-  const env = {
-    PATH: path.dirname(process.execPath) + ':/usr/bin:/bin',
-    TZ: 'UTC',
-    GIT_CONFIG_NOSYSTEM: '1',
-    GIT_CONFIG_GLOBAL: '/dev/null',
-    GIT_TERMINAL_PROMPT: '0',
-    GIT_AUTHOR_NAME: 'Fixture',
-    GIT_AUTHOR_EMAIL: 'fixture@example.invalid',
-    GIT_COMMITTER_NAME: 'Fixture',
-    GIT_COMMITTER_EMAIL: 'fixture@example.invalid',
-  };
-  function git(args, cwd = producer) {
-    const r = spawnSync(GIT, args, {
-      cwd,
-      env,
-      encoding: 'utf8',
-      timeout: 5000,
-      maxBuffer: 512 * 1024,
-    });
-    assert.equal(r.error, undefined);
-    assert.equal(r.signal, null);
-    assert.equal(r.status, 0, r.stderr);
-    return r.stdout.trim();
-  }
-  git(['init', '--bare', remote], root);
-  git(['--git-dir', remote, 'config', 'uploadpack.allowAnySHA1InWant', 'true'], root);
-  git(['-c', 'init.defaultBranch=main', 'init']);
-  git(['remote', 'add', 'origin', remote]);
-  writeFileSync(path.join(producer, 'source'), 'old\n');
-  git(['add', '.']);
-  git(['commit', '-m', 'initial']);
-  let previous = '';
-  if (prior) {
-    git(['checkout', '-b', 'release/next']);
-    writeFileSync(path.join(producer, 'notes'), 'old proposal\n');
-    git(['add', '.']);
-    git(['commit', '-m', 'prior proposal']);
-    previous = git(['rev-parse', 'HEAD']);
-    git(['push', 'origin', 'release/next']);
-    git(['checkout', 'main']);
-  }
-  writeFileSync(path.join(producer, 'source'), 'new\n');
-  git(['add', '.']);
-  git(['commit', '-m', 'new main']);
-  const base = git(['rev-parse', 'HEAD']);
-  git(['push', 'origin', 'main']);
-  git(['checkout', '-B', 'release/next']);
-  writeFileSync(path.join(producer, 'notes'), 'new proposal\n');
-  git(['add', '.']);
-  git(['commit', '-m', 'prepared release']);
-  if (badBundle) {
-    writeFileSync(path.join(producer, 'extra'), 'extra\n');
-    git(['add', '.']);
-    git(['commit', '-m', 'extra']);
-  }
-  const prepared = git(['rev-parse', 'HEAD']),
-    tree = git(['rev-parse', 'HEAD^{tree}']);
-  const bundle = path.join(temp, 'release-pr/release.bundle');
-  git(['bundle', 'create', bundle, base + '..release/next']);
-  writeFileSync(path.join(temp, 'release-pr/notes.md'), 'Synthetic notes.\n');
-  const racing = race
-    ? git(['commit-tree', tree, '-p', previous, '-m', 'concurrent proposal'])
-    : '';
-  const gh = String.raw`#!/NODE
-const fs = require('node:fs'), a = process.argv.slice(2);
-fs.appendFileSync(process.env.CALLS, JSON.stringify(a) + '\n');
-const own = JSON.parse(fs.readFileSync(process.env.PR_STATE, 'utf8'));
-if (a[0] === 'pr' && a[1] === 'list') {
- const fork = process.env.FORK === 'true' ? Array.from({length:30},(_,i)=>({number:900+i,isCrossRepository:true})) : [];
- process.stdout.write(JSON.stringify([...fork,...own].slice(0,30)) + '\n'); process.exit(0);
+function firstProposal(f, flags = {}) {
+  const input = f.makePreparation();
+  const writer = f.writer(input, flags);
+  good(writer.plan());
+  assert.equal(writer.output('apply'), 'true');
+  f.clearWrites();
+  return { input, writer };
 }
-if (a[0] === 'api') {
- if(a[1] !== 'repos/fixture-owner/fixture-repo/pulls?state=open&base=main&head=fixture-owner:release/next') process.exit(91);
- process.stdout.write(JSON.stringify(own) + '\n');process.exit(0);
+function ordinary(f) {
+  const { input, writer } = firstProposal(f);
+  good(writer.apply());
+  assert.deepEqual(names(f), ['push', 'create']);
+  return input;
 }
-if (a[0] === 'pr' && a[1] === 'create') {
- if (own.length) process.exit(1);
- if (process.env.UNCERTAIN !== 'true' || process.env.APPLY === 'true')
-  fs.writeFileSync(process.env.PR_STATE, JSON.stringify([{number:101,isCrossRepository:false}]));
- process.exit(process.env.UNCERTAIN === 'true' ? 1 : 0);
+function reviewPlan(f) {
+  ordinary(f);
+  f.nextMain();
+  // The source changed, but the actual release edits are still identical.
+  const input = f.makePreparation();
+  const planner = f.writer(input);
+  f.clearWrites();
+  good(planner.plan());
+  assert.equal(planner.output('apply'), undefined);
+  assert.equal(planner.output('retain'), 'true');
+  const intended = JSON.parse(readFileSync(join(planner.dir, 'intent.json'), 'utf8'));
+  assert.deepEqual(names(f), []);
+  return { input, planner, intended };
 }
-if (a[0] === 'pr' && a[1] === 'edit') process.exit(0);
-process.stderr.write('UNDECLARED_GH_FIXTURE\n'); process.exit(92);
-`;
-  const shim = String.raw`#!/NODE
-const cp = require('node:child_process'), fs = require('node:fs'), a = process.argv.slice(2);
-if (a[0] === 'push') {
- fs.appendFileSync(process.env.GIT_CALLS, JSON.stringify(a) + '\n');
- if (process.env.RACE === 'true') {
-  const q = cp.spawnSync('/usr/bin/git',['-C',process.env.PRODUCER,'push','origin',process.env.RACING+':refs/heads/release/next'],{stdio:'inherit',timeout:5000});
-  if(q.status!==0) process.exit(93);
- }
+const dispatch = (selector, extra = {}) => ({
+  GITHUB_EVENT_NAME: 'workflow_dispatch',
+  GITHUB_RUN_ID: '52',
+  APPROVED_PROPOSAL: selector,
+  ...extra,
+});
+
+test('first proposal is an ordinary commit and canonical retry is read-only', (t) => {
+  const f = fixture(t);
+  const input = ordinary(f);
+  assert.equal(f.get(f.ref), input.head);
+  assert.equal(f.git(f.remote, 'show', '-s', '--format=%P', input.head), input.base);
+  const retry = f.writer(input);
+  f.clearWrites();
+  const result = retry.plan();
+  good(result);
+  assert.match(result.stdout, /already current/);
+  assert.deepEqual(names(f), []);
+});
+
+test('malformed preparation or moved main stops before writes', (t) => {
+  const f = fixture(t);
+  const bad = f.makePreparation('14.0.0', { malformed: true });
+  refused(f.writer(bad).plan(), /one ordinary commit/);
+  const current = f.makePreparation();
+  f.nextMain();
+  refused(f.writer(current).plan(), /expected proposal ref moved/);
+  assert.deepEqual(names(f), []);
+});
+
+for (const laterVisible of [false, true]) {
+  test('uncertain create reconciles read-only on a fresh run, visible=' + laterVisible, (t) => {
+    const f = fixture(t);
+    f.api({ create: laterVisible ? 'lost-visible' : 'lost' });
+    const first = firstProposal(f);
+    refused(first.writer.apply(), /outcome is unknown/);
+    assert.deepEqual(names(f), ['push', 'create']);
+    const pinned = f.get(f.ref);
+    const next = f.writer(first.input);
+    f.clearWrites();
+    if (laterVisible) {
+      const result = next.plan();
+      good(result);
+      assert.match(result.stdout, /already current/);
+    } else {
+      refused(next.plan(), /no exact verified merged App proposal/);
+    }
+    assert.deepEqual(names(f), []);
+    assert.equal(f.get(f.ref), pinned);
+  });
 }
-const r = cp.spawnSync('/usr/bin/git', a, {stdio:'inherit',timeout:5000}); process.exit(r.status ?? 94);
-`;
-  for (const [name, source] of [
-    ['gh', gh],
-    ['git', shim],
-  ]) {
-    const file = path.join(bin, name);
-    writeFileSync(file, source.replace('#!/NODE', '#!' + process.execPath));
-    chmodSync(file, 0o700);
-  }
-  let writerCount = 0;
-  function checkout() {
-    const dir = path.join(root, 'writer-' + writerCount++);
-    git(['clone', '--depth', '1', '--branch', 'main', 'file://' + remote, dir], root);
-    assert.equal(git(['rev-parse', '--is-shallow-repository'], dir), 'true');
-    return dir;
-  }
-  const writer = checkout();
-  function run({ fresh = false, uncertain = false, apply = true, version = '14.0.0' } = {}) {
-    const r = spawnSync(
-      '/bin/bash',
-      ['--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', SCRIPT],
+
+test('create verifies exact App head in the response', (t) => {
+  const f = fixture(t);
+  f.api({ create: 'wrong-head' });
+  const { writer } = firstProposal(f);
+  refused(writer.apply(), /response did not identify the exact App head/);
+  assert.deepEqual(names(f), ['push', 'create']);
+});
+
+test('fresh authorized run imports the exact plan and fast-forwards without editing the existing PR', (t) => {
+  const f = fixture(t);
+  const { input, planner, intended } = reviewPlan(f);
+  const selector = f.artifact(planner, input.base);
+  const fresh = f.writer(input, dispatch(selector));
+  assert.throws(() => f.git(fresh.runner, 'cat-file', '-e', intended.head + '^{commit}'));
+  good(fresh.plan());
+  good(fresh.apply());
+  assert.deepEqual(names(f), ['push']);
+  assert.equal(f.get(f.ref), intended.head);
+  const [main, joinHead] = intended.orderedParents;
+  assert.equal(main, input.base);
+  assert.equal(f.git(f.remote, 'merge-tree', '--write-tree', main, joinHead), intended.target);
+  const joinParents = f.git(f.remote, 'show', '-s', '--format=%P', joinHead).split(' ');
+  assert.deepEqual(joinParents, [intended.prepared, intended.old]);
+  assert.equal(f.git(f.remote, 'merge-tree', '--write-tree', ...joinParents), intended.target);
+});
+
+test('untrusted origin, wrong actor, rerun and unknown artifact leave the branch untouched', (t) => {
+  const f = fixture(t);
+  const { input, planner, intended } = reviewPlan(f);
+  let selector = f.artifact(planner, input.base);
+  refused(
+    f.writer(input, dispatch(selector, { GITHUB_ACTOR_ID: '200' })).plan(),
+    /Only the release operator/,
+  );
+  refused(
+    f.writer(input, dispatch(selector, { GITHUB_RUN_ATTEMPT: '2' })).plan(),
+    /Only the release operator/,
+  );
+  refused(f.writer(input, dispatch(selector.replace(':51:', ':52:'))).plan(), /request failed/);
+  selector = f.artifact(planner, input.base, { origin: { head_repository_id: 23 } });
+  refused(f.writer(input, dispatch(selector)).plan(), /trusted main release workflow/);
+  selector = f.artifact(planner, input.base, {
+    artifacts: { total_count: 2, artifacts: [{ id: 51 }, { id: 53 }] },
+  });
+  refused(f.writer(input, dispatch(selector)).plan(), /uniquely attribute/);
+  assert.equal(f.get(f.ref), intended.old);
+  assert.deepEqual(names(f), []);
+});
+
+test('same-tree commit, wrong ordered parents and extra bundle tips cannot be authorized by tree equality', (t) => {
+  const f = fixture(t);
+  const { input, planner, intended } = reviewPlan(f);
+  const bundle = join(planner.dir, 'proposal.bundle');
+  const intentPath = join(planner.dir, 'intent.json');
+  const original = readFileSync(bundle);
+  const alternative = f.git(
+    planner.runner,
+    'commit-tree',
+    intended.target,
+    '-p',
+    intended.orderedParents[0],
+    '-p',
+    intended.orderedParents[1],
+    '-m',
+    'Same tree but different authoring',
+  );
+  f.git(planner.runner, 'update-ref', 'refs/heads/release-writer-plan', alternative);
+  const variant = join(planner.dir, 'variant.bundle');
+  f.git(
+    planner.runner,
+    'bundle',
+    'create',
+    variant,
+    'refs/heads/release-writer-plan',
+    '^' + input.base,
+  );
+  renameSync(variant, bundle);
+  writeFileSync(
+    intentPath,
+    JSON.stringify({ ...intended, bundleDigest: digest(readFileSync(bundle)) }),
+  );
+  refused(f.writer(input, dispatch(f.artifact(planner, input.base))).plan(), /authorized head/);
+  writeFileSync(bundle, original);
+  writeFileSync(
+    intentPath,
+    JSON.stringify({ ...intended, orderedParents: intended.orderedParents.toReversed() }),
+  );
+  refused(f.writer(input, dispatch(f.artifact(planner, input.base))).plan(), /ordered parents/);
+  f.git(planner.runner, 'update-ref', 'refs/heads/release-writer-plan', intended.head);
+  f.git(planner.runner, 'update-ref', 'refs/heads/extra', intended.head);
+  f.git(
+    planner.runner,
+    'bundle',
+    'create',
+    variant,
+    'refs/heads/release-writer-plan',
+    'refs/heads/extra',
+    '^' + input.base,
+  );
+  renameSync(variant, bundle);
+  writeFileSync(
+    intentPath,
+    JSON.stringify({ ...intended, bundleDigest: digest(readFileSync(bundle)) }),
+  );
+  refused(
+    f.writer(input, dispatch(f.artifact(planner, input.base))).plan(),
+    /one exact bundle ref/,
+  );
+  assert.equal(f.get(f.ref), intended.old);
+  assert.deepEqual(names(f), []);
+});
+
+test('new exact approval stops the write after initial validation', (t) => {
+  const f = fixture(t);
+  const { input, planner, intended } = reviewPlan(f);
+  const approved = f.writer(input, dispatch(f.artifact(planner, input.base)));
+  good(approved.plan());
+  f.api({
+    reviews: [
       {
-        cwd: fresh ? checkout() : writer,
-        encoding: 'utf8',
-        timeout: 20000,
-        maxBuffer: 1024 * 1024,
-        env: {
-          ...env,
-          PATH: bin + ':' + env.PATH,
-          RUNNER_TEMP: temp,
-          BASE: base,
-          VERSION: version,
-          GH_TOKEN: 'synthetic',
-          REPO: 'fixture-owner/fixture-repo',
-          CALLS: calls,
-          GIT_CALLS: gitCalls,
-          PR_STATE: state,
-          FORK: String(fork),
-          UNCERTAIN: String(uncertain),
-          APPLY: String(apply),
-          RACE: String(race),
-          RACING: racing,
-          PRODUCER: producer,
+        id: 108,
+        commit_id: intended.old,
+        state: 'APPROVED',
+        submitted_at: 'date',
+        user: { id: 200 },
+      },
+    ],
+  });
+  refused(approved.apply(), /approval snapshot changed/);
+  assert.equal(f.get(f.ref), intended.old);
+  assert.deepEqual(names(f), []);
+});
+
+for (const movement of ['delete', 'rewind']) {
+  test('expected-old guard refuses ' + movement + ' after read and before advertisement', (t) => {
+    const f = fixture(t);
+    const { input, planner, intended } = reviewPlan(f);
+    const approved = f.writer(input, dispatch(f.artifact(planner, input.base)));
+    good(approved.plan());
+    const rewind = f.git(f.remote, 'rev-parse', intended.old + '^');
+    refused(
+      approved.apply({ FIXTURE_RACE: movement === 'delete' ? 'delete' : rewind }),
+      /No acknowledged exact ref advance/,
+    );
+    assert.deepEqual(names(f), ['push']);
+    if (movement === 'delete') assert.throws(() => f.get(f.ref));
+    else assert.equal(f.get(f.ref), rewind);
+  });
+}
+
+test('the server keeps its right to refuse the guarded push', (t) => {
+  const f = fixture(t);
+  const { writer } = firstProposal(f);
+  const hooks = join(f.root, 'server-policy');
+  mkdirSync(hooks);
+  writeFileSync(join(hooks, 'pre-receive'), '#!/bin/sh\nexit 1\n', { mode: 0o700 });
+  f.git(f.remote, 'config', 'core.hooksPath', hooks);
+  refused(writer.apply(), /No acknowledged exact ref advance/);
+  assert.throws(() => f.get(f.ref));
+  assert.deepEqual(names(f), ['push']);
+});
+
+test('verified published squash anchors next stable version automatically', (t) => {
+  const f = fixture(t);
+  ordinary(f);
+  const { old, landed } = f.landing();
+  const input = f.makePreparation('14.0.1', { notes: 'Subsequent version' });
+  const normal = f.writer(input);
+  f.clearWrites();
+  good(normal.plan());
+  assert.equal(normal.output('apply'), 'true');
+  good(normal.apply());
+  const next = f.get(f.ref);
+  f.git(f.remote, 'merge-base', '--is-ancestor', old, next);
+  assert.equal(f.git(f.remote, 'rev-parse', next + '^1'), landed);
+  assert.deepEqual(f.git(f.remote, 'diff', '--name-only', landed, next).split('\n'), [
+    'notes',
+    'package-lock.json',
+    'package.json',
+  ]);
+  assert.deepEqual(names(f), ['push', 'create']);
+});
+
+test('wrong published tag or incompatible open proposal stops', (t) => {
+  const f = fixture(t);
+  ordinary(f);
+  const incompatible = f.makePreparation('14.0.1', {
+    notes: 'Subsequent version not yet authorized',
+  });
+  f.clearWrites();
+  refused(f.writer(incompatible).plan(), /automatic merge conflicts/);
+  assert.deepEqual(names(f), []);
+  f.landing();
+  f.git(f.remote, 'update-ref', '-d', 'refs/tags/v14.0.0');
+  refused(f.writer(f.makePreparation('14.0.1')).plan(), /published stable tag/);
+  assert.deepEqual(names(f), []);
+});
+
+test('tag-only and incomplete or crossed publication holds before rollover effects', (t) => {
+  const f = fixture(t);
+  ordinary(f);
+  const { old, publication } = f.landing();
+  const upcoming = f.makePreparation('14.0.1', { notes: 'New fragment' });
+  f.clearWrites();
+  for (const [changes, failure] of [
+    [{ release: null, packument: null }, /request failed/],
+    [{ packument: null }, /npm evidence is unavailable/],
+    [
+      { packument: { ...publication.packument, version: '13.9.0' } },
+      /package identity or integrity differs/,
+    ],
+    [
+      {
+        packument: {
+          ...publication.packument,
+          dist: {
+            ...publication.packument.dist,
+            integrity: 'sha512-' + Buffer.alloc(64, 99).toString('base64'),
+          },
         },
       },
-    );
-    assert.equal(r.error, undefined, 'writer fixture timeout/setup');
-    assert.equal(r.signal, null);
-    assert(!/UNDECLARED_|SyntaxError/.test(r.stderr), r.stderr);
-    return r;
-  }
-  const rows = (file) => readFileSync(file, 'utf8').split('\n').filter(Boolean).map(JSON.parse);
-  const head = () => git(['--git-dir', remote, 'rev-parse', 'refs/heads/release/next'], root);
-  function raised() {
-    writeFileSync(path.join(producer, 'notes'), 'raised proposal\n');
-    git(['add', '.']);
-    const nextTree = git(['write-tree']),
-      next = git(['commit-tree', nextTree, '-p', base, '-m', 'raised release']);
-    git(['update-ref', 'refs/heads/release/next', next]);
-    const replacement = path.join(temp, 'release-pr/raised.bundle');
-    git(['bundle', 'create', replacement, base + '..release/next']);
-    renameSync(replacement, bundle);
-    return nextTree;
-  }
-  function advanceMain() {
-    const next = git(['commit-tree', tree, '-p', base, '-m', 'newer main']);
-    git(['push', 'origin', next + ':refs/heads/main']);
-    return next;
-  }
-  return {
-    root,
-    remote,
-    base,
-    previous,
-    prepared,
-    tree,
-    racing,
-    git,
-    writer,
-    run,
-    head,
-    raised,
-    advanceMain,
-    calls: () => rows(calls),
-    pushes: () => rows(gitCalls),
-    pulls: () => JSON.parse(readFileSync(state, 'utf8')),
-  };
-}
-test('release proposal: shallow successor preserves ordered parents and the exact prepared tree', (t) => {
-  const f = fixture(t),
-    r = f.run();
-  assert.equal(r.status, 0, r.stderr);
-  const head = f.head();
-  assert.deepEqual(
-    f
-      .git(['--git-dir', f.remote, 'rev-list', '--parents', '-n', '1', head], f.root)
-      .split(' ')
-      .slice(1),
-    [f.base, f.previous],
-  );
-  assert.equal(f.git(['--git-dir', f.remote, 'rev-parse', head + '^{tree}'], f.root), f.tree);
-  assert.equal(f.git(['--git-dir', f.remote, 'merge-base', 'main', head], f.root), f.base);
-  assert.equal(f.git(['rev-parse', '--is-shallow-repository'], f.writer), 'true');
-  assert.equal(f.pulls().length, 1);
-});
-test('release proposal: first proposal is one commit on main', (t) => {
-  const f = fixture(t, { prior: false }),
-    r = f.run();
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(f.head(), f.prepared);
-});
-test('release proposal: a concurrent move rejects the stale successor without overwriting it', (t) => {
-  const f = fixture(t, { race: true }),
-    r = f.run();
-  assert.notEqual(r.status, 0);
-  assert.equal(f.head(), f.racing);
-  assert.equal(f.calls().length, 0);
-  assert.match(r.stderr, /non-fast-forward|fetch first/);
-});
-test('release proposal: malformed producer bundle cannot reach a push or PR write', (t) => {
-  const f = fixture(t, { badBundle: true }),
-    r = f.run();
-  assert.notEqual(r.status, 0);
-  assert.equal(f.head(), f.previous);
-  assert.equal(f.pushes().length, 0);
-  assert.equal(f.calls().length, 0);
-});
-for (const apply of [true, false])
-  test('release proposal: uncertain create converges to one PR, applied=' + apply, (t) => {
-    const f = fixture(t);
-    assert.notEqual(f.run({ uncertain: true, apply }).status, 0);
-    const head = f.head(),
-      pushes = f.pushes().length;
-    const r = f.run({ fresh: true });
-    assert.equal(r.status, 0, r.stderr);
-    assert.equal(f.head(), head);
-    assert.equal(f.pushes().length, pushes);
-    assert.equal(f.pulls().length, 1);
-    assert.equal(f.calls().filter((a) => a[1] === 'create').length, apply ? 1 : 2);
-  });
-test('release proposal: same base and tree pushes nothing and edits the existing PR', (t) => {
-  const f = fixture(t);
-  assert.equal(f.run().status, 0);
-  const head = f.head(),
-    pushes = f.pushes().length;
-  const r = f.run({ fresh: true });
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(f.head(), head);
-  assert.equal(f.pushes().length, pushes);
-  assert.equal(f.calls().filter((a) => a[1] === 'create').length, 1);
-  assert.equal(f.calls().filter((a) => a[1] === 'edit' && a[2] === '101').length, 1);
-});
-test('release proposal: same base with a raised version produces a successor', (t) => {
-  const f = fixture(t);
-  assert.equal(f.run().status, 0);
-  const prior = f.head(),
-    tree = f.raised();
-  const r = f.run({ fresh: true, version: '14.1.0' });
-  assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(
-    f
-      .git(['--git-dir', f.remote, 'rev-list', '--parents', '-n', '1', f.head()], f.root)
-      .split(' ')
-      .slice(1),
-    [f.base, prior],
-  );
-  assert.equal(f.git(['--git-dir', f.remote, 'rev-parse', f.head() + '^{tree}'], f.root), tree);
-  assert.equal(f.pulls().length, 1);
-});
-test('release proposal: main moved ends successfully without a proposal effect', (t) => {
-  const f = fixture(t);
-  f.advanceMain();
-  const r = f.run();
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(f.head(), f.previous);
-  assert.equal(f.pushes().length, 0);
-  assert.equal(f.calls().length, 0);
-});
-test('release proposal: a fork row cannot block or edit the own-repository PR', (t) => {
-  const f = fixture(t, { fork: true, ownPr: true }),
-    r = f.run();
-  assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(
-    f
-      .calls()
-      .filter((a) => a[1] === 'edit')
-      .map((a) => a[2]),
-    ['101'],
-  );
-  assert.equal(f.calls().filter((a) => a[1] === 'create').length, 0);
-});
-test('release proposal: a lone fork row does not replace own-repository creation', (t) => {
-  const f = fixture(t, { fork: true }),
-    r = f.run();
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(f.calls().filter((a) => a[1] === 'edit').length, 0);
-  assert.equal(f.calls().filter((a) => a[1] === 'create').length, 1);
-  assert.equal(f.pulls().length, 1);
-});
-
-test('release proposal: exact owner/head query is not truncated by thirty newer fork PRs', (t) => {
-  const f = fixture(t, { fork: true, ownPr: true }),
-    r = f.run();
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(f.calls().filter((a) => a[0] === 'pr' && a[1] === 'list').length, 0);
-  assert.deepEqual(
-    f.calls().filter((a) => a[0] === 'api'),
-    [
-      [
-        'api',
-        'repos/fixture-owner/fixture-repo/pulls?state=open&base=main&head=fixture-owner:release/next',
-      ],
+      /does not match the exact archive/,
     ],
-  );
+    [{ run: { ...publication.run, head_sha: old } }, /publisher attempt does not match/],
+    [
+      { jobs: { jobs: [{ name: 'publish', conclusion: 'failure', steps: [] }] } },
+      /publisher did not complete/,
+    ],
+  ]) {
+    f.api({ publication: { ...publication, ...changes } });
+    refused(f.writer(upcoming).plan(), failure);
+    assert.equal(f.get(f.ref), old);
+    assert.deepEqual(names(f), []);
+  }
+  // The absent public package can become visible later. Only a complete
+  // fresh read admits the ordinary next-version plan.
+  f.api({ publication });
+  const ready = f.writer(upcoming);
+  good(ready.plan());
+  assert.equal(ready.output('apply'), 'true');
+  good(ready.apply());
+  assert.deepEqual(names(f), ['push', 'create']);
 });

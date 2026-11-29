@@ -2,26 +2,11 @@ import { it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-it('runs the release route and candidate package contract', () => {
+function runReleaseTests(files: string[]): void {
   try {
     execFileSync(
       process.execPath,
-      [
-        '--test',
-        '--test-reporter=tap',
-        '--test-concurrency=1',
-        'scripts/release-route.test.mjs',
-        'scripts/publish-source.test.mjs',
-        'scripts/publish-manifest.test.mjs',
-        'scripts/publish-archive/archive.test.mjs',
-        'scripts/publish-archive/route.test.mjs',
-        'scripts/publish-archive/build.test.mjs',
-        'scripts/publish-archive/profile.test.mjs',
-        'scripts/publish-archive/lifecycle.test.mjs',
-        'scripts/publish-archive/wrapper.test.mjs',
-        'scripts/release-route-git.test.mjs',
-        'scripts/release-route-guards.test.mjs',
-      ],
+      ['--test', '--test-reporter=tap', '--test-concurrency=1', ...files],
       {
         cwd: fileURLToPath(new URL('../../', import.meta.url)),
         stdio: 'pipe',
@@ -37,4 +22,23 @@ it('runs the release route and candidate package contract', () => {
     if (typeof child.stderr === 'string') process.stderr.write(child.stderr);
     throw error;
   }
+}
+
+it('runs the producer, publisher and candidate package contracts', () => {
+  runReleaseTests([
+    'scripts/release-route.test.mjs',
+    'scripts/publish-source.test.mjs',
+    'scripts/publish-manifest.test.mjs',
+    'scripts/publish-archive/archive.test.mjs',
+    'scripts/publish-archive/route.test.mjs',
+    'scripts/publish-archive/build.test.mjs',
+    'scripts/publish-archive/profile.test.mjs',
+    'scripts/publish-archive/lifecycle.test.mjs',
+    'scripts/publish-archive/wrapper.test.mjs',
+    'scripts/release-route-guards.test.mjs',
+  ]);
+}, 90_000);
+
+it('runs the proposal writer against a disposable Git receiver', () => {
+  runReleaseTests(['scripts/release-route-git.test.mjs']);
 }, 90_000);
