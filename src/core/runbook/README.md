@@ -132,10 +132,12 @@ attaches the inner checkpoint to that error. Inner dispatch refuses tools
 declaring `checkIn` or `wants` and resolves `needs` on the non-interactive
 path only.
 
-The released `nestedApproval` option opts into the native Agent approval
-bridge for a statically registered procedure. The configured
-`projectQuestion` supplies the question. `agent.resume` answers its
-addressed gate and can reach another question. The final result carries
+Use `nestedApproval` on a statically registered procedure. Before the
+procedure starts, the Agent requires an active redaction policy that can
+store the nested wait privately. The host keeps the checkpoint in private
+storage and sends the approver only the question returned by `projectQuestion`
+and its request ID. `agent.resume` answers the addressed gate and can reach
+another question. The final result carries
 `walk.walk_segment: 'post-resume'` for the resumed leg. That descriptor
 covers the walk it actually observed. When no artifact store is attached,
 the result describes the recorded segment and reports that it was not filed.
