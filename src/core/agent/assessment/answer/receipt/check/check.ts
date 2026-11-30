@@ -11,6 +11,7 @@ interface ExecutionClaimInput {
   readonly reply: string;
   readonly defaultTarget?: Target;
   readonly evidence: Partial<Record<Target, Evidence>>;
+  readonly captureSpan?: (span: TextSpan) => void;
 }
 
 export interface ExecutionClaimAssessment {
@@ -145,6 +146,7 @@ export function assessExecutionClaims(
   // The ordinary current default supplies no antecedent for a demonstrative.
   const demonstrativeTarget = defaultTarget === 'previous' ? defaultTarget : undefined;
   const evidence = own(input, 'evidence');
+  const captureSpan = own(input, 'captureSpan');
   const blocks = plainBlocks(reply);
   const { units } = unitsOf(reply);
   const findings: ExecutionClaimAssessment['findings'][number][] = [];
@@ -168,6 +170,7 @@ export function assessExecutionClaims(
         ? 'unverified'
         : outcomeOf(claim.claim, own(evidence, target));
     findings.push({ claim: claim.claim, target: target ?? 'unresolved', outcome });
+    if (typeof captureSpan === 'function') captureSpan({ start: unit.start, end: unit.end });
   }
   return findings.length > 0 ? { complete: true, findings } : undefined;
 }

@@ -139,6 +139,7 @@ export function routeFactory(
     const assessedRouteDecider = withExecutionClaimAssessment(citationRouteDecider, {
       structured: this.configuration.outputSchemaParser !== undefined,
       hasOutstandingConsent,
+      captureSpans: () => run.value.captureExecutionClaimSpans === true,
       isHumanTurn: () =>
         run.own && run.value.hostTurn === undefined && run.value.executionClaimComposed !== true,
     });

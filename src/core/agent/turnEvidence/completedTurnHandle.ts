@@ -36,6 +36,7 @@ interface CompletedTurnOrigin {
   readonly runId: string;
   readonly engineRunId: string;
   readonly resumed?: true;
+  readonly deliveredReply?: string;
   readonly logAddress: LogAddress;
 }
 
@@ -115,18 +116,50 @@ async function redeemExact(
   return redeemed.originRunId === runId ? redeemed : undefined;
 }
 
+/** Recheck the current host decision immediately before a derived view is served. */
+export async function completedTurnStillAllowed(
+  owner: object,
+  handle: CompletedAgentTurn | undefined,
+): Promise<boolean> {
+  const binding = handle === undefined ? undefined : bindings.get(handle);
+  try {
+    return binding?.owner === owner && (await binding.allowed(binding.scope));
+  } catch {
+    return false;
+  }
+}
+
 /** @internal The only reader of a held turn. Refusals carry no facts about the turn. */
-export async function readCompletedTurn(
+export function readCompletedTurn(
   owner: object,
   handle: CompletedAgentTurn | undefined,
   node?: CompletedTurnNode,
   childTimeoutMs = 1000,
 ): Promise<TurnRead> {
+  return readTurn(owner, handle, node, childTimeoutMs);
+}
+
+/** Select a child only from this capability's actual delivered response. */
+export function readDeliveredTurn(
+  owner: object,
+  handle: CompletedAgentTurn | undefined,
+  select: (turn: RecordedTurn) => CompletedTurnNode | undefined,
+): Promise<TurnRead> {
+  return readTurn(owner, handle, undefined, 1000, select);
+}
+
+async function readTurn(
+  owner: object,
+  handle: CompletedAgentTurn | undefined,
+  node: CompletedTurnNode | undefined,
+  childTimeoutMs: number,
+  selectDeliveredChild?: (turn: RecordedTurn) => CompletedTurnNode | undefined,
+): Promise<TurnRead> {
   const binding = handle === undefined ? undefined : bindings.get(handle);
   if (binding === undefined || binding.owner !== owner) return unavailable;
   const { origin, scope, source, allowed } = binding;
   try {
-    const target =
+    let target =
       node === undefined ? undefined : completedTurnTarget(node, origin.runId, origin.logAddress);
     if (node !== undefined && target === undefined) return unavailable;
     if (!(await allowed(scope))) return unavailable;
@@ -146,7 +179,21 @@ export async function readCompletedTurn(
       origin.runId,
       origin.resumed,
     );
-    if (admitted.status !== 'ready' || target === undefined) return admitted;
+    if (admitted.status !== 'ready') return admitted;
+    if (selectDeliveredChild !== undefined) {
+      if (
+        origin.deliveredReply === undefined ||
+        admitted.turn.terminal.payload.finalContent !== origin.deliveredReply
+      )
+        return unavailable;
+      target = completedTurnTarget(
+        selectDeliveredChild(admitted.turn),
+        origin.runId,
+        origin.logAddress,
+      );
+      if (target === undefined) return unavailable;
+    }
+    if (target === undefined) return admitted;
     const mount = target.relativePath.at(-1);
     if (mount === undefined) return { ...admitted, nodeId: target.id };
     let result: unknown;

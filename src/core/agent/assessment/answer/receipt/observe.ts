@@ -1,4 +1,5 @@
 import type { TypedScope } from 'footprintjs';
+import type { TextSpan } from '../../../../../integrity/negative-claim/units.js';
 import { callOccurrenceField, type CallOccurrenceKey } from '../../../../../lib/callOccurrence.js';
 import { retainedStateValue } from '../../../../../redaction/runRedaction.js';
 import {
@@ -16,7 +17,10 @@ type RouteDecider = (scope: Scope) => RouteBranch | Promise<RouteBranch>;
 type Finding = ExecutionClaimAssessment['findings'][number];
 
 export interface RecordedExecutionClaimAssessment extends ExecutionClaimAssessment {
-  readonly findings: readonly (Finding & { readonly callOccurrenceKey?: CallOccurrenceKey })[];
+  readonly findings: readonly (Finding & {
+    readonly callOccurrenceKey?: CallOccurrenceKey;
+    readonly span?: TextSpan;
+  })[];
 }
 
 /** Run the receipt check after Route has accepted the answer for delivery. */
@@ -26,6 +30,7 @@ export function withExecutionClaimAssessment(
     readonly structured: boolean;
     readonly hasOutstandingConsent: () => boolean;
     readonly isHumanTurn?: () => boolean;
+    readonly captureSpans?: () => boolean;
   },
 ): RouteDecider {
   function observe(scope: Scope, branch: RouteBranch): RouteBranch {
@@ -51,17 +56,28 @@ export function withExecutionClaimAssessment(
       return branch;
 
     const { occurrences, ...context } = executionClaimContext(scope);
-    const assessment = assessExecutionClaims({ reply, ...context });
+    const spans: TextSpan[] | undefined = options.captureSpans?.() === true ? [] : undefined;
+    const assessment = assessExecutionClaims({
+      reply,
+      ...context,
+      ...(spans !== undefined && {
+        captureSpan: (span: TextSpan) => {
+          spans.push(span);
+        },
+      }),
+    });
     if (assessment !== undefined) {
       scope.answerExecutionClaims = {
         ...assessment,
-        findings: assessment.findings.map((finding) => {
+        findings: assessment.findings.map((finding, ordinal) => {
+          const span = spans?.[ordinal];
+          const row = span === undefined ? finding : { ...finding, span };
           const provedByExit =
             (finding.claim === 'ran-code' && finding.outcome === 'verified') ||
             (finding.claim === 'no-code' && finding.outcome === 'contradicted');
           return provedByExit && finding.target !== 'unresolved'
-            ? { ...finding, ...callOccurrenceField(occurrences[finding.target]) }
-            : finding;
+            ? { ...row, ...callOccurrenceField(occurrences[finding.target]) }
+            : row;
         }),
       };
     }

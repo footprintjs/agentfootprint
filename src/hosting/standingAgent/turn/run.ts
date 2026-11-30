@@ -76,8 +76,9 @@ export function createTurnRunner({
     const runner = lane.agent;
     const captureEvidence =
       offerCompleted !== undefined && sessionId !== undefined && verified !== undefined;
-    const offerEvidence = (completed: HostedTurn, resumed?: true) => {
-      if (captureEvidence) offerCompleted(runner, completed, sessionId, verified.userId, resumed);
+    const offerEvidence = (completed: HostedTurn, delivered: string, resumed?: true) => {
+      if (captureEvidence)
+        offerCompleted(runner, completed, sessionId, verified.userId, delivered, resumed);
     };
     let stopProtocolEvents: (() => void) | undefined;
     // The writer only ever writes for the run it is inside; an anonymous
@@ -379,7 +380,7 @@ export function createTurnRunner({
             offer,
             paused,
             request,
-            (completed) => offerEvidence(completed, true),
+            (completed, delivered) => offerEvidence(completed, delivered, true),
           );
         } catch (err) {
           // Settle the stored question before reporting a resume or write failure.
@@ -466,7 +467,7 @@ export function createTurnRunner({
     offer: TurnOffer,
     priorPause?: PausedRun,
     request?: HostRequest,
-    offerEvidence?: (completed: HostedTurn) => void,
+    offerEvidence?: (completed: HostedTurn, delivered: string) => void,
     approval?: DurableApprovalPort,
   ): Promise<void> {
     const runner = lane.agent;
@@ -542,8 +543,9 @@ export function createTurnRunner({
     // filing costs no second snapshot.
     await offerTurnArtifacts(runner, reply, offer, () => conversation?.runId, completed.recording);
     const refusal = approval === undefined ? undefined : await approval.receiptReplyRefusal();
-    reply.complete(refusal ?? (typeof output === 'string' ? output : String(output)));
-    offerEvidence?.(completed);
+    const delivered = refusal ?? (typeof output === 'string' ? output : String(output));
+    reply.complete(delivered);
+    offerEvidence?.(completed, delivered);
   }
   return answerOne;
 }
