@@ -5,6 +5,7 @@ import {
   sameCompletedLog,
   type CompletedTurnChild,
 } from '../../../../turnEvidence/completedTurnScope.js';
+import type { CompletedTurnNode } from '../../../../turnEvidence/completedTurnHandle.js';
 import { isRecord, type RecordedTurn } from '../../../../turnEvidence/source.js';
 import { MAX_EXECUTION_CLAIM_PROSE_CHARS } from '../check/bounds.js';
 import { lastWriteIndex, readCommits, setValue, writesKey } from './commits.js';
@@ -26,7 +27,7 @@ export interface DeliveredBinding {
   readonly final: CommitAddress;
 }
 
-export function finalNode(turn: RecordedTurn) {
+export function finalNode(turn: RecordedTurn): CompletedTurnNode | undefined {
   const { meta, payload } = turn.terminal;
   const position = meta.sourcePosition;
   const logAddress = readLogAddress(position);
