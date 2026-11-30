@@ -1,0 +1,817 @@
+{
+  "sequential": {
+    "sharedState": { "greeting": "hello", "config": { "retries": 3 }, "echo": "hello-back" },
+    "executionTree": {
+      "id": "seed",
+      "runtimeStageId": "seed#0",
+      "name": "Seed",
+      "isDecider": false,
+      "isFork": false,
+      "logs": {},
+      "errors": {},
+      "metrics": {},
+      "evals": {},
+      "stageWrites": { "greeting": "hello", "config": { "retries": 3 } },
+      "flowMessages": [
+        {
+          "type": "next",
+          "description": "Moving to ReadWrite stage",
+          "timestamp": "«time»",
+          "targetStage": "ReadWrite"
+        }
+      ],
+      "next": {
+        "id": "read-write",
+        "runtimeStageId": "read-write#1",
+        "name": "ReadWrite",
+        "isDecider": false,
+        "isFork": false,
+        "logs": {},
+        "errors": {},
+        "metrics": {},
+        "evals": {},
+        "stageWrites": { "echo": "hello-back" },
+        "stageReads": { "greeting": "hello" },
+        "flowMessages": [
+          {
+            "type": "next",
+            "description": "Moving to NoTouch stage",
+            "timestamp": "«time»",
+            "targetStage": "NoTouch"
+          }
+        ],
+        "next": {
+          "id": "no-touch",
+          "runtimeStageId": "no-touch#2",
+          "name": "NoTouch",
+          "isDecider": false,
+          "isFork": false,
+          "logs": {},
+          "errors": {},
+          "metrics": {},
+          "evals": {},
+          "flowMessages": [
+            {
+              "type": "next",
+              "description": "Moving to SameValue stage",
+              "timestamp": "«time»",
+              "targetStage": "SameValue"
+            }
+          ],
+          "next": {
+            "id": "same-value",
+            "runtimeStageId": "same-value#3",
+            "name": "SameValue",
+            "isDecider": false,
+            "isFork": false,
+            "logs": {},
+            "errors": {},
+            "metrics": {},
+            "evals": {},
+            "stageWrites": { "greeting": "hello" }
+          }
+        }
+      }
+    },
+    "initialState": {},
+    "commitLog": [
+      {
+        "overwrite": { "greeting": "hello", "config": { "retries": 3 } },
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [
+          { "path": "greeting", "verb": "set" },
+          { "path": "config", "verb": "set" }
+        ],
+        "stage": "Seed",
+        "stageId": "seed",
+        "runtimeStageId": "seed#0",
+        "idx": 0
+      },
+      {
+        "overwrite": { "echo": "hello-back" },
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [{ "path": "echo", "verb": "set" }],
+        "stage": "ReadWrite",
+        "stageId": "read-write",
+        "runtimeStageId": "read-write#1",
+        "idx": 1
+      },
+      {
+        "overwrite": {},
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [],
+        "stage": "NoTouch",
+        "stageId": "no-touch",
+        "runtimeStageId": "no-touch#2",
+        "idx": 2
+      },
+      {
+        "overwrite": {},
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [],
+        "stage": "SameValue",
+        "stageId": "same-value",
+        "runtimeStageId": "same-value#3",
+        "idx": 3
+      }
+    ],
+    "logAddress": { "logRunId": "«run:1»", "drillPath": [] },
+    "commitValues": "full",
+    "writeProvenance": "off",
+    "runId": "«run:1»"
+  },
+  "subflow": {
+    "sharedState": {
+      "outerKey": "outer-value",
+      "innerResult": "got:seeded-value",
+      "after": "got:seeded-value"
+    },
+    "executionTree": {
+      "id": "outer",
+      "runtimeStageId": "outer#0",
+      "name": "Outer",
+      "isDecider": false,
+      "isFork": false,
+      "logs": {},
+      "errors": {},
+      "metrics": {},
+      "evals": {},
+      "stageWrites": { "outerKey": "outer-value" },
+      "flowMessages": [
+        {
+          "type": "next",
+          "description": "Moving to Inner stage",
+          "timestamp": "«time»",
+          "targetStage": "Inner"
+        }
+      ],
+      "next": {
+        "id": "sf-inner",
+        "runtimeStageId": "sf-inner#1",
+        "name": "Inner",
+        "isDecider": false,
+        "isFork": false,
+        "logs": {},
+        "errors": {},
+        "metrics": {},
+        "evals": {},
+        "subflowId": "sf-inner",
+        "flowMessages": [
+          {
+            "type": "subflow",
+            "description": "Entering Inner subflow",
+            "timestamp": "«time»",
+            "targetStage": "sf-inner"
+          },
+          {
+            "type": "subflow",
+            "description": "Exiting Inner subflow",
+            "timestamp": "«time»",
+            "targetStage": "sf-inner"
+          }
+        ],
+        "next": {
+          "id": "after",
+          "runtimeStageId": "after#4",
+          "name": "After",
+          "isDecider": false,
+          "isFork": false,
+          "logs": {},
+          "errors": {},
+          "metrics": {},
+          "evals": {},
+          "stageWrites": { "after": "got:seeded-value" },
+          "stageReads": { "innerResult": "got:seeded-value" }
+        }
+      }
+    },
+    "initialState": {},
+    "commitLog": [
+      {
+        "overwrite": { "outerKey": "outer-value" },
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [{ "path": "outerKey", "verb": "set" }],
+        "stage": "Outer",
+        "stageId": "outer",
+        "runtimeStageId": "outer#0",
+        "idx": 0
+      },
+      {
+        "overwrite": { "innerResult": "got:seeded-value" },
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [{ "path": "innerResult", "verb": "set" }],
+        "stage": "Inner",
+        "stageId": "sf-inner",
+        "runtimeStageId": "sf-inner#1",
+        "idx": 1
+      },
+      {
+        "overwrite": {},
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [],
+        "stage": "Inner",
+        "stageId": "sf-inner",
+        "runtimeStageId": "sf-inner#1",
+        "phase": "exit",
+        "idx": 2
+      },
+      {
+        "overwrite": { "after": "got:seeded-value" },
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [{ "path": "after", "verb": "set" }],
+        "stage": "After",
+        "stageId": "after",
+        "runtimeStageId": "after#4",
+        "idx": 3
+      }
+    ],
+    "logAddress": { "logRunId": "«run:1»", "drillPath": [] },
+    "commitValues": "full",
+    "writeProvenance": "off",
+    "runId": "«run:1»",
+    "subflowResults": {
+      "sf-inner": {
+        "subflowId": "sf-inner",
+        "subflowName": "Inner",
+        "treeContext": {
+          "globalContext": {
+            "seededKey": "seeded-value",
+            "innerResult": "got:seeded-value",
+            "innerSecond": true
+          },
+          "stageContexts": {
+            "id": "sf-inner/inner-work",
+            "runtimeStageId": "sf-inner/inner-work#2",
+            "name": "sf-inner/InnerWork",
+            "isDecider": false,
+            "isFork": false,
+            "logs": {},
+            "errors": {},
+            "metrics": {},
+            "evals": {},
+            "stageWrites": { "innerResult": "got:seeded-value" },
+            "stageReads": { "seededKey": "seeded-value" },
+            "flowMessages": [
+              {
+                "type": "next",
+                "description": "Moving to sf-inner/InnerSecond stage",
+                "timestamp": "«time»",
+                "targetStage": "sf-inner/InnerSecond"
+              }
+            ],
+            "next": {
+              "id": "sf-inner/inner-second",
+              "runtimeStageId": "sf-inner/inner-second#3",
+              "name": "sf-inner/InnerSecond",
+              "isDecider": false,
+              "isFork": false,
+              "logs": {},
+              "errors": {},
+              "metrics": {},
+              "evals": {},
+              "stageWrites": { "innerSecond": true }
+            }
+          },
+          "history": [
+            {
+              "overwrite": { "seededKey": "seeded-value" },
+              "updates": {},
+              "redactedPaths": [],
+              "trace": [{ "path": "seededKey", "verb": "set" }],
+              "stage": "Inner",
+              "stageId": "sf-inner",
+              "runtimeStageId": "sf-inner#1",
+              "idx": 0
+            },
+            {
+              "overwrite": { "innerResult": "got:seeded-value" },
+              "updates": {},
+              "redactedPaths": [],
+              "trace": [{ "path": "innerResult", "verb": "set" }],
+              "stage": "sf-inner/InnerWork",
+              "stageId": "sf-inner/inner-work",
+              "runtimeStageId": "sf-inner/inner-work#2",
+              "idx": 1
+            },
+            {
+              "overwrite": { "innerSecond": true },
+              "updates": {},
+              "redactedPaths": [],
+              "trace": [{ "path": "innerSecond", "verb": "set" }],
+              "stage": "sf-inner/InnerSecond",
+              "stageId": "sf-inner/inner-second",
+              "runtimeStageId": "sf-inner/inner-second#3",
+              "idx": 2
+            }
+          ],
+          "logAddress": { "logRunId": "«run:1»", "drillPath": ["sf-inner#1"] },
+          "initialState": {}
+        },
+        "parentStageId": "Inner"
+      },
+      "sf-inner#1": {
+        "subflowId": "sf-inner",
+        "subflowName": "Inner",
+        "treeContext": {
+          "globalContext": {
+            "seededKey": "seeded-value",
+            "innerResult": "got:seeded-value",
+            "innerSecond": true
+          },
+          "stageContexts": {
+            "id": "sf-inner/inner-work",
+            "runtimeStageId": "sf-inner/inner-work#2",
+            "name": "sf-inner/InnerWork",
+            "isDecider": false,
+            "isFork": false,
+            "logs": {},
+            "errors": {},
+            "metrics": {},
+            "evals": {},
+            "stageWrites": { "innerResult": "got:seeded-value" },
+            "stageReads": { "seededKey": "seeded-value" },
+            "flowMessages": [
+              {
+                "type": "next",
+                "description": "Moving to sf-inner/InnerSecond stage",
+                "timestamp": "«time»",
+                "targetStage": "sf-inner/InnerSecond"
+              }
+            ],
+            "next": {
+              "id": "sf-inner/inner-second",
+              "runtimeStageId": "sf-inner/inner-second#3",
+              "name": "sf-inner/InnerSecond",
+              "isDecider": false,
+              "isFork": false,
+              "logs": {},
+              "errors": {},
+              "metrics": {},
+              "evals": {},
+              "stageWrites": { "innerSecond": true }
+            }
+          },
+          "history": [
+            {
+              "overwrite": { "seededKey": "seeded-value" },
+              "updates": {},
+              "redactedPaths": [],
+              "trace": [{ "path": "seededKey", "verb": "set" }],
+              "stage": "Inner",
+              "stageId": "sf-inner",
+              "runtimeStageId": "sf-inner#1",
+              "idx": 0
+            },
+            {
+              "overwrite": { "innerResult": "got:seeded-value" },
+              "updates": {},
+              "redactedPaths": [],
+              "trace": [{ "path": "innerResult", "verb": "set" }],
+              "stage": "sf-inner/InnerWork",
+              "stageId": "sf-inner/inner-work",
+              "runtimeStageId": "sf-inner/inner-work#2",
+              "idx": 1
+            },
+            {
+              "overwrite": { "innerSecond": true },
+              "updates": {},
+              "redactedPaths": [],
+              "trace": [{ "path": "innerSecond", "verb": "set" }],
+              "stage": "sf-inner/InnerSecond",
+              "stageId": "sf-inner/inner-second",
+              "runtimeStageId": "sf-inner/inner-second#3",
+              "idx": 2
+            }
+          ],
+          "logAddress": { "logRunId": "«run:1»", "drillPath": ["sf-inner#1"] },
+          "initialState": {}
+        },
+        "parentStageId": "Inner"
+      }
+    }
+  },
+  "forkSubflowBranch": {
+    "sharedState": {
+      "k": "orig",
+      "runs": { "plain": { "plainDone": true } },
+      "branchResult": "from-subflow",
+      "joined": "from-subflow"
+    },
+    "executionTree": {
+      "id": "seed",
+      "runtimeStageId": "seed#0",
+      "name": "Seed",
+      "isDecider": false,
+      "isFork": false,
+      "logs": {},
+      "errors": {},
+      "metrics": {},
+      "evals": {},
+      "stageWrites": { "k": "orig" },
+      "flowMessages": [
+        {
+          "type": "next",
+          "description": "Moving to PickBoth stage",
+          "timestamp": "«time»",
+          "targetStage": "PickBoth"
+        }
+      ],
+      "next": {
+        "id": "pick-both",
+        "runtimeStageId": "pick-both#1",
+        "name": "PickBoth",
+        "isDecider": false,
+        "isFork": false,
+        "logs": {
+          "selectedChildIds": ["plain", "sf-branch"],
+          "selectorPattern": "scope-based-multi-choice"
+        },
+        "errors": {},
+        "metrics": {},
+        "evals": {},
+        "flowMessages": [
+          {
+            "type": "selected",
+            "description": "Running Plain, SubflowBranch (2 of 2 matched)",
+            "timestamp": "«time»",
+            "count": 2,
+            "targetStage": ["Plain", "SubflowBranch"]
+          }
+        ],
+        "next": {
+          "id": "join",
+          "runtimeStageId": "join#5",
+          "name": "Join",
+          "isDecider": false,
+          "isFork": false,
+          "logs": {},
+          "errors": {},
+          "metrics": {},
+          "evals": {},
+          "stageWrites": { "joined": "from-subflow" },
+          "stageReads": { "branchResult": "from-subflow" }
+        },
+        "children": [
+          {
+            "id": "plain",
+            "runtimeStageId": "plain#2",
+            "name": "Plain",
+            "isDecider": false,
+            "isFork": false,
+            "logs": {},
+            "errors": {},
+            "metrics": {},
+            "evals": {},
+            "stageWrites": { "plainDone": true }
+          },
+          {
+            "id": "sf-branch",
+            "runtimeStageId": "sf-branch#3",
+            "name": "SubflowBranch",
+            "isDecider": false,
+            "isFork": false,
+            "logs": {},
+            "errors": {},
+            "metrics": {},
+            "evals": {},
+            "subflowId": "sf-branch",
+            "flowMessages": [
+              {
+                "type": "subflow",
+                "description": "Entering SubflowBranch subflow",
+                "timestamp": "«time»",
+                "targetStage": "sf-branch"
+              },
+              {
+                "type": "subflow",
+                "description": "Exiting SubflowBranch subflow",
+                "timestamp": "«time»",
+                "targetStage": "sf-branch"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "initialState": {},
+    "commitLog": [
+      {
+        "overwrite": { "k": "orig" },
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [{ "path": "k", "verb": "set" }],
+        "stage": "Seed",
+        "stageId": "seed",
+        "runtimeStageId": "seed#0",
+        "idx": 0
+      },
+      {
+        "overwrite": {},
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [],
+        "stage": "PickBoth",
+        "stageId": "pick-both",
+        "runtimeStageId": "pick-both#1",
+        "idx": 1
+      },
+      {
+        "overwrite": { "runs": { "plain": { "plainDone": true } } },
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [{ "path": "runs\u001fplain\u001fplainDone", "verb": "set" }],
+        "stage": "Plain",
+        "stageId": "plain",
+        "runtimeStageId": "plain#2",
+        "idx": 2
+      },
+      {
+        "overwrite": {},
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [],
+        "stage": "Plain",
+        "stageId": "plain",
+        "runtimeStageId": "plain#2",
+        "phase": "repeat",
+        "idx": 3
+      },
+      {
+        "overwrite": { "branchResult": "from-subflow" },
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [{ "path": "branchResult", "verb": "set" }],
+        "stage": "SubflowBranch",
+        "stageId": "sf-branch",
+        "runtimeStageId": "sf-branch#3",
+        "idx": 4
+      },
+      {
+        "overwrite": {},
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [],
+        "stage": "SubflowBranch",
+        "stageId": "sf-branch",
+        "runtimeStageId": "sf-branch#3",
+        "phase": "exit",
+        "idx": 5
+      },
+      {
+        "overwrite": {},
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [],
+        "stage": "SubflowBranch",
+        "stageId": "sf-branch",
+        "runtimeStageId": "sf-branch#3",
+        "phase": "repeat",
+        "idx": 6
+      },
+      {
+        "overwrite": { "joined": "from-subflow" },
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [{ "path": "joined", "verb": "set" }],
+        "stage": "Join",
+        "stageId": "join",
+        "runtimeStageId": "join#5",
+        "idx": 7
+      }
+    ],
+    "logAddress": { "logRunId": "«run:1»", "drillPath": [] },
+    "commitValues": "full",
+    "writeProvenance": "off",
+    "runId": "«run:1»",
+    "subflowResults": {
+      "sf-branch": {
+        "subflowId": "sf-branch",
+        "subflowName": "SubflowBranch",
+        "treeContext": {
+          "globalContext": { "branchResult": "from-subflow" },
+          "stageContexts": {
+            "id": "sf-branch/branch-work",
+            "runtimeStageId": "sf-branch/branch-work#4",
+            "name": "sf-branch/BranchWork",
+            "isDecider": false,
+            "isFork": false,
+            "logs": {},
+            "errors": {},
+            "metrics": {},
+            "evals": {},
+            "stageWrites": { "branchResult": "from-subflow" }
+          },
+          "history": [
+            {
+              "overwrite": { "branchResult": "from-subflow" },
+              "updates": {},
+              "redactedPaths": [],
+              "trace": [{ "path": "branchResult", "verb": "set" }],
+              "stage": "sf-branch/BranchWork",
+              "stageId": "sf-branch/branch-work",
+              "runtimeStageId": "sf-branch/branch-work#4",
+              "idx": 0
+            }
+          ],
+          "logAddress": { "logRunId": "«run:1»", "drillPath": ["sf-branch#3"] },
+          "initialState": {}
+        },
+        "parentStageId": "sf-branch.SubflowBranch"
+      },
+      "sf-branch#3": {
+        "subflowId": "sf-branch",
+        "subflowName": "SubflowBranch",
+        "treeContext": {
+          "globalContext": { "branchResult": "from-subflow" },
+          "stageContexts": {
+            "id": "sf-branch/branch-work",
+            "runtimeStageId": "sf-branch/branch-work#4",
+            "name": "sf-branch/BranchWork",
+            "isDecider": false,
+            "isFork": false,
+            "logs": {},
+            "errors": {},
+            "metrics": {},
+            "evals": {},
+            "stageWrites": { "branchResult": "from-subflow" }
+          },
+          "history": [
+            {
+              "overwrite": { "branchResult": "from-subflow" },
+              "updates": {},
+              "redactedPaths": [],
+              "trace": [{ "path": "branchResult", "verb": "set" }],
+              "stage": "sf-branch/BranchWork",
+              "stageId": "sf-branch/branch-work",
+              "runtimeStageId": "sf-branch/branch-work#4",
+              "idx": 0
+            }
+          ],
+          "logAddress": { "logRunId": "«run:1»", "drillPath": ["sf-branch#3"] },
+          "initialState": {}
+        },
+        "parentStageId": "sf-branch.SubflowBranch"
+      }
+    }
+  },
+  "pauseResumeSame": {
+    "sharedState": {
+      "k": "resumed:mutated:true",
+      "resumeRead": "mutated",
+      "finished": "resumed:mutated:true"
+    },
+    "executionTree": {
+      "id": "seed",
+      "runtimeStageId": "seed#0",
+      "name": "Seed",
+      "isDecider": false,
+      "isFork": false,
+      "logs": {},
+      "errors": {},
+      "metrics": {},
+      "evals": {},
+      "stageWrites": { "k": "orig" },
+      "flowMessages": [
+        {
+          "type": "next",
+          "description": "Moving to Mutate stage",
+          "timestamp": "«time»",
+          "targetStage": "Mutate"
+        }
+      ],
+      "next": {
+        "id": "mutate",
+        "runtimeStageId": "mutate#1",
+        "name": "Mutate",
+        "isDecider": false,
+        "isFork": false,
+        "logs": {},
+        "errors": {},
+        "metrics": {},
+        "evals": {},
+        "stageWrites": { "k": "mutated" },
+        "flowMessages": [
+          {
+            "type": "next",
+            "description": "Moving to Approve stage",
+            "timestamp": "«time»",
+            "targetStage": "Approve"
+          }
+        ],
+        "next": {
+          "id": "approve",
+          "runtimeStageId": "approve#2",
+          "name": "Approve",
+          "isDecider": false,
+          "isFork": false,
+          "logs": {},
+          "errors": {},
+          "metrics": {},
+          "evals": {},
+          "next": {
+            "id": "approve",
+            "runtimeStageId": "approve#3",
+            "name": "Approve",
+            "isDecider": false,
+            "isFork": false,
+            "logs": {},
+            "errors": {},
+            "metrics": {},
+            "evals": {},
+            "stageWrites": { "k": "resumed:mutated:true", "resumeRead": "mutated" },
+            "stageReads": { "k": "mutated" },
+            "flowMessages": [
+              {
+                "type": "next",
+                "description": "Moving to Finish stage",
+                "timestamp": "«time»",
+                "targetStage": "Finish"
+              }
+            ],
+            "next": {
+              "id": "finish",
+              "runtimeStageId": "finish#4",
+              "name": "Finish",
+              "isDecider": false,
+              "isFork": false,
+              "logs": {},
+              "errors": {},
+              "metrics": {},
+              "evals": {},
+              "stageWrites": { "finished": "resumed:mutated:true" },
+              "stageReads": { "k": "resumed:mutated:true" }
+            }
+          }
+        }
+      }
+    },
+    "initialState": {},
+    "commitLog": [
+      {
+        "overwrite": { "k": "orig" },
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [{ "path": "k", "verb": "set" }],
+        "stage": "Seed",
+        "stageId": "seed",
+        "runtimeStageId": "seed#0",
+        "idx": 0
+      },
+      {
+        "overwrite": { "k": "mutated" },
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [{ "path": "k", "verb": "set" }],
+        "stage": "Mutate",
+        "stageId": "mutate",
+        "runtimeStageId": "mutate#1",
+        "idx": 1
+      },
+      {
+        "overwrite": {},
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [],
+        "stage": "Approve",
+        "stageId": "approve",
+        "runtimeStageId": "approve#2",
+        "idx": 2
+      },
+      {
+        "overwrite": { "k": "resumed:mutated:true", "resumeRead": "mutated" },
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [
+          { "path": "k", "verb": "set" },
+          { "path": "resumeRead", "verb": "set" }
+        ],
+        "stage": "Approve",
+        "stageId": "approve",
+        "runtimeStageId": "approve#3",
+        "idx": 3
+      },
+      {
+        "overwrite": { "finished": "resumed:mutated:true" },
+        "updates": {},
+        "redactedPaths": [],
+        "trace": [{ "path": "finished", "verb": "set" }],
+        "stage": "Finish",
+        "stageId": "finish",
+        "runtimeStageId": "finish#4",
+        "idx": 4
+      }
+    ],
+    "logAddress": { "logRunId": "«run:1»", "drillPath": [] },
+    "commitValues": "full",
+    "writeProvenance": "off",
+    "runId": "«run:2»"
+  }
+}
