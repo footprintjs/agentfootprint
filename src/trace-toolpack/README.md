@@ -19,7 +19,8 @@ an attention omission that must stay visible.
 
 The ordinary trace pack indexes linked stages and recorded stage lists in the
 same order: stage, each branch, then the next stage. A list is checked before
-any of its rows are indexed. If it is malformed or exceeds the stage budget,
+any of its rows are indexed. Listed stage errors must be bounded recorded JSON
+and are copied before display. If the list is malformed or exceeds its budgets,
 the trace pack reports that gap and retains independently recorded commit-log
 facts. Saved-recording admission and cause graphs use their own proof.
 

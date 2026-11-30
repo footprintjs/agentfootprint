@@ -1,8 +1,10 @@
 import type { StageSnapshot } from 'footprintjs/advanced';
-import { readOwnList } from '../../lib/boundedJson.js';
+import { copyJson, jsonBytes, readOwnList } from '../../lib/boundedJson.js';
 
 /** The same stage ceiling as the restricted trace projection. Branch slots share the budget. */
 const MAX_STAGE_LIST_ENTRIES = 8192;
+/** Aggregate diagnostic budget for one admitted list, before the existing display caps. */
+const MAX_STAGE_LIST_ERROR_BYTES = 64 * 1024;
 
 function readField(row: object, key: string): unknown {
   const property = Object.getOwnPropertyDescriptor(row, key);
@@ -17,24 +19,58 @@ function isStageRecord(value: unknown): value is object {
   return prototype === Object.prototype || prototype === null;
 }
 
-function validateRow(value: unknown): StageSnapshot {
+function textField(row: object, key: string): string | undefined {
+  const field = readField(row, key);
+  if (field !== undefined && typeof field !== 'string') throw new TypeError('Invalid stage label.');
+  return field;
+}
+
+function admittedRow(
+  value: unknown,
+  admitErrors: (value: unknown) => Record<string, unknown>,
+): { stage: StageSnapshot; branches: unknown } {
   if (!isStageRecord(value) || 'next' in value || 'children' in value) {
     throw new TypeError('Invalid stage list row.');
-  }
-  for (const key of ['runtimeStageId', 'name', 'description', 'subflowId']) {
-    const field = readField(value, key);
-    if (field !== undefined && typeof field !== 'string')
-      throw new TypeError('Invalid stage label.');
   }
   const isDecider = readField(value, 'isDecider');
   if (isDecider !== undefined && typeof isDecider !== 'boolean') {
     throw new TypeError('Invalid decision marker.');
   }
-  for (const key of ['stageReads', 'errors']) {
-    const field = readField(value, key);
-    if (field !== undefined && !isStageRecord(field)) throw new TypeError('Invalid stage facts.');
-  }
-  return value as StageSnapshot;
+  const reads = readField(value, 'stageReads');
+  if (reads !== undefined && !isStageRecord(reads)) throw new TypeError('Invalid stage reads.');
+  // Trace detail reads only the names. Keep values and their accessors out of the index.
+  const stageReads =
+    reads === undefined
+      ? undefined
+      : Object.fromEntries(Object.keys(reads).map((key) => [key, true]));
+
+  return {
+    stage: {
+      id: textField(value, 'id') ?? '',
+      runtimeStageId: textField(value, 'runtimeStageId'),
+      name: textField(value, 'name'),
+      description: textField(value, 'description'),
+      subflowId: textField(value, 'subflowId'),
+      isDecider,
+      stageReads,
+      errors: admitErrors(readField(value, 'errors')),
+      logs: {},
+      metrics: {},
+      evals: {},
+    },
+    branches: readField(value, 'branches'),
+  };
+}
+
+function errorDataReader(): (value: unknown) => Record<string, unknown> {
+  let remaining = MAX_STAGE_LIST_ERROR_BYTES;
+  return (value) => {
+    if (value === undefined) return {};
+    if (!isStageRecord(value)) throw new TypeError('Invalid stage errors.');
+    const admitted = copyJson(value, remaining, true) as Record<string, unknown>;
+    remaining -= jsonBytes(admitted);
+    return admitted;
+  };
 }
 
 /**
@@ -46,6 +82,7 @@ export function stageListRows(root: readonly unknown[]): readonly StageSnapshot[
   const rows: StageSnapshot[] = [];
   const seen = new WeakSet<object>();
   let remaining = MAX_STAGE_LIST_ENTRIES;
+  const admitErrors = errorDataReader();
 
   const read = (candidate: unknown): readonly unknown[] => {
     if (!Array.isArray(candidate) || seen.has(candidate))
@@ -65,9 +102,8 @@ export function stageListRows(root: readonly unknown[]): readonly StageSnapshot[
         pending.pop();
         continue;
       }
-      const row = validateRow(frame.rows[frame.next++]);
-      rows.push(row);
-      const branches = readField(row, 'branches');
+      const { stage, branches } = admittedRow(frame.rows[frame.next++], admitErrors);
+      rows.push(stage);
       if (branches === undefined) continue;
       const lists = read(branches).map(read);
       for (let at = lists.length - 1; at >= 0; at--) pending.push({ rows: lists[at], next: 0 });
