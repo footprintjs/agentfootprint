@@ -1,5 +1,7 @@
 import type { Agent } from '../../core/Agent.js';
+import { MAX_EXECUTION_CLAIM_PROSE_CHARS } from '../../core/agent/assessment/answer/receipt/check/bounds.js';
 import type { HostedTurn } from '../../core/runnerLive.js';
+import { admitCompletedTurn } from '../../core/agent/turnEvidence/admitCompletedTurn.js';
 import {
   type CompletedAgentTurn,
   type CompletedTurnNode,
@@ -70,6 +72,7 @@ export function completedTurnOffer({ observe, identity, access, active }: OfferO
     completed: HostedTurn,
     sessionId: string,
     principal: string,
+    delivered: string,
     resumed?: true,
   ): void => {
     const { evidence, conversation, recording } = completed;
@@ -91,6 +94,16 @@ export function completedTurnOffer({ observe, identity, access, active }: OfferO
       logRunId: nativeAddress.logRunId,
       drillPath: Object.freeze([...nativeAddress.drillPath]),
     });
+
+    const admitted =
+      delivered.length <= MAX_EXECUTION_CLAIM_PROSE_CHARS
+        ? admitCompletedTurn(evidence, runId, resumed)
+        : undefined;
+    const recordedReply =
+      admitted?.status === 'ready' ? admitted.turn.terminal.payload.finalContent : undefined;
+    // The offer retains only the already policy-served text, and only when it
+    // matches what the host completed. A masked recording cannot back the view.
+    const deliveredReply = recordedReply === delivered ? recordedReply : undefined;
 
     async function authorized(input: ArtifactsForRequestInput): Promise<boolean> {
       if (!active(agent) || input.sessionId !== sessionId || repeatsAuthorization(input.headers))
@@ -125,7 +138,13 @@ export function completedTurnOffer({ observe, identity, access, active }: OfferO
           const common = {
             owner: agent,
             scope: { tenant, principal, conversation: conversationId },
-            origin: { runId, engineRunId, logAddress, ...(resumed && { resumed }) },
+            origin: {
+              runId,
+              engineRunId,
+              logAddress,
+              ...(resumed && { resumed }),
+              ...(deliveredReply !== undefined && { deliveredReply }),
+            },
             allowed: () => authorized(request()),
           };
           if (source === 'live')

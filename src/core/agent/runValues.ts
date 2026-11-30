@@ -30,6 +30,8 @@ import type { RetainedCitationReport } from './citations/accepted.js';
 export interface AgentRunValues extends RunnerCoreValues {
   /** Direct caller marked the request as another component's output. */
   executionClaimComposed?: boolean;
+  /** An existing verified host requested its completed-turn evidence. */
+  captureExecutionClaimSpans?: true;
   identity?: MemoryIdentity;
   request?: RequestContext;
   answer?: string;

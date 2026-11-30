@@ -58,6 +58,7 @@ export function hostedTurns(
   ): Promise<HostedTurn> =>
     execution
       .withRun(async (run) => {
+        if (captureEvidence === true) run.value.captureExecutionClaimSpans = true;
         const recorder = bind?.({
           view: run.view,
           runId: () => run.run.origin?.runId,
