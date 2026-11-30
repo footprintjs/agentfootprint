@@ -177,7 +177,12 @@ function buildTraceTools(
     buildInspectToolCall(traceArtifacts, calls),
     buildInspectToolRun(traceArtifacts, calls, options),
     buildInspectSubflow(artifacts, index, options),
-    ...buildCauseTools(artifacts, index.nodes, options?.cause),
+    // The trace list is a display view. The separate cause tools keep their existing scope.
+    ...buildCauseTools(
+      artifacts,
+      Array.isArray(artifacts.snapshot.executionTree) ? new Map() : index.nodes,
+      options?.cause,
+    ),
   ];
   if (artifacts.narrative !== undefined) {
     tools.push(buildReadNarrative(artifacts.narrative));
@@ -384,6 +389,7 @@ function buildInspectSubflow(
   const mountIds = (): string[] => index.orderedIds.filter((id) => index.nodes.get(id)?.subflowId);
 
   const notAMount = (mount: string): string => {
+    if (index.stageTreeGap !== undefined) return index.stageTreeGap;
     if (isStep(mount)) {
       return `'${mount}' is an outer step, not a subflow mount — trace_node('${mount}') opens it.`;
     }

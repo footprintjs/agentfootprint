@@ -134,7 +134,9 @@ function buildTraceNode(
 
       // Reads + parents.
       const reads = node?.stageReads ? Object.keys(node.stageReads) : [];
-      if (reads.length === 0) {
+      if (index.stageTreeGap !== undefined) {
+        lines.push(`read: ${index.stageTreeGap}`);
+      } else if (reads.length === 0) {
         lines.push(
           index.hasReadTracking
             ? 'read: no tracked reads recorded'

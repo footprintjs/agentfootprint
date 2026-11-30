@@ -8,6 +8,7 @@ import { displayKey } from '../bounded.js';
 function unknownIdMessage(id: string, index: ToolpackIndex): string {
   const home = index.homeMountOf(id);
   if (home !== undefined) return innerIdMessage(id, home);
+  if (index.stageTreeGap !== undefined) return index.stageTreeGap;
   const stagePart = stagePartOf(id);
   const siblings = index.idsByStagePart.get(stagePart);
   if (siblings && siblings.length > 0) {

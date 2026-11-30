@@ -149,7 +149,9 @@ function buildBacktrack(
             'routed execution are not shown.',
         );
       }
-      if (slice.root !== undefined && !index.hasReadTracking) {
+      if (index.stageTreeGap !== undefined) {
+        lines.push(index.stageTreeGap);
+      } else if (slice.root !== undefined && !index.hasReadTracking) {
         lines.push(
           '⚠ artifacts carry no per-step read tracking — the slice may show only the writer step.',
         );
