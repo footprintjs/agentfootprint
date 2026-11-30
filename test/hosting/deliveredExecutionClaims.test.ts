@@ -71,9 +71,9 @@ async function fixture(
     sessions: memorySessions(),
     host,
     identity: {
-      verify: async () => {
+      verify: async (token) => {
         if (!allowed) throw Error('revoked fixture grant');
-        return { userId: 'fixture-owner' };
+        return { userId: token === 'fixture-foreign' ? 'different-owner' : 'fixture-owner' };
       },
     },
     ...(options.ordinary !== true && {
@@ -197,17 +197,25 @@ it('refuses an edited Final answer and a draft without any delivered execution a
   }
 });
 
-it('withholds the projection when receipt policy also masks the recorded delivery', async () => {
-  const h = await fixture([call, { content: yes }], { withheld: true });
-  try {
-    assert.equal((await h.deliver()).output, yes);
-    for (const source of sources) {
-      const handle = await h.offers[0]?.forRequest(() => request, source);
-      assert.ok(handle);
-      assert.deepEqual(await readDeliveredExecutionClaims(h.agent, handle), unavailable);
+it('withholds all four settled views when receipt policy also withholds the recorded Final on both paths', async () => {
+  for (const executed of [false, true]) {
+    for (const output of [yes, no]) {
+      const h = await fixture([...(executed ? [call] : []), { content: output }], {
+        withheld: true,
+      });
+      try {
+        assert.equal((await h.deliver()).output, output);
+        const [offer] = h.offers;
+        assert.ok(offer);
+        for (const source of sources) {
+          const handle = await offer.forRequest(() => request, source);
+          assert.ok(handle);
+          assert.deepEqual(await readDeliveredExecutionClaims(h.agent, handle), unavailable);
+        }
+      } finally {
+        await h.door.close();
+      }
     }
-  } finally {
-    await h.door.close();
   }
 });
 
@@ -386,6 +394,144 @@ it('omits an unreadable historical row while keeping a readable current row', as
       view.rows.map((row) => [row.ordinal, row.outcome]),
       [[0, 'verified']],
     );
+  } finally {
+    await h.door.close();
+  }
+});
+
+it('identical delivered strings retain distinct occurrence and outcome across storage', async () => {
+  const answer = 'Result 🌟. ' + yes;
+  const h = await fixture([call, { content: answer }, { content: answer }]);
+  try {
+    assert.equal((await h.deliver()).output, answer);
+    assert.equal((await h.deliver()).output, answer);
+    const [first, second] = h.offers;
+    assert.ok(first && second && first.runId !== second.runId);
+    for (const source of sources) {
+      const rows = await Promise.all(
+        [first, second].map(async (offer) =>
+          readDeliveredExecutionClaims(h.agent, await offer.forRequest(() => request, source)),
+        ),
+      );
+      const [executed, unexecuted] = rows;
+      assert.ok(executed && unexecuted);
+      assert.equal(executed.status, 'ready');
+      assert.equal(unexecuted.status, 'ready');
+      assert.notDeepEqual(executed.response.logAddress, unexecuted.response.logAddress);
+      const [confirmed] = executed.rows;
+      const [none] = unexecuted.rows;
+      assert.ok(confirmed && none);
+      assert.equal(confirmed.outcome, 'verified');
+      assert.equal(none.outcome, 'contradicted');
+      assert.equal(confirmed.span.start, 11);
+      assert.equal(answer.slice(confirmed.span.start, confirmed.span.end), yes);
+    }
+  } finally {
+    await h.door.close();
+  }
+});
+
+it('withdrawn scope after awaited selected saved child returns no row', async () => {
+  const h = await fixture([call, { content: yes }]);
+  try {
+    await h.deliver();
+    const { origin, turn } = await heldFixture(h);
+    const f = finalNode(turn);
+    const [offer] = h.offers;
+    assert.ok(offer && f);
+    const actual = await readCompletedTurn(h.agent, await offer.forRequest(() => request), f);
+    assert.equal(actual.status, 'ready');
+    const child = actual.child;
+    assert.ok(child);
+    let granted = true;
+    let childReads = 0;
+    const held = issueCompletedTurn({
+      owner: h.agent,
+      allowed: () => granted,
+      scope: { tenant: undefined, principal: 'fixture-owner', conversation: 'fixture' },
+      origin,
+      source: {
+        kind: 'saved',
+        receiptRef: 'fixture-receipt',
+        async redeem(ref) {
+          return {
+            ref,
+            originRunId: origin.runId,
+            recording: { snapshot: turn.snapshot, events: turn.events },
+            async readChild(relative) {
+              assert.deepEqual(relative, f.logAddress.drillPath);
+              childReads++;
+              await Promise.resolve();
+              granted = false;
+              return child.result;
+            },
+          };
+        },
+      },
+    });
+    assert.deepEqual(await readDeliveredExecutionClaims(h.agent, held), unavailable);
+    assert.equal(childReads, 1);
+    assert.deepEqual(await readDeliveredExecutionClaims(h.agent, held), unavailable);
+    assert.equal(childReads, 1);
+  } finally {
+    await h.door.close();
+  }
+});
+
+it('missing or non-entered exit remains open on both claim polarities', async () => {
+  for (const answer of [yes, no]) {
+    const h = await fixture([call, { content: answer }]);
+    try {
+      assert.equal((await h.deliver()).output, answer);
+      const { origin, turn } = await heldFixture(h);
+      const ended = turn.events.filter((event) => event.type === 'agentfootprint.stream.tool_end');
+      assert.equal(ended.length, 1);
+      const altered = turn.events.map((event) =>
+        event.type === 'agentfootprint.stream.tool_end'
+          ? { ...event, payload: { ...event.payload, entered: false } }
+          : event,
+      );
+      const handle = issueCompletedTurn({
+        owner: h.agent,
+        allowed: () => true,
+        scope: { tenant: undefined, principal: 'fixture-owner', conversation: 'fixture' },
+        origin,
+        source: { kind: 'live', recording: { snapshot: turn.snapshot, events: altered } },
+      });
+      const read = await readDeliveredExecutionClaims(h.agent, handle);
+      assert.equal(read.status, 'ready');
+      assert.equal(read.rows[0]?.outcome, 'open');
+      assert.equal('witness' in read.rows[0]!, false);
+    } finally {
+      await h.door.close();
+    }
+  }
+});
+
+it('retains the owning actor, session and Agent across live and saved host reads', async () => {
+  const h = await fixture([call, { content: yes }]);
+  const otherAgent = Agent.create({ provider: mock({ reply: 'Control' }), model: 'mock' }).build();
+  const foreign = { ...request, headers: { authorization: 'Bearer fixture-foreign' } };
+  const moved = { ...request, sessionId: 'another-session' };
+  try {
+    assert.equal((await h.deliver()).output, yes);
+    const [offer] = h.offers;
+    assert.ok(offer);
+    for (const source of sources) {
+      assert.equal(await offer.forRequest(() => foreign, source), undefined);
+      assert.equal(await offer.forRequest(() => moved, source), undefined);
+      let current = request;
+      const handle = await offer.forRequest(() => current, source);
+      assert.ok(handle);
+      assert.equal((await readDeliveredExecutionClaims(h.agent, handle)).status, 'ready');
+      assert.deepEqual(await readDeliveredExecutionClaims(otherAgent, handle), unavailable);
+      current = foreign;
+      assert.deepEqual(await readDeliveredExecutionClaims(h.agent, handle), unavailable);
+      current = moved;
+      assert.deepEqual(await readDeliveredExecutionClaims(h.agent, handle), unavailable);
+      current = request;
+      assert.equal((await readDeliveredExecutionClaims(h.agent, handle)).status, 'ready');
+    }
   } finally {
     await h.door.close();
   }
