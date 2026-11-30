@@ -42,3 +42,7 @@ it('runs the producer, publisher and candidate package contracts', () => {
 it('runs the proposal writer against a disposable Git receiver', () => {
   runReleaseTests(['scripts/release-route-git.test.mjs']);
 }, 90_000);
+
+it('rehearses changelog-only proposal recovery without a live release write', () => {
+  runReleaseTests(['scripts/release-route-notes-correction.test.mjs']);
+}, 90_000);

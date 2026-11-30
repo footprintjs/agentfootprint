@@ -27,6 +27,8 @@ import {
   validVersion,
 } from './github.mjs';
 import { checkPreparedHeading, proposalHeadingSource } from './heading-date.mjs';
+import { planNotesCorrection, verifyNotesCorrection } from './notes-correction.mjs';
+import { releaseReadback } from './replacement-readback.mjs';
 
 const env = process.env;
 const ctx = {
@@ -82,6 +84,7 @@ function checkedPlan(plan) {
     throw new Error('Bundle or release notes differ from the exact intent');
   }
   importCandidate(bundlePath, plan);
+  verifyNotesCorrection(plan, readFileSync(notesPath, 'utf8'));
   verifyGraph(plan);
   assertVersion(plan);
   return plan;
@@ -137,7 +140,10 @@ function planFromPreparation() {
     return;
   }
   const landing = prior ? null : landedSquash(ctx, ctx.base, old);
-  const head = proposeGraph(ctx.base, prepared, old, landing);
+  const coordinates = { base: ctx.base, old, prepared, version: env.VERSION };
+  const notes = readFileSync(join(source, 'notes.md'), 'utf8');
+  const correction = prior ? planNotesCorrection(coordinates, notes) : null;
+  const head = proposeGraph(ctx.base, prepared, old, landing, correction);
   const plan = {
     repository: ctx.repositoryId,
     workflowSha: ctx.workflowSha,
@@ -153,6 +159,7 @@ function planFromPreparation() {
     number: prior?.number ?? null,
     review: prior ? reviewStamp(ctx, prior) : null,
     version: env.VERSION,
+    ...(correction === null ? {} : { correction }),
   };
   if (!validVersion(plan.version)) throw new Error('Invalid prepared stable version');
   assertVersion(plan);
@@ -194,8 +201,17 @@ function apply() {
   }
   const plan = checkedPlan(JSON.parse(bytes.toString()));
   preflight(plan);
-  pushExact(plan);
+  try {
+    pushExact(plan);
+  } catch (error) {
+    if (plan.correction != null) releaseReadback(ctx, plan, false);
+    throw error;
+  }
   console.log('Acknowledged release ref advance ' + plan.old + ' → ' + plan.head);
+  if (plan.correction != null) {
+    releaseReadback(ctx, plan, true);
+    return;
+  }
   const refs = remoteRefs();
   if (refs.main !== ctx.base || refs.old !== plan.head) {
     throw new Error(

@@ -73,7 +73,7 @@ export function openProposal(ctx, old) {
   }
   return open[0];
 }
-export function reviewStamp(ctx, pr) {
+export function reviewStamp(ctx, pr, reviewedHead = pr.head.sha) {
   const reviewed = pages(url(ctx.repo, 'pulls/' + pr.number + '/reviews?per_page=100'));
   if (
     reviewed.some(
@@ -88,7 +88,7 @@ export function reviewStamp(ctx, pr) {
     throw new Error('Could not establish an exact release approval snapshot');
   }
   const rows = reviewed
-    .filter((entry) => entry.commit_id === pr.head.sha)
+    .filter((entry) => entry.commit_id === reviewedHead)
     .map(({ id, state, submitted_at, user }) => [id, state, submitted_at, user.id])
     .sort((a, b) => a[0] - b[0]);
   return digest(JSON.stringify(rows));
