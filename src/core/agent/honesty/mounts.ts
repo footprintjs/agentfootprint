@@ -7,9 +7,9 @@ import { ownsReservedArgument, splitFindings } from '../findings/reserved.js';
  * Pattern: a conditional mount (the WrapUp precedent): a layer that is not
  *          armed adds nothing — no stage, no key, no event — so the chart is
  *          byte-identical to the one the agent always built.
- * Role:    core/agent. The one module that imports BOTH `findings/` (the
- *          ledger's merge and emit halves) and `arguments/` — which is how
- *          `arguments/` stays a leaf that never imports `findings/`.
+ * Role:    core/agent. Mounts map argument and findings data at their boundary.
+ *          The inputs stage adapters in `inputs/` connect the ledger's emit
+ *          half to the argument stages, so `arguments/` stays a leaf.
  *
  * ## The inputs layer — `sf-inputs`, after the LLM call and before Route
  *
@@ -72,7 +72,6 @@ import type { FlowChart, FlowChartBuilder, StructureRecorder, TypedScope } from 
 import { STAGE_IDS, SUBFLOW_IDS, milestoneTagsFor } from '../../../lib/conventions.js';
 import { sourceInputsOf } from './sourceInputs.js';
 import { timeInputsOf } from './timeInputs.js';
-import type { SourceCorpus } from '../arguments/checks.js';
 import {
   isRefused,
   periodArgumentOf as periodArgumentNamed,
@@ -83,7 +82,6 @@ import {
 import { keptThisTurn } from '../arguments/kept.js';
 import type { ArgumentRow } from '../arguments/rows.js';
 import type { ArgumentResolution, BatchCall, ToolOf } from '../arguments/resolve.js';
-import type { InputsLayerDeps, InputsLayerState, SourceInputs } from '../arguments/subflow.js';
 import type { PeriodFacts, PeriodForm } from '../../../time/convert.js';
 import type { CallWindowRow } from '../../../time/rows.js';
 
@@ -93,122 +91,11 @@ import type { FindingsRow } from '../findings/types.js';
 import type { ResultsLayerDeps, ResultsLayerState } from '../results/subflow.js';
 import { resultsLayerInput } from './resultsInput.js';
 import type { AnswerFoldKey } from './answerFoldReads.js';
-import { willDispatch } from '../stages/route.js';
 import type { AgentState } from '../types.js';
+import { buildInputsSubflow } from './inputs/chart.js';
 import type { InputsMountDeps } from './inputsMountContract.js';
 export type { InputsMountDeps } from './inputsMountContract.js';
 export { batchToJudge, timeOfBatch } from './resultsInput.js';
-
-type StageModule = typeof import('../arguments/subflow.js');
-type CorpusModule = typeof import('./sourceCorpus.js');
-
-let corpusModule: Promise<CorpusModule> | undefined;
-
-/** The corpus builder, loaded once per process on first use (the optional-family law). */
-function loadCorpus(): Promise<CorpusModule> {
-  corpusModule ??= import('./sourceCorpus.js');
-  return corpusModule;
-}
-
-let stageModule: Promise<StageModule> | undefined;
-
-/** The four stage bodies, loaded once per process on first use. */
-function loadStages(): Promise<StageModule> {
-  stageModule ??= import('../arguments/subflow.js');
-  return stageModule;
-}
-
-/** The ledger's emit half, one event per row, from inside the subflow. */
-function emitRows(scope: TypedScope<InputsLayerState>, rows: readonly ArgumentRow[]): void {
-  for (const row of rows) emitRow(scope as unknown as FindingsScope, row);
-}
-
-/**
- * The `sf-inputs` subflow: Declare → Verify → Record → Resolve, four thin
- * stages over the pure steps of `arguments/resolve.ts`.
- */
-export function buildInputsSubflow(deps: InputsMountDeps): FlowChart {
-  const sources = deps.sources;
-  const layerOf = (scope: object): InputsLayerDeps | Promise<InputsLayerDeps> => {
-    const toolOf = deps.toolOfFor(scope);
-    const base: InputsLayerDeps = {
-      toolOf,
-      willDispatch,
-      emitRows,
-      ...(deps.declarationCorrection !== undefined && {
-        declarationCorrection: deps.declarationCorrection,
-      }),
-      ...(deps.time !== undefined && { time: deps.time }),
-      ...(deps.toolsOffAfterRevision === true && { toolsOffAfterRevision: true as const }),
-    };
-    // Declared sources: the reader of each call's `from` and the corpora the checks
-    // read live in `sourceCorpus.ts`, loaded on the first armed batch — so neither
-    // is on a plain agent's graph.
-    if (sources === undefined) return base;
-    return loadCorpus().then((corpus) => ({
-      ...base,
-      sources: {
-        ...(sources.argumentViews === true && { argumentViews: true as const }),
-        declaredOf: (calls: readonly BatchCall[]) =>
-          corpus.declaredSourcesOf(
-            calls,
-            toolOf,
-            sources.basisRows === true || deps.declarationCorrection !== undefined
-              ? {
-                  ...(sources.basisRows === true && { basisRows: true }),
-                  ...(deps.declarationCorrection !== undefined && { declarationCorrection: true }),
-                }
-              : undefined,
-          ),
-        corpusOf: async (
-          inputs: SourceInputs,
-          calls: readonly BatchCall[],
-          turn: number,
-        ): Promise<SourceCorpus> =>
-          corpus.sourceCorpusOf(inputs, calls, turn, {
-            toolOf,
-            ...(sources.externalGrounds !== undefined && {
-              externalGrounds: sources.externalGrounds,
-            }),
-          }),
-      },
-    }));
-  };
-  type Stage = (scope: TypedScope<InputsLayerState>) => Promise<void>;
-  const declare: Stage = async (scope) =>
-    (await loadStages()).declareArgumentsStage(scope, await layerOf(scope));
-  const verify: Stage = async (scope) =>
-    (await loadStages()).verifyArgumentsStage(scope, await layerOf(scope));
-  const record: Stage = async (scope) =>
-    (await loadStages()).recordArgumentsStage(scope, await layerOf(scope));
-  const resolve: Stage = async (scope) =>
-    (await loadStages()).resolveArgumentsStage(scope, await layerOf(scope));
-  return flowChart<InputsLayerState>('DeclareArguments', declare, STAGE_IDS.DECLARE_ARGUMENTS, {
-    description:
-      'Which calls of a dispatching batch carry argument rules, and which values are missing',
-  })
-    .addFunction(
-      'VerifyArguments',
-      verify as never,
-      STAGE_IDS.VERIFY_ARGUMENTS,
-      sources === undefined
-        ? 'Where each ruled value came from: the declared default, or the model'
-        : 'Where each value came from: the source the model declared, checked — or the declared default',
-    )
-    .addFunction(
-      'RecordArguments',
-      record as never,
-      STAGE_IDS.RECORD_ARGUMENTS,
-      'One argument row per ruled argument per call, in the tool’s own argument view',
-    )
-    .addFunction(
-      'ResolveArguments',
-      resolve as never,
-      STAGE_IDS.RESOLVE_ARGUMENTS,
-      'The values the library fills, and the calls it refuses, for ToolCalls to apply',
-    )
-    .build();
-}
 
 /**
  * Mount the inputs layer after the LLM call and before Route — or return the

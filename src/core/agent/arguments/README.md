@@ -504,7 +504,7 @@ a plain agent's graph never carries it.
 | `serve.ts` — the served schema, the note and refusal sentences, the "Assumed" block | the tools slot and seed (the schema), `dispatch.ts`, the final branch's armed variant (`stages/prepareFinal.ts` · `prepareFinalWithLimitsAndAssumedStage`) |
 | `middleware/rewrites.ts` — the one reading of a rewrite | `serve.ts` and the standing fold (`assessment/assess.ts`, itself loaded on first use) |
 | `checks.ts` — the declared-sources checks (V1–V6) | `resolve.ts`, under declared sources only (`.findings({ argumentSources: true })` or `.inputsLayer({ argumentSources: true })`) |
-| `honesty/sourceCorpus.ts` — the corpora the checks read | the mount's closure (`honesty/mounts.ts` · `buildInputsSubflow`), on the first armed batch |
+| `honesty/sourceCorpus.ts` — the corpora the checks read | the mount's closure (`honesty/inputs/chart.ts` · `buildInputsSubflow`), on the first armed batch |
 
 What stays on the default graph is what a SYNCHRONOUS door needs before anything is known to
 be armed: the declaration and its one assert (`tools/declare.ts` — `defineTool` refuses a malformed
