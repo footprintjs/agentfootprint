@@ -145,6 +145,14 @@ export interface AnswerValidationOptions<T = unknown> {
   readonly mode?: 'enforce' | 'observe';
   readonly limits?: AnswerValidationLimits;
   /**
+   * Candidate fields the application requires a check to actually compare.
+   * Use distinct, non-root JSON Pointers such as `'/answer'` or `'/facts/total'`
+   * and put the matching pointer in the application's `AnswerCheck.path`.
+   * A missing field or a path with no checked-pass/checked-fail row is unverified.
+   * Scope a projection before validation if unchecked fields should be discarded.
+   */
+  readonly requiredPaths?: readonly string[];
+  /**
    * The agent's own answer checks that take part in this validation. Opt-in:
    * omitted, the report holds your checks alone, exactly as before.
    *
@@ -261,6 +269,7 @@ export interface ResolvedAnswerValidation {
   readonly version: string;
   readonly mode: 'enforce' | 'observe';
   readonly limits: Required<AnswerValidationLimits>;
+  readonly requiredPaths?: readonly string[];
   /** The agent's own checks this validation lists; empty when none. Frozen. */
   readonly agentChecks: readonly AgentCheckName[];
   validate(
@@ -295,6 +304,8 @@ export interface AnswerValidationReport {
   readonly candidateDigest?: string;
   /** Successfully resolved refs, distinct, not a count of semantic comparisons. */
   readonly resolvedRefs: readonly ArtifactRef[];
+  /** Declared candidate fields that were missing or did not get a comparison. */
+  readonly unverifiedRequiredPaths?: readonly string[];
   /** The schema parser accepted and its output is a lossless canonical JSON value. */
   readonly schemaAccepted: boolean;
   /** Runtime delivery authorization for a composed negative; never a verification verdict. */
@@ -331,6 +342,9 @@ export class AnswerValidationError extends Error {
         ),
       ),
       resolvedRefs: Object.freeze([...report.resolvedRefs]),
+      ...(report.unverifiedRequiredPaths !== undefined && {
+        unverifiedRequiredPaths: Object.freeze([...report.unverifiedRequiredPaths]),
+      }),
     });
   }
 }

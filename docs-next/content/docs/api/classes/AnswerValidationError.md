@@ -4,7 +4,7 @@ title: AnswerValidationError
 
 # Class: AnswerValidationError
 
-Defined in: [src/answer-validation/types.ts:311](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L311)
+Defined in: [src/answer-validation/types.ts:322](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L322)
 
 An enforcing validation refused delivery; diagnostic metadata only, never
 content. Served by a hosting door, it is a refusal, not a failure: HTTP 422
@@ -22,7 +22,7 @@ already called have run, and nothing undoes them.
 
 > **new AnswerValidationError**(`report`): `AnswerValidationError`
 
-Defined in: [src/answer-validation/types.ts:315](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L315)
+Defined in: [src/answer-validation/types.ts:326](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L326)
 
 #### Parameters
 
@@ -56,7 +56,7 @@ Defined in: node\_modules/typescript/lib/lib.es2022.error.d.ts:24
 
 > `readonly` **code**: `"ERR_ANSWER_VALIDATION"`
 
-Defined in: [src/answer-validation/types.ts:312](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L312)
+Defined in: [src/answer-validation/types.ts:323](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L323)
 
 ***
 
@@ -88,7 +88,7 @@ Defined in: node\_modules/typescript/lib/lib.es5.d.ts:1076
 
 > `readonly` **report**: [`AnswerValidationReport`](/docs/api/interfaces/AnswerValidationReport)
 
-Defined in: [src/answer-validation/types.ts:313](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L313)
+Defined in: [src/answer-validation/types.ts:324](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L324)
 
 ***
 

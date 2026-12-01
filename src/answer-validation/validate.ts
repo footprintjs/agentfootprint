@@ -65,11 +65,57 @@ function readAgentChecks(value: unknown): readonly AgentCheckName[] {
   return Object.freeze(names);
 }
 
+function readRequiredPaths(value: unknown, maximum: number): readonly string[] | undefined {
+  if (value === undefined) return undefined;
+  const bad = () =>
+    new Error('answerValidation.requiredPaths must list distinct non-root JSON Pointers.');
+  if (!Array.isArray(value) || value.length === 0 || value.length > maximum) throw bad();
+  const paths = new Set<string>();
+  for (let index = 0; index < value.length; index++) {
+    const slot = Object.getOwnPropertyDescriptor(value, index);
+    const path: unknown = slot !== undefined && 'value' in slot ? slot.value : undefined;
+    if (
+      typeof path !== 'string' ||
+      path.length > 256 ||
+      !path.startsWith('/') ||
+      /~(?![01])/u.test(path) ||
+      paths.has(path)
+    )
+      throw bad();
+    paths.add(path);
+  }
+  return Object.freeze([...paths]);
+}
+
+function hasCandidatePath(candidate: unknown, path: string): boolean {
+  let value = candidate;
+  for (const part of path.slice(1).split('/')) {
+    const key = part.replace(/~1/g, '/').replace(/~0/g, '~');
+    if (
+      value === null ||
+      typeof value !== 'object' ||
+      (Array.isArray(value) && !/^(0|[1-9]\d*)$/u.test(key)) ||
+      !Object.hasOwn(value, key)
+    )
+      return false;
+    value = (value as Record<string, unknown>)[key];
+  }
+  return true;
+}
+
 /** Validate and snapshot an authored contract once, before running an agent. */
 export function resolveAnswerValidation<T = unknown>(
   options: AnswerValidationOptions<T>,
 ): ResolvedAnswerValidation {
-  const source = ownData(options, ['id', 'version', 'mode', 'limits', 'agentChecks', 'validate']);
+  const source = ownData(options, [
+    'id',
+    'version',
+    'mode',
+    'limits',
+    'agentChecks',
+    'requiredPaths',
+    'validate',
+  ]);
   const id = text(source.id, 128);
   const version = text(source.version, 128);
   const mode = source.mode === undefined ? 'enforce' : source.mode;
@@ -97,10 +143,12 @@ export function resolveAnswerValidation<T = unknown>(
       limits[key] = value;
     }
   }
+  const requiredPaths = readRequiredPaths(source.requiredPaths, limits.maxChecks);
   return Object.freeze({
     id,
     version,
     mode,
+    ...(requiredPaths !== undefined && { requiredPaths }),
     limits: Object.freeze(limits),
     agentChecks,
     validate: (candidate: unknown, context: AnswerValidationContext) =>
@@ -194,6 +242,7 @@ export async function executeAnswerValidation(
   let reason: string | undefined;
   let schemaAccepted = false;
   let canonical: string | undefined;
+  let detachedCandidate: unknown;
   let candidateDigest: string | undefined;
   let checks: AnswerCheck[] = [];
   let agentRows: readonly AnswerCheck[] = [];
@@ -237,6 +286,7 @@ export async function executeAnswerValidation(
       try {
         candidate = jsonCopy(candidate, config.limits.maxCandidateBytes, true);
         canonical = JSON.stringify(candidate);
+        detachedCandidate = candidate;
         schemaAccepted = true;
       } catch {
         reason = 'non-json-candidate';
@@ -299,6 +349,22 @@ export async function executeAnswerValidation(
     evidence.close();
     controller.abort();
   }
+  // Required paths are application obligations. A library row or a skipped
+  // application check cannot claim that the application compared a field.
+  let unverifiedRequiredPaths: readonly string[] | undefined;
+  if (reason === undefined && schemaAccepted && config.requiredPaths !== undefined) {
+    const compared = new Set(
+      checks
+        .filter(
+          (check) => check.disposition === 'checked-pass' || check.disposition === 'checked-fail',
+        )
+        .map((check) => check.path),
+    );
+    const missing = config.requiredPaths.filter(
+      (path) => !compared.has(path) || !hasCandidatePath(detachedCandidate, path),
+    );
+    if (missing.length > 0) unverifiedRequiredPaths = Object.freeze(missing);
+  }
   // Your checks first, then the agent's: one list, one count, one status rule.
   checks = [...checks, ...agentRows];
   const failed = checks.filter((check) => check.disposition === 'checked-fail').length;
@@ -307,6 +373,7 @@ export async function executeAnswerValidation(
   const notApplicable = checks.filter((check) => check.disposition === 'not-applicable').length;
   if (!reason && evidence.failureReason()) reason = `evidence-${evidence.failureReason()}`;
   if (!reason && toolCallsRead && !calls.complete) reason = 'tool-calls-incomplete';
+  if (!reason && unverifiedRequiredPaths !== undefined) reason = 'required-paths-incomplete';
   if (!reason && checked === 0) reason = 'no-comparable-checks';
   if (!reason && unreachable > 0) reason = 'unreachable-checks';
   // What could not be reached never hides what was found. An agent row is
@@ -318,7 +385,11 @@ export async function executeAnswerValidation(
   // returned is one.
   const agentFailed = agentRows.some((row) => row.disposition === 'checked-fail');
   const status =
-    agentFailed || (failed > 0 && (reason === undefined || reason === 'unreachable-checks'))
+    agentFailed ||
+    (failed > 0 &&
+      (reason === undefined ||
+        reason === 'unreachable-checks' ||
+        reason === 'required-paths-incomplete'))
       ? 'failed'
       : reason !== undefined
       ? 'unverified'
@@ -337,6 +408,7 @@ export async function executeAnswerValidation(
     ...(reason !== undefined && { reason }),
     ...(candidateDigest !== undefined && { candidateDigest }),
     resolvedRefs: Object.freeze(evidence.resolvedRefs()),
+    ...(unverifiedRequiredPaths !== undefined && { unverifiedRequiredPaths }),
   });
   const content = status === 'passed' || config.mode === 'observe' ? canonical ?? raw : undefined;
   return { report, ...(content !== undefined && { content }) };

@@ -699,3 +699,18 @@ delivery has no place for the declared limits. Automatic correction and the sepa
 keep their advisory behavior unless `agentChecks` lists them. Arbitrary prose is not proved correct:
 a host can instead validate a structured finding and render its factual text
 from the validated result.
+
+## Keep unchecked prose out of a validated reply
+
+An application check can compare a structured status against a source while
+leaving the model's prose unchecked. Use `answerValidation.requiredPaths`
+when a candidate field needs its own comparison. The app's check must declare
+that field's JSON Pointer as its `path`. Here the app checks a status but
+forgets to check the answer field, so enforcement withholds the reply.
+
+<CodeFile path="examples/features/135-require-answer-comparisons.ts" region="required" />
+
+When the app can write the final reply from verified facts, return only the
+fields you intend to check from the output schema. Wait for the enforcing run
+to complete, then render the user-facing text from the checked fields. The app
+controls which renderings it sends to users.
