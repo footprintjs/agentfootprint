@@ -241,7 +241,7 @@ record; do not keep a second copy that can drift.
 a Fold.
 
 > `hiddenSkillIds` — resolved once per iteration at
-> `src/core/slots/buildToolsSlot.ts` · `discoverStage` and published on the same
+> `src/core/slots/buildToolsSlot/discover.ts` · `discoverStage` and published on the same
 > stage, under the FOLD banner that names its consumers — is
 > a plain `string[]` on scope; every consumer copies it into a fresh `Set` and
 > every named set leaves through `spoken()`, which returns a new array.
