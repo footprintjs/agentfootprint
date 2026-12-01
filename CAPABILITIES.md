@@ -22,6 +22,7 @@ not in this table, search `src/index.ts` for the nearest noun before writing cod
 
 | If you are about to build… | It is | Where | Since |
 |---|---|---|---|
+| withhold an answer when a required field has no comparison, even if other fields pass | `requiredPaths` | `src/answer-validation/types.ts` | 20.10.0 |
 | Claim a nested tool approval in SQLite and reconcile a service receipt | `sqliteApprovalSessions` | `src/hosting/durableApproval/runtime.ts` | 20.9.0 |
 | Pause an opted-in tool chart for approval and resume its current question | `flowchartAsTool` | `src/core/flowchartAsTool.ts` | 20.8.0 |
 | explain a node inside one exact child flow of an authorized completed Agent turn, using its live or saved record | `why` | `src/core/Agent.ts` | 20.7.0 |

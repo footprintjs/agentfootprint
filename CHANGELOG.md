@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [20.10.0] - 2026-12-01
+
+### Added
+
+- **Require comparisons for selected answer fields.** With `answerValidation({ requiredPaths })`, an agent can withhold a reply when the application forgot to compare a required field. The report names the JSON pointers that did not receive a comparison.
+
 ## [20.9.8] - 2026-12-01
 
 _Internal changes only — nothing a user of the library can see._
