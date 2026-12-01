@@ -1,5 +1,5 @@
 /**
- * The compose backstop's WIRING in the tools slot (`core/slots/buildToolsSlot.ts`).
+ * The compose backstop's WIRING in the tools slot (`core/slots/buildToolsSlot/compose.ts`).
  *
  * No live route reaches the backstop today: every list the merge reads is
  * park-filtered, so the merged wire never contradicts a park

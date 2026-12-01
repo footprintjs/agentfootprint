@@ -378,7 +378,7 @@ const refusedFor = (windows: ServedWindows, quote: string, tool: string): boolea
  * The ONE served time line (TQ13; step T6b's serving placement): one
  * request-only `user` line appended LAST to the request, at the decision
  * point — composed at the tools slot's one decoration site
- * (`core/slots/buildToolsSlot.ts` · `commitWire`) from the tools it really
+ * (`core/slots/buildToolsSlot/compose.ts` · `commitWire`) from the tools it really
  * serves, carried to `callLLM` on `timeLine`, and rebuilt by
  * `time-travel/servedView.ts` from the same committed key. Four parts:
  *

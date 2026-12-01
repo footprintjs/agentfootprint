@@ -8,7 +8,7 @@ Walker: `pick.ts` — `toolChoiceQuestion` (pure), `pickTools` (one classifier
 call, never throws), `narrowServed` (pure: top-N + doors, or the full wire
 with the reason); `compose.ts` — `composeToolChoice`, the slot's armed tail
 behind one `import()`. Trace: `record.ts` — `recordToolChoice`, `outcomeRowFor`.
-The site that asks and commits is `src/core/slots/buildToolsSlot.ts ·
+The site that asks and commits is `src/core/slots/buildToolsSlot/compose.ts ·
 composeStage`; the site that files the outcome is
 `src/core/agent/stages/callLLM/acceptResponse.ts · acceptResponse`.
 

@@ -69,7 +69,7 @@ function withSentence(property: PlainObject, sentence: string): PlainObject {
 }
 
 // FOLD · the one owner of how a ruled tool's schema is SERVED
-// consumers read this and never re-derive it: core/slots/buildToolsSlot.ts · commitWire (the one
+// consumers read this and never re-derive it: core/slots/buildToolsSlot/compose.ts · commitWire (the one
 // decoration site, through `rulesOnWire`) and core/agent/stages/seed.ts (its static twin), each
 // loading this module through `import()` under the arm; servedView rebuilds from the committed
 // list, so the decoration is a pure function of (schema, tool).
@@ -141,7 +141,7 @@ export function withArgumentRules(
  * from the rules of the implementation that WINS each name), or the SAME list
  * when no served schema changed — so an armed agent whose wire carries no
  * ruled tool commits the bytes it always did. The tools slot's one decoration
- * site (`core/slots/buildToolsSlot.ts` · `commitWire`) calls it under the arm.
+ * site (`core/slots/buildToolsSlot/compose.ts` · `commitWire`) calls it under the arm.
  * `optionsOf` gives each schema its own `ServeOptions`: under declared sources
  * one wire can hold a tool that carries `_findings.from` beside a provider's
  * tool whose author owns `_findings`, which does not.

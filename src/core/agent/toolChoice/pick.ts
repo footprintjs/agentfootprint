@@ -6,7 +6,7 @@
  *          (`narrowServed`) — the `findings/judge.ts` split, with the
  *          serving half kept pure so every skip reason is testable without
  *          a run.
- * Role:    core/ layer. Reached ONLY from `slots/buildToolsSlot.ts ·
+ * Role:    core/ layer. Reached ONLY from `slots/buildToolsSlot/compose.ts ·
  *          composeStage` through `import()` under `.toolChoice()` — the
  *          optional-family law of docs-next's site budget (the
  *          `toolCalls/evidence/judgeLanded.ts · judgeLanded` precedent): an agent that never

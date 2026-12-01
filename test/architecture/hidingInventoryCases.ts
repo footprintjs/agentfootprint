@@ -110,7 +110,7 @@ export const auditedBoundaries = {
     [`${agent}/toolsFromActiveSkill.ts`, 'scopeToolsToActiveSkill'],
     ['src/injection-engine/buildInjectionEngineSubflow.ts', 'hiddenSkillIdsOf'],
     ['src/maps/engagement/parkCard.ts', 'parkCard'],
-    ['src/core/slots/buildToolsSlot.ts', 'mergeWire'],
+    ['src/core/slots/buildToolsSlot/mergeWire.ts', 'mergeWire'],
     [`${toolCalls}/routing/readSkillRoute.ts`, 'applyReadSkillRoute'],
   ],
   'local answer scan limit': [[`${agent}/evidence/extract.ts`, 'readAnswer']],

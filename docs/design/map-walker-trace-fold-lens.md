@@ -240,11 +240,13 @@ record; do not keep a second copy that can drift.
 **3. A Fold hands out detached values.** No live reference to run state leaves
 a Fold.
 
-> `hiddenSkillIds` — resolved once per iteration at
-> `src/core/slots/buildToolsSlot.ts` · `discoverStage` and published on the same
-> stage, under the FOLD banner that names its consumers — is
-> a plain `string[]` on scope; every consumer copies it into a fresh `Set` and
-> every named set leaves through `spoken()`, which returns a new array.
+> When role visibility is configured, the Injection Engine’s Gather stage
+> publishes a fresh `hiddenSkillIds` array for the iteration.
+> `src/injection-engine/buildInjectionEngineSubflow.ts` · `hiddenSkillIdsOf`
+> copies the resolver’s list. Tools receives the array through its mount.
+> `src/core/slots/discoverTools.ts` · `discoverTools` reads it for provider
+> discovery, and `src/core/slots/buildToolsSlot/compose.ts` · `composeStage`
+> uses it to compose the offer.
 >
 > The one place this law is breached and known: `recordRun().toRecording()` hands
 > out the runner's own snapshot objects by reference — the argument is at
