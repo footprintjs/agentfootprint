@@ -1121,7 +1121,7 @@ export function isRefused(value: ToolRules | RulesRefused | undefined): value is
 /**
  * Whether a tool's argument rules can be read and rule at least one argument
  * — the one predicate for "this tool is RULED" wherever the declared sources'
- * `_findings.from` is planted (`core/slots/buildToolsSlot.ts`, `stages/seed.ts`):
+ * `_findings.from` is planted (`core/slots/buildToolsSlot/compose.ts`, `stages/seed.ts`):
  * only such a tool's calls are checked and filed.
  */
 export function carriesRules(tool: RuledToolLike | undefined): boolean {

@@ -14,7 +14,7 @@ offered. `list(ctx)` IS a model-facing view, and every gate here is an OMISSION.
   and NOT the graph cursor: a skill entered by an entry rule or a graph edge
   returns `[]`. The mount kernel's owners (`advanceEngagement` / `parkedMemberIds`,
   `src/maps/engagement/`) are not consulted here, and a second, unrelated
-  mechanism (the park hold-out, `src/core/slots/buildToolsSlot.ts` ·
+  mechanism (the park hold-out, `src/core/slots/buildToolsSlot/compose.ts` ·
   `parkHoldOut`) removes parked tools.
 - Writes: the list the tools slot serves.
 

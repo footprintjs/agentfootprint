@@ -3,7 +3,7 @@
  *
  * Pattern: one function the slot awaits under `.toolChoice()` — ask, decide,
  *          file the row, hand back what to commit.
- * Role:    core/ layer. Called ONLY by `slots/buildToolsSlot.ts ·
+ * Role:    core/ layer. Called ONLY by `slots/buildToolsSlot/compose.ts ·
  *          composeStage` after `mergeWire`, through `import()` (the
  *          optional-family law of docs-next's site budget: everything this
  *          family adds to a model call lives off the default graph, and the

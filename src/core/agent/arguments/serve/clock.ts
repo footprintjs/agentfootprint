@@ -159,7 +159,7 @@ export const TIME_LINE_SOURCE: string = LIBRARY_NOTE_OPENING;
 /**
  * The ONE served time line (TQ13): its parts in order — the windows' halves,
  * then the limits — opened ONCE with {@link TIME_LINE_SOURCE}. The tools
- * slot's one decoration site (`core/slots/buildToolsSlot.ts` · `commitWire`)
+ * slot's one decoration site (`core/slots/buildToolsSlot/compose.ts` · `commitWire`)
  * calls it, `callLLM` appends the result LAST to the request, and
  * `time-travel/servedView.ts` rebuilds it byte for byte from the same
  * committed `timeLine` key. `undefined` when no part has anything to say — a

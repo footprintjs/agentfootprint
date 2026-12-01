@@ -4,7 +4,7 @@
  * Pattern: plain row types over ONE flat append-only key
  *          (`AgentState.toolChoices`) — the `findings/types.ts` shape.
  * Role:    core/ layer leaf. Nothing here imports; `record.ts` is the one
- *          writer, `pick.ts` the one asker, `slots/buildToolsSlot.ts` the one
+ *          writer, `pick.ts` the one asker, `slots/buildToolsSlot/compose.ts` the one
  *          place the narrowed list is built and committed.
  *
  * THE SECOND-SOURCE LAW. The model's tool call is the emission — it is what
