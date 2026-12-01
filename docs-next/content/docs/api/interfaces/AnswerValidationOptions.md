@@ -20,7 +20,7 @@ Opt-in contract. The callback cannot replace the accepted answer.
 
 > `readonly` `optional` **agentChecks?**: readonly [`AgentCheckName`](/docs/api/type-aliases/AgentCheckName)[]
 
-Defined in: [src/answer-validation/types.ts:251](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L251)
+Defined in: [src/answer-validation/types.ts:259](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L259)
 
 The agent's own answer checks that take part in this validation. Opt-in:
 omitted, the report holds your checks alone, exactly as before.
@@ -154,6 +154,20 @@ Enforce withholds non-passing results; observe records them. Default enforce.
 
 ***
 
+### requiredPaths?
+
+> `readonly` `optional` **requiredPaths?**: readonly `string`[]
+
+Defined in: [src/answer-validation/types.ts:154](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L154)
+
+Candidate fields the application requires a check to actually compare.
+Use distinct, non-root JSON Pointers such as `'/answer'` or `'/facts/total'`
+and put the matching pointer in the application's `AnswerCheck.path`.
+A missing field or a path with no checked-pass/checked-fail row is unverified.
+Scope a projection before validation if unchecked fields should be discarded.
+
+***
+
 ### version
 
 > `readonly` **version**: `string`
@@ -166,7 +180,7 @@ Defined in: [src/answer-validation/types.ts:143](https://github.com/footprintjs/
 
 > **validate**(`candidate`, `context`): `AnswerValidationResult` \| `Promise`\<`AnswerValidationResult`\>
 
-Defined in: [src/answer-validation/types.ts:252](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L252)
+Defined in: [src/answer-validation/types.ts:260](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L260)
 
 #### Parameters
 

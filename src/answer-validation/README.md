@@ -210,3 +210,17 @@ latency and explicit unknown attribution can still pass. Use the existing output
 middleware before validation if the host needs to render its own bounded values.
 This helper mounts no agent stage, changes no existing mode, performs no IO and
 does not compare values or inspect prose.
+
+## Required candidate fields
+
+Declare `requiredPaths` to require comparisons on selected fields. Each entry is
+a non-root JSON Pointer into the canonical candidate. The application's check
+must report that exact path and a checked-pass or checked-fail disposition.
+A missing field or skipped comparison leaves the path unverified. The report
+lists the missing paths, and enforce mode withholds the reply. An explicit
+contradiction still makes the result failed.
+
+For user-visible prose composed from comparison results, use an output schema
+that projects only the fields the application checks. Render from those fields
+after the enforcing run completes and send that rendering through the host's
+reply channel. The agent's typed boundary continues to deliver canonical JSON.

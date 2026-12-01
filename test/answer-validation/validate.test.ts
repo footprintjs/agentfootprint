@@ -409,3 +409,95 @@ describe('contract: explicit answer checks', () => {
     expect(getter).not.toHaveBeenCalled();
   });
 });
+
+describe('required comparison paths', () => {
+  const candidate = '{"facts":{"a/b~code":[5]},"answer":"An unobserved event."}';
+  const factPath = '/facts/a~1b~0code/0';
+  const fact = { ...pass, path: factPath };
+
+  it.each(['enforce', 'observe'] as const)(
+    'records a skipped required comparison in %s mode',
+    async (mode) => {
+      const paths = [factPath, '/answer'];
+      const config = resolveAnswerValidation({
+        id: 'reply',
+        version: '1',
+        mode,
+        requiredPaths: paths,
+        validate: () => ({
+          checks: [fact, { id: 'prose', path: '/answer', disposition: 'not-applicable' }],
+        }),
+      });
+      paths.pop();
+      const result = await executeAnswerValidation(candidate, parser, config, undefined, scope);
+      expect(result.report).toMatchObject({
+        status: 'unverified',
+        reason: 'required-paths-incomplete',
+        unverifiedRequiredPaths: ['/answer'],
+        checked: 1,
+        notApplicable: 1,
+      });
+      expect(result.content).toBe(mode === 'observe' ? candidate : undefined);
+    },
+  );
+
+  it('passes when all required fields have a comparison', async () => {
+    const config = resolveAnswerValidation({
+      id: 'reply',
+      version: '1',
+      requiredPaths: [factPath],
+      validate: () => ({ checks: [fact] }),
+    });
+    const result = await executeAnswerValidation(candidate, parser, config, undefined, scope);
+    expect(result.report.status).toBe('passed');
+    expect(result.report.unverifiedRequiredPaths).toBeUndefined();
+    expect(result.content).toBe(candidate);
+  });
+
+  it('requires an existing candidate field even when a passing row claims the path', async () => {
+    const config = resolveAnswerValidation({
+      id: 'reply',
+      version: '1',
+      requiredPaths: ['/missing'],
+      validate: () => ({ checks: [{ ...pass, path: '/missing' }] }),
+    });
+    const result = await executeAnswerValidation(candidate, parser, config, undefined, scope);
+    expect(result.report).toMatchObject({
+      status: 'unverified',
+      unverifiedRequiredPaths: ['/missing'],
+    });
+    expect(result.content).toBeUndefined();
+  });
+
+  it('retains a measured contradiction alongside a missing required path', async () => {
+    const config = resolveAnswerValidation({
+      id: 'reply',
+      version: '1',
+      requiredPaths: [factPath, '/answer'],
+      validate: () => ({ checks: [{ ...fact, disposition: 'checked-fail' }] }),
+    });
+    const result = await executeAnswerValidation(candidate, parser, config, undefined, scope);
+    expect(result.report).toMatchObject({
+      status: 'failed',
+      reason: 'required-paths-incomplete',
+      unverifiedRequiredPaths: ['/answer'],
+      failed: 1,
+    });
+    expect(result.content).toBeUndefined();
+  });
+
+  it.each(
+    [[], ['/same', '/same'], ['plain'], ['/bad~escape'], new Array(1)].map((requiredPaths) => ({
+      requiredPaths,
+    })),
+  )('refuses malformed or empty path declarations %#', ({ requiredPaths }) => {
+    expect(() =>
+      resolveAnswerValidation({
+        id: 'reply',
+        version: '1',
+        requiredPaths,
+        validate: () => ({ checks: [pass] }),
+      }),
+    ).toThrow(/requiredPaths/);
+  });
+});

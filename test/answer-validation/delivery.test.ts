@@ -387,3 +387,43 @@ describe('answer validation — unverified is not a pass', () => {
     }
   });
 });
+
+it('refuses a fake log when only the other candidate fields were checked', async () => {
+  const draft = '{"available":false,"answer":"12:07: Storage paths failed."}';
+  const source = streaming(draft);
+  const parser: OutputSchemaParser<{ available: boolean; answer: string }> = {
+    parse(value) {
+      const candidate = value as { available?: unknown; answer?: unknown } | null;
+      if (typeof candidate?.available !== 'boolean' || typeof candidate.answer !== 'string')
+        throw new Error('Expected a status and an answer.');
+      return { available: candidate.available, answer: candidate.answer };
+    },
+  };
+  const agent = Agent.create({ provider: source.provider, model: 'mock' })
+    .outputSchema(parser)
+    .answerValidation({
+      id: 'check-log-reply',
+      version: '1',
+      requiredPaths: ['/available', '/answer'],
+      validate: (answer: { available: boolean; answer: string }) => ({
+        checks: [
+          {
+            id: 'log-available',
+            path: '/available',
+            disposition: answer.available ? 'checked-fail' : 'checked-pass',
+          },
+        ],
+      }),
+    })
+    .build();
+  const delivered = deliveries(agent);
+  await expect(agent.run({ message: 'Show me the log.' })).rejects.toBeInstanceOf(
+    AnswerValidationError,
+  );
+  expect(source.yielded.join('')).toBe(draft);
+  expect(agent.answerValidation()).toMatchObject({
+    status: 'unverified',
+    unverifiedRequiredPaths: ['/answer'],
+  });
+  expect(delivered).toEqual({ tokens: [], ends: [] });
+});
