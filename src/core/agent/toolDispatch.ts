@@ -458,7 +458,7 @@ function refuseWhatAnInnerCallCannotHonor(name: string, tool: Tool): void {
  * too; a tool that declares nothing is never asked.
  *
  * A window is owed ONCE: a period's forms are alternatives, so the form the
- * call sent its window in (`declare.ts` · `sentFormOf`) is the window and the
+ * call sent its window in (`src/tools/declare.ts` · `sentFormOf`) is the window and the
  * other forms' arguments are not owed; a period with several forms left out,
  * or given in part, is named once, as its forms. One form keeps the
  * per-argument sentence it always had.

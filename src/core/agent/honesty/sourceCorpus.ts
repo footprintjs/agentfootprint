@@ -12,7 +12,7 @@
  * Role:    core/agent/honesty — the one module on the layer's side that may
  *          import BOTH `findings/` and `arguments/` (the one-way law keeps
  *          `arguments/` a leaf). Loaded through `import()` by the mount's
- *          closures on first use (`mounts.ts` · `buildInputsSubflow`), only
+ *          closures on first use (`inputs/chart.ts` · `buildInputsSubflow`), only
  *          under declared sources (`.findings({ argumentSources: true })` or
  *          `.inputsLayer({ argumentSources: true })`) — never on a plain
  *          agent's graph.
