@@ -16,9 +16,7 @@ describe('input argument chart', () => {
       'resolve-arguments',
     ]);
     expect(guide).toContain(
-      sources
-        ? 'the source the model declared, checked'
-        : 'the declared default, or the model',
+      sources ? 'the source the model declared, checked' : 'the declared default, or the model',
     );
     expect(toolOfFor).not.toHaveBeenCalled();
   });
