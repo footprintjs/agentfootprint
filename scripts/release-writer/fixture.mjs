@@ -96,6 +96,24 @@ for word in "$@"; do
     elif [ -n "$FIXTURE_RACE" ]; then
       /usr/bin/git --git-dir="$FIXTURE_REMOTE" update-ref refs/heads/release/next "$FIXTURE_RACE" || exit 95
     fi
+    case "$FIXTURE_AFTER_PREFLIGHT" in
+      late-main)
+        base=$(/usr/bin/git --git-dir="$FIXTURE_REMOTE" rev-parse refs/heads/main)
+        tree=$(/usr/bin/git --git-dir="$FIXTURE_REMOTE" rev-parse "$base^{tree}")
+        successor=$(/usr/bin/git --git-dir="$FIXTURE_REMOTE" commit-tree "$tree" -p "$base" -m 'Late main')
+        /usr/bin/git --git-dir="$FIXTURE_REMOTE" update-ref refs/heads/main "$successor" "$base" || exit 95
+        ;;
+      late-review)
+        /usr/bin/env node -e 'const fs=require("node:fs"),p=process.env.FIXTURE_STATE,s=JSON.parse(fs.readFileSync(p));s.reviews.push({id:109,commit_id:process.env.RELEASE_OLD,state:"APPROVED",submitted_at:"date",user:{id:200}});fs.writeFileSync(p,JSON.stringify(s));' || exit 95
+        ;;
+      lost)
+        /usr/bin/git "$@" >/dev/null || exit 95
+        exit 1
+        ;;
+      lost-before-write)
+        exit 1
+        ;;
+    esac
     break
   fi
 done
@@ -246,17 +264,30 @@ export function fixture(t) {
   const get = (name) => git(remote, 'rev-parse', '--verify', name);
   function makePreparation(
     version = '14.0.0',
-    { malformed = false, notes = 'Release notes', headingDate = '2026-11-28' } = {},
+    {
+      malformed = false,
+      notes = 'Release notes',
+      headingDate = '2026-11-28',
+      consumed,
+      sourceChangelog,
+    } = {},
   ) {
     const base = get('refs/heads/main');
     git(producer, 'fetch', '--no-tags', 'origin', 'main');
     git(producer, 'checkout', '-B', 'release/next', base);
     redoVersion(version);
-    writeFileSync(join(producer, 'notes'), notes + '\n');
-    writeFileSync(
-      join(producer, 'CHANGELOG.md'),
-      '# Changelog\n\n## [' + version + '] - ' + headingDate + '\n\n' + notes + '\n',
-    );
+    const heading = '## [' + version + '] - ' + headingDate + '\n\n' + notes + '\n';
+    if (consumed) {
+      for (const path of consumed) rmSync(join(producer, path));
+      const at = sourceChangelog.search(/^## \[/m);
+      writeFileSync(
+        join(producer, 'CHANGELOG.md'),
+        sourceChangelog.slice(0, at) + heading + '\n' + sourceChangelog.slice(at),
+      );
+    } else {
+      writeFileSync(join(producer, 'notes'), notes + '\n');
+      writeFileSync(join(producer, 'CHANGELOG.md'), '# Changelog\n\n' + heading);
+    }
     git(producer, 'add', '-A');
     git(producer, 'commit', '-m', 'Prepare ' + version);
     if (malformed) git(producer, 'commit', '--allow-empty', '-m', 'Unexpected extra commit');

@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [20.9.2] - 2026-11-30
+
+### Changed
+
+- **Recorded execution findings can include answer offsets.** For a completed turn hosted by `standingAgent` with `onCompletedTurn` enabled, a recorded execution finding matched to text in the delivered answer can include an optional `span` through `Agent.getLastSnapshot()` and `openSavedRecording().readRoot()`. Its `start` and exclusive `end` are zero-based UTF-16 code-unit offsets into the delivered answer.
+
 ## [20.9.1] - 2026-11-29
 
 _Internal changes only — nothing a user of the library can see._

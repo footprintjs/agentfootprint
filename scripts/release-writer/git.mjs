@@ -38,6 +38,11 @@ export function git(...args) {
   if (result.status !== 0) throw new Error('Git ' + args[0] + ' failed');
   return result.stdout.trim();
 }
+export function gitText(...args) {
+  const result = gitResult(args);
+  if (result.status !== 0) throw new Error('Git ' + args[0] + ' failed');
+  return result.stdout;
+}
 export function remoteRefs() {
   // Keep the expected old ref separate from the remote advertisement seen at push.
   const rows = git('ls-remote', '--heads', 'origin', 'refs/heads/main', releaseRef)
@@ -73,6 +78,39 @@ export function mergeTree(left, right) {
   const output = result.stdout.trim();
   return result.status === 0 && isOid(output) ? output : null;
 }
+export function mergeConflictPaths(left, right) {
+  const result = gitResult([
+    'merge-tree',
+    '--write-tree',
+    '--name-only',
+    '--no-messages',
+    left,
+    right,
+  ]);
+  const [oid, ...paths] = result.stdout.trim().split('\n');
+  return result.status === 1 && isOid(oid) && paths.length > 0 ? paths : null;
+}
+
+/** Prepare an ordinary commit on the old proposal without touching a ref or checkout. */
+export function changelogCorrection(old, blob) {
+  const directory = mkdtempSync(join(tmpdir(), 'release-writer-index-'));
+  try {
+    const env = { GIT_INDEX_FILE: join(directory, 'index') };
+    const read = gitResult(['read-tree', old], env);
+    const update =
+      read.status === 0
+        ? gitResult(['update-index', '--cacheinfo', '100644,' + blob + ',CHANGELOG.md'], env)
+        : read;
+    const written = update.status === 0 ? gitResult(['write-tree'], env) : update;
+    const tree = written.stdout.trim();
+    if (written.status !== 0 || !isOid(tree))
+      throw new Error('Could not prepare the changelog correction tree');
+    return git('commit-tree', tree, '-p', old, '-m', 'Correct the verified release changelog');
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
 function requireMerge(left, right, expected) {
   if (mergeTree(left, right) !== expected)
     throw new Error('The automatic merge conflicts or differs from the prepared tree');
@@ -113,12 +151,12 @@ export function importCandidate(path, plan) {
   return resolveBundle(path, planRef, plan.head);
 }
 
-export function proposeGraph(base, prepared, old, landing = null) {
+export function proposeGraph(base, prepared, old, landing = null, correction = null) {
   const target = tree(prepared);
   if (old === zero || ancestor(old, base)) return prepared;
   const prior = landing
     ? recordMerge(landing, old, tree(landing), 'Link the verified squash to its proposal')
-    : old;
+    : correction?.head ?? old;
   if (landing && git('merge-base', '--all', prepared, prior) !== landing) {
     throw new Error('The verified squash is not the sole common base');
   }
@@ -132,7 +170,7 @@ export function proposeGraph(base, prepared, old, landing = null) {
 }
 
 export function verifyGraph(plan) {
-  const { base, head, prepared, old, landing, target, orderedParents } = plan;
+  const { base, head, prepared, old, landing, target, orderedParents, correction } = plan;
   if (
     !exactParents(head, orderedParents) ||
     !exactParents(prepared, [base]) ||
@@ -142,7 +180,8 @@ export function verifyGraph(plan) {
     throw new Error('Prepared commit, ordered parents or candidate tree differs');
   }
   if (old === zero || ancestor(old, base)) {
-    if (head !== prepared) throw new Error('Expected the ordinary prepared commit');
+    if (head !== prepared || correction != null)
+      throw new Error('Expected the ordinary prepared commit');
     return;
   }
   const [first, joined] = parents(head);
@@ -167,6 +206,15 @@ export function verifyGraph(plan) {
       throw new Error('Unrecognized verified squash anchor');
     }
     requireMerge(landing, old, tree(landing));
+  } else if (correction != null) {
+    if (
+      prior !== correction.head ||
+      !exactParents(prior, [old]) ||
+      git('diff', '--no-renames', '--name-only', old, prior) !== 'CHANGELOG.md' ||
+      git('ls-tree', prior, '--', 'CHANGELOG.md') !== git('ls-tree', prepared, '--', 'CHANGELOG.md')
+    ) {
+      throw new Error('The proposed correction is not the exact ordinary changelog-only commit');
+    }
   } else if (prior !== old) {
     throw new Error('Candidate does not join the authorized prior proposal');
   }
