@@ -67,34 +67,28 @@ import { ownsReservedArgument, splitFindings } from '../findings/reserved.js';
 
 import { ArrayMergeMode } from 'footprintjs/advanced';
 import { flowChart } from 'footprintjs';
-import type { FlowChart, FlowChartBuilder, StructureRecorder, TypedScope } from 'footprintjs';
+import type { FlowChartBuilder, StructureRecorder, TypedScope } from 'footprintjs';
 
 import { STAGE_IDS, SUBFLOW_IDS, milestoneTagsFor } from '../../../lib/conventions.js';
 import { sourceInputsOf } from './sourceInputs.js';
 import { timeInputsOf } from './timeInputs.js';
-import {
-  isRefused,
-  periodArgumentOf as periodArgumentNamed,
-  periodFactsOf as periodFactsDeclared,
-  periodFormsOf as periodFormsDeclared,
-  rulesOf,
-} from '../../../tools/declare.js';
 import { keptThisTurn } from '../arguments/kept.js';
 import type { ArgumentRow } from '../arguments/rows.js';
-import type { ArgumentResolution, BatchCall, ToolOf } from '../arguments/resolve.js';
-import type { PeriodFacts, PeriodForm } from '../../../time/convert.js';
+import type { ArgumentResolution, BatchCall } from '../arguments/resolve.js';
 import type { CallWindowRow } from '../../../time/rows.js';
 
 import type { PeriodRow } from '../../../semantics/coverage/period.js';
-import { appendRows, emitRow, type FindingsScope } from '../findings/ledger.js';
+import { appendRows } from '../findings/ledger.js';
 import type { FindingsRow } from '../findings/types.js';
-import type { ResultsLayerDeps, ResultsLayerState } from '../results/subflow.js';
 import { resultsLayerInput } from './resultsInput.js';
 import type { AnswerFoldKey } from './answerFoldReads.js';
 import type { AgentState } from '../types.js';
 import { buildInputsSubflow } from './inputs/chart.js';
 import type { InputsMountDeps } from './inputsMountContract.js';
+import { buildResultsSubflow } from './results/chart.js';
+import type { ResultsMountDeps } from './resultsMountContract.js';
 export type { InputsMountDeps } from './inputsMountContract.js';
+export type { ResultsMountDeps } from './resultsMountContract.js';
 export { batchToJudge, timeOfBatch } from './resultsInput.js';
 
 /**
@@ -204,110 +198,6 @@ export function mountInputsLayer<B extends FlowChartBuilder>(
 }
 
 // ─── The results layer — `sf-results`, at the loop head (honesty layer 3) ──
-
-/** What an armed agent hands the results layer's mount — closures, never scope. */
-export interface ResultsMountDeps {
-  /** The implementation that answered a name — the shared dispatch resolver's. */
-  readonly toolOfFor: (scope: object) => ToolOf;
-}
-
-type ResultsStageModule = typeof import('../results/subflow.js');
-
-let resultsModule: Promise<ResultsStageModule> | undefined;
-
-/** The results layer's stage bodies, loaded once per process on first use. */
-function loadResultsStages(): Promise<ResultsStageModule> {
-  resultsModule ??= import('../results/subflow.js');
-  return resultsModule;
-}
-
-/** The ledger's emit half, one `findings.period` event per row, from inside the subflow. */
-function emitPeriodRows(scope: TypedScope<ResultsLayerState>, rows: readonly PeriodRow[]): void {
-  for (const row of rows) emitRow(scope as unknown as FindingsScope, row);
-}
-
-/**
- * The argument a tool's `ToolPeriod` names — read off the implementation that
- * answered the name, by the inputs layer's own reader (`tools/declare.ts` ·
- * `rulesOf`): a `ToolPeriod` is that layer's declaration, and this layer only
- * reads it. A tool whose rules cannot be read declares nothing here (its calls
- * were refused, never run).
- */
-function periodArgumentOf(toolOf: ToolOf): (toolName: string) => string | undefined {
-  return (toolName) => {
-    const rules = rulesOf(toolOf(toolName));
-    return rules === undefined || isRefused(rules) ? undefined : periodArgumentNamed(rules.period);
-  };
-}
-
-/**
- * The facts a tool's `ToolPeriod` declares about its source (`retention`,
- * `granularity`, …) — read by the same reader, for the time layer's result
- * checks (step T8). A tool whose rules cannot be read declares none.
- */
-function periodFactsOf(toolOf: ToolOf): (toolName: string) => PeriodFacts | undefined {
-  return (toolName) => {
-    const rules = rulesOf(toolOf(toolName));
-    return rules === undefined || isRefused(rules) ? undefined : periodFactsDeclared(rules.period);
-  };
-}
-
-/**
- * The forms a tool's `ToolPeriod` declares — read by the same reader, so the
- * result checks know whether a call SENT a look-back (§ 7.4, step T8).
- */
-function periodFormsOf(toolOf: ToolOf): (toolName: string) => readonly PeriodForm[] | undefined {
-  return (toolName) => {
-    const rules = rulesOf(toolOf(toolName));
-    return rules === undefined || isRefused(rules) ? undefined : periodFormsDeclared(rules.period);
-  };
-}
-
-/**
- * The `sf-results` subflow: Declare → Verify → Record → Resolve, four thin
- * stages over the pure steps of `results/subflow.ts`.
- */
-export function buildResultsSubflow(deps: ResultsMountDeps): FlowChart {
-  const layerOf = (scope: object): ResultsLayerDeps => {
-    const toolOf = deps.toolOfFor(scope);
-    return {
-      periodArgumentOf: periodArgumentOf(toolOf),
-      periodFactsOf: periodFactsOf(toolOf),
-      periodFormsOf: periodFormsOf(toolOf),
-      emitRows: emitPeriodRows,
-    };
-  };
-  type Stage = (scope: TypedScope<ResultsLayerState>) => Promise<void>;
-  const declare: Stage = async (scope) =>
-    (await loadResultsStages()).declareResultsStage(scope, layerOf(scope));
-  const verify: Stage = async (scope) => (await loadResultsStages()).verifyResultsStage(scope);
-  const record: Stage = async (scope) =>
-    (await loadResultsStages()).recordResultsStage(scope, layerOf(scope));
-  const resolve: Stage = async () => (await loadResultsStages()).resolveResultsStage();
-  return flowChart<ResultsLayerState>('DeclareResults', declare, STAGE_IDS.DECLARE_RESULTS, {
-    description:
-      'Which calls of the batch just run declared a period, or come from a tool that declares one',
-  })
-    .addFunction(
-      'VerifyResults',
-      verify as never,
-      STAGE_IDS.VERIFY_RESULTS,
-      'The verdict on each period: covered, partly held, not held, unknown — or undeclared',
-    )
-    .addFunction(
-      'RecordResults',
-      record as never,
-      STAGE_IDS.RECORD_RESULTS,
-      'One period row per judged call, on the one ledger',
-    )
-    .addFunction(
-      'ResolveResults',
-      resolve as never,
-      STAGE_IDS.RESOLVE_RESULTS,
-      'Flag — a result that already ran is never asked about, filled or refused',
-    )
-    .build();
-}
 
 /**
  * Mount the results layer at the LOOP HEAD — or return the builder untouched
