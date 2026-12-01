@@ -49,12 +49,16 @@ function buildRunOverview(
       lines.push(
         restricted
           ? 'status: step error details are unavailable in this view'
+          : index.stageTreeGap !== undefined
+          ? `status: ${index.stageTreeGap}`
           : index.errorSteps.length > 0
           ? `status: ⚠ completed with ${index.errorSteps.length} step error(s) — see ERRORS below`
           : 'status: no step errors recorded',
       );
       lines.push(
-        `execution steps: ${index.orderedIds.length} · distinct stages: ${index.groups.length} · ` +
+        `${index.stageTreeGap === undefined ? 'execution steps' : 'commit-log steps'}: ${
+          index.orderedIds.length
+        } · distinct stages: ${index.groups.length} · ` +
           `commit-log mode: ${artifacts.snapshot.commitValues}`,
       );
       const example = index.orderedIds[0] ?? 'stageId#0';

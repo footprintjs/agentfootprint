@@ -1,6 +1,7 @@
 import type { CommitBundle, HonestyCode } from 'foottrace';
 import type { StageSnapshot } from 'footprintjs/advanced';
 import type { TraceToolpackArtifacts } from '../types.js';
+import { stageListRows } from './stageList.js';
 import { WITHOUT_SUBFLOW_DOOR } from './artifactFacts.js';
 import { subflowResultsOf, homeMountOf } from '../subflowRecords.js';
 
@@ -37,6 +38,8 @@ interface ToolpackIndex {
   groups: StageGroup[];
   /** True when at least one step recorded tracked reads. */
   hasReadTracking: boolean;
+  /** Explicit gap when the execution tree list could not be read. */
+  stageTreeGap: string | undefined;
   /** Steps with `$error` entries: where things went wrong. */
   errorSteps: { id: string; keys: string[] }[];
   /** Count of steps that consumed untracked sources (args/env/silent). */
@@ -96,8 +99,7 @@ function buildIndex(artifacts: TraceToolpackArtifacts): ToolpackIndex {
   const orderedIds: string[] = [];
   const errorSteps: { id: string; keys: string[] }[] = [];
   let hasReadTracking = false;
-  const visit = (node: StageSnapshot | undefined): void => {
-    if (!node) return;
+  const indexNode = (node: StageSnapshot): void => {
     const id = node.runtimeStageId;
     if (id && !nodes.has(id)) {
       nodes.set(id, node);
@@ -106,10 +108,22 @@ function buildIndex(artifacts: TraceToolpackArtifacts): ToolpackIndex {
       const errorKeys = Object.keys(node.errors ?? {});
       if (errorKeys.length > 0) errorSteps.push({ id, keys: errorKeys });
     }
+  };
+  const visit = (node: StageSnapshot | undefined): void => {
+    if (!node) return;
+    indexNode(node);
     for (const child of node.children ?? []) visit(child);
     visit(node.next);
   };
-  visit(artifacts.snapshot.executionTree);
+  const tree = artifacts.snapshot.executionTree;
+  const list = Array.isArray(tree);
+  const rows = list ? stageListRows(tree) : undefined;
+  const stageTreeGap =
+    list && rows === undefined
+      ? '⚠ execution tree is unavailable — stage details and recorded reads cannot be verified.'
+      : undefined;
+  if (!list) visit(tree);
+  else rows?.forEach(indexNode);
 
   // Steps present in the commit log but missing from the tree. A subflow's own
   // log opens with its MOUNT's seed commit, which its tree does not hold — so
@@ -165,6 +179,7 @@ function buildIndex(artifacts: TraceToolpackArtifacts): ToolpackIndex {
     knownPaths,
     groups,
     hasReadTracking,
+    stageTreeGap,
     errorSteps,
     untrackedStepCount,
     initialState: artifacts.snapshot.initialState as Record<string, unknown> | undefined,

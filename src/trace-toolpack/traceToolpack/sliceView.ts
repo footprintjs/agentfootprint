@@ -104,7 +104,9 @@ function buildTraceSlice(
             'controlDepRecorder() to the original run); decisions that routed execution are not shown.',
         );
       }
-      if (!index.hasReadTracking) {
+      if (index.stageTreeGap !== undefined) {
+        lines.push(index.stageTreeGap);
+      } else if (!index.hasReadTracking) {
         lines.push(
           '⚠ artifacts carry no per-step read tracking — read→write edges cannot be followed; ' +
             'the slice may show only the start step.',

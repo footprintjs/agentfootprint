@@ -15,6 +15,15 @@ It never re-runs anything and never reconstructs around a redaction. Where the
 record is bounded or missing, the answer says so rather than filling the gap —
 an attention omission that must stay visible.
 
+## Stage lists in the trace index
+
+The ordinary trace pack indexes linked stages and recorded stage lists in the
+same order: stage, each branch, then the next stage. A list is checked before
+any of its rows are indexed. Listed stage errors must be bounded recorded JSON
+and are copied before display. If the list is malformed or exceeds its budgets,
+the trace pack reports that gap and retains independently recorded commit-log
+facts. Saved-recording admission and cause graphs use their own proof.
+
 ## An id a provider reused: the latest call decides
 A provider may reuse a tool-call id across turns (the library's own fallback
 ids are minted per provider instance). `inspect_tool_call` answers for the
