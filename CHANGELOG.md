@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [20.9.3] - 2026-12-01
+
+### Fixed
+
+- **Trace tools preserve reads from recorded stage lists.** The ordinary trace tools show tracked reads and their dependencies from supported stage lists, including a subflow's own log. A malformed list or one beyond the reader's limits is reported as unavailable. Independently recorded writes can still be inspected.
+
 ## [20.9.2] - 2026-11-30
 
 ### Changed
