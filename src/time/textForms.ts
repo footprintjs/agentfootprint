@@ -51,8 +51,8 @@ const TWENTY_FOUR_HOUR = /^(\d{1,2}):(\d{2})$/;
 
 /**
  * `piece.replace(/[.,;:!?%'"`)\]}>]+$/, '')`, walked in from the end once —
- * `normalize.ts` · `normalizeToken` drops the same run the same way. The
- * regex retried from every position of a long dot or comma run, which a token
+ * `src/lib/normalize.ts` · `normalizeToken` drops the same run the same way.
+ * The regex retried from every position of a long dot or comma run, which a token
  * can be. It is the walk of `lib/linearText.ts` · `trimTrailing`, restated
  * because this folder imports nothing; its counted work is pinned with the
  * other doors in `test/security/linear-text.test.ts`.

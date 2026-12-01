@@ -712,8 +712,8 @@ The laws:
   model uses in turn 2 is not contingent and gets no mark — the rule reads
   the turn being judged, never an earlier one.
 - **One row per value.** Two spellings of one value in one answer
-  (`0xef0101`, `ef0101`) share a canonical form (`normalize.ts ·
-  canonicalForm`) and file once, under the spelling that came first. A
+  (`0xef0101`, `ef0101`) share a canonical form
+  (`src/lib/normalize.ts · canonicalForm`) and file once, under the spelling that came first. A
   grounded value is looked up under exactly the spellings the gate looked it
   up under (`EvidenceVerdict.grounded[].forms`): a glued-unit answer token
   (`1007us`) meets a result that carried `1007us`; the index is never

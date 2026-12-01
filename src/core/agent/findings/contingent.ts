@@ -50,7 +50,7 @@
  *   `extract.ts · candidateForms`); the carriers are read under those and
  *   no wider set. One row per VALUE: two spellings of one value in one
  *   answer (`0xef0101`, `ef0101`) share a canonical form
- *   (`normalize.ts · canonicalForm`) and file once.
+ *   (`src/lib/normalize.ts · canonicalForm`) and file once.
  * - THE EXTRACTOR DECIDES WHAT IS A VALUE. Both moments read
  *   `evidence/extract.ts`'s DATA rule (a digit and a distinctive shape, or a
  *   declared shape), so a word is never a tower and an all-letters name
