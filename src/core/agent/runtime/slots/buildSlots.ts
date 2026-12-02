@@ -112,7 +112,7 @@ export function buildSlots(
       : undefined;
   const readSkillFor = this.readSkillOfferFor();
   // Per-role skill visibility. The Injection Engine resolves the ids once per
-  // iteration and publishes them on scope (`buildInjectionEngineSubflow.ts` ·
+  // iteration and publishes them on scope (`buildInjectionEngineSubflow/gather.ts` ·
   // `hiddenSkillIdsOf`); the tools slot reads that published set through its
   // mount. Since 9.86.0 the description is NOT the only reader — the read_skill gate's refusals, the
   // `skill.rejected` payload, the propose-transition refusal and the dispatch

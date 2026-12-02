@@ -6,9 +6,9 @@ Map: `skillGraph.ts` (the compiler), `factories/`, `skillMatch.ts`,
 Fold: `skillGraph/reachability.ts` · `makeReachableSkills`, `skillGraph/reachability.ts` ·
 `classifySkillTarget`, `skillGraph/cursorResolution.ts` · `makeResolveCursor`, `evaluator.ts`,
 `routingPolicy.ts`, `intentScorer.ts`, `entryScorer.ts`.
-Walker: `buildInjectionEngineSubflow.ts` — Gather → Evaluate → Route → Delta,
+Walker: [Injection Engine chart](buildInjectionEngineSubflow/README.md) — Gather → Evaluate → Route → Delta,
 one pass per iteration. Gather resolves the caller's role-hidden skills first
-(`buildInjectionEngineSubflow.ts` · `hiddenSkillIdsOf`, the one owner of
+(`buildInjectionEngineSubflow/gather.ts` · `hiddenSkillIdsOf`, the one owner of
 `hiddenSkillIds`), and `types.ts` · `isHiddenSkill` is the one rule both the
 cursor resolver and the evaluator ask, so a hidden skill is never activated by
 any path: a keyword or other start rule, a route, a proposal, a lease or a pick.

@@ -24,7 +24,7 @@ export { mergeWire } from './buildToolsSlot/mergeWire.js';
 
 // LENS · tool-description + tool-list · request-ephemeral
 // reads: hiddenSkillIds ← the mount's input, resolved by the Injection Engine this iteration
-//        (owner: src/injection-engine/buildInjectionEngineSubflow.ts · hiddenSkillIdsOf)
+//        (owner: src/injection-engine/buildInjectionEngineSubflow/gather.ts · hiddenSkillIdsOf)
 //        the read_skill offer ← readSkillFor({currentSkillId, hiddenSkillIds, menu}) → buildReadSkillTool
 //        menu ← scope.turnRoute.offered while outstanding; step narrowing ← scope.stepPointer + stepPlan
 //        parked tools ← scope.parkedToolNames (owner: src/maps/engagement/lease.ts · advanceEngagement)

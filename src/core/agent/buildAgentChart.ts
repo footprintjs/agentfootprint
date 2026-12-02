@@ -446,7 +446,7 @@ export function buildAgentChart(deps: AgentChartDeps): FlowChart {
           timeWindowsArg(parent.findingsLedger, parent, deps.stateProvenWindow === true)),
         ...(deps.timeWindows === true && timeClockArg(parent.findingsLedger)),
         // The role-hidden skill ids the Injection Engine resolved THIS iteration
-        // (owner: `buildInjectionEngineSubflow.ts` · `hiddenSkillIdsOf`) — the
+        // (owner: `buildInjectionEngineSubflow/gather.ts` · `hiddenSkillIdsOf`) — the
         // menu is composed from the same answer the activation was refused by.
         // Value-conditional: an agent without per-role visibility crosses no key.
         ...(parent.hiddenSkillIds !== undefined && {

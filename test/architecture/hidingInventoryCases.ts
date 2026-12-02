@@ -108,7 +108,7 @@ export const auditedBoundaries = {
     ['src/tool-providers/gatedTools.ts', 'gatedTools'],
     ['src/context-ledger/gates.ts', 'ledgerToolGate'],
     [`${agent}/toolsFromActiveSkill.ts`, 'scopeToolsToActiveSkill'],
-    ['src/injection-engine/buildInjectionEngineSubflow.ts', 'hiddenSkillIdsOf'],
+    ['src/injection-engine/buildInjectionEngineSubflow/gather.ts', 'hiddenSkillIdsOf'],
     ['src/maps/engagement/parkCard.ts', 'parkCard'],
     ['src/core/slots/buildToolsSlot/mergeWire.ts', 'mergeWire'],
     [`${toolCalls}/routing/readSkillRoute.ts`, 'applyReadSkillRoute'],

@@ -295,6 +295,13 @@ const PROVIDER_LEAVES: ReadonlyArray<readonly [file: string, why: string]> = [
 const HOST_ZONE = [
   `${IE}/SkillRegistry.ts`,
   `${IE}/buildInjectionEngineSubflow.ts`,
+  `${IE}/buildInjectionEngineSubflow/chart.ts`,
+  `${IE}/buildInjectionEngineSubflow/chart.test.ts`,
+  `${IE}/buildInjectionEngineSubflow/delta.ts`,
+  `${IE}/buildInjectionEngineSubflow/evaluate.ts`,
+  `${IE}/buildInjectionEngineSubflow/gather.ts`,
+  `${IE}/buildInjectionEngineSubflow/routeInjections.ts`,
+  `${IE}/buildInjectionEngineSubflow/types.ts`,
   // The native Evaluate stage projects its recorder payload here. Neither
   // module is part of the standalone skill-graph host contract.
   `${IE}/evaluationCatalog.ts`,

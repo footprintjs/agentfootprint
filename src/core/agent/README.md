@@ -48,7 +48,7 @@ the marker describes a schema projection and grants no source authority.
   none of its tickets is named. In the grouped chart the key crosses into
   `sf-llm-call` (`llmCallReads.ts` · `llmCallReadsInto`).
 - The Lens files read only what they are handed, plus `scope.hiddenSkillIds`
-  (owner: `../../injection-engine/buildInjectionEngineSubflow.ts` · `hiddenSkillIdsOf`,
+  (owner: `../../injection-engine/buildInjectionEngineSubflow/gather.ts` · `hiddenSkillIdsOf`,
   published by the engine mount's `outputMapper`) where they name skill ids.
 
 The Route decider also writes `answerGuarantee` on the turn it picks `final`
