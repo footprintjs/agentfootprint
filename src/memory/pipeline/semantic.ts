@@ -39,19 +39,15 @@ import { supportsRecallSearch } from '../store/readOutcome.js';
 import type { RetrievalRecording } from '../retrieval/types.js';
 import { flowChart } from 'footprintjs';
 
-import { pickByBudget, type PickByBudgetConfig } from '../stages/pickByBudget.js';
-import {
-  formatDefault,
-  type FormatDefaultConfig,
-  type MemoryFormatFlavor,
-} from '../stages/formatDefault.js';
+import type { PickByBudgetConfig } from '../stages/pickByBudget.js';
+import type { FormatDefaultConfig, MemoryFormatFlavor } from '../stages/formatDefault.js';
 import type { RetrievalStrategy } from '../retrieval/types.js';
 import { writeMessages, type WriteMessagesConfig } from '../stages/writeMessages.js';
-import type { MemoryState } from '../stages/index.js';
 import type { MemoryStore } from '../store/index.js';
+import { buildSemanticMemoryRead } from './semantic/read.js';
 import type { MemoryPipeline } from './types.js';
 
-import { loadRelevant, type LoadRelevantConfig } from '../embedding/loadRelevant.js';
+import type { LoadRelevantConfig } from '../embedding/loadRelevant.js';
 import {
   embedMessages,
   type EmbedMessagesConfig,
@@ -171,22 +167,7 @@ export function semanticPipeline(config: SemanticPipelineConfig): MemoryPipeline
     ...(config.writeTtlMs !== undefined && { ttlMs: config.writeTtlMs }),
   };
 
-  // ── Read subflow: LoadRelevant → PickByBudget → FormatDefault
-  let readBuilder = flowChart<MemoryState>(
-    'LoadRelevant',
-    loadRelevant(loadConfig),
-    'load-relevant',
-    { description: 'Embed the query + fetch top-k semantically similar entries' },
-  );
-  readBuilder = pickByBudget(pickConfig)(readBuilder);
-  const read = readBuilder
-    .addFunction(
-      'Format',
-      formatDefault(formatConfig),
-      'format-default',
-      'Render selected entries as a system message',
-    )
-    .build();
+  const read = buildSemanticMemoryRead(loadConfig, pickConfig, formatConfig);
 
   // ── Write subflow: EmbedMessages → WriteMessages
   //
