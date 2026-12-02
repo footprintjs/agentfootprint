@@ -4,23 +4,12 @@
  * Recent history is detached observation only, never dispatch authority.
  */
 
-import { flowChart, type FlowChart, type FlowchartCheckpoint, type TypedScope } from 'footprintjs';
-import type { RunOptions } from '../core/runner.js';
-import { requestOf } from '../core/requestOfRun.js';
-import type { LLMProvider } from '../provider-contract/types.js';
 import { LLMCall } from '../core/LLMCall.js';
-import type { RunnerPauseOutcome } from '../core/pause.js';
 import type { Runner } from '../core/runner.js';
-import { RunnerBase, type RunnerCoreValues } from '../core/RunnerBase.js';
-import type { RunnerInvocation } from '../core/runnerExecution.js';
-import type { MemoryIdentity } from '../memory/identity/types.js';
-import { parentRunIn, readsParentRun, withParentRun } from '../core/memberRun.js';
-import { composedInput, readsMessageFromIfAny } from '../core/messageFrom.js';
-import { adoptMemberRedaction } from '../redaction/declared.js';
-import { requireRoutingDecision, type RoutingDecision, type RoutingStrategy } from './routing.js';
+import type { LLMProvider } from '../provider-contract/types.js';
+import { RouterStep } from './LlmRouter/runner.js';
+import type { RoutingDecision, RoutingStrategy } from './routing.js';
 export type { RoutingDecision, RoutingStrategy } from './routing.js';
-import { normalizeRunInput } from '../core/runInput.js';
-import { typedEmit } from '../recorders/core/typedEmit.js';
 
 // ─── Public types ────────────────────────────────────────────────────
 
@@ -206,173 +195,6 @@ export function parseRoutingDecision(raw: string, fallbackMessage: string): Rout
   };
 }
 
-// ─── The decision step (a Runner, so it composes) ────────────────────
-
-interface RouterStepState {
-  [k: string]: unknown;
-}
-
-/**
- * One routing decision as a chart: `Seed → sf-router-llm → Decide`.
- *
- * The LLM call is a mounted `LLMCall` spec, so the router's turn shows up
- * in the trace exactly like every other LLM call (llm_start / llm_end /
- * cost), and the `Decide` stage's scope writes put the chosen id, the
- * hand-off message and the reason in the commit log.
- */
-class RouterStep extends RunnerBase<{ message: string }, RoutingDecision> {
-  readonly id: string;
-  readonly name: string;
-  private readonly llm: LLMCall;
-  private readonly routerId: string;
-  private readonly knownIds: ReadonlySet<string>;
-  private readonly record: (decision: RoutingDecision) => void;
-
-  constructor(opts: {
-    id: string;
-    name: string;
-    llm: LLMCall;
-    knownIds: ReadonlySet<string>;
-    record: (decision: RoutingDecision) => void;
-  }) {
-    super();
-    this.id = `${opts.id}-step`;
-    this.name = opts.name;
-    this.llm = opts.llm;
-    this.routerId = opts.id;
-    this.knownIds = opts.knownIds;
-    this.record = opts.record;
-    adoptMemberRedaction(this, [this.llm]);
-    readsMessageFromIfAny(this, [this.llm]);
-    readsParentRun(this);
-    this.initChart(() => this.buildChart(), {
-      runnerId: this.id,
-      compositionPath: [`RouterStep:${this.id}`],
-      initialize: () => ({}),
-    });
-  }
-
-  async run(
-    input: { message: string } | string,
-    options?: RunOptions,
-  ): Promise<RoutingDecision | RunnerPauseOutcome> {
-    return this.runExecution().withRun(async (invocation) => {
-      const request = requestOf(options, 'LlmRouter.run');
-      const runInput = normalizeRunInput<{ message: string; identity?: MemoryIdentity }>(
-        input,
-        'LlmRouter.run',
-      );
-      this.prepareCompositionRun(invocation, runInput.identity, request, 'LlmRouter.run');
-      const prepared = this.compositionRunSetup(invocation);
-      const result = await invocation.execute(
-        { kind: 'run', options: { ...options, input: { message: runInput.message } } },
-        prepared.setup,
-        prepared.binding,
-      );
-      return this.finalizeResult(invocation, result);
-    });
-  }
-
-  async resume(
-    checkpoint: FlowchartCheckpoint,
-    input?: unknown,
-    options?: RunOptions,
-  ): Promise<RoutingDecision | RunnerPauseOutcome> {
-    this.noteResumeTakenUp(checkpoint);
-    return this.runExecution().withRun(async (invocation) => {
-      const request = requestOf(options, 'LlmRouter.resume');
-      this.prepareCompositionResume(invocation, checkpoint, request, 'LlmRouter.resume');
-      const prepared = this.compositionRunSetup(
-        invocation,
-        this.emitPauseResume(checkpoint, input),
-      );
-      const result = await invocation.execute(
-        { kind: 'resume', mode: 'fresh', checkpoint, input, options },
-        prepared.setup,
-        prepared.binding,
-      );
-      return this.finalizeResult(invocation, result);
-    });
-  }
-
-  private finalizeResult(
-    invocation: RunnerInvocation<RunnerCoreValues>,
-    result: unknown,
-  ): RoutingDecision | RunnerPauseOutcome {
-    const paused = this.detectPause(invocation, result);
-    if (paused) return paused;
-    if (result instanceof Error) throw result;
-    return requireRoutingDecision(result);
-  }
-
-  private buildChart(): FlowChart {
-    const routerId = this.routerId;
-    const knownIds = this.knownIds;
-    const record = this.record;
-
-    const seed = (scope: TypedScope<RouterStepState>) => {
-      const args = scope.$getArgs<{ message: string }>();
-      this.enterComposition(scope, args, 'llmRouter');
-      scope.routerInput = args.message ?? '';
-    };
-
-    const decide = (scope: TypedScope<RouterStepState>): RoutingDecision => {
-      const input = (scope.routerInput as string) ?? '';
-      const raw = (scope.rawDecision as string) ?? '';
-      const decision = parseRoutingDecision(raw, input);
-      record(decision);
-
-      const inRoster = decision.agentId !== undefined && knownIds.has(decision.agentId);
-      // Scope writes ARE the trace — the commit log carries what was
-      // chosen and why, correlated to this stage's runtimeStageId.
-      scope.chosenAgentId = decision.agentId ?? '';
-      scope.agentInRoster = inRoster;
-      scope.handoffMessage = decision.message;
-      scope.routingReason = decision.reason ?? '';
-
-      const rationale =
-        decision.agentId === undefined
-          ? 'router returned a final answer — no agent selected'
-          : inRoster
-          ? `router chose '${decision.agentId}'`
-          : `router named '${decision.agentId}', which is not in the roster`;
-
-      typedEmit(scope, 'agentfootprint.composition.route_decided', {
-        conditionalId: routerId,
-        chosen: decision.agentId ?? 'done',
-        rationale,
-        // Trace-only. The reason never re-enters a prompt. `inRoster`
-        // rides along only when an agent was actually named.
-        evidence: {
-          reason: decision.reason ?? null,
-          ...(decision.agentId !== undefined && { inRoster }),
-        },
-      });
-
-      return Object.freeze({ ...decision });
-    };
-
-    return flowChart<RouterStepState>('Seed', seed, 'seed', {
-      description: 'Router: LLM routing decision',
-    })
-      .addSubFlowChartNext('sf-router-llm', this.llm.getSpec(), 'Router LLM', {
-        inputMapper: (parent) =>
-          withParentRun(
-            parent.messageFrom === 'composed'
-              ? composedInput(this.llm, { message: (parent.routerInput as string) ?? '' })
-              : { message: (parent.routerInput as string) ?? '' },
-            parentRunIn(parent),
-            this.llm,
-          ),
-        outputMapper: (sfOutput) => ({
-          rawDecision: typeof sfOutput === 'string' ? sfOutput : '',
-        }),
-      })
-      .addFunction('Decide', decide, 'decide', 'Parse + validate the routing decision')
-      .build();
-  }
-}
-
 // ─── Factory ─────────────────────────────────────────────────────────
 
 /** Build a typed routing strategy. Pass it as `swarm({ router, agents })`. */
@@ -415,7 +237,14 @@ export function llmRouter(opts: LlmRouterOptions): LlmRouter {
     history.push(Object.freeze({ ...decision }));
     if (history.length > DECISION_WINDOW) history.shift();
   };
-  const step = new RouterStep({ id, name, llm, knownIds: seen, record });
+  const step = new RouterStep({
+    id,
+    name,
+    llm,
+    knownIds: seen,
+    record,
+    parseDecision: parseRoutingDecision,
+  });
   return {
     id,
     systemPrompt,

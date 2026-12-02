@@ -21,6 +21,7 @@ during the run, it uses an existing walker seam rather than growing one.
 
 ## Files
 - `Swarm.ts`, `LlmSwarm.ts`, `LlmRouter.ts` — handoff and routing.
+- [RouterStep](LlmRouter/README.md) — the router's mounted LLM call and decision stages.
 - `MapReduce.ts`, `SelfConsistency.ts`, `ToT.ts` — fan-out shapes.
 - `Reflection.ts`, `Debate.ts` — critique shapes.
 - `index.ts` — the factories.
