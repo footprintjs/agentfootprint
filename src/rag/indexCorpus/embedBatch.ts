@@ -49,8 +49,8 @@ export function embedBatchChart(
           ...(vectors[i] && { embedding: [...(vectors[i] as number[])] }),
           embeddingModel: embedderId,
         }));
-        // One transactional write per batch — so a batch is all-in or
-        // all-out, and a resumed run re-embeds at most this batch.
+        // Submit one store write per batch. A fresh run can reuse rows the
+        // store retained with matching content and embedder fingerprints.
         await config.store.putMany(corpus, entries);
         scope.written = entries.length;
       },
