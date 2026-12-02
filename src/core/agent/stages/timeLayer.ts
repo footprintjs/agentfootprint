@@ -245,21 +245,25 @@ export function timeAtDispatch(
       'The tool did not run because its final arguments could not preserve the frozen look-back.',
     );
   }
-  const form =
-    window?.form !== undefined && rules !== undefined && !isRefused(rules)
-      ? periodFormsOf(rules.period)[window.form]
-      : undefined;
   if (
-    window !== undefined &&
+    window?.form !== undefined &&
     clock !== undefined &&
-    !preservesDeclaredInterval(args, form, window.sent ?? window.asked, {
-      now: clock.now,
-      ...(appZone !== undefined && { appZone }),
-      ...(window.person?.endpoint !== undefined && { precise: true as const }),
-    })
+    rules !== undefined &&
+    !isRefused(rules) &&
+    !preservesDeclaredInterval(
+      args,
+      periodFormsOf(rules.period),
+      window.form,
+      window.sent ?? window.asked,
+      {
+        now: clock.now,
+        ...(appZone !== undefined && { appZone }),
+        ...(window.person?.endpoint !== undefined && { precise: true as const }),
+      },
+    )
   ) {
     throw new Error(
-      'The tool did not run because its final arguments changed the declared time interval.',
+      'The tool did not run because its final arguments did not preserve one consistent declared time interval.',
     );
   }
   const atMs = Date.now();

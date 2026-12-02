@@ -35,7 +35,6 @@ import { isBoundResolution, type BoundResolution } from './boundResolution.js';
 import { compareInstants, instantOf, type InstantText } from './instant.js';
 import { reachMs, type Edge, type TimeRange } from './range.js';
 import { isZoneName } from './zone.js';
-
 import { dateOf, epochFromText, isBoundValue, type BoundAs } from './periodText.js';
 
 export { dateOf, epochFromText, isBoundValue, wallOf, type BoundAs } from './periodText.js';
@@ -411,6 +410,19 @@ export function formArguments(form: PeriodForm): readonly FormArgument[] {
     case 'lookback':
       return [{ argument: form.argument, role: 'bound', type: 'string' }, ...zoneArg];
   }
+}
+
+/**
+ * The arguments of every form but `forms[taken]` that it does not also name — an
+ * alternative the call did not take. Empty for a single form: one form is one window.
+ */
+export function untakenBesides(forms: readonly PeriodForm[], taken: number): ReadonlySet<string> {
+  const chosen = forms[taken];
+  if (chosen === undefined) return new Set();
+  const mine = new Set(formArguments(chosen).map((a) => a.argument));
+  return new Set(
+    forms.flatMap((form) => formArguments(form).map((a) => a.argument)).filter((a) => !mine.has(a)),
+  );
 }
 
 /** The argument a form is known by — the results layer's join key (its first bound). */

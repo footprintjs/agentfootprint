@@ -14,7 +14,7 @@ shared reader from this folder.
 | [`lookback.ts`](lookback.ts) | Exact look-back spelling in the form's declared units. |
 | [`exact.ts`](exact.ts) | Assemble one form's arguments, including the declared bound writer. |
 | [`declaredBounds.ts`](declaredBounds.ts) | The declared ISO/wall grid, inclusive tick arithmetic and shared read/write codec. |
-| [`readBack.ts`](readBack.ts) | Read each form shape and verify the final declared interval before dispatch. |
+| [`readBack.ts`](readBack.ts) | Read each form shape and verify that the outgoing period arguments agree with the selected declared interval. |
 | [`declaredResolution.test.ts`](declaredResolution.test.ts) | Cover both endpoints, consumer digit limits, mixed forms, widening and cap refusals. |
 | [`widen.ts`](widen.ts) | Covering day/look-back conversions and their extra ranges. |
 | [`covering.ts`](covering.ts) | A confirmed look-back for a length-only form: its value before dispatch and the covering value at dispatch. |

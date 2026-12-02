@@ -6,6 +6,7 @@ import {
   hasBoundResolution,
   isPlain,
   needsZone,
+  untakenBesides,
   type BoundAs,
   type PeriodForm,
 } from '../periodForm.js';
@@ -108,15 +109,29 @@ export function readBack(
   );
 }
 
-/** Time dispatch rechecks the actual arguments after the tool-argument hooks. */
+/**
+ * Recheck the actual period arguments after the tool-argument hooks.
+ * An unchosen form may share the selected keys when it agrees on the
+ * interval. Sending any alternative-only key would also offer another form.
+ */
 export function preservesDeclaredInterval(
   args: Readonly<Record<string, unknown>>,
-  form: PeriodForm | undefined,
+  forms: readonly PeriodForm[],
+  selected: number,
   expected: TimeRange | undefined,
   ctx: Parameters<typeof readBack>[2],
 ): boolean {
+  const form = forms[selected];
   if (form === undefined || !hasBoundResolution(form)) return true;
   if (expected === undefined) return false;
   const sent = readBack(args, form, ctx);
-  return sent !== undefined && sameRange(sent, expected);
+  if (sent === undefined || !sameRange(sent, expected)) return false;
+  for (const name of untakenBesides(forms, selected)) {
+    if (name in args) return false;
+  }
+  return forms.every((alternative, index) => {
+    if (index === selected) return true;
+    const interval = readBack(args, alternative, ctx);
+    return interval === undefined || sameRange(interval, sent);
+  });
 }
