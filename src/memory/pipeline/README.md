@@ -35,5 +35,5 @@ not a licence for the other presets.
 - `semantic.ts`, `narrative.ts`, `fact.ts` — one retrieval flavour each.
 - [Semantic memory read](semantic/README.md) — the vector and server-text recall chart.
 - [Narrative memory read](narrative/README.md) — the beat selection and formatting chart.
-- `ephemeral.ts` — read-only.
+- `ephemeral.ts` — read-only. [Ephemeral memory read](ephemeral/README.md) shows its stages.
 - `types.ts`, `index.ts`.

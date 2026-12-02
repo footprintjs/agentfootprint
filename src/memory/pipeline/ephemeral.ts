@@ -25,13 +25,11 @@
  * ```
  */
 import type { RetrievalRecording } from '../retrieval/types.js';
-import { flowChart } from 'footprintjs';
-
-import { loadRecent, type LoadRecentConfig } from '../stages/loadRecent.js';
-import { pickByBudget, type PickByBudgetConfig } from '../stages/pickByBudget.js';
-import { formatDefault, type FormatDefaultConfig } from '../stages/formatDefault.js';
-import type { MemoryState } from '../stages/index.js';
+import type { LoadRecentConfig } from '../stages/loadRecent.js';
+import type { PickByBudgetConfig } from '../stages/pickByBudget.js';
+import type { FormatDefaultConfig } from '../stages/formatDefault.js';
 import type { MemoryStore } from '../store/index.js';
+import { buildEphemeralMemoryRead } from './ephemeral/read.js';
 import type { MemoryPipeline } from './types.js';
 
 export interface EphemeralPipelineConfig {
@@ -85,18 +83,7 @@ export function ephemeralPipeline(config: EphemeralPipelineConfig): MemoryPipeli
     ...(config.formatFooter !== undefined && { footer: config.formatFooter }),
   };
 
-  let readBuilder = flowChart<MemoryState>('LoadRecent', loadRecent(loadConfig), 'load-recent', {
-    description: 'Read N most-recent entries from storage into scope.loaded (read-only)',
-  });
-  readBuilder = pickByBudget(pickConfig)(readBuilder);
-  const read = readBuilder
-    .addFunction(
-      'Format',
-      formatDefault(formatConfig),
-      'format-default',
-      'Render selected entries as a system message',
-    )
-    .build();
+  const read = buildEphemeralMemoryRead(loadConfig, pickConfig, formatConfig);
 
   // NO write subflow — `write` is deliberately omitted. Wire helpers
   // (`mountMemoryWrite`) check for absence and no-op. The `MemoryPipeline`
