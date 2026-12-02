@@ -16,7 +16,9 @@ export function github(repo) {
   return {
     json,
     jobLogs(id, limit) {
-      return request([endpoint('actions/jobs/' + id + '/logs')], limit);
+      // The runner surrounds echoed commands with ANSI escapes. Capture the
+      // bounded response for marker matching. Never render the raw log.
+      return request(['--allow-escape-sequences', endpoint('actions/jobs/' + id + '/logs')], limit);
     },
     artifact(id, limit) {
       return request([endpoint('actions/artifacts/' + id + '/zip')], limit);
