@@ -31,6 +31,7 @@ not a licence for the other presets.
 ## Files
 - `default.ts` — the 90% preset; `auto.ts` — facts + beats on one store, and the
   only file here that runs and composes.
+- [Default memory read](default/README.md) — the episodic read chart.
 - `semantic.ts`, `narrative.ts`, `fact.ts` — one retrieval flavour each.
 - `ephemeral.ts` — read-only.
 - `types.ts`, `index.ts`.
