@@ -45,10 +45,10 @@
  */
 import { flowChart } from 'footprintjs';
 
-import { loadRecent, type LoadRecentConfig } from '../stages/loadRecent.js';
-import { pickByBudget, type PickByBudgetConfig } from '../stages/pickByBudget.js';
-import type { MemoryState } from '../stages/index.js';
+import type { LoadRecentConfig } from '../stages/loadRecent.js';
+import type { PickByBudgetConfig } from '../stages/pickByBudget.js';
 import type { MemoryStore } from '../store/index.js';
+import { buildNarrativeMemoryRead } from './narrative/read.js';
 import type { MemoryPipeline } from './types.js';
 
 import {
@@ -57,7 +57,7 @@ import {
   type ExtractBeatsState,
 } from '../beats/extractBeats.js';
 import { writeBeats } from '../beats/writeBeats.js';
-import { formatAsNarrative, type FormatAsNarrativeConfig } from '../beats/formatAsNarrative.js';
+import type { FormatAsNarrativeConfig } from '../beats/formatAsNarrative.js';
 import { heuristicExtractor } from '../beats/heuristicExtractor.js';
 import type { BeatExtractor } from '../beats/extractor.js';
 
@@ -125,19 +125,7 @@ export function narrativePipeline(config: NarrativePipelineConfig): MemoryPipeli
     ...(config.writeTtlMs !== undefined && { ttlMs: config.writeTtlMs }),
   };
 
-  // ── Read subflow: LoadRecent → PickByBudget (decider + 3 branches) → FormatAsNarrative
-  let readBuilder = flowChart<MemoryState>('LoadRecent', loadRecent(loadConfig), 'load-recent', {
-    description: 'Load N most-recent beats from storage into scope.loaded',
-  });
-  readBuilder = pickByBudget(pickConfig)(readBuilder);
-  const read = readBuilder
-    .addFunction(
-      'Format',
-      formatAsNarrative(formatConfig),
-      'format-as-narrative',
-      'Compose selected beats into a story paragraph; writes scope.formatted',
-    )
-    .build();
+  const read = buildNarrativeMemoryRead(loadConfig, pickConfig, formatConfig);
 
   // ── Write subflow: ExtractBeats → WriteBeats
   const write = flowChart<ExtractBeatsState>(
