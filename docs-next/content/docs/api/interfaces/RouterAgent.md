@@ -4,7 +4,7 @@ title: RouterAgent
 
 # Interface: RouterAgent
 
-Defined in: [src/patterns/LlmRouter.ts:36](https://github.com/footprintjs/agentfootprint/blob/main/src/patterns/LlmRouter.ts#L36)
+Defined in: [src/patterns/LlmRouter.ts:25](https://github.com/footprintjs/agentfootprint/blob/main/src/patterns/LlmRouter.ts#L25)
 
 One line of the roster the router reads. `description` is what the LLM
 sees — write it for the model ("Invoices, refunds and payment methods"),
@@ -20,7 +20,7 @@ description cannot break out of its line or override the rules.
 
 > `readonly` **description**: `string`
 
-Defined in: [src/patterns/LlmRouter.ts:40](https://github.com/footprintjs/agentfootprint/blob/main/src/patterns/LlmRouter.ts#L40)
+Defined in: [src/patterns/LlmRouter.ts:29](https://github.com/footprintjs/agentfootprint/blob/main/src/patterns/LlmRouter.ts#L29)
 
 What this agent handles, in the model's language.
 
@@ -30,6 +30,6 @@ What this agent handles, in the model's language.
 
 > `readonly` **id**: `string`
 
-Defined in: [src/patterns/LlmRouter.ts:38](https://github.com/footprintjs/agentfootprint/blob/main/src/patterns/LlmRouter.ts#L38)
+Defined in: [src/patterns/LlmRouter.ts:27](https://github.com/footprintjs/agentfootprint/blob/main/src/patterns/LlmRouter.ts#L27)
 
 Stable id. The router must copy one of these verbatim to hand off.

@@ -4,7 +4,7 @@ title: RoutingDecisionError
 
 # Class: RoutingDecisionError
 
-Defined in: [src/patterns/LlmRouter.ts:84](https://github.com/footprintjs/agentfootprint/blob/main/src/patterns/LlmRouter.ts#L84)
+Defined in: [src/patterns/LlmRouter.ts:73](https://github.com/footprintjs/agentfootprint/blob/main/src/patterns/LlmRouter.ts#L73)
 
 Thrown when the router's LLM answer is not a usable routing decision.
 `rawOutput` carries the model's exact text so the failure is triageable
@@ -20,7 +20,7 @@ offline. Mirrors `OutputSchemaError`'s two-stage split.
 
 > **new RoutingDecisionError**(`message`, `opts`): `RoutingDecisionError`
 
-Defined in: [src/patterns/LlmRouter.ts:88](https://github.com/footprintjs/agentfootprint/blob/main/src/patterns/LlmRouter.ts#L88)
+Defined in: [src/patterns/LlmRouter.ts:77](https://github.com/footprintjs/agentfootprint/blob/main/src/patterns/LlmRouter.ts#L77)
 
 #### Parameters
 
@@ -88,7 +88,7 @@ Defined in: node\_modules/typescript/lib/lib.es5.d.ts:1076
 
 > `readonly` **rawOutput**: `string`
 
-Defined in: [src/patterns/LlmRouter.ts:85](https://github.com/footprintjs/agentfootprint/blob/main/src/patterns/LlmRouter.ts#L85)
+Defined in: [src/patterns/LlmRouter.ts:74](https://github.com/footprintjs/agentfootprint/blob/main/src/patterns/LlmRouter.ts#L74)
 
 ***
 
@@ -130,7 +130,7 @@ not capture any frames.
 
 > `readonly` **stage**: `"shape"` \| `"json-parse"`
 
-Defined in: [src/patterns/LlmRouter.ts:86](https://github.com/footprintjs/agentfootprint/blob/main/src/patterns/LlmRouter.ts#L86)
+Defined in: [src/patterns/LlmRouter.ts:75](https://github.com/footprintjs/agentfootprint/blob/main/src/patterns/LlmRouter.ts#L75)
 
 ## Methods
 
