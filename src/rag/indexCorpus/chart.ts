@@ -108,10 +108,8 @@ export function compile(config: IndexCorpusConfig) {
         'Add this window to the running total',
       )
 
-      // More batches? Go round again. This loop is also the ONLY point at
-      // which a long indexing run can be interrupted safely: every completed
-      // batch is already committed, so a resume re-embeds at most the window
-      // that was in flight.
+      // Continue with the next window once the current window's writes are
+      // counted. This is an ordinary loop edge and produces no checkpoint.
       .addDeciderFunction(
         'More batches?',
         moreBatches as never,

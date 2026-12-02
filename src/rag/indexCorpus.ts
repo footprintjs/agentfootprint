@@ -41,14 +41,11 @@
  * would embed 4 and report success. The window can never exceed the ceiling,
  * and the loop comes back for the rest.
  *
- * ── Pausing, and the honest limit on it ─────────────────────────────────────
- * A large corpus can exceed a budget mid-run, so the window loop is where a
- * long run can stop. **It can only stop at a WINDOW BOUNDARY**, and that is a
- * real constraint rather than a preference: `interrupt()` re-runs its stage
- * from the top on resume, so a pause inside an embedder call would re-embed
- * everything that call had already done. Every completed batch is committed
- * before the loop comes round, so a resume re-embeds at most the window that
- * was in flight.
+ * ── Restarting after a failure ───────────────────────────────────────────────
+ * The batch windows run without producing a resumable checkpoint. Run
+ * `indexCorpus` again with the same source, store and embedder to replan from
+ * the rows the store retained. The planner skips rows with matching content
+ * and embedder fingerprints. An embedding whose row did not land may run again.
  */
 import type { Embedder } from '../memory/embedding/index.js';
 import type { MemoryStore } from '../memory/store/index.js';

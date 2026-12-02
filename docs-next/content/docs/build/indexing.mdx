@@ -160,9 +160,11 @@ discover → load → split → plan (DECIDER)
 
 A failing batch **fails the run**. A half-indexed corpus keeps answering and quietly cannot see what did not land, which reads as "the model does not know that" rather than as a failure.
 
+The indexer produces no resumable checkpoint during or between batch windows. To recover after a failure, call `indexCorpus` again with the same source, corpus, store, and embedder settings. A fresh run plans from the retained store rows. It skips matching rows and may repeat embedding work whose result never reached the store. A host that mounts `buildIndexChart` can pause at its own explicit stage after indexing finishes. Resuming that host checkpoint continues after indexing.
+
 ## Incremental re-index
 
-Run it again and nothing happens, which is the point:
+A rerun checks the stored entries and skips embedding for unchanged chunks:
 
 ```
 run 1  (first index)   discovered 3 · loaded 3 · chunks 8 · embedded 8 · skipped 0 · removed 0
