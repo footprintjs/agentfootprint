@@ -324,7 +324,8 @@ Lens hides as implicit edges) and **engineered** (rag/skill/memory/instructions/
 `defineInstruction` (rule, system-prompt|messages, cache:'never') · `defineSkill` (llm-activated,
 system-prompt+tools, cache:'while-active') · `defineFact` (always|rule, data, cache:'always').
 
-**The InjectionEngine subflow** (`buildInjectionEngineSubflow.ts`): one `evaluate` stage. Reads
+**The InjectionEngine subflow** ([`buildInjectionEngineSubflow/`](../src/injection-engine/buildInjectionEngineSubflow/README.md))
+runs Gather → Evaluate → Route → Delta. Evaluate reads
 `InjectionContext{iteration,userMessage,history,lastToolResult,activatedInjectionIds}`, runs the
 **build-time-frozen** injection list through `evaluateInjections`, writes `activeInjections` (POJO
 projection) and **emits** `agentfootprint.context.evaluated` with the active/skipped breakdown

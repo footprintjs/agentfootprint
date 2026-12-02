@@ -242,7 +242,7 @@ a Fold.
 
 > When role visibility is configured, the Injection Engine’s Gather stage
 > publishes a fresh `hiddenSkillIds` array for the iteration.
-> `src/injection-engine/buildInjectionEngineSubflow.ts` · `hiddenSkillIdsOf`
+> `src/injection-engine/buildInjectionEngineSubflow/gather.ts` · `hiddenSkillIdsOf`
 > copies the resolver’s list. Tools receives the array through its mount.
 > `src/core/slots/discoverTools.ts` · `discoverTools` reads it for provider
 > discovery, and `src/core/slots/buildToolsSlot/compose.ts` · `composeStage`

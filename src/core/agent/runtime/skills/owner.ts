@@ -126,7 +126,7 @@ export function governsSkillVisibility(this: Pick<AgentContext, 'configuration'>
 }
 
 // FOLD (resolver) · computes "which skill ids may this caller be told about".
-// The OWNER of the published fact is src/injection-engine/buildInjectionEngineSubflow.ts · hiddenSkillIdsOf
+// The OWNER of the published fact is src/injection-engine/buildInjectionEngineSubflow/gather.ts · hiddenSkillIdsOf
 // (the engine's Gather stage), which resolves it once per iteration, before the cursor and the
 // evaluator decide, and publishes it on scope; every model-facing composer reads THAT.
 // Second caller: the turn router (stages/routeTurn.ts · resolveHidden) resolves it again, with different

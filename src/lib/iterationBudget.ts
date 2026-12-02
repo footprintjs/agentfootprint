@@ -21,7 +21,7 @@
  */
 
 // FOLD · the one owner of how many actions a turn has left — the number a model is told
-// consumers read this and never re-derive it: promptTemplate.ts · renderTemplate, buildInjectionEngineSubflow.ts,
+// consumers read this and never re-derive it: promptTemplate.ts · renderTemplate, buildInjectionEngineSubflow/evaluate.ts,
 // callLLM/prepareCall.ts (the llm_start payload), cache/CacheDecisionSubflow.ts
 // detached: yes — a number.
 /**

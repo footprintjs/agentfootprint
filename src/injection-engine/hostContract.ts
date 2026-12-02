@@ -156,7 +156,7 @@ export interface SkillGraphHost {
    * actually injects come apart. This is the keystone; everything else here
    * is bookkeeping around it.
    *
-   * Reference: `buildInjectionEngineSubflow.ts` — `baseCtx` is built, handed
+   * Reference: `buildInjectionEngineSubflow/evaluate.ts` — `baseCtx` is built, handed
    * to `explainNextSkill`, then handed to `evaluateInjections`.
    */
   advanceCursor(ctx: SkillGraphIterationContext): string | undefined;
@@ -196,7 +196,7 @@ export interface SkillGraphHost {
    * stopped. A host that wants continuity persists the id itself and starts
    * the next turn's graph from it.
    *
-   * Reference: `buildInjectionEngineSubflow.ts` writes the advanced cursor
+   * Reference: `buildInjectionEngineSubflow/evaluate.ts` writes the advanced cursor
    * to a distinct output key; the mount mappers map it onto the parent's
    * `currentSkillId` for the next iteration.
    */
