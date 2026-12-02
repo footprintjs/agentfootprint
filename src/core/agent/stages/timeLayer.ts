@@ -33,6 +33,7 @@ import {
   coveringDispatchMatches,
   frozenLookbackDispatchMatches,
 } from '../../../time/frozenDispatch.js';
+import { preservesDeclaredInterval } from '../../../time/convert/readBack.js';
 import { runKeepsOut } from '../../../redaction/runRedaction.js';
 import { provenLookback } from '../../../time/provenForms/proof.js';
 import { provenLookbackOf } from '../../../time/provenForms/qualification.js';
@@ -242,6 +243,23 @@ export function timeAtDispatch(
   ) {
     throw new Error(
       'The tool did not run because its final arguments could not preserve the frozen look-back.',
+    );
+  }
+  const form =
+    window?.form !== undefined && rules !== undefined && !isRefused(rules)
+      ? periodFormsOf(rules.period)[window.form]
+      : undefined;
+  if (
+    window !== undefined &&
+    clock !== undefined &&
+    !preservesDeclaredInterval(args, form, window.sent ?? window.asked, {
+      now: clock.now,
+      ...(appZone !== undefined && { appZone }),
+      ...(window.person?.endpoint !== undefined && { precise: true as const }),
+    })
+  ) {
+    throw new Error(
+      'The tool did not run because its final arguments changed the declared time interval.',
     );
   }
   const atMs = Date.now();

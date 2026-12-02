@@ -61,7 +61,6 @@ import {
   formFacts,
   lookbackAsBounds,
   partlyBeyondRetention,
-  periodFactProblem,
   readBack,
   sameRange,
   wallGapArgument,
@@ -72,6 +71,7 @@ import {
   type WidenedConversion,
 } from './convert.js';
 import type { InstantText } from './instant.js';
+import { hasBoundResolution, periodFormFactProblem } from './periodForm.js';
 import { lookbackRange, type TimeRange } from './range.js';
 import type { ZoneName } from './zone.js';
 
@@ -238,7 +238,7 @@ function judged(
   const facts =
     call.facts === undefined || sentIn === undefined ? call.facts : formFacts(sentIn, call.facts);
   if (facts === undefined) return decision;
-  const problem = periodFactProblem(decision.asked, facts, now);
+  const problem = periodFormFactProblem(decision.asked, facts, now, sentIn);
   if (problem !== undefined) {
     const person =
       decision.how === 'bound'
@@ -414,17 +414,24 @@ function freezePresentWindow(
   return { how: 'refused', refused: 'no-form-holds', asked: window.range, person: window };
 }
 
-/** No form reads the call back: a sent wall time the zone skips is refused (§ 7.2); anything else runs `unread`. */
+/**
+ * No form reads the call back. Refuse a skipped wall time (§ 7.2) or a complete
+ * declared form whose interval cannot be read. Ordinary forms keep the unread path.
+ */
 function unreadWindow(call: CallToBind, ctx: BindContext): CallWindow {
+  let declared: number | undefined;
   for (let i = 0; i < call.forms.length; i++) {
     const f = call.forms[i] as PeriodForm;
     if (formArguments(f).some((a) => a.role !== 'zone' && call.isMissing(a.argument))) continue;
+    if (declared === undefined && hasBoundResolution(f)) declared = i;
     const argument = wallGapArgument(call.args, f, {
       ...(ctx.appZone !== undefined && { appZone: ctx.appZone }),
     });
     if (argument !== undefined) return { how: 'refused', refused: 'dst-gap', form: i, argument };
   }
-  return { how: 'unread' };
+  return declared === undefined
+    ? { how: 'unread' }
+    : { how: 'refused', refused: 'no-form-holds', form: declared };
 }
 
 /** The range a decision says the call asks for — the person's on a fill, the sent one otherwise. */

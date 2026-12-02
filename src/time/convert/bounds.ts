@@ -1,7 +1,8 @@
-import { instantOf, spellInstant } from '../instant.js';
+import type { BoundResolution } from '../boundResolution.js';
+import { compareInstants, instantOf, spellInstant, type Instant } from '../instant.js';
 import { dateOf, epochFromText, wallOf, type BoundAs, type PeriodForm } from '../periodForm.js';
 import type { Edge, TimeRange } from '../range.js';
-import { readControlWindow } from '../windowEndpoint.js';
+import { adjacentInstant, readControlWindow } from '../windowEndpoint.js';
 import { isZoneName, wallAt, type ZoneName } from '../zone.js';
 import {
   midnightOf,
@@ -11,6 +12,7 @@ import {
   spellWall,
   uniqueInstant,
 } from './calendar.js';
+import { readResolvedBound } from './declaredBounds.js';
 import { spanRange, type Ms } from './instants.js';
 
 /** The zone a wall or date form is written in: its zone argument's (the window's), else the app's under `wallZone`. */
@@ -111,14 +113,61 @@ function gridEnd(value: unknown): number | undefined {
   return at.ms + (at.precision === 'minute' ? 60_000 : at.precision === 'second' ? 1_000 : 1);
 }
 
-/** Read each bound on its own declared grid, with ISO cutoffs as exact points when confirmed. */
-function readPeriodBounds(
-  lower: { readonly value: unknown; readonly as: BoundAs },
-  upper: { readonly value: unknown; readonly as: BoundAs },
+interface ReadBound {
+  readonly value: unknown;
+  readonly as: BoundAs;
+  readonly resolution?: BoundResolution;
+}
+
+function readMixedBound(
+  bound: ReadBound,
+  which: 'from' | 'to',
+  edge: Edge,
+  zone: ZoneName | undefined,
+  precise: true | undefined,
+): Instant | undefined {
+  const inclusive = which === 'to' && edge === 'inclusive';
+  if (bound.resolution !== undefined) {
+    return readResolvedBound(bound.value, bound.as, bound.resolution, inclusive, zone);
+  }
+  if (precise === true && bound.as === 'iso') {
+    if (typeof bound.value !== 'string') return undefined;
+    if (!inclusive) return instantOf(bound.value, 'strict');
+    const grid = gridEnd(bound.value);
+    if (grid !== undefined) return { ms: grid, nanos: 0 };
+    return instantOf(adjacentInstant(bound.value, 1), 'strict');
+  }
+  const ms = readBound(bound.value, which, bound.as, edge, zone);
+  return ms === undefined ? undefined : { ms, nanos: 0 };
+}
+
+function readResolvedRange(
+  lower: ReadBound,
+  upper: ReadBound,
   edge: Edge,
   zone: ZoneName | undefined,
   precise: true | undefined,
 ): TimeRange | undefined {
+  const start = readMixedBound(lower, 'from', 'inclusive', zone, precise);
+  const stop = readMixedBound(upper, 'to', edge, zone, precise);
+  if (start === undefined || stop === undefined || compareInstants(start, stop) >= 0)
+    return undefined;
+  const from = spellInstant(start, 0);
+  const to = spellInstant(stop, 0);
+  return from === undefined || to === undefined ? undefined : { from, to };
+}
+
+/** Read each bound on its own declared grid, with ISO cutoffs as exact points when confirmed. */
+function readPeriodBounds(
+  lower: ReadBound,
+  upper: ReadBound,
+  edge: Edge,
+  zone: ZoneName | undefined,
+  precise: true | undefined,
+): TimeRange | undefined {
+  if (lower.resolution !== undefined || upper.resolution !== undefined) {
+    return readResolvedRange(lower, upper, edge, zone, precise);
+  }
   if (precise === true && (lower.as === 'iso' || upper.as === 'iso')) {
     const atUtc = (ms: number | undefined) =>
       ms === undefined ? undefined : spellInstant({ ms, nanos: 0 }, 0);
