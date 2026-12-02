@@ -989,7 +989,7 @@ const LEDGER: Readonly<Record<string, readonly Entry[]>> = {
       why: 'a store-capability error thrown when the configured store cannot search',
     },
   ],
-  'src/rag/indexCorpus.ts': [
+  'src/rag/indexCorpus/chart.ts': [
     {
       kind: 'not-model-facing',
       count: 1,

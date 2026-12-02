@@ -12,7 +12,7 @@ Three steps, each usable on its own:
 |---|---|---|
 | **load** | bytes → text, keeping the positions the text came from | `loadDocuments.ts` |
 | **split** | text → chunks that know where they came from | `splitDocuments.ts` |
-| **index** | chunks → vectors in a store, as a footprintjs chart | `indexCorpus.ts` |
+| **index** | chunks → vectors in a store, as a footprintjs chart | `indexCorpus.ts` · [Walker guide](indexCorpus/README.md) |
 
 `indexFolder()` is the one-call version over all three. The CLI
 (`agentfootprint-index`) is that call with argument parsing.
