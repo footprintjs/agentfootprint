@@ -45,7 +45,7 @@ report["Report"]
 - **Incremental** (`incremental`, stage) — Embed only what changed
 - **FullIndex** (`full-index`, stage) — Embed everything discovered
 - **Take window** (`take-window`, stage) — Take up to 4 batches for this pass
-- **Embed batches** (`embed`, parallelForEach) — No description.
+- **Embed batches** (`embed`, parallelForEach) — Embed and store each batch in the current window.
 - **Tally window** (`tally-window`, stage) — Add this window to the running total
 - **More batches?** (`more-batches-decider`, decision) — Is there another window of batches to embed?
 - **MoreBatches** (`more-batches`, stage) — Another window remains
