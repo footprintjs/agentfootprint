@@ -13,7 +13,7 @@ const base = '584d626c7c4e903618952b537f95ea07b0bd8399';
 const head = '2d1d01e6cb05f6ff5b0847b7759a6e799c958b80';
 const checkout = '3714ead188ec2a63cf4e7686f9373bdb7fa03efd';
 const tree = '7e2ae625ac9df170267f8d05c03195a639810efb';
-const path = '.github/workflows/ci.yml';
+const path = '.github/workflows/tested-tree-observation.yml';
 const artifactId = 51;
 const repository = { id: 42, full_name: repo };
 const name = 'tested-tree-' + runId + '-' + attempt;
@@ -52,7 +52,7 @@ function trial() {
   const graph = { sha: checkout, parents: [{ sha: base }, { sha: head }], tree: { sha: tree } };
   const producer = {
     id: producerJob,
-    name: 'tested-tree',
+    name: 'produce-tested-tree-receipt',
     run_id: runId,
     run_attempt: 1,
     head_sha: head,
@@ -67,7 +67,7 @@ function trial() {
   };
   const jobList = {
     total_count: 2,
-    jobs: [producer, { name: 'observe-tested-tree', status: 'in_progress' }],
+    jobs: [producer, { name: 'observe-tested-tree-receipt', status: 'in_progress' }],
   };
   const receipt = {
     schema: 1,
@@ -94,7 +94,6 @@ function trial() {
   const list = { total_count: 1, artifacts: [{ id: artifactId }] };
   const data = new Map([
     ['actions/runs/' + runId, run],
-    ['actions/workflows/ci.yml', { id: 194003, path }],
     ['actions/runs/' + runId + '/attempts/1/jobs?per_page=100', jobList],
     ['actions/runs/' + runId + '/artifacts?per_page=100&name=' + name, list],
     ['actions/artifacts/' + artifactId, artifact],
@@ -157,7 +156,7 @@ for (const [caseName, mutate, reason] of [
   [
     'another workflow',
     (t) => {
-      t.run.workflow_id++;
+      t.run.path = '.github/workflows/ci.yml';
     },
     /workflow run/,
   ],
@@ -175,6 +174,20 @@ for (const [caseName, mutate, reason] of [
       t.jobList.total_count++;
     },
     /one successful/,
+  ],
+  [
+    'upload failure',
+    (t) => {
+      t.producer.conclusion = 'failure';
+    },
+    /one successful receipt producer/,
+  ],
+  [
+    'producer timeout',
+    (t) => {
+      t.producer.conclusion = 'timed_out';
+    },
+    /one successful receipt producer/,
   ],
   [
     'wrong producer attempt',

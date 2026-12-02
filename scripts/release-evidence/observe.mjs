@@ -15,23 +15,20 @@ export function observeTestedTree(
     'invalid CI observation coordinates',
   );
   const run = api.json('actions/runs/' + runId);
-  const workflow = api.json('actions/workflows/ci.yml');
   requireProof(
     run.id === runId &&
       run.run_attempt === attempt &&
       run.event === 'pull_request' &&
       run.head_sha === head &&
-      positiveId(workflow.id) &&
-      run.workflow_id === workflow.id &&
-      run.path === '.github/workflows/ci.yml' &&
-      workflow.path === run.path &&
+      positiveId(run.workflow_id) &&
+      run.path === '.github/workflows/tested-tree-observation.yml' &&
       [run.repository, run.head_repository].every(
         (item) => item?.full_name === repo && String(item.id) === repositoryId,
       ),
     'CI workflow run does not match this pull request attempt',
   );
   const jobs = api.json('actions/runs/' + runId + '/attempts/' + attempt + '/jobs?per_page=100');
-  const producers = jobs.jobs?.filter((job) => job.name === 'tested-tree');
+  const producers = jobs.jobs?.filter((job) => job.name === 'produce-tested-tree-receipt');
   requireProof(
     jobs.total_count === jobs.jobs?.length &&
       producers?.length === 1 &&
