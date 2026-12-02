@@ -145,13 +145,39 @@ describe('ci.yml · what a pull request skips, a full run does not', () => {
     // may carry one are named here; adding to this list is a reviewed decision.
     const conditional = jobIds(CI).filter((id) => /^ {4}if:/m.test(jobBlock(CI, id)));
     expect(conditional.sort()).toEqual(
-      ['changes', 'coverage', 'coverage-shard', 'docs', 'hold', 'test'].sort(),
+      [
+        'changes',
+        'coverage',
+        'coverage-shard',
+        'docs',
+        'hold',
+        'observe-tested-tree',
+        'test',
+      ].sort(),
     );
     // And no job narrows its matrix by event except the suite.
     const byEvent = jobIds(CI).filter((id) =>
       /^ {6}matrix:[\s\S]*fromJSON/m.test(jobBlock(CI, id)),
     );
     expect(byEvent).toEqual(['test-shard']);
+  });
+
+  it('keeps the receipt observer optional, read-only and separate from all existing gates', () => {
+    const id = 'observe-tested-tree';
+    const observer = jobBlock(CI, id);
+    expect(observer).toContain('continue-on-error: true');
+    expect(observer).toContain('actions: read');
+    expect(observer).toContain('contents: read');
+    expect(observer).toContain(
+      'github.event.pull_request.head.repo.id == github.event.repository.id',
+    );
+    expect(observer).not.toMatch(/: write|^ {4}outputs:/m);
+    expect(needsOf(observer)).toEqual(['tested-tree']);
+    for (const job of jobIds(CI)) {
+      expect(needsOf(jobBlock(CI, job))).not.toContain(id);
+    }
+    expect(PUBLISH).not.toContain(id);
+    expect(PUBLISH).not.toContain('scripts/release-evidence/');
   });
 
   it('coverage runs the suite on Node 22: with `test (24)` that is the suite on both versions', () => {

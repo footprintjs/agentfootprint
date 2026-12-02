@@ -600,3 +600,65 @@ jobs:
         env:
           TREE: ${{ steps.tree.outputs.hash }}
         run: echo "This run tested tree $TREE."
+      - name: Record exact tested tree
+        if: github.event_name == 'pull_request'
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          CHECKED="$(git rev-parse HEAD)"
+          test "$CHECKED" = "$GITHUB_SHA"
+          jq -n --arg repository "$GITHUB_REPOSITORY" --argjson run "$GITHUB_RUN_ID" \
+            --argjson attempt "$GITHUB_RUN_ATTEMPT" --argjson pr "$PR" --arg head "$HEAD_SHA" \
+            --arg base "$BASE_SHA" --arg checkout "$CHECKED" --arg tree "$(git rev-parse 'HEAD^{tree}')" \
+            '{schema:1,$repository,$run,$attempt,$pr,$head,$base,$checkout,$tree}' > "$RUNNER_TEMP/tested-tree.json"
+      - name: Upload tested-tree receipt
+        id: upload-tested-tree
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-tree-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tested-tree.json
+          if-no-files-found: error
+          retention-days: 30
+      # The isolated job binds its own successful upload to the artifact's
+      # independently fetched metadata. Nothing checked out is executed.
+      - name: Bind tested-tree upload
+        if: github.event_name == 'pull_request'
+        env:
+          RECEIPT_ID: ${{ steps.upload-tested-tree.outputs.artifact-id }}
+          RECEIPT_DIGEST: ${{ steps.upload-tested-tree.outputs.artifact-digest }}
+        run: |
+          if ! [[ "$RECEIPT_ID" =~ ^[1-9][0-9]*$ && "$RECEIPT_DIGEST" =~ ^[0-9a-f]{64}$ ]]; then
+            exit 1
+          fi
+          printf 'agentfootprint-tested-tree-upload-v1 %s %s %s sha256:%s\n' \
+            "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$RECEIPT_ID" "$RECEIPT_DIGEST"
+
+  # Compare the exact upload using the CI read credential. This is an
+  # observation only and never supplies a release decision or gate output.
+  observe-tested-tree:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.id == github.event.repository.id
+    needs: tested-tree
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check offline receipt controls
+        run: node --test scripts/release-evidence/observe.test.mjs
+      - name: Observe the exact uploaded receipt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          CHECKED_TREE="$(git rev-parse 'HEAD^{tree}')" node scripts/release-evidence/observe.mjs
