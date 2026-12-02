@@ -56,7 +56,7 @@ Descriptions below report source arguments only. “Not supplied” does not pro
 
 ## Chart and stage descriptions
 
-58 declarations have no explicit description argument/options property; 0 have an empty literal; 16 have a description expression whose runtime text is not inferred.
+57 declarations have no explicit description argument/options property; 0 have an empty literal; 16 have a description expression whose runtime text is not inferred.
 
 | Declaration | Builder/factory | Method | Declared ID | Name | Explicit description | Enclosing control | Origin |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -233,7 +233,7 @@ Descriptions below report source arguments only. “Not supplied” does not pro
 | [src/rag/indexCorpus/chart.ts](../src/rag/indexCorpus/chart.ts) · compile · incremental | compile | addFunctionBranch | incremental | Incremental | Embed only what changed | No recorded enclosing source control; caller execution is not inferred. | engine |
 | [src/rag/indexCorpus/chart.ts](../src/rag/indexCorpus/chart.ts) · compile · full-index | compile | addFunctionBranch | full-index | FullIndex | Embed everything discovered | No recorded enclosing source control; caller execution is not inferred. | engine |
 | [src/rag/indexCorpus/chart.ts](../src/rag/indexCorpus/chart.ts) · compile · take-window | compile | addFunction | take-window | Take window | Expression: \`Take up to ${maxBatches} batches for this pass\` | No recorded enclosing source control; caller execution is not inferred. | engine |
-| [src/rag/indexCorpus/chart.ts](../src/rag/indexCorpus/chart.ts) · compile · embed | compile | addParallelForEach | embed | Embed batches | Not supplied at this declaration | No recorded enclosing source control; caller execution is not inferred. | engine |
+| [src/rag/indexCorpus/chart.ts](../src/rag/indexCorpus/chart.ts) · compile · embed | compile | addParallelForEach | embed | Embed batches | Embed and store each batch in the current window. | No recorded enclosing source control; caller execution is not inferred. | engine |
 | [src/rag/indexCorpus/chart.ts](../src/rag/indexCorpus/chart.ts) · compile · tally-window | compile | addFunction | tally-window | Tally window | Add this window to the running total | No recorded enclosing source control; caller execution is not inferred. | engine |
 | [src/rag/indexCorpus/chart.ts](../src/rag/indexCorpus/chart.ts) · compile · more-batches-decider | compile | addDeciderFunction | more-batches-decider | More batches? | Is there another window of batches to embed? | No recorded enclosing source control; caller execution is not inferred. | engine |
 | [src/rag/indexCorpus/chart.ts](../src/rag/indexCorpus/chart.ts) · compile · more-batches | compile | addFunctionBranch | more-batches | MoreBatches | Another window remains | No recorded enclosing source control; caller execution is not inferred. | engine |
@@ -309,7 +309,6 @@ These rows identify absent or empty source text for follow-up. They do not asser
 | [src/patterns/Swarm.ts](../src/patterns/Swarm.ts) · SwarmRunner.buildChart · continue-or-stop | SwarmRunner.buildChart | addDeciderFunction | continue-or-stop | Not supplied at this declaration |
 | [src/patterns/Swarm.ts](../src/patterns/Swarm.ts) · SwarmRunner.buildChart · budget | SwarmRunner.buildChart | addFunctionBranch | budget | Not supplied at this declaration |
 | [src/patterns/Swarm.ts](../src/patterns/Swarm.ts) · SwarmRunner.buildChart · continue | SwarmRunner.buildChart | addFunctionBranch | continue | Not supplied at this declaration |
-| [src/rag/indexCorpus/chart.ts](../src/rag/indexCorpus/chart.ts) · compile · embed | compile | addParallelForEach | embed | Not supplied at this declaration |
 | [src/recorders/observability/contextRecording/chart.ts](../src/recorders/observability/contextRecording/chart.ts) · exportContext · encode-context | exportContext | flowChart | encode-context | Not supplied at this declaration |
 | [src/recorders/observability/contextRecording/chart.ts](../src/recorders/observability/contextRecording/chart.ts) · exportContext · record-disposition | exportContext | addDeciderFunction | record-disposition | Not supplied at this declaration |
 | [src/recorders/observability/contextRecording/chart.ts](../src/recorders/observability/contextRecording/chart.ts) · exportContext · complete | exportContext | addFunctionBranch | complete | Not supplied at this declaration |

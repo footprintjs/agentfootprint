@@ -87,19 +87,24 @@ export function compile(config: IndexCorpusConfig) {
         'take-window',
         `Take up to ${maxBatches} batches for this pass`,
       )
-      .addParallelForEach<readonly Chunk[]>('Embed batches', 'embed', {
-        items: (scope) => scope.window ?? [],
-        branch: (batch, index) =>
-          embedBatchChart(config, corpus, embedderId, attempts, batch, index) as never,
-        maxBranches: maxBatches,
-        into: 'batchResults',
-        // A failed batch must fail the RUN. Best-effort (the default) leaves a
-        // half-indexed corpus that keeps answering and quietly cannot see the
-        // documents that did not land — which reads as "the model does not know
-        // that" rather than as a failure, and is the single most expensive way
-        // for this to go wrong.
-        failFast: true,
-      })
+      .addParallelForEach<readonly Chunk[]>(
+        'Embed batches',
+        'embed',
+        {
+          items: (scope) => scope.window ?? [],
+          branch: (batch, index) =>
+            embedBatchChart(config, corpus, embedderId, attempts, batch, index) as never,
+          maxBranches: maxBatches,
+          into: 'batchResults',
+          // A failed batch must fail the RUN. Best-effort (the default) leaves a
+          // half-indexed corpus that keeps answering and quietly cannot see the
+          // documents that did not land — which reads as "the model does not know
+          // that" rather than as a failure, and is the single most expensive way
+          // for this to go wrong.
+          failFast: true,
+        },
+        'Embed and store each batch in the current window.',
+      )
 
       .addFunction(
         'Tally window',
