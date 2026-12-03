@@ -509,8 +509,15 @@ const LEDGER: Readonly<Record<string, readonly Entry[]>> = {
   'src/adapters/code/local.ts': [
     {
       kind: 'not-model-facing',
-      count: 2,
-      why: 'runtime-capability errors thrown to the host',
+      count: 1,
+      why: 'child-process capability error thrown to the host',
+    },
+  ],
+  'src/adapters/code/localFiles.ts': [
+    {
+      kind: 'not-model-facing',
+      count: 1,
+      why: 'filesystem capability error thrown to the host when staging inputs',
     },
   ],
   'src/adapters/google/aiPlatform.ts': [
@@ -1487,7 +1494,8 @@ describe('every model-facing-shaped literal in src/ is accounted for', () => {
         // description, retiring the registry's former empty-catalog sentence.
         // Prose citations add one request instruction plus focused fixture literals.
         // Skills listed on a bound model: one read_skill description tail (ephemeral 29→30).
-        files: 135,
+        // The staging capability error moved to localFiles.ts. The literal count is unchanged.
+        files: 136,
         total: 240,
         registry: 7,
         ephemeral: 30,

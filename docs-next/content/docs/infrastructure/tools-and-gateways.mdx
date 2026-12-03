@@ -767,12 +767,13 @@ same.
 
 <CodeFile path="examples/features/code-session-file-listing.ts" region="bounded-listing" title="List one directory of a code session" />
 
-A listing returns immediate regular file names. It has a 16 KiB limit on the
-JSON name array and takes an entry limit of 1–128, plus one lookahead. The
-`truncated` flag tells you the result is incomplete. A session without the
-capability returns `{ status: 'unsupported' }`. A stopped session or a directory
-outside its workspace refuses the request. The local runner is for trusted
-development hosts.
+Call `listCodeFiles` with `CodeListFilesOptions` to choose a directory and an
+entry limit from 1 to 128, plus one lookahead. A `CodeFileListing` contains
+immediate regular file names and a `truncated` flag for an incomplete view. The
+JSON name array is limited to 16 KiB. `CodeListFilesResult` distinguishes a
+listing from `{ status: 'unsupported' }` when the session has no listing
+capability. A stopped session or a directory outside its workspace refuses
+the request. The local runner is for trusted development hosts.
 
 ### Turn repeated code into a tool backlog
 

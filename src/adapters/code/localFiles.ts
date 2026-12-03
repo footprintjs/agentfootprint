@@ -174,6 +174,12 @@ function readFlags(fs: FsModuleLike): string | number {
   return (c.O_RDONLY ?? 0) | c.O_NONBLOCK | (c.O_NOFOLLOW ?? 0);
 }
 
+/** A canonical local directory ending in its native separator. */
+export function directoryPrefix(root: string): string {
+  const separator = root.includes('\\') && !root.includes('/') ? '\\' : '/';
+  return root.endsWith(separator) ? root : `${root}${separator}`;
+}
+
 /**
  * Is `candidate` strictly below `root`? Both are real paths from the same
  * `realpathSync`, so they share one spelling of the root and one separator
@@ -181,8 +187,7 @@ function readFlags(fs: FsModuleLike): string | number {
  * module to the browser-safe door's call-time graph.
  */
 export function isBelow(root: string, candidate: string): boolean {
-  const separator = root.includes('\\') && !root.includes('/') ? '\\' : '/';
-  const base = root.endsWith(separator) ? root : `${root}${separator}`;
+  const base = directoryPrefix(root);
   return candidate.startsWith(base) && candidate.length > base.length;
 }
 

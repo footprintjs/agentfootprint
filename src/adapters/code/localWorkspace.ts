@@ -1,7 +1,7 @@
 /** Custody of an opted-in local code workspace. Ordinary sessions do not open one. */
 import { lazyRequire } from '../../lib/lazyRequire.js';
 import { CodeSandboxError } from '../../provider-contract/codeSandbox.js';
-import { fsMember, makeStagingDir, type FsModuleLike } from './localFiles.js';
+import { directoryPrefix, fsMember, makeStagingDir, type FsModuleLike } from './localFiles.js';
 
 export interface LocalWorkspace {
   workingDirectory(): string;
@@ -43,10 +43,9 @@ export function openLocalWorkspace(fs: FsModuleLike, parent: string | undefined)
   const mkdir = fsMember(fs, 'mkdirSync');
   const remove = fsMember(fs, 'rmSync');
   const base = parent ?? lazyRequire<{ tmpdir(): string }>('node:os').tmpdir();
-  const join = lazyRequire<{ join(...paths: string[]): string }>('node:path').join;
   const root = realpath(makeStagingDir(fs, realpath(base)));
   const checkRoot = ownDirectory(fs, root);
-  const inputs = join(root, 'af-inputs');
+  const inputs = `${directoryPrefix(root)}af-inputs`;
   let checkInputs: () => void;
   try {
     mkdir(inputs);
