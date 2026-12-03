@@ -12,9 +12,8 @@ function openDirectory(fs: FsModuleLike, root: string, relative: string | undefi
   const realpath = fsMember(fs, 'realpathSync');
   const opendir = fsMember(fs, 'opendirSync');
   try {
-    const realRoot = realpath(root);
-    const real = relative === undefined ? realRoot : realpath(root + '/' + relative);
-    if (realRoot !== root || (relative !== undefined && !isBelow(realRoot, real))) {
+    const real = relative === undefined ? root : realpath(root + '/' + relative);
+    if (relative !== undefined && !isBelow(root, real)) {
       throw new CodeSandboxError(
         'path-refused',
         'code session: directory leads outside its workspace.',
@@ -30,7 +29,7 @@ function openDirectory(fs: FsModuleLike, root: string, relative: string | undefi
 /** Read names only. Do not traverse directories or follow symlink entries. */
 export function listLocalCodeFiles(
   fs: FsModuleLike,
-  root: string,
+  workingDirectory: () => string,
   options: CodeListFilesOptions,
 ): CodeFileListing {
   const maxEntries = options?.maxEntries;
@@ -45,7 +44,7 @@ export function listLocalCodeFiles(
     );
   }
   const relative = path === undefined || path === '.' ? undefined : sandboxPath(path);
-  const dir = openDirectory(fs, root, relative);
+  const dir = openDirectory(fs, workingDirectory(), relative);
   const decode = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
   const files: string[] = [];
   let bytes = 2;

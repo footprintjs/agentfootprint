@@ -1,4 +1,12 @@
-import { mkdtempSync, opendirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  lstatSync,
+  mkdtempSync,
+  opendirSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -30,16 +38,16 @@ it('lists staged and produced files in the opted-in session and omits host and s
       code: "const fs = require('node:fs'); const inputs = JSON.parse(process.env.AF_STAGED_INPUTS); fs.writeFileSync('report.txt', fs.readFileSync(inputs.dataset));",
     });
     expect(written.ok).toBe(true);
-    const files = [basename(staged!.path), 'report.txt'];
     expect(await listCodeFiles(session, { maxEntries: 2 })).toEqual({
       status: 'listed',
-      files: expect.arrayContaining(files),
+      files: ['report.txt'],
       truncated: false,
     });
-    expect(await session.listFiles!({ directory: '.', maxEntries: 1 })).toEqual({
-      files: [expect.stringMatching(/^(dataset|report\.txt)$/)],
-      truncated: true,
+    expect(await session.listFiles!({ directory: 'af-inputs', maxEntries: 1 })).toEqual({
+      files: [basename(staged!.path)],
+      truncated: false,
     });
+    expect(await session.listFiles!({ maxEntries: 1 })).toMatchObject({ truncated: true });
     expect(await listCodeFiles(sibling, { maxEntries: 2 })).toEqual({
       status: 'listed',
       files: [],
@@ -85,21 +93,24 @@ it('leaves the default local directory and unsupported provider behavior intact'
 
 it('rejects escapes and bounds before opening a directory, skips links and supports nested reads', async () => {
   const open = vi.fn(opendirSync);
+  const stat = vi.fn((path: string, options: { bigint: true }) => lstatSync(path, options));
   const session = await localCodeRunner({
     cwd: parent,
     listFiles: true,
     _fs: {
       ...(await import('node:fs')),
       opendirSync: open,
+      lstatSync: stat,
     },
   }).start({ key: 'bounds' });
   try {
     const [staged] = await session.stageInputs!([{ name: 'fixture', data: '' }]);
-    symlinkSync(parent, join(staged!.path, '..', 'outward'), 'dir');
+    symlinkSync(parent, join(dirname(dirname(staged!.path)), 'outward'), 'dir');
     await session.execute({
       code: "const fs = require('node:fs'); fs.mkdirSync('nested'); fs.writeFileSync('nested/ok', 'yes');",
     });
-    for (const path of ['../', '/outside', 'outward']) {
+    stat.mockClear();
+    for (const path of ['../', '/outside']) {
       await expect(
         listCodeFiles(session, { directory: path, maxEntries: 5 }),
       ).rejects.toMatchObject({ reason: 'path-refused' });
@@ -109,6 +120,10 @@ it('rejects escapes and bounds before opening a directory, skips links and suppo
     await expect(
       listCodeFiles(session, { maxEntries: 5, signal: AbortSignal.abort() }),
     ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(stat).not.toHaveBeenCalled();
+    await expect(
+      listCodeFiles(session, { directory: 'outward', maxEntries: 5 }),
+    ).rejects.toMatchObject({ reason: 'path-refused' });
     expect(open).not.toHaveBeenCalled();
     expect(await listCodeFiles(session, { directory: './nested', maxEntries: 5 })).toEqual({
       status: 'listed',
@@ -179,7 +194,7 @@ it('refuses a workspace address rebound to its host parent', async () => {
   const session = await localCodeRunner({ cwd: parent, listFiles: true }).start({ key: 'rebound' });
   try {
     const [staged] = await session.stageInputs!([{ name: 'dataset', data: '' }]);
-    const workspace = dirname(staged!.path);
+    const workspace = dirname(dirname(staged!.path));
     const preserved = join(parent, 'preserved');
     renameSync(workspace, preserved);
     symlinkSync(parent, workspace, 'dir');
@@ -191,6 +206,53 @@ it('refuses a workspace address rebound to its host parent', async () => {
       rmSync(workspace);
       renameSync(preserved, workspace);
     }
+  } finally {
+    await session.stop();
+  }
+});
+
+it('uses the same workspace ownership for every opted-in verb and leaves a replacement on stop', async () => {
+  const session = await localCodeRunner({ cwd: parent, listFiles: true, commands: true }).start({
+    key: 'owner',
+  });
+  const original = (await session.execute({ code: 'console.log(process.cwd())' })).stdout.trim();
+  const preserved = join(parent, 'original-workspace');
+  renameSync(original, preserved);
+  const fs = await import('node:fs');
+  fs.mkdirSync(original);
+  const sentinel = join(original, 'replacement.txt');
+  writeFileSync(sentinel, 'synthetic replacement');
+  const observed = await Promise.allSettled([
+    listCodeFiles(session, { maxEntries: 8 }),
+    session.readFile!('replacement.txt', { maxBytes: 64 }),
+    session.stageInputs!([{ name: 'new-input', data: 'synthetic' }]),
+    session.execute({ code: "console.log('ordinary-evaluation')" }),
+    session.runCommand!('printf ordinary-command'),
+  ]);
+  await session.stop();
+  expect(observed.map((result) => result.status)).toEqual(Array(5).fill('rejected'));
+  expect(fs.existsSync(sentinel)).toBe(true);
+  expect(fs.existsSync(preserved)).toBe(true);
+});
+
+it('restages a named input while preserving an unrelated output of the same name', async () => {
+  const session = await localCodeRunner({ cwd: parent, listFiles: true }).start({
+    key: 'collision',
+  });
+  try {
+    const produced = await session.execute({
+      code: "require('node:fs').writeFileSync('dataset', 'output')",
+    });
+    expect(produced.ok).toBe(true);
+    const [first] = await session.stageInputs!([{ name: 'dataset', data: 'first input' }]);
+    const [second] = await session.stageInputs!([{ name: 'dataset', data: 'second input' }]);
+    expect(first!.path).toBe(second!.path);
+    const report = await session.execute({
+      code: "const fs = require('node:fs'); const input = JSON.parse(process.env.AF_STAGED_INPUTS).dataset; console.log(fs.readFileSync(input, 'utf8'));",
+    });
+    expect(report.stdout.trim()).toBe('second input');
+    const output = await session.readFile!('dataset', { maxBytes: 32 });
+    expect(new TextDecoder().decode(output.data as Uint8Array)).toBe('output');
   } finally {
     await session.stop();
   }

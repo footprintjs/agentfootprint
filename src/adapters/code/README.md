@@ -130,8 +130,10 @@ if (canReadCodeFiles(session)) {
 A host that starts and owns a code session can opt into listing on the local
 runner. The option gives that session a fresh working directory. If the host
 provides a cwd, it becomes the parent of that directory. Code, commands and
-staged inputs share the session directory, and stop retires it and attempts
-cleanup. Set the option only for calls that can use a private working directory.
+generated files use the workspace root. Staging uses its reserved `af-inputs`
+subdirectory, with the same named manifest as before. Every file operation and
+execution checks the workspace still belongs to the session. Stop retires it
+and cleans up only the directory it still owns. Set the option only for calls that can use a private working directory.
 
 ```ts
 import { listCodeFiles } from 'agentfootprint';
@@ -139,7 +141,7 @@ import { localCodeRunner } from 'agentfootprint/providers';
 
 const session = await localCodeRunner({ listFiles: true }).start({ key: 'example' });
 try {
-  const listing = await listCodeFiles(session, { maxEntries: 16 });
+  const listing = await listCodeFiles(session, { directory: 'af-inputs', maxEntries: 16 });
   if (listing.status === 'listed') {
     // listing.files contains names, and listing.truncated marks an incomplete view.
   }

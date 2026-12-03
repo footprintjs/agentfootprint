@@ -96,12 +96,13 @@ import { safeFileName } from './fileName.js';
 import { listLocalCodeFiles } from './localFileListing.js';
 import {
   makeStagingDir,
-  makeWorkspace,
   readWithin,
   resolveFs,
   writeFile,
   type FsModuleLike,
 } from './localFiles.js';
+
+import { openLocalWorkspace, type LocalWorkspace } from './localWorkspace.js';
 
 export type { FsModuleLike } from './localFiles.js';
 import { boundOutput, commandBounds, commandResult, payloadBytes } from './output.js';
@@ -151,8 +152,9 @@ export interface LocalCodeRunnerOptions {
   readonly commands?: boolean;
   /**
    * Opt into bounded file listing and a fresh working directory for each session.
-   * A supplied cwd becomes its parent. Staged inputs and produced files share
-   * the private directory. Stop retires it and attempts removal. Default false.
+   * A supplied cwd becomes its parent. The private directory has a reserved
+   * af-inputs subdirectory. Stop retires the workspace and attempts removal.
+   * Default false.
    */
   readonly listFiles?: boolean;
   /** Stable id (default `'local-code-runner'`). Rides the session events. */
@@ -254,15 +256,11 @@ export function localCodeRunner(options: LocalCodeRunnerOptions = {}): CodeRunne
       // `codeRunnerTool` states this in the tool description it hands the model.
       const sessionId = `local:${req.key}`;
       let stopped = false;
-      /** The session's staging directory, created on the FIRST `stageInputs`
-       *  and released by `stop()`. Absent until then, which is what keeps a
-       *  session that never stages byte-identical to every earlier release —
-       *  no directory, no environment variable, no filesystem module loaded. */
-      let workingDirectory: string | undefined;
+      let optedInWorkspace: LocalWorkspace | undefined;
       if (options.listFiles === true) {
         try {
           throwIfAborted(req.signal);
-          workingDirectory = makeWorkspace(
+          optedInWorkspace = openLocalWorkspace(
             resolveFs(options, 'listing files'),
             options.cwd ?? options._stagingRoot,
           );
@@ -270,8 +268,9 @@ export function localCodeRunner(options: LocalCodeRunnerOptions = {}): CodeRunne
           return Promise.reject(error);
         }
       }
-      const workspace = workingDirectory;
-      let stagingDir = workspace;
+      const workspace = optedInWorkspace;
+      /** Ordinary sessions stage outside their configured working directory. */
+      let stagingDir: string | undefined;
       /** name → path, exactly as the manifest carries it. */
       const staged = new Map<string, string>();
       /** The child's environment, for code and commands alike. */
@@ -315,7 +314,7 @@ export function localCodeRunner(options: LocalCodeRunnerOptions = {}): CodeRunne
             file as string,
             [...args, exec.code],
             {
-              cwd: workspace ?? options.cwd ?? process.cwd(),
+              cwd: workspace?.workingDirectory() ?? options.cwd ?? process.cwd(),
               env: childEnv(),
               timeoutMs: exec.timeoutMs ?? timeoutMs,
               ...(exec.signal && { signal: exec.signal }),
@@ -355,7 +354,10 @@ export function localCodeRunner(options: LocalCodeRunnerOptions = {}): CodeRunne
           refuseIfStopped('stage inputs');
           const fs = resolveFs(options, 'staging inputs');
           const landed: StagedCodeInput[] = [];
-          stagingDir ??= makeStagingDir(fs, options._stagingRoot);
+          const target =
+            workspace === undefined
+              ? (stagingDir ??= makeStagingDir(fs, options._stagingRoot))
+              : workspace.stagingDirectory();
           for (const input of inputs) {
             // The name is CALLER data landing in a filesystem, so it is
             // ENCODED into a single inert segment here rather than trusted: a
@@ -363,7 +365,7 @@ export function localCodeRunner(options: LocalCodeRunnerOptions = {}): CodeRunne
             // distinct names never become one file, and the manifest still
             // keys it by what was asked for.
             const fileName = safeFileName(input.fileName ?? input.name);
-            const path = `${stagingDir}/${fileName}`;
+            const path = `${target}/${fileName}`;
             const bytes = payloadBytes(input.data);
             writeFile(fs, path, input.data);
             staged.set(input.name, path);
@@ -379,7 +381,7 @@ export function localCodeRunner(options: LocalCodeRunnerOptions = {}): CodeRunne
           const relative = sandboxPath(path);
           return readWithin(
             resolveFs(options, 'reading files'),
-            workspace ?? options.cwd ?? process.cwd(),
+            workspace?.workingDirectory() ?? options.cwd ?? process.cwd(),
             relative,
             maxBytes,
           );
@@ -388,7 +390,11 @@ export function localCodeRunner(options: LocalCodeRunnerOptions = {}): CodeRunne
           // eslint-disable-next-line @typescript-eslint/require-await
           async listFiles(request) {
             refuseIfStopped('list files');
-            return listLocalCodeFiles(resolveFs(options, 'listing files'), workspace, request);
+            return listLocalCodeFiles(
+              resolveFs(options, 'listing files'),
+              workspace.workingDirectory,
+              request,
+            );
           },
         }),
         ...(options.commands === true && {
@@ -403,7 +409,7 @@ export function localCodeRunner(options: LocalCodeRunnerOptions = {}): CodeRunne
               'sh',
               ['-c', command],
               {
-                cwd: workspace ?? options.cwd ?? process.cwd(),
+                cwd: workspace?.workingDirectory() ?? options.cwd ?? process.cwd(),
                 env: childEnv(),
                 timeoutMs: bounds.timeoutMs ?? timeoutMs,
                 ...(bounds.signal && { signal: bounds.signal }),
@@ -440,23 +446,26 @@ export function localCodeRunner(options: LocalCodeRunnerOptions = {}): CodeRunne
         stop(): Promise<void> {
           // Idempotent, and it refuses later executions rather than silently
           // starting a fresh process under a session the caller closed.
+          if (stopped) return Promise.resolve();
           stopped = true;
           // Staged inputs live as long as the session, and this is the end of
           // it. Failure is swallowed: a temp directory that could not be
           // removed is a tidiness problem, and turning it into a thrown
           // teardown would fail a turn that already succeeded.
-          if (stagingDir !== undefined) {
-            try {
+          try {
+            if (workspace !== undefined) {
+              workspace.dispose();
+            } else if (stagingDir !== undefined) {
               resolveFs(options, 'staging inputs').rmSync?.(stagingDir, {
                 recursive: true,
                 force: true,
               });
-            } catch {
-              // See above.
             }
-            stagingDir = undefined;
-            staged.clear();
+          } catch {
+            // Retire the session even if disposal cannot be safely completed.
           }
+          stagingDir = undefined;
+          staged.clear();
           return Promise.resolve();
         },
       };

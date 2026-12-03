@@ -7,6 +7,12 @@ import { lazyRequire } from '../../lib/lazyRequire.js';
  * Ordinary sessions load it only when a file operation needs it. */
 export interface FsModuleLike {
   readonly mkdtempSync?: (prefix: string) => string;
+  readonly mkdirSync?: (path: string) => void;
+  readonly lstatSync?: (
+    path: string,
+    options: { bigint: true },
+  ) => { readonly dev: bigint; readonly ino: bigint; isDirectory(): boolean };
+
   readonly writeFileSync?: (path: string, data: string | Uint8Array) => void;
   readonly rmSync?: (path: string, options?: { recursive?: boolean; force?: boolean }) => void;
   readonly opendirSync?: (
@@ -69,13 +75,6 @@ export function makeStagingDir(fs: FsModuleLike, root: string | undefined): stri
   }
   const base = root ?? lazyRequire<{ tmpdir(): string }>('node:os').tmpdir();
   return mkdtempSync(`${base}/af-code-`);
-}
-
-/** Create an absolute private workspace. Relative cwd values remain valid parents. */
-export function makeWorkspace(fs: FsModuleLike, parent: string | undefined): string {
-  const base = parent ?? lazyRequire<{ tmpdir(): string }>('node:os').tmpdir();
-  const root = fsMember(fs, 'realpathSync')(base);
-  return makeStagingDir(fs, root);
 }
 
 export function writeFile(fs: FsModuleLike, path: string, data: string | Uint8Array): void {
