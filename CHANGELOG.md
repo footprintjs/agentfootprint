@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [20.12.0] - 2026-12-03
+
+### Added
+
+- **Keep automatic artifact presentation out of a host's tool menu.** Set `artifacts: { store, autoPresent: false }` to keep artifact access, placement and run recording while omitting the built-in `present` tool. Existing store-backed agents keep automatic presentation by default.
+
 ## [20.11.5] - 2026-12-03
 
 ### Fixed
