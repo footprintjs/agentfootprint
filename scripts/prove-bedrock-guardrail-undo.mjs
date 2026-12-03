@@ -393,7 +393,7 @@ function main() {
     'src/resilience/withFallback.ts',
     'src/resilience/replayAttempt.ts',
     'src/resilience/withCircuitBreaker.ts',
-    'src/core/LLMCall/chart.ts',
+    'src/core/LLMCall/invocation/callModel.ts',
     'src/core-flow/Parallel/merge.ts',
     'src/hosting/protocolRoute.ts',
     'vitest.config.ts',

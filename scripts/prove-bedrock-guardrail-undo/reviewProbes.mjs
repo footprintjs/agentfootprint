@@ -58,7 +58,7 @@ export function reviewProbes({
     {
       id: 'llm-accounting-capture-undo',
       purpose: 'Restore foreign response reads before direct native completion accounting.',
-      source: 'src/core/LLMCall/chart.ts',
+      source: 'src/core/LLMCall/invocation/callModel.ts',
       before: '    const response = captureProviderResponse(\n',
       after: '    const response = ((value) => value)(\n',
       assertions: [
