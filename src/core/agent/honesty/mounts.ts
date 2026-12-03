@@ -17,7 +17,7 @@ import { ownsReservedArgument, splitFindings } from '../findings/reserved.js';
  * decider and has no continuation of its own (footprintjs's builder,
  * `DeciderList._applyBranchLoop`), so "between CallLLM and ToolCalls" can only
  * mean after the LLM call and before Route. The layer runs once per batch and acts only when Route's own
- * predicate (`stages/route.ts` · `willDispatch`) says the batch dispatches.
+ * predicate (`stages/routeDispatch/willDispatch.ts`) says the batch dispatches.
  *
  * Handed (the input mapping, frozen inside the subflow): the batch
  * (`llmLatestToolCalls`, raw), the dispatch predicate's values and

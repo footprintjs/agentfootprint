@@ -4,7 +4,7 @@ import type { BatchCall } from '../../arguments/resolve.js';
 import type { ArgumentRow } from '../../arguments/rows.js';
 import type { InputsLayerDeps, InputsLayerState, SourceInputs } from '../../arguments/subflow.js';
 import { emitRow, type FindingsScope } from '../../findings/ledger.js';
-import { willDispatch } from '../../stages/route.js';
+import { willDispatch } from '../../stages/routeDispatch/willDispatch.js';
 import type { InputsMountDeps } from '../inputsMountContract.js';
 
 type StageModule = typeof import('../../arguments/subflow.js');
