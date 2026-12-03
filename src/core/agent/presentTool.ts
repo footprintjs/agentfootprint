@@ -10,9 +10,9 @@
  * stage owns the scope, the store, and the typed emit channel; a tool's
  * execute owns none of them.
  *
- * Attached by `buildToolRegistry` ONLY when a store is attached (the
- * `read_skill` seam): a storeless agent never sees the tool, never reserves
- * the name, and is byte-identical.
+ * `buildToolRegistry` attaches this when a store is attached and automatic
+ * presentation is enabled. A storeless agent never sees the built-in tool
+ * or reserves its name.
  *
  * The pure half — `PRESENT_TOOL_NAME`, `presentArtifact`, the snapshot
  * shapes — lives in `src/artifacts/present.ts`, which cannot import core.

@@ -13,6 +13,18 @@ lies, and the shape refuses it before a runtime check has to.
 
 ## Properties
 
+### autoPresent?
+
+> `readonly` `optional` **autoPresent?**: `boolean`
+
+Defined in: [src/core/agent/types/artifacts.ts:68](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L68)
+
+Offer the built-in `present` tool when this store is attached. Defaults
+to true. Set false to keep the host's tool menu while retaining artifact
+access, placement and recording. The static tool name stays reserved.
+
+***
+
 ### placement?
 
 > `readonly` `optional` **placement?**: [`ArtifactPlacement`](/docs/api/interfaces/ArtifactPlacement)

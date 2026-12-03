@@ -169,14 +169,19 @@ export function composeToolCallOperations(deps: ToolCallsHandlerDeps) {
       return parkedNow;
     },
   });
-  const { resolveWantsAtDispatch, assertComponentDeliverable, applyPresent, placeResults } =
-    buildToolArtifactsOperations(deps, {
-      runScopeOf,
-      toolArtifacts,
-      get lookupTool() {
-        return lookupTool;
-      },
-    });
+  const {
+    resolveWantsAtDispatch,
+    assertComponentDeliverable,
+    hasAutomaticPresent,
+    applyPresent,
+    placeResults,
+  } = buildToolArtifactsOperations(deps, {
+    runScopeOf,
+    toolArtifacts,
+    get lookupTool() {
+      return lookupTool;
+    },
+  });
   const { historyForCheckIn, settleBatch, bracketSettled } = buildToolSettlementOperations(deps, {
     fileScript,
     get resolveTool() {
@@ -263,6 +268,7 @@ export function composeToolCallOperations(deps: ToolCallsHandlerDeps) {
     resolveCredentialAndExecute,
     frameworkSkipStepAnswered,
     applySkipStep,
+    hasAutomaticPresent,
     applyPresent,
     afterMoment,
     placeResults,
@@ -375,6 +381,7 @@ export function composeToolCallOperations(deps: ToolCallsHandlerDeps) {
     noteSkillRefusal,
     frameworkSkipStepAnswered,
     applySkipStep,
+    hasAutomaticPresent,
     applyPresent,
     afterMoment,
     placeResults,

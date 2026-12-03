@@ -30,9 +30,12 @@ interface ToolArtifactsOperationsLinks {
 
 /** Compose the existing artifacts callbacks once for this handler. */
 export function buildToolArtifactsOperations(
-  deps: Pick<ToolCallsHandlerDeps, 'artifactStore' | 'placement'>,
+  deps: Pick<ToolCallsHandlerDeps, 'artifactStore' | 'placement' | 'registryByName'>,
   links: ToolArtifactsOperationsLinks,
 ): ToolArtifactsOperations {
+  // With a store, only the framework can own this static registration.
+  const hasAutomaticPresent =
+    deps.artifactStore !== undefined && deps.registryByName.has(PRESENT_TOOL_NAME);
   // ── Ref ARGUMENTS at dispatch (9.22.0, Leg 1) — ONE resolver, every door ──
   // The batch loop and `resolveCredentialAndExecute` (the resume paths) both
   // dispatch tools; each calls this BEFORE credential resolution — never
@@ -318,7 +321,13 @@ export function buildToolArtifactsOperations(
       }
       return values;
     }
-    const substitute = placedToolResult(call.toolName, meta, text.length, placement.maxInlineChars);
+    const substitute = placedToolResult(
+      call.toolName,
+      meta,
+      text.length,
+      placement.maxInlineChars,
+      hasAutomaticPresent,
+    );
     // The library's own receipt for this ticket (`placedTickets.ts`): every
     // reader that speaks of a ticket as the library's asks it, so a tool
     // returning ticket-shaped JSON is never taken for a placement.
@@ -348,5 +357,11 @@ export function buildToolArtifactsOperations(
     };
   };
 
-  return { resolveWantsAtDispatch, assertComponentDeliverable, applyPresent, placeResults };
+  return {
+    resolveWantsAtDispatch,
+    assertComponentDeliverable,
+    hasAutomaticPresent,
+    applyPresent,
+    placeResults,
+  };
 }

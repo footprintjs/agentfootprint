@@ -28,6 +28,16 @@ describe('event groups retain their audit boundaries', () => {
     expect(shapes[event](payload)).toEqual(expected);
   });
 
+  it('retains the host opt-out in the run configuration audit', () => {
+    const manifest = shapes['agentfootprint.agent.run_configured'];
+    expect(manifest({ artifacts: { placement: true, autoPresent: false } })).toEqual({
+      artifacts: { placement: true, autoPresent: false },
+    });
+    expect(manifest({ artifacts: { placement: true } })).toEqual({
+      artifacts: { placement: true },
+    });
+  });
+
   it('retains only the authorized words of a recorded route override', () => {
     const shape = shapes['agentfootprint.agent.route_decided'];
     const provisional = { chosen: 'final', label: 'route-chose-to-finish' };

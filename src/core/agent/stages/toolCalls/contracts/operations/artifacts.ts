@@ -29,6 +29,7 @@ export interface ToolArtifactsOperations {
     component: unknown,
     door: string,
   ) => Promise<AskComponent>;
+  readonly hasAutomaticPresent: boolean;
   readonly applyPresent: (
     scope: TypedScope<AgentState>,
     call: ToolCallEventIdentity & {
