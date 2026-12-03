@@ -18,6 +18,12 @@ export * from './store/index.js';
 export * from './turn/index.js';
 export * from './wire/index.js';
 export * from './retrieval/index.js';
+export {
+  readEpisodicTurnFacts,
+  type EpisodicTurnFacts,
+  type EpisodicTurnFactsRead,
+  type EpisodicTurnFactsSource,
+} from './turnFacts/index.js';
 
 // Consumer-facing factory + const-objects for memory configuration.
 export {

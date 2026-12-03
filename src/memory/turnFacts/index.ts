@@ -1,0 +1,121 @@
+import { copyJson, ownData } from '../../lib/boundedJson.js';
+import { sha256Hex } from '../../lib/sha256.js';
+import type { MemoryEntry } from '../entry/index.js';
+import { identityNamespace, type MemoryIdentity } from '../identity/index.js';
+import { coverageInForce, retainedStateValue } from '../../redaction/runRedaction.js';
+
+/** Flat host declarations attached to one completed episodic turn. */
+export type EpisodicTurnFacts = Readonly<Record<string, string | number | boolean | null>>;
+
+/** A synchronous source supplied by the host that configures the episodic memory. */
+export type EpisodicTurnFactsSource = (turn: {
+  readonly identity: Readonly<MemoryIdentity>;
+  readonly turn: number;
+}) => EpisodicTurnFacts | undefined;
+
+/** The typed observation returned by an authorized read of an episodic entry. */
+export type EpisodicTurnFactsRead =
+  | { readonly status: 'available'; readonly facts: EpisodicTurnFacts }
+  | { readonly status: 'none' }
+  | { readonly status: 'unavailable' };
+
+const CARRIER = 'agentfootprintEpisodicTurnFacts';
+const UNAVAILABLE = Object.freeze({ status: 'unavailable' } as const);
+const NONE = Object.freeze({ status: 'none' } as const);
+
+function copyFacts(value: unknown): EpisodicTurnFacts {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw new TypeError('Expected a flat episodic facts object.');
+  }
+  if (Reflect.ownKeys(value).length > 32) throw new TypeError('Too many episodic facts.');
+  // At depth one only the scalar value of an own, enumerable field can fit.
+  // An empty object or array at that depth also fits the byte walker, so
+  // explicitly refuse nested objects before accepting the detached result.
+  const facts = copyJson(value, 4096, true, 1) as EpisodicTurnFacts;
+  for (const fact of Object.values(facts)) {
+    if (fact !== null && typeof fact === 'object') throw new TypeError('Expected a scalar fact.');
+  }
+  return facts;
+}
+
+export function captureTurnFacts(
+  scope: object,
+  source: EpisodicTurnFactsSource,
+  identity: MemoryIdentity,
+  turn: number,
+): EpisodicTurnFactsRead {
+  try {
+    if (coverageInForce(scope).state === 'unknown') return UNAVAILABLE;
+    const value = source(Object.freeze({ identity: Object.freeze({ ...identity }), turn }));
+    if (value === undefined) return NONE;
+    const retained = retainedStateValue(scope, 'turnFacts', copyFacts(value));
+    return Object.freeze({ status: 'available', facts: copyFacts(retained) });
+  } catch {
+    return UNAVAILABLE;
+  }
+}
+
+export function turnFactsMetadata(
+  entry: MemoryEntry,
+  identity: MemoryIdentity,
+  turn: number,
+  observed: EpisodicTurnFactsRead,
+): Record<string, unknown> {
+  return {
+    [CARRIER]: {
+      version: 1,
+      binding: entryBinding(entry.id, identity, turn),
+      observed,
+    },
+  };
+}
+
+function entryBinding(id: string, identity: MemoryIdentity, turn: number): string {
+  return sha256Hex(JSON.stringify([identityNamespace(identity), id, turn]));
+}
+
+function carrierOf(metadata: unknown): unknown {
+  if (metadata === null || typeof metadata !== 'object') return undefined;
+  return Object.getOwnPropertyDescriptor(metadata, CARRIER)?.value;
+}
+
+/**
+ * Read the host facts from an entry obtained using the caller's authorized
+ * store and identity. Legacy, wrong-entry and unavailable observations
+ * return `unavailable`. A recorded `none` is an explicit no-contribution.
+ * This reader does not query the store or grant access to another namespace.
+ */
+export function readEpisodicTurnFacts(entry: MemoryEntry): EpisodicTurnFactsRead {
+  try {
+    const source = entry.source;
+    const carrier = carrierOf(entry.metadata);
+    if (source?.identity === undefined || carrier === undefined) return UNAVAILABLE;
+    const row = ownData(carrier, ['version', 'binding', 'observed']);
+    if (
+      row.version !== 1 ||
+      source.turn === undefined ||
+      !Number.isSafeInteger(source.turn) ||
+      row.binding !== entryBinding(entry.id, source.identity, source.turn)
+    )
+      return UNAVAILABLE;
+    const observed = ownData(row.observed, ['status', 'facts']);
+    if (observed.status === 'available')
+      return Object.freeze({ status: 'available', facts: copyFacts(observed.facts) });
+    return observed.status === 'none' && !('facts' in observed) ? NONE : UNAVAILABLE;
+  } catch {
+    return UNAVAILABLE;
+  }
+}
+
+/** Keep the host-only metadata out of the next run's recorded memory inputs. */
+export function withoutTurnFacts<T>(entry: MemoryEntry<T>): MemoryEntry<T> {
+  const { metadata } = entry;
+  if (metadata === undefined || !Object.hasOwn(metadata, CARRIER)) return entry;
+  const fields = Object.getOwnPropertyDescriptors(metadata);
+  delete fields[CARRIER];
+  const ordinary = { ...entry, metadata: undefined };
+  if (Reflect.ownKeys(fields).length > 0)
+    return { ...ordinary, metadata: Object.defineProperties({}, fields) };
+  delete ordinary.metadata;
+  return ordinary;
+}

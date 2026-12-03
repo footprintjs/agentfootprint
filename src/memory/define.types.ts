@@ -579,6 +579,8 @@ export interface DefineMemoryOptionsBase {
 
 export interface DefineEpisodicOptions extends DefineMemoryOptionsBase {
   readonly type: typeof MEMORY_TYPES.EPISODIC;
+  /** One bounded, redacted host declaration on the completed assistant entry. */
+  readonly turnFacts?: import('./turnFacts/index.js').EpisodicTurnFactsSource;
   /** Keep retrieval evidence and attachment events free of passage text. */
   readonly recording?: RetrievalRecording;
 }

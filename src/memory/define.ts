@@ -101,6 +101,15 @@ import type { MemoryDefinition, ReadonlyMemoryFlowChart } from './define.types.j
  */
 export function defineMemory(options: DefineMemoryOptions): MemoryDefinition {
   validate(options);
+  if ('turnFacts' in options && options.turnFacts !== undefined) {
+    if (
+      options.type !== MEMORY_TYPES.EPISODIC ||
+      options.readOnly === true ||
+      typeof options.turnFacts !== 'function'
+    ) {
+      throw new TypeError('turnFacts requires a synchronous source on writable episodic memory.');
+    }
+  }
 
   // The write options and the scope ride every write AND search the PIPELINE
   // makes, so the pipeline is built over the store with them bound. The
@@ -288,8 +297,12 @@ function buildPipeline(options: DefineMemoryOptions): MemoryPipeline {
 // ─── EPISODIC type ─────────────────────────────────────────────────
 
 function buildEpisodicPipeline(options: DefineEpisodicOptions): MemoryPipeline {
-  const { strategy: s, store, recording } = options;
-  const configBase = { store, ...(recording !== undefined && { recording }) };
+  const { strategy: s, store, recording, turnFacts } = options;
+  const configBase = {
+    store,
+    ...(recording !== undefined && { recording }),
+    ...(turnFacts !== undefined && { turnFacts }),
+  };
 
   switch (s.kind) {
     case MEMORY_STRATEGIES.WINDOW: {

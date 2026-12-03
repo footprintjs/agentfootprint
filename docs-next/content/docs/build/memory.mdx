@@ -69,6 +69,29 @@ The simplest memory: last N turns, no LLM, no embeddings, near-zero cost. Good d
 
 `InMemoryStore` is for dev. Production swaps to `RedisStore` (`agentfootprint/memory`), `AgentCoreStore` (`agentfootprint/memory`), or another adapter — same `MemoryStore` interface, drop-in.
 
+## Store host facts with an episodic turn
+
+Configure `turnFacts` on writable episodic memory when the host has a small
+declaration to keep with its completed turn, such as a selection and when it
+was observed. The synchronous source receives the turn number and memory
+identity. The existing writer attaches the facts to the settled assistant
+entry. The active Agent redaction policy applies before the facts reach
+storage or the run record. For a pause, the policy at completion applies.
+
+<CodeFile path="examples/memory/15-episodic-turn-facts.ts" region="facts" title="Store and read a selection observed during a turn" />
+
+Use a flat record of strings, finite numbers, booleans or null, with up to
+32 fields and 4,096 UTF-8 bytes of JSON. The reader returns `available` for
+saved facts, including an explicit empty record, `none` for a source that
+returns `undefined`, and `unavailable` for an older or unusable entry. Failed
+sources and facts outside the limits leave ordinary message writes eligible.
+
+Read through the host's authorized store and identity. The typed reader
+returns the facts retained at write time. The host provides any current
+selection separately. Facts stay outside the model's normal recall and
+summary input. The separate host-ended turn projection needs a native policy
+binding before it can collect these facts.
+
 ## What "last N turns" actually retains
 
 A window of 12 keeps twelve **turns**, and a turn is an ordinal the store has to agree on: memory entries are keyed by it (`msg-{turn}-{index}` for messages, `snap-{turn}` for causal snapshots, `beat-{turn}-{index}` for narrative beats). Two turns that share a number are one turn overwriting the other.
