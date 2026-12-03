@@ -1,6 +1,6 @@
 /**
  * The release publishes a tree CI passed, without running the gates twice —
- * and runs every gate itself whenever it cannot show that CI passed them.
+ * and runs the remaining gates when the prior verdict cannot be reused.
  *
  * WHY. publish.yml's `build` job re-ran every gate the release PR's CI had
  * just run on the same tree. Release run 40897854122 spent 28m36s in `build`,
@@ -442,7 +442,6 @@ describe('publish.yml · only the verdict can skip a gate, and only a gate', () 
       'Format',
       'Lint',
       'Typecheck',
-      "Tests (with coverage — the command CI's coverage job runs)",
       'Examples (typecheck + run every one end-to-end)',
       'Generated files are current',
       'Docs truth',
@@ -505,14 +504,21 @@ describe('publish.yml · only the verdict can skip a gate, and only a gate', () 
     }
   });
 
-  it('build requires the size gate even when verdict fallback reruns other gates, and nothing reaches npm untagged', () => {
+  it('build requires the size and main coverage gates even when verdict falls back', () => {
     // `hold` (release-hold.test.ts) is named in `needs` AND in the `if`: with
     // `!cancelled()` a failed dependency does not skip the job by itself.
-    expect(build).toMatch(/^ {4}needs: \[hold, plan, verdict, file-size\]$/m);
+    expect(build).toMatch(/^ {4}needs: \[hold, plan, verdict, file-size, main-coverage\]$/m);
     expect(build).toContain(
-      "if: ${{ !cancelled() && needs.hold.result == 'success' && needs.plan.result == 'success' && (needs.plan.outputs.mode == 'publish' || needs.plan.outputs.mode == 'rc') && needs.file-size.result == 'success' }}",
+      "if: ${{ !cancelled() && needs.hold.result == 'success' && needs.plan.result == 'success' && (needs.plan.outputs.mode == 'publish' || needs.plan.outputs.mode == 'rc') && needs.file-size.result == 'success' && needs.main-coverage.result == 'success' }}",
     );
+    const localCoverage = steps.find((step) => stepKey(step, 'id') === 'local-coverage');
+    expect(localCoverage).toBeDefined();
+    expect(stepKey(localCoverage as string, 'if')).toBe(
+      "needs.main-coverage.outputs.fallback == 'true'",
+    );
+    expect(steps.filter((step) => step.includes('npm run test:coverage'))).toEqual([localCoverage]);
     expect(jobBlock(PUBLISH, 'release')).toContain("needs.build.result == 'success'");
+    expect(jobBlock(PUBLISH, 'publish')).toContain("needs.build.result == 'success'");
     // A skipped `release` publishes only on the legacy trigger, whose tag exists.
     expect(jobBlock(PUBLISH, 'publish')).toContain(
       "(needs.release.result == 'skipped' && github.event_name == 'release')",
