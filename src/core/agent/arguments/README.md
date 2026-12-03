@@ -481,7 +481,7 @@ sf-inputs = declare-arguments → verify-arguments → record-arguments → reso
 ```
 
 After the LLM call and before Route, once per BATCH, and it acts only when Route's own
-predicate says the batch dispatches (`stages/route.ts` · `willDispatch`). It is handed the
+predicate says the batch dispatches ([`willDispatch`](../stages/routeDispatch/willDispatch.ts)). It is handed the
 batch (`llmLatestToolCalls`), the predicate's values and `turnNumber` — never the ledger,
 never a tool (tools are closures, read through the shared resolver). It returns its rows and
 `argumentResolutions` (one entry per call to fill, ask about or refuse, stamped with the

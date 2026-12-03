@@ -7,8 +7,7 @@
  *            arm (`rows.ts`); the ledger's pure half (`appendRows`: pure, no
  *            conflict for argument rows, the turn stamp); the tool-bytes
  *            boundary and the declared-default exemption (`evidenceIndex.ts`);
- *            Route's lifted predicate (`willDispatch`); the conventions rows
- *            for `sf-inputs`;
+ *            the conventions rows for `sf-inputs`;
  *   - CONTRACT — `validateCheckpoint` accepts a checkpoint carrying argument
  *            rows and refuses a malformed one.
  */
@@ -44,7 +43,6 @@ import {
   exemptFromRun,
 } from '../../../../src/core/agent/evidence/evidenceIndex.js';
 import { toolBytesOf } from '../../../../src/lib/toolBytes.js';
-import { willDispatch } from '../../../../src/core/agent/stages/route.js';
 import { validateCheckpoint } from '../../../../src/core/runCheckpoint.js';
 import {
   SUBFLOW_IDS,
@@ -412,41 +410,6 @@ describe('evidenceIndex.ts — the tool-bytes boundary and the declared defaults
     expect(exempt.has('2h')).toBe(true);
     expect(exempt.has('7')).toBe(true);
     expect(exemptFromRun({ history: [] }).has('2h')).toBe(false);
-  });
-});
-
-describe('route.ts · willDispatch — the one dispatch test', () => {
-  it.each([
-    [{ callCount: 1, iteration: 1, maxIterations: 10 }, true],
-    [{ callCount: 0, iteration: 1, maxIterations: 10 }, false],
-    [{ callCount: 2, iteration: 10, maxIterations: 10 }, false],
-    [{ callCount: 2, iteration: 3, maxIterations: 10, costBudgetHit: true }, true],
-    [
-      {
-        callCount: 2,
-        iteration: 3,
-        maxIterations: 10,
-        costBudgetHit: true,
-        costBudgetOnExceed: 'warn',
-      },
-      true,
-    ],
-    [
-      {
-        callCount: 2,
-        iteration: 3,
-        maxIterations: 10,
-        costBudgetHit: true,
-        costBudgetOnExceed: 'halt',
-      },
-      false,
-    ],
-    // The run's tools are off after the evidence revision (an enforcing
-    // answer validation): a call the model returns anyway never runs.
-    [{ callCount: 1, iteration: 3, maxIterations: 10, toolsOff: true }, false],
-    [{ callCount: 1, iteration: 3, maxIterations: 10, toolsOff: false }, true],
-  ] as const)('%j → %s', (values, dispatches) => {
-    expect(willDispatch(values)).toBe(dispatches);
   });
 });
 

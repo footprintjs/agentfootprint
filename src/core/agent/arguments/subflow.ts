@@ -140,7 +140,7 @@ export interface InputsLayerDeps {
   /** The evidence gate's revision turns the tools off — present only then;
    *  only then is the `toolsOff` input read. */
   readonly toolsOffAfterRevision?: true;
-  /** Route's dispatch test (`stages/route.ts` · `willDispatch`). */
+  /** Route's dispatch test (`stages/routeDispatch/willDispatch.ts`). */
   readonly willDispatch: (values: {
     readonly callCount: number;
     readonly iteration: number;
