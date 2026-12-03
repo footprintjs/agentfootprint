@@ -1,3 +1,4 @@
+import { READ_KEYS_INCOMPLETE } from '../recordedStageReads.js';
 import type { TraceToolpackArtifacts, ResolvedToolpackOptions } from '../types.js';
 import type { ToolpackIndex } from './packIndex.js';
 import type { Tool } from '../../tools/tools.js';
@@ -126,11 +127,7 @@ function buildBacktrack(
         2,
         TOOLPACK_HARD_CAPS.sliceMaxNodes,
       );
-      const keysReadOf = (id: string): string[] => {
-        const node = index.nodes.get(id);
-        return node?.stageReads ? Object.keys(node.stageReads) : [];
-      };
-      const slice = sliceForKey(index.commitLog, key, keysReadOf, {
+      const slice = sliceForKey(index.commitLog, key, index.keysReadOf, {
         maxDepth: depth,
         maxNodes: nodeBudget,
         ...(before !== undefined && { before }),
@@ -151,6 +148,8 @@ function buildBacktrack(
       }
       if (index.stageTreeGap !== undefined) {
         lines.push(index.stageTreeGap);
+      } else if (slice.root !== undefined && index.incompleteReadStages.size > 0) {
+        lines.push(`⚠ ${READ_KEYS_INCOMPLETE}`);
       } else if (slice.root !== undefined && !index.hasReadTracking) {
         lines.push(
           '⚠ artifacts carry no per-step read tracking — the slice may show only the writer step.',

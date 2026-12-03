@@ -1,3 +1,4 @@
+import type { StageSnapshot } from 'footprintjs/advanced';
 import { createRecordGraph } from 'foottrace/cause';
 import { expect, it, vi } from 'vitest';
 
@@ -54,7 +55,14 @@ it.each([true, { layout: 'whole', packed: true }, { layout: 'parts', packed: tru
     });
     const open = savedReader.openSavedRecording;
     let original: SavedRecording | undefined;
-    let mode: 'complete' | 'incomplete' | 'absent' | 'withheld' | 'changed' = 'complete';
+    let mode:
+      | 'complete'
+      | 'incomplete'
+      | 'absent'
+      | 'withheld'
+      | 'changed'
+      | 'wrong-run'
+      | 'wrong-subflow' = 'complete';
     let selectedKey: string | undefined;
     const invocationsRead = vi.fn<(key: string) => void>();
     const spy = vi.spyOn(savedReader, 'openSavedRecording').mockImplementation(async (...args) => {
@@ -63,6 +71,7 @@ it.each([true, { layout: 'whole', packed: true }, { layout: 'parts', packed: tru
       original = saved;
       return {
         ...saved,
+        snapshotRunId: mode === 'wrong-run' ? 'foreign-run' : saved.snapshotRunId,
         complete: saved.complete && mode !== 'incomplete' && mode !== 'withheld',
         invocations:
           mode === 'absent'
@@ -85,7 +94,10 @@ it.each([true, { layout: 'whole', packed: true }, { layout: 'parts', packed: tru
         async readInvocation(key, options) {
           invocationsRead(key);
           if (mode === 'changed') return { status: 'unavailable', reason: 'part-changed' };
-          return saved.readInvocation(key, options);
+          const child = await saved.readInvocation(key, options);
+          return mode === 'wrong-subflow' && child.status === 'ready'
+            ? { ...child, invocation: { ...child.invocation, subflowId: 'foreign-subflow' } }
+            : child;
         },
       };
     });
@@ -118,6 +130,57 @@ it.each([true, { layout: 'whole', packed: true }, { layout: 'parts', packed: tru
       expect(invocationsRead).toHaveBeenCalledExactlyOnceWith(pick.key);
 
       invocationsRead.mockClear();
+      const savedRoot = await fixture.readRoot();
+      if (savedRoot.status !== 'ready') throw Error('Expected the saved root');
+      const snapshot = savedRoot.recording.snapshot;
+      const rootAddress = readLogAddress(snapshot.logAddress);
+      if (!rootAddress) throw Error('Expected an addressed saved root');
+
+      const compareStages = async (
+        address: NonNullable<ReturnType<typeof readLogAddress>>,
+        tree: StageSnapshot | undefined,
+        history: readonly { runtimeStageId: string }[],
+      ) => {
+        const ids = new Set(history.map(({ runtimeStageId }) => runtimeStageId));
+        const pending = tree === undefined ? [] : [tree];
+        while (pending.length > 0) {
+          const stage = pending.pop()!;
+          if (stage.runtimeStageId !== undefined) ids.add(stage.runtimeStageId);
+          if (stage.next !== undefined) pending.push(stage.next);
+          pending.push(...(stage.children ?? []));
+        }
+        for (const runtimeStageId of ids) {
+          const current = completed!.node(nodeId(address, { runtimeStageId }), address);
+          expect(await agent.why(current, saved), runtimeStageId).toEqual(
+            await agent.why(current, live),
+          );
+        }
+        return ids.size;
+      };
+
+      expect(
+        await compareStages(rootAddress, snapshot.executionTree, snapshot.commitLog),
+      ).toBeGreaterThan(0);
+      let childStages = 0;
+      for (const invocation of fixture.invocations.filter(({ recorded }) => recorded)) {
+        const stored = await fixture.readInvocation(invocation.key);
+        if (stored.status !== 'ready') throw Error('Expected the saved child');
+        const context = (
+          stored.result as {
+            treeContext?: {
+              logAddress: unknown;
+              history: readonly { runtimeStageId: string }[];
+              stageContexts: StageSnapshot;
+            };
+          }
+        ).treeContext;
+        const address = readLogAddress(context?.logAddress);
+        if (!context || !address) throw Error('Expected an addressed saved child');
+        childStages += await compareStages(address, context.stageContexts, context.history);
+      }
+      expect(childStages).toBeGreaterThan(2);
+
+      invocationsRead.mockClear();
       mode = 'incomplete';
       // The matching index row, root, part and child address are still available.
       expect(await agent.why(node, saved)).toEqual(unknownChild);
@@ -143,6 +206,15 @@ it.each([true, { layout: 'whole', packed: true }, { layout: 'parts', packed: tru
       expect(await agent.why(wrongAncestor, saved)).toEqual(unknownChild);
       expect(invocationsRead).not.toHaveBeenCalled();
 
+      mode = 'wrong-run';
+      expect(await agent.why(node, saved)).toEqual(unknownChild);
+      expect(invocationsRead).not.toHaveBeenCalled();
+
+      mode = 'wrong-subflow';
+      expect(await agent.why(node, saved)).toEqual(unknownChild);
+      expect(invocationsRead).toHaveBeenCalledExactlyOnceWith(pick.key);
+
+      invocationsRead.mockClear();
       mode = 'changed';
       expect(await agent.why(node, saved)).toEqual(unknownChild);
       expect(invocationsRead).toHaveBeenCalledExactlyOnceWith(pick.key);

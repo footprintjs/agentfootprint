@@ -1,6 +1,7 @@
 import type { GapCode } from 'foottrace/cause';
 import type { TraceCauseOperation } from './causeTypes.js';
 import type { CaptureReason, SnapshotCapture } from './causeCapture.js';
+import { READ_KEYS_INCOMPLETE } from './recordedStageReads.js';
 import type { StoredCauseAdmission } from './storedCauseTypes.js';
 
 type StoredAssessment = StoredCauseAdmission['storage'];
@@ -26,6 +27,7 @@ const CAPTURE_REASONS: Record<CaptureReason, string> = {
   'control-not-retained':
     'Same-run captured control-dependency data is missing, partial or ambiguous.',
   'projection-incomplete': 'The execution-tree projection is missing a committed step.',
+  'read-keys-incomplete': READ_KEYS_INCOMPLETE,
 };
 
 function interpretationFor(
@@ -42,7 +44,14 @@ function interpretationFor(
           : CAPTURE_REASONS[capture.reason]
       }`
     : text;
-  return storage === undefined ? native : `${native} ${STORED_LIMITATION}`;
+  const qualified =
+    capture &&
+    capture !== true &&
+    capture.readKeysIncomplete &&
+    capture.reason !== 'read-keys-incomplete'
+      ? `${native} ${READ_KEYS_INCOMPLETE}`
+      : native;
+  return storage === undefined ? qualified : `${qualified} ${STORED_LIMITATION}`;
 }
 
 /** Fixed wording: no exception messages, state values or provider payloads cross this boundary. */

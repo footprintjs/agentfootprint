@@ -82,6 +82,7 @@ export async function explainCompletedTurn(
       basis.capture.status !== 'admitted'
     )
       gaps.add('cause-incomplete');
+    if (basis.capture.readKeysIncomplete) gaps.add('read-keys-incomplete');
     return boundTurnEvidence({ runId, facts, gaps: [...gaps, ...missingChannels] });
   } catch {
     return unavailable('cause-not-collected');

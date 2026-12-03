@@ -2,6 +2,7 @@ import type { CommitBundle, HonestyCode } from 'foottrace';
 import type { StageSnapshot } from 'footprintjs/advanced';
 import type { TraceToolpackArtifacts } from '../types.js';
 import { stageListRows } from './stageList.js';
+import { recordedStageReads, type RecordedStageReads } from '../recordedStageReads.js';
 import { WITHOUT_SUBFLOW_DOOR } from './artifactFacts.js';
 import { subflowResultsOf, homeMountOf } from '../subflowRecords.js';
 
@@ -28,6 +29,8 @@ interface ToolpackIndex {
   bundlesOf: Map<string, CommitBundle[]>;
   /** runtimeStageId → execution-tree node (name/description/reads/errors). */
   nodes: Map<string, StageSnapshot>;
+  /** Recorded read names for the indexed occurrence. */
+  keysReadOf: (id: string) => string[];
   /** Tree-walk order ≈ execution order; the id universe for navigation. */
   orderedIds: string[];
   /** stage part → ids, for unknown-id suggestions. */
@@ -38,6 +41,8 @@ interface ToolpackIndex {
   groups: StageGroup[];
   /** True when at least one step recorded tracked reads. */
   hasReadTracking: boolean;
+  /** Occurrences for which only a subset of recorded read names could be admitted. */
+  incompleteReadStages: ReadonlySet<string>;
   /** Explicit gap when the execution tree list could not be read. */
   stageTreeGap: string | undefined;
   /** Steps with `$error` entries: where things went wrong. */
@@ -98,13 +103,16 @@ function buildIndex(artifacts: TraceToolpackArtifacts): ToolpackIndex {
   const nodes = new Map<string, StageSnapshot>();
   const orderedIds: string[] = [];
   const errorSteps: { id: string; keys: string[] }[] = [];
-  let hasReadTracking = false;
-  const indexNode = (node: StageSnapshot): void => {
+  const readKeys = new Map<string, string[]>();
+  const incompleteReadStages = new Set<string>();
+  const indexNode = (node: StageSnapshot, reads?: RecordedStageReads): void => {
     const id = node.runtimeStageId;
     if (id && !nodes.has(id)) {
       nodes.set(id, node);
       orderedIds.push(id);
-      if (node.stageReads && Object.keys(node.stageReads).length > 0) hasReadTracking = true;
+      const recorded = reads ?? recordedStageReads(node);
+      if (recorded?.keys.length) readKeys.set(id, recorded.keys);
+      if (recorded?.incomplete) incompleteReadStages.add(id);
       const errorKeys = Object.keys(node.errors ?? {});
       if (errorKeys.length > 0) errorSteps.push({ id, keys: errorKeys });
     }
@@ -123,7 +131,7 @@ function buildIndex(artifacts: TraceToolpackArtifacts): ToolpackIndex {
       ? '⚠ execution tree is unavailable — stage details and recorded reads cannot be verified.'
       : undefined;
   if (!list) visit(tree);
-  else rows?.forEach(indexNode);
+  else rows?.forEach(({ stage, reads }) => indexNode(stage, reads));
 
   // Steps present in the commit log but missing from the tree. A subflow's own
   // log opens with its MOUNT's seed commit, which its tree does not hold — so
@@ -178,7 +186,9 @@ function buildIndex(artifacts: TraceToolpackArtifacts): ToolpackIndex {
     idsByStagePart,
     knownPaths,
     groups,
-    hasReadTracking,
+    keysReadOf: (id) => readKeys.get(id) ?? [],
+    hasReadTracking: readKeys.size > 0,
+    incompleteReadStages,
     stageTreeGap,
     errorSteps,
     untrackedStepCount,
