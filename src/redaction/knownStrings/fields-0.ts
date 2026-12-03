@@ -57,6 +57,7 @@ export const fields0 = {
   attempt: true,
   attempts: true,
   authoritative: true,
+  autoPresent: true,
   availableIds: true,
   backoffMs: true,
   base: true,
@@ -299,5 +300,4 @@ export const fields0 = {
   keyHash: true,
   keyword: true,
   kind: true,
-  label: true,
 } as const;

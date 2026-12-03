@@ -216,6 +216,7 @@ export function lifecycleShapes() {
       artifacts: shapeOf<At<PayloadOf<'agentfootprint.agent.run_configured'>, 'artifacts'>>({
         placement: bool,
         recordings: bool,
+        autoPresent: bool,
       }),
       recipes: listOf(
         shapeOf<ItemOf<At<PayloadOf<'agentfootprint.agent.run_configured'>, 'recipes'>>>({

@@ -54,6 +54,7 @@ interface ResumeAskLinks {
   readonly resolveCredentialAndExecute: ResumedInvocation['resolveCredentialAndExecute'];
   readonly frameworkSkipStepAnswered: ToolCatalogOperations['frameworkSkipStepAnswered'];
   readonly applySkipStep: ToolStepsOperations['applySkipStep'];
+  readonly hasAutomaticPresent: ToolArtifactsOperations['hasAutomaticPresent'];
   readonly applyPresent: ToolArtifactsOperations['applyPresent'];
   readonly afterMoment: ToolMiddlewareOperations['afterMoment'];
   readonly placeResults: ToolArtifactsOperations['placeResults'];
@@ -76,7 +77,6 @@ export function buildResumeAsk(
     | 'inputsLayer'
     | 'answerLayer'
     | 'resultsLayer'
-    | 'artifactStore'
     | 'negativeClaimsArmed'
     | 'stepPlanFor'
     | 'findings'
@@ -205,7 +205,7 @@ export function buildResumeAsk(
         // overwrite the batch loop applies — the snapshot (or refusal)
         // replaces the placeholder before the chain's last word. A miss
         // is an errored call here too.
-        if (deps.artifactStore && toolName === PRESENT_TOOL_NAME && stepToolRan) {
+        if (links.hasAutomaticPresent && toolName === PRESENT_TOOL_NAME && stepToolRan) {
           const presented = await links.applyPresent(scope, {
             ...occurrence,
             args: runArgs,

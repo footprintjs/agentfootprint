@@ -208,6 +208,9 @@ export interface AgentConfiguration extends ModelConfiguration {
    *  is this store bound to the run's scope. See AgentOptions.artifacts. */
   readonly artifactStore?: ArtifactStore;
 
+  /** False only when the host opts out of automatic `present`. */
+  readonly artifactAutoPresent?: false;
+
   /** The placement threshold (9.22.0) — the operator's ref-ing dial from the
    *  object form of AgentOptions.artifacts. Only ever set beside a store. */
   readonly artifactPlacement?: ArtifactPlacement;
