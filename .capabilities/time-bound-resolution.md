@@ -1,1 +1,0 @@
-| declare the precision a time tool can parse, including microsecond and nanosecond ISO or wall bounds, with readback before exactness and cap checks | `PeriodForm` | `src/time/periodForm.ts` | unreleased |
