@@ -1081,7 +1081,7 @@ Not an entry — the closing of a standing fact that entries 8 and 9 and
 `servedView.ts`'s own module comment all rested on: **`buildReceipt` was called
 from exactly one place**, the agent charts' `call-llm` stage, while three other
 charts in this library handed a model a request and left `no-receipt-on-chart`
-on every view they produced (`LLMCall/chart.ts` · `callLLM`, `buildMessageApiChart`,
+on every view they produced (`LLMCall/invocation/callModel.ts` · `callLLM`, `buildMessageApiChart`,
 `buildAgentMessageApiChart`).
 
 **The two recorded reasons, and what happened to them.**

@@ -202,7 +202,7 @@ const SITES: Readonly<Record<string, readonly Site[]>> = {
   'src/core/agent/buildAgentMessageApiChart.ts': [
     { cls: 'person', why: "the message-API agent chart's seed: `args.message`, as given" },
   ],
-  'src/core/LLMCall/chart.ts': [
+  'src/core/LLMCall/invocation/chart.ts': [
     {
       cls: 'person',
       why:
