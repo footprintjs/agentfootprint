@@ -145,6 +145,12 @@ A resume whose run is aborted — its caller hung up, or a deadline passed — n
 
 **What the binding detects, and what it does not.** It detects drift and replay: a checkpoint changed after the ask, a decision presented twice, to another pause, or to an agent whose rules after the ask changed. It does not defend against a hostile writer of the checkpoint store. Whoever can write the stored pause can rewrite the arguments together with the nonce and the request shown *before* the person decides — the person then approves what they were shown, and the binding holds — or switch the pause into a kind whose resume takes no decision at all (a credential-consent pause, which re-asks the identity provider and ignores the answer). Keep checkpoints server-side, or sign them, when the store is not trusted.
 
+### Read a saved check-in
+
+- **Saved request.** In a recording reopened with `openRecording()`, an `agentfootprint.checkin.request` event shows that the run asked for consent. If the saved events contain no matching decision, they show the request only. Check the current pause and its decision ledger to see whether it can still be answered.
+- **Decision already recorded.** Match `request.id` on the request event to `requestId` on `agentfootprint.checkin.decision`. The decision records approval or decline. Check the tool’s own outcome to see whether it ran or finished.
+- **Resume refused before the run continues.** Read the error from `agent.resume()`. Omitting the decision gives `ERR_DECISION_REQUIRED`. If the ledger already knows the request was answered, replaying that decision gives `ERR_RESUME_DECISION` with `reason: 'already-answered'`. These refusals leave the saved recording unchanged, so the recording alone cannot tell you whether either attempt was made.
+
 ### A consent gate takes a decision, not a value
 
 Resuming a check-in with anything that is not a `CheckInDecision` — a bare string, an object of your own shape, nothing at all — raises `DecisionRequiredError` (`code: 'ERR_DECISION_REQUIRED'`). **Nothing executes and the checkpoint is unchanged**, so you answer the same one properly and resume again. Over `standingAgent` it is a **400**: the session is fine, the request was not.
