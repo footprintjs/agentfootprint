@@ -21,7 +21,7 @@ screen is rarely the person who read the source. Print it beside the record.
 `buildReceipt` is called with the request about to be passed to
 `LLMProvider.complete` — the PORT, this library's last sight of it. Four
 stages call it since 9.91.0: the agent charts' (`stages/callLLM/prepareCall.ts`),
-`LLMCall/chart.ts` · `callLLM`, and the two message-API charts' through
+`LLMCall/invocation/callModel.ts` · `callLLM`, and the two message-API charts' through
 `messageApiReceipt.ts`. Three things sit downstream of that call and none of them is on the
 record: a provider decorated by the consumer (`complete()` wrapping
 `complete()`), a vendor adapter's own serializer, and the vendor's
