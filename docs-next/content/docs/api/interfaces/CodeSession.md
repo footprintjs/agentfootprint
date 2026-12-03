@@ -52,6 +52,26 @@ Defined in: [src/provider-contract/types/code.ts:183](https://github.com/footpri
 
 ***
 
+### listFiles()?
+
+> `optional` **listFiles**(`options`): `Promise`\<[`CodeFileListing`](/docs/api/interfaces/CodeFileListing)\>
+
+Defined in: [src/provider-contract/types/code.ts:240](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/code.ts#L240)
+
+Optional bounded inventory of file names in this live session.
+
+#### Parameters
+
+##### options
+
+[`CodeListFilesOptions`](/docs/api/interfaces/CodeListFilesOptions)
+
+#### Returns
+
+`Promise`\<[`CodeFileListing`](/docs/api/interfaces/CodeFileListing)\>
+
+***
+
 ### readFile()?
 
 > `optional` **readFile**(`path`, `options`): `Promise`\<[`CodeFile`](/docs/api/interfaces/CodeFile)\>
@@ -97,7 +117,7 @@ Feature-detect with `canReadCodeFiles(session)`.
 
 > `optional` **runCommand**(`command`, `options?`): `Promise`\<[`CodeCommandResult`](/docs/api/interfaces/CodeCommandResult)\>
 
-Defined in: [src/provider-contract/types/code.ts:253](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/code.ts#L253)
+Defined in: [src/provider-contract/types/code.ts:255](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/code.ts#L255)
 
 OPTIONAL — run ONE shell command in the session.
 
@@ -177,7 +197,7 @@ readonly [`CodeInput`](/docs/api/interfaces/CodeInput)[]
 
 > **stop**(): `Promise`\<`void`\>
 
-Defined in: [src/provider-contract/types/code.ts:261](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/code.ts#L261)
+Defined in: [src/provider-contract/types/code.ts:263](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/code.ts#L263)
 
 Release the session.
 

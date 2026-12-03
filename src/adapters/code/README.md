@@ -124,3 +124,36 @@ if (canReadCodeFiles(session)) {
   pairing a returned file, the staged-input manifest, which errors mean "gone".
 - `output.ts` — the bounded output, a command's result and its option checks.
 - `fileName.ts` — the one injective encoder a staged input's name lands under.
+
+## Opt-in session file listing
+
+A host that starts and owns a code session can opt into listing on the local
+runner. The option gives that session a fresh working directory. If the host
+provides a cwd, it becomes the parent of that directory. Code, commands and
+staged inputs share the session directory, and stop retires it and attempts
+cleanup. Set the option only for calls that can use a private working directory.
+
+```ts
+import { listCodeFiles } from 'agentfootprint';
+import { localCodeRunner } from 'agentfootprint/providers';
+
+const session = await localCodeRunner({ listFiles: true }).start({ key: 'example' });
+try {
+  const listing = await listCodeFiles(session, { maxEntries: 16 });
+  if (listing.status === 'listed') {
+    // listing.files contains names, and listing.truncated marks an incomplete view.
+  }
+} finally {
+  await session.stop();
+}
+```
+
+Listing returns immediate regular file names. The request selects the root or a
+directory relative to it. The result omits links and contains neither file
+contents nor an absolute path. Work is bounded by the requested entry count and
+one lookahead. The JSON array of names takes at most 16 KiB in UTF-8. Stop and
+cancellation refuse the operation. A missing capability returns
+`{ status: 'unsupported' }` without invoking a shell or a provider fallback.
+
+The opt-in preserves the local runner’s trusted development scope. A host tool
+that serves a listing uses the normal result policy and recording path.

@@ -93,6 +93,17 @@ import { CodeSandboxError, readBound, sandboxPath } from '../../provider-contrac
 import { abortErrorOf, armDeadline, linkedController, throwIfAborted } from '../../lib/abort.js';
 import { lazyRequire } from '../../lib/lazyRequire.js';
 import { safeFileName } from './fileName.js';
+import { listLocalCodeFiles } from './localFileListing.js';
+import {
+  makeStagingDir,
+  makeWorkspace,
+  readWithin,
+  resolveFs,
+  writeFile,
+  type FsModuleLike,
+} from './localFiles.js';
+
+export type { FsModuleLike } from './localFiles.js';
 import { boundOutput, commandBounds, commandResult, payloadBytes } from './output.js';
 
 export interface LocalCodeRunnerOptions {
@@ -138,6 +149,12 @@ export interface LocalCodeRunnerOptions {
    * the code already does.
    */
   readonly commands?: boolean;
+  /**
+   * Opt into bounded file listing and a fresh working directory for each session.
+   * A supplied cwd becomes its parent. Staged inputs and produced files share
+   * the private directory. Stop retires it and attempts removal. Default false.
+   */
+  readonly listFiles?: boolean;
   /** Stable id (default `'local-code-runner'`). Rides the session events. */
   readonly id?: string;
   /** @internal Test seam — the `node:child_process` module. */
@@ -147,32 +164,6 @@ export interface LocalCodeRunnerOptions {
   /** @internal Test seam — where staging directories are created. Defaults to
    *  the OS temp directory. */
   readonly _stagingRoot?: string;
-}
-
-/** The slice of `node:fs` staging and reading touch. Loaded lazily, and ONLY
- *  when a caller actually stages or reads something — a session that does
- *  neither never asks this runtime for a filesystem. */
-export interface FsModuleLike {
-  readonly mkdtempSync?: (prefix: string) => string;
-  readonly writeFileSync?: (path: string, data: string | Uint8Array) => void;
-  readonly rmSync?: (path: string, options?: { recursive?: boolean; force?: boolean }) => void;
-  readonly realpathSync?: (path: string) => string;
-  readonly openSync?: (path: string, flags: string | number) => number;
-  /** The open flags a read uses where the platform has them. */
-  readonly constants?: {
-    readonly O_RDONLY?: number;
-    readonly O_NONBLOCK?: number;
-    readonly O_NOFOLLOW?: number;
-  };
-  readonly fstatSync?: (fd: number) => { isFile(): boolean; readonly size: number };
-  readonly readSync?: (
-    fd: number,
-    buffer: Uint8Array,
-    offset: number,
-    length: number,
-    position: number | null,
-  ) => number;
-  readonly closeSync?: (fd: number) => void;
 }
 
 /** The slice of `node:child_process` this adapter touches. */
@@ -267,7 +258,20 @@ export function localCodeRunner(options: LocalCodeRunnerOptions = {}): CodeRunne
        *  and released by `stop()`. Absent until then, which is what keeps a
        *  session that never stages byte-identical to every earlier release —
        *  no directory, no environment variable, no filesystem module loaded. */
-      let stagingDir: string | undefined;
+      let workingDirectory: string | undefined;
+      if (options.listFiles === true) {
+        try {
+          throwIfAborted(req.signal);
+          workingDirectory = makeWorkspace(
+            resolveFs(options, 'listing files'),
+            options.cwd ?? options._stagingRoot,
+          );
+        } catch (error) {
+          return Promise.reject(error);
+        }
+      }
+      const workspace = workingDirectory;
+      let stagingDir = workspace;
       /** name → path, exactly as the manifest carries it. */
       const staged = new Map<string, string>();
       /** The child's environment, for code and commands alike. */
@@ -311,7 +315,7 @@ export function localCodeRunner(options: LocalCodeRunnerOptions = {}): CodeRunne
             file as string,
             [...args, exec.code],
             {
-              cwd: options.cwd ?? process.cwd(),
+              cwd: workspace ?? options.cwd ?? process.cwd(),
               env: childEnv(),
               timeoutMs: exec.timeoutMs ?? timeoutMs,
               ...(exec.signal && { signal: exec.signal }),
@@ -375,11 +379,18 @@ export function localCodeRunner(options: LocalCodeRunnerOptions = {}): CodeRunne
           const relative = sandboxPath(path);
           return readWithin(
             resolveFs(options, 'reading files'),
-            options.cwd ?? process.cwd(),
+            workspace ?? options.cwd ?? process.cwd(),
             relative,
             maxBytes,
           );
         },
+        ...(workspace !== undefined && {
+          // eslint-disable-next-line @typescript-eslint/require-await
+          async listFiles(request) {
+            refuseIfStopped('list files');
+            return listLocalCodeFiles(resolveFs(options, 'listing files'), workspace, request);
+          },
+        }),
         ...(options.commands === true && {
           async runCommand(
             command: string,
@@ -392,7 +403,7 @@ export function localCodeRunner(options: LocalCodeRunnerOptions = {}): CodeRunne
               'sh',
               ['-c', command],
               {
-                cwd: options.cwd ?? process.cwd(),
+                cwd: workspace ?? options.cwd ?? process.cwd(),
                 env: childEnv(),
                 timeoutMs: bounds.timeoutMs ?? timeoutMs,
                 ...(bounds.signal && { signal: bounds.signal }),
@@ -452,177 +463,6 @@ export function localCodeRunner(options: LocalCodeRunnerOptions = {}): CodeRunne
       return Promise.resolve(session);
     },
   };
-}
-
-/** `node:fs`, or a refusal naming what `purpose` needs. Lazy for the same
- *  reason `node:child_process` is: a browser bundle that never stages or
- *  reads must not pay for a module it cannot have. */
-function resolveFs(
-  options: LocalCodeRunnerOptions,
-  purpose: 'staging inputs' | 'reading files',
-): FsModuleLike {
-  if (options._fs) return options._fs;
-  try {
-    return lazyRequire<FsModuleLike>('node:fs');
-  } catch {
-    throw new Error(
-      purpose === 'staging inputs'
-        ? 'localCodeRunner: staging inputs needs `node:fs`, which this runtime does not provide ' +
-          '(a browser bundle, or a restricted worker). Use a runner whose backend can write ' +
-          'into its own session, or drop the tool’s `wants` declaration.'
-        : 'localCodeRunner: reading files needs `node:fs`, which this runtime does not provide ' +
-          '(a browser bundle, or a restricted worker); a runner whose backend reads its own ' +
-          'session can.',
-    );
-  }
-}
-
-/** One private directory per session, under the OS temp root. */
-function makeStagingDir(fs: FsModuleLike, root: string | undefined): string {
-  const mkdtempSync = fs.mkdtempSync;
-  if (typeof mkdtempSync !== 'function') {
-    throw new Error('localCodeRunner: `node:fs` resolved but `mkdtempSync` is missing.');
-  }
-  const base = root ?? lazyRequire<{ tmpdir(): string }>('node:os').tmpdir();
-  return mkdtempSync(`${base}/af-code-`);
-}
-
-function writeFile(fs: FsModuleLike, path: string, data: string | Uint8Array): void {
-  const writeFileSync = fs.writeFileSync;
-  if (typeof writeFileSync !== 'function') {
-    throw new Error('localCodeRunner: `node:fs` resolved but `writeFileSync` is missing.');
-  }
-  writeFileSync(path, data);
-}
-
-/** How much of a file one `readSync` asks for. */
-const READ_CHUNK_BYTES = 64 * 1024;
-
-/**
- * Read ONE file under `root`, whole or not at all.
- *
- * `relative` has already passed the port's lexical rule; this adds the one
- * check only the caller's own machine can make — the file's REAL location,
- * after every symbolic link, must still be inside the real working directory.
- * (A sandbox has no such check to make: its whole disk is its own.) The check
- * and the open are two calls, not one atomic step; this is a development-loop
- * runner, and its module header says what it is not.
- *
- * Bounded twice: the size the file reports is checked before a byte is read,
- * and the read itself stops one chunk past `maxBytes` — a file that grew in
- * between is refused too, never handed back cut.
- */
-function readWithin(fs: FsModuleLike, root: string, relative: string, maxBytes: number): CodeFile {
-  const realpath = fsMember(fs, 'realpathSync');
-  const open = fsMember(fs, 'openSync');
-  const fstat = fsMember(fs, 'fstatSync');
-  const read = fsMember(fs, 'readSync');
-  const close = fsMember(fs, 'closeSync');
-  let real: string;
-  let realRoot: string;
-  try {
-    realRoot = realpath(root);
-    real = realpath(`${root}/${relative}`);
-  } catch (err) {
-    throw notReturned(relative, errnoOf(err));
-  }
-  if (!isBelow(realRoot, real)) {
-    throw new CodeSandboxError(
-      'path-refused',
-      `localCodeRunner: '${relative}' leads outside the working directory through a link, ` +
-        'so it is not read.',
-      { path: relative },
-    );
-  }
-  let fd: number;
-  try {
-    fd = open(real, readFlags(fs));
-  } catch (err) {
-    throw notReturned(relative, errnoOf(err));
-  }
-  try {
-    const stat = fstat(fd);
-    if (!stat.isFile()) throw notReturned(relative, 'not a regular file');
-    if (stat.size > maxBytes) throw tooLarge(relative, stat.size, maxBytes);
-    const chunks: Uint8Array[] = [];
-    const chunk = new Uint8Array(Math.min(READ_CHUNK_BYTES, maxBytes + 1));
-    let total = 0;
-    for (;;) {
-      const n = read(fd, chunk, 0, chunk.length, null);
-      if (n === 0) break;
-      total += n;
-      if (total > maxBytes) throw tooLarge(relative, total, maxBytes);
-      chunks.push(chunk.slice(0, n));
-    }
-    const data = new Uint8Array(total);
-    let at = 0;
-    for (const part of chunks) {
-      data.set(part, at);
-      at += part.byteLength;
-    }
-    return { path: relative, data, bytes: total };
-  } finally {
-    close(fd);
-  }
-}
-
-/**
- * How a read opens its file: read-only, and — where the platform has the flags
- * — NON-BLOCKING, so a named pipe the session's code made cannot freeze this
- * process waiting for a writer (the `isFile` check after the open refuses it),
- * and NO-FOLLOW, so a link swapped in after the real-path check is not
- * followed. Plain `'r'` where the platform has neither.
- */
-function readFlags(fs: FsModuleLike): string | number {
-  const c = fs.constants;
-  if (c?.O_NONBLOCK === undefined) return 'r';
-  return (c.O_RDONLY ?? 0) | c.O_NONBLOCK | (c.O_NOFOLLOW ?? 0);
-}
-
-/**
- * Is `candidate` strictly below `root`? Both are real paths from the same
- * `realpathSync`, so they share one spelling of the root and one separator
- * style. String work rather than `node:path`, so reading files adds no Node
- * module to the browser-safe door's call-time graph.
- */
-function isBelow(root: string, candidate: string): boolean {
-  const separator = root.includes('\\') && !root.includes('/') ? '\\' : '/';
-  const base = root.endsWith(separator) ? root : `${root}${separator}`;
-  return candidate.startsWith(base) && candidate.length > base.length;
-}
-
-function fsMember<K extends keyof FsModuleLike>(
-  fs: FsModuleLike,
-  name: K,
-): NonNullable<FsModuleLike[K]> {
-  const member = fs[name];
-  if (typeof member !== 'function') {
-    throw new Error(`localCodeRunner: \`node:fs\` resolved but \`${name}\` is missing.`);
-  }
-  return member as NonNullable<FsModuleLike[K]>;
-}
-
-function errnoOf(err: unknown): string {
-  const code = (err as { code?: unknown } | null)?.code;
-  return typeof code === 'string' ? code : 'unreadable';
-}
-
-function notReturned(relative: string, why: string): CodeSandboxError {
-  return new CodeSandboxError(
-    'file-not-returned',
-    `localCodeRunner: no file could be read at '${relative}' (${why}).`,
-    { path: relative },
-  );
-}
-
-function tooLarge(relative: string, bytes: number, maxBytes: number): CodeSandboxError {
-  return new CodeSandboxError(
-    'file-too-large',
-    `localCodeRunner: '${relative}' is at least ${bytes} bytes and this read allows ` +
-      `${maxBytes}. Nothing was returned — a file is never handed back cut. Raise \`maxBytes\`, ` +
-      'or have the code write something smaller.',
-    { path: relative, bytes, limit: maxBytes },
-  );
 }
 
 function resolveChildProcess(options: LocalCodeRunnerOptions): ChildProcessModuleLike {

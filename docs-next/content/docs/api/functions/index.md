@@ -2,7 +2,7 @@
 title: Functions
 ---
 
-159 exported from `agentfootprint`.
+160 exported from `agentfootprint`.
 
 - [`absenceSignalOf`](/docs/api/functions/absenceSignalOf)
 - [`absent`](/docs/api/functions/absent)
@@ -94,6 +94,7 @@ title: Functions
 - [`isSchemaCheckMessage`](/docs/api/functions/isSchemaCheckMessage)
 - [`isTruncatedToolResult`](/docs/api/functions/isTruncatedToolResult)
 - [`keyedFold`](/docs/api/functions/keyedFold)
+- [`listCodeFiles`](/docs/api/functions/listCodeFiles)
 - [`llmRouter`](/docs/api/functions/llmRouter)
 - [`llmSwarm`](/docs/api/functions/llmSwarm)
 - [`mapReduce`](/docs/api/functions/mapReduce)
