@@ -26,10 +26,8 @@ import type { Runner, RunOptions } from '../core/runner.js';
 import type { MergeFn, MergeWithLLMOptions } from '../core-flow/Parallel.js';
 import { Parallel } from '../core-flow/Parallel.js';
 import { Sequence } from '../core-flow/Sequence.js';
-import { adoptMemberRedaction } from '../redaction/declared.js';
-import { parentRunIn, readsParentRun, withParentRun } from '../core/memberRun.js';
-
-const SHARD_DELIMITER = '\u001F'; // ASCII Unit Separator — unlikely in real text.
+import { ShardBranchRunner } from './MapReduce/runner.js';
+import { SHARD_DELIMITER } from './MapReduce/wire.js';
 
 export interface MapReduceOptions {
   readonly provider: LLMProvider;
@@ -174,88 +172,5 @@ class ShardSplitRunner extends RunnerBase<{ message: string }, string> {
 
   async resume(): Promise<string> {
     throw new Error('ShardSplit does not support pause/resume');
-  }
-}
-
-/**
- * Runner that extracts shard `i` from the packed message and runs the
- * wrapped LLMCall with just that shard.
- */
-class ShardBranchRunner extends RunnerBase<{ message: string }, string> {
-  readonly name: string;
-  readonly id: string;
-  private readonly shardIndex: number;
-  private readonly inner: Runner<{ message: string }, string>;
-
-  constructor(shardIndex: number, inner: Runner<{ message: string }, string>) {
-    super();
-    this.shardIndex = shardIndex;
-    this.inner = inner;
-    this.id = `shard-branch-${shardIndex}`;
-    this.name = `Shard ${shardIndex}`;
-    // The wrapped runner's redaction policy travels with the shard, so the
-    // `Parallel` that fans the shards out covers it (`src/redaction/declared.ts`).
-    adoptMemberRedaction(this, [inner]);
-    // It hands the run it serves on to the wrapped runner (`core/memberRun.ts`).
-    readsParentRun(this);
-    this.initChart(() => this.buildChart(), {
-      runnerId: this.id,
-      compositionPath: [`MapReduce:${this.id}`],
-      initialize: () => ({}),
-    });
-  }
-
-  private buildChart(): FlowChart {
-    // Build a wrapper chart that unpacks the shard and invokes the
-    // inner chart. The inner LLMCall's chart runs as a subflow whose
-    // input is the extracted shard.
-    const shardIndex = this.shardIndex;
-    const inner = this.inner;
-    const innerChart = inner.getSpec();
-
-    interface WrapperState {
-      shard: string;
-      result: string;
-    }
-
-    return flowChart<WrapperState>(
-      'Unpack',
-      (scope: TypedScope<WrapperState>) => {
-        const args = scope.$getArgs<{ message: string }>();
-        const parts = (args.message ?? '').split(SHARD_DELIMITER);
-        scope.shard = parts[shardIndex] ?? '';
-        scope.result = '';
-        // The run the shard serves, handed on to the wrapped runner (`core/memberRun.ts`).
-        this.enterComposition(scope, args, 'mapReduce shard');
-      },
-      'unpack',
-    )
-      .addSubFlowChartNext('inner', innerChart, 'InnerCall', {
-        inputMapper: (parent) =>
-          withParentRun({ message: parent.shard ?? '' }, parentRunIn(parent), inner),
-        outputMapper: (sfOutput) => ({
-          result: typeof sfOutput === 'string' ? sfOutput : '',
-        }),
-      })
-      .addFunction('Return', (scope: TypedScope<WrapperState>) => scope.result, 'return')
-      .build();
-  }
-
-  async run(input: { message: string }, options?: RunOptions): Promise<string> {
-    return this.runExecution().withRun(async (invocation) => {
-      this.prepareCompositionRun(invocation, undefined, undefined, 'mapReduce shard');
-      const prepared = this.compositionRunSetup(invocation);
-      const result = await invocation.execute(
-        { kind: 'run', options: { ...options, input: { message: input.message } } },
-        prepared.setup,
-        prepared.binding,
-      );
-      if (typeof result === 'string') return result;
-      throw new Error('ShardBranch: unexpected result shape');
-    });
-  }
-
-  async resume(): Promise<string> {
-    throw new Error('ShardBranch does not support pause/resume');
   }
 }

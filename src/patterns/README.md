@@ -23,5 +23,6 @@ during the run, it uses an existing walker seam rather than growing one.
 - `Swarm.ts`, `LlmSwarm.ts`, `LlmRouter.ts` — handoff and routing.
 - [RouterStep](LlmRouter/README.md) — the router's mounted LLM call and decision stages.
 - `MapReduce.ts`, `SelfConsistency.ts`, `ToT.ts` — fan-out shapes.
+- [MapReduce shard](MapReduce/README.md) — the mounted shard runner and its LLMCall.
 - `Reflection.ts`, `Debate.ts` — critique shapes.
 - `index.ts` — the factories.
