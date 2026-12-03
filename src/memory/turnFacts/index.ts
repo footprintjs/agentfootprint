@@ -74,9 +74,55 @@ function entryBinding(id: string, identity: MemoryIdentity, turn: number): strin
   return sha256Hex(JSON.stringify([identityNamespace(identity), id, turn]));
 }
 
-function carrierOf(metadata: unknown): unknown {
-  if (metadata === null || typeof metadata !== 'object') return undefined;
-  return Object.getOwnPropertyDescriptor(metadata, CARRIER)?.value;
+function ownValue(value: unknown, key: string): unknown {
+  if (value === null || typeof value !== 'object') return undefined;
+  return Object.getOwnPropertyDescriptor(value, key)?.value;
+}
+
+function storedIdentity(value: unknown): MemoryIdentity | undefined {
+  const conversationId = ownValue(value, 'conversationId');
+  const tenant = ownValue(value, 'tenant');
+  const principal = ownValue(value, 'principal');
+  if (
+    typeof conversationId !== 'string' ||
+    (tenant !== undefined && typeof tenant !== 'string') ||
+    (principal !== undefined && typeof principal !== 'string')
+  )
+    return undefined;
+  return { conversationId, tenant, principal };
+}
+
+/** Recognition does not open the facts. Even an unreadable observation on a
+ * proved carrier must stay outside later model and recording inputs. */
+function boundCarrierOf(entry: MemoryEntry): { metadata: object; carrier: object } | undefined {
+  try {
+    const metadata = ownValue(entry, 'metadata');
+    const carrier = ownValue(metadata, CARRIER);
+    if (
+      typeof metadata !== 'object' ||
+      metadata === null ||
+      typeof carrier !== 'object' ||
+      carrier === null ||
+      Array.isArray(carrier) ||
+      ownValue(carrier, 'version') !== 1
+    )
+      return undefined;
+    const source = ownValue(entry, 'source');
+    const identity = storedIdentity(ownValue(source, 'identity'));
+    const turn = ownValue(source, 'turn');
+    const id = ownValue(entry, 'id');
+    if (
+      identity === undefined ||
+      typeof id !== 'string' ||
+      typeof turn !== 'number' ||
+      !Number.isSafeInteger(turn)
+    )
+      return undefined;
+    if (ownValue(carrier, 'binding') !== entryBinding(id, identity, turn)) return undefined;
+    return { metadata, carrier };
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -87,18 +133,9 @@ function carrierOf(metadata: unknown): unknown {
  */
 export function readEpisodicTurnFacts(entry: MemoryEntry): EpisodicTurnFactsRead {
   try {
-    const source = entry.source;
-    const carrier = carrierOf(entry.metadata);
-    if (source?.identity === undefined || carrier === undefined) return UNAVAILABLE;
-    const row = ownData(carrier, ['version', 'binding', 'observed']);
-    if (
-      row.version !== 1 ||
-      source.turn === undefined ||
-      !Number.isSafeInteger(source.turn) ||
-      row.binding !== entryBinding(entry.id, source.identity, source.turn)
-    )
-      return UNAVAILABLE;
-    const observed = ownData(row.observed, ['status', 'facts']);
+    const bound = boundCarrierOf(entry);
+    if (bound === undefined) return UNAVAILABLE;
+    const observed = ownData(ownValue(bound.carrier, 'observed'), ['status', 'facts']);
     if (observed.status === 'available')
       return Object.freeze({ status: 'available', facts: copyFacts(observed.facts) });
     return observed.status === 'none' && !('facts' in observed) ? NONE : UNAVAILABLE;
@@ -109,9 +146,9 @@ export function readEpisodicTurnFacts(entry: MemoryEntry): EpisodicTurnFactsRead
 
 /** Keep the host-only metadata out of the next run's recorded memory inputs. */
 export function withoutTurnFacts<T>(entry: MemoryEntry<T>): MemoryEntry<T> {
-  const { metadata } = entry;
-  if (metadata === undefined || !Object.hasOwn(metadata, CARRIER)) return entry;
-  const fields = Object.getOwnPropertyDescriptors(metadata);
+  const bound = boundCarrierOf(entry);
+  if (bound === undefined) return entry;
+  const fields = Object.getOwnPropertyDescriptors(bound.metadata);
   delete fields[CARRIER];
   const ordinary = { ...entry, metadata: undefined };
   if (Reflect.ownKeys(fields).length > 0)

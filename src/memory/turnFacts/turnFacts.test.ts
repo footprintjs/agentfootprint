@@ -12,7 +12,7 @@ import {
 import { openSavedRecording, recordRun } from '../../observe.js';
 import { bindArtifacts, inMemoryArtifacts, recordingPutInput } from '../../artifacts/index.js';
 import { mock } from '../../doors/providers.js';
-import { captureTurnFacts } from './index.js';
+import { captureTurnFacts, withoutTurnFacts } from './index.js';
 
 const identity = { tenant: 'scope', conversationId: 'thread' };
 const otherIdentity = { ...identity, conversationId: 'other-thread' };
@@ -118,6 +118,60 @@ describe.each(['classic', 'dynamic-grouped'] as const)('episodic facts (%s)', (m
       status: 'available',
       facts: { selection: 'current-selection' },
     });
+  });
+});
+
+describe('same-key legacy metadata', () => {
+  const carrier = 'agentfootprintEpisodicTurnFacts';
+
+  it.each([false, true])(
+    'keeps the legacy field in a later native recording (armed=%s)',
+    async (armed) => {
+      const store = new InMemoryStore();
+      const original = build(store);
+      await original.agent.run({ message: 'old turn', identity });
+      const entry = assistant((await store.list(identity)).entries, 1);
+      const metadata = { [carrier]: 'older-host-value', sibling: 'older-sibling-value' };
+      await store.putMany(identity, [{ ...entry, metadata }]);
+      const later = build(store, armed ? () => ({ selection: visible }) : undefined);
+      const recording = recordRun(later.agent);
+      await later.agent.run({ message: 'new turn', identity });
+      const saved = JSON.stringify(recording.toRecording());
+      expect(saved.includes('older-host-value')).toBe(true);
+      expect(saved.includes('older-sibling-value')).toBe(true);
+      expect(readEpisodicTurnFacts(assistant((await store.list(identity)).entries, 1))).toEqual(
+        noFacts,
+      );
+    },
+  );
+
+  it('preserves unknown legacy descriptors without reading them and omits a bound carrier with unreadable facts', async () => {
+    const store = new InMemoryStore();
+    const { agent } = build(store, () => ({ selection: visible }));
+    await agent.run({ message: 'original', identity });
+    const entry = assistant((await store.list(identity)).entries, 1);
+    const bound = entry.metadata?.[carrier] as Record<string, unknown>;
+    expect(bound).toHaveProperty('binding');
+    const get = vi.fn(() => visible);
+    const unreadable = Object.defineProperty({ version: 1, binding: bound.binding }, 'observed', {
+      get,
+      enumerable: true,
+    });
+    const protectedEntry = { ...entry, metadata: { [carrier]: unreadable, sibling: 'keep' } };
+    expect(readEpisodicTurnFacts(protectedEntry)).toEqual(noFacts);
+    expect(withoutTurnFacts(protectedEntry).metadata).toEqual({ sibling: 'keep' });
+    expect(get).not.toHaveBeenCalled();
+    const legacyGetter = vi.fn(() => bound);
+    const legacy = {
+      ...entry,
+      metadata: Object.defineProperty({}, carrier, {
+        get: legacyGetter,
+        enumerable: true,
+      }),
+    };
+    expect(readEpisodicTurnFacts(legacy)).toEqual(noFacts);
+    expect(withoutTurnFacts(legacy)).toBe(legacy);
+    expect(legacyGetter).not.toHaveBeenCalled();
   });
 });
 
