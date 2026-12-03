@@ -49,7 +49,7 @@ the body table still runs.
 - `stages/callLLM/executeCall.ts` checks the request given to the provider port. The accepted
   response records the matching system skill pieces; the next slot may retain those pieces in
   their original positions after a cursor move. The current role filter still governs retention.
-- `core/slots/buildMessagesSlot.ts`: a body result is credited to its skill (`source: 'skill'`), so
+- `core/slots/buildMessagesSlot/compose.ts`: a body result is credited to its skill (`source: 'skill'`), so
   the answer account (`answer-account/facts/understood.ts`) records the skill as delivered.
 - `stages/route.ts` and `stages/toolCalls/evidence/towers.ts`: the evidence gate's two moments read
   `honestyHistory`. The other readers of tool messages (`figures.ts` is handed the view by

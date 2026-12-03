@@ -83,7 +83,7 @@ Mixed folders carrying Trace: `src/events/` (the 78-name closed contract in
 `src/core/agent/middleware/ledger.ts` · `src/core/agent/window/types.ts`
 (`WindowRecord` / `CompactionRecord`) · `src/memory/causal/`
 (`writeSnapshot.ts`, `evidenceRecorder.ts`) · `src/hosting/ingressRecord.ts`
-(the requests that never became a run) · `src/core/slots/buildMessagesSlot.ts`
+(the requests that never became a run) · `src/core/slots/buildMessagesSlot/compose.ts`
 (a projection of the conversation for the record — **not** the wire) ·
 `src/cache/cacheRecorder.ts`.
 

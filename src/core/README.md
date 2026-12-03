@@ -342,7 +342,7 @@ prior-turn-evidence check that reads that count
 sentence, which a later run is served outside the turn that bound "that
 call"); the compaction summary's input (`core/agent/window/summarize.ts`
 labels it `tool_result[name]`); and the messages slot's injection records
-(`core/slots/buildMessagesSlot.ts` · `inferSource` tags it `source:
+(`core/slots/buildMessagesSlot/compose.ts` · `inferSource` tags it `source:
 'tool-result'` with the settled id as `sourceId` and no marker, so
 `messagesInjections`, the `context.injected` events and every view built on
 them — the Lens context view, `contextEngineering`'s baseline split — count it
