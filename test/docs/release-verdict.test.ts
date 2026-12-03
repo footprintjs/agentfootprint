@@ -525,6 +525,22 @@ describe('publish.yml · only the verdict can skip a gate, and only a gate', () 
     );
   });
 
+  it('build selects the planned commit from trusted main history before installing source dependencies', () => {
+    const checkout = steps.find(
+      (step) => stepKey(step, 'name') === 'Check out trusted main history',
+    );
+    const select = steps.find(
+      (step) => stepKey(step, 'name') === 'Select the pinned commit from main history',
+    );
+    const install = steps.find((step) => runOf(step) === 'npm ci');
+    expect(checkout).toContain('ref: refs/heads/main');
+    expect(checkout).toContain('fetch-depth: 0');
+    expect(checkout).toContain('persist-credentials: false');
+    expect(select).toContain('SOURCE_SHA: ${{ needs.plan.outputs.sha }}');
+    expect(steps.indexOf(select as string)).toBe(steps.indexOf(checkout as string) + 1);
+    expect(steps.indexOf(install as string)).toBeGreaterThan(steps.indexOf(select as string));
+  });
+
   it('the release size gate independently checks the pinned plan with the same reviewed tool as CI', () => {
     const size = jobBlock(PUBLISH, 'file-size');
     const ciSize = jobBlock(CI, 'file-size');

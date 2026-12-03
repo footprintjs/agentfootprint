@@ -439,13 +439,30 @@ jobs:
       - name: Require pinned npm for canonical archive build
         run: test "$(npm --version)" = '11.19.0'
 
-      # The commit `plan` pinned: the tip of main (or the release's tag), which
-      # only a merged pull request or a maintainer moves. No credentials are
-      # left in .git/config for the dependency install scripts below to read.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Fetch trusted main history before using the plan's SHA as a selector.
+      # Full history lets a legacy tag or queued run build an earlier commit.
+      - name: Check out trusted main history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.plan.outputs.sha }}
+          ref: refs/heads/main
+          fetch-depth: 0
           persist-credentials: false
+
+      - name: Select the pinned commit from main history
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.plan.outputs.sha }}
+        run: |
+          export GIT_NO_REPLACE_OBJECTS=1
+          if ! [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] ||
+             ! COMMIT="$(git rev-parse --verify "$SOURCE_SHA^{commit}")" ||
+             [ "$COMMIT" != "$SOURCE_SHA" ] ||
+             ! git merge-base --is-ancestor "$COMMIT" HEAD; then
+            echo "::error::The pinned release source is not a commit in the checked-out main history."
+            exit 1
+          fi
+          git switch --detach "$COMMIT"
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
 
       # The tracked lock installs the exact published ContextFootprint dependency.
       - run: npm ci

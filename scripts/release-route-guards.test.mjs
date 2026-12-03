@@ -201,6 +201,39 @@ test('legacy planning admits the tag of an older commit contained by main', (t) 
     'mode=publish',
   ]);
 });
+test('release build executes coverage only on the exact approved commit in main history', (t) => {
+  const f = fixture(t);
+  const checked = f.sha;
+  f.git(['commit', '--allow-empty', '-m', 'advance main']);
+  const main = f.git(['rev-parse', 'HEAD']);
+  const outside = f.git(['commit-tree', 'HEAD^{tree}', '-m', 'same tree outside main']);
+  const marker = path.join(f.temp, 'coverage-source');
+  const output = path.join(f.temp, 'output');
+  writeFileSync(
+    path.join(f.root, 'bin/npm'),
+    '#!/bin/sh\n[ "$*" = "run test:coverage" ] && git rev-parse HEAD >> "$MARKER"\n',
+    { mode: 0o700 },
+  );
+  const select = shell(
+    '      - name: Select the pinned commit from main history\n',
+    '      # The tracked lock',
+  );
+  const fallback = shell(
+    '      - name: Cover pinned source when the normal CI run never provided proof\n',
+    '      - name: Examples',
+  );
+  const build = (sha) => f.bash(select + fallback, { SHA: sha, SOURCE_SHA: sha, MARKER: marker });
+  for (const refused of ['main', '0'.repeat(40), outside]) {
+    const result = build(refused);
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /not a commit in the checked-out main history/);
+    assert.equal(f.git(['rev-parse', 'HEAD']), main);
+  }
+  const result = build(checked);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(readFileSync(marker, 'utf8').trim(), checked);
+  assert.equal(readFileSync(output, 'utf8').trim(), 'sha=' + checked);
+});
 test('release guards: candidate CLI reads actual tag rows and leaves fragments intact', (t) => {
   const f = fixture(t),
     fragment =
