@@ -86,6 +86,11 @@ saved facts, including an explicit empty record, `none` for a source that
 returns `undefined`, and `unavailable` for an older or unusable entry. Failed
 sources and facts outside the limits leave ordinary message writes eligible.
 
+The `agentfootprint/memory` package entry exports `EpisodicTurnFacts` for the
+scalar record and `EpisodicTurnFactsSource` for the synchronous callback.
+`readEpisodicTurnFacts` opens the facts on an authorized memory entry and
+returns `EpisodicTurnFactsRead`, which carries the three outcomes above.
+
 Read through the host's authorized store and identity. The typed reader
 returns the facts retained at write time. The host provides any current
 selection separately. Facts stay outside the model's normal recall and

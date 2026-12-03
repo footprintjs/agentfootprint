@@ -20,6 +20,7 @@ export type EpisodicTurnFactsRead =
   | { readonly status: 'unavailable' };
 
 const CARRIER = 'agentfootprintEpisodicTurnFacts';
+const FORMAT = 'agentfootprint/episodic-turn-facts';
 const UNAVAILABLE = Object.freeze({ status: 'unavailable' } as const);
 const NONE = Object.freeze({ status: 'none' } as const);
 
@@ -63,6 +64,7 @@ export function turnFactsMetadata(
 ): Record<string, unknown> {
   return {
     [CARRIER]: {
+      format: FORMAT,
       version: 1,
       binding: entryBinding(entry.id, identity, turn),
       observed,
@@ -92,9 +94,9 @@ function storedIdentity(value: unknown): MemoryIdentity | undefined {
   return { conversationId, tenant, principal };
 }
 
-/** Recognition does not open the facts. Even an unreadable observation on a
- * proved carrier must stay outside later model and recording inputs. */
-function boundCarrierOf(entry: MemoryEntry): { metadata: object; carrier: object } | undefined {
+/** A known private envelope stays out of later recall even when its
+ * version, binding or observation cannot be admitted for a typed read. */
+function privateCarrierOf(entry: MemoryEntry): { metadata: object; carrier: object } | undefined {
   try {
     const metadata = ownValue(entry, 'metadata');
     const carrier = ownValue(metadata, CARRIER);
@@ -104,25 +106,28 @@ function boundCarrierOf(entry: MemoryEntry): { metadata: object; carrier: object
       typeof carrier !== 'object' ||
       carrier === null ||
       Array.isArray(carrier) ||
-      ownValue(carrier, 'version') !== 1
+      ownValue(carrier, 'format') !== FORMAT
     )
       return undefined;
-    const source = ownValue(entry, 'source');
-    const identity = storedIdentity(ownValue(source, 'identity'));
-    const turn = ownValue(source, 'turn');
-    const id = ownValue(entry, 'id');
-    if (
-      identity === undefined ||
-      typeof id !== 'string' ||
-      typeof turn !== 'number' ||
-      !Number.isSafeInteger(turn)
-    )
-      return undefined;
-    if (ownValue(carrier, 'binding') !== entryBinding(id, identity, turn)) return undefined;
     return { metadata, carrier };
   } catch {
     return undefined;
   }
+}
+
+function bindsEntry(entry: MemoryEntry, carrier: object): boolean {
+  const source = ownValue(entry, 'source');
+  const identity = storedIdentity(ownValue(source, 'identity'));
+  const turn = ownValue(source, 'turn');
+  const id = ownValue(entry, 'id');
+  return (
+    ownValue(carrier, 'version') === 1 &&
+    identity !== undefined &&
+    typeof id === 'string' &&
+    typeof turn === 'number' &&
+    Number.isSafeInteger(turn) &&
+    ownValue(carrier, 'binding') === entryBinding(id, identity, turn)
+  );
 }
 
 /**
@@ -133,9 +138,9 @@ function boundCarrierOf(entry: MemoryEntry): { metadata: object; carrier: object
  */
 export function readEpisodicTurnFacts(entry: MemoryEntry): EpisodicTurnFactsRead {
   try {
-    const bound = boundCarrierOf(entry);
-    if (bound === undefined) return UNAVAILABLE;
-    const observed = ownData(ownValue(bound.carrier, 'observed'), ['status', 'facts']);
+    const stored = privateCarrierOf(entry);
+    if (stored === undefined || !bindsEntry(entry, stored.carrier)) return UNAVAILABLE;
+    const observed = ownData(ownValue(stored.carrier, 'observed'), ['status', 'facts']);
     if (observed.status === 'available')
       return Object.freeze({ status: 'available', facts: copyFacts(observed.facts) });
     return observed.status === 'none' && !('facts' in observed) ? NONE : UNAVAILABLE;
@@ -146,9 +151,9 @@ export function readEpisodicTurnFacts(entry: MemoryEntry): EpisodicTurnFactsRead
 
 /** Keep the host-only metadata out of the next run's recorded memory inputs. */
 export function withoutTurnFacts<T>(entry: MemoryEntry<T>): MemoryEntry<T> {
-  const bound = boundCarrierOf(entry);
-  if (bound === undefined) return entry;
-  const fields = Object.getOwnPropertyDescriptors(bound.metadata);
+  const stored = privateCarrierOf(entry);
+  if (stored === undefined) return entry;
+  const fields = Object.getOwnPropertyDescriptors(stored.metadata);
   delete fields[CARRIER];
   const ordinary = { ...entry, metadata: undefined };
   if (Reflect.ownKeys(fields).length > 0)

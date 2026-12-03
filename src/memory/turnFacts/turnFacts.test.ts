@@ -145,6 +145,43 @@ describe('same-key legacy metadata', () => {
     },
   );
 
+  it.each([false, true])(
+    'withholds a genuine carrier crossed into another conversation (armed=%s)',
+    async (armed) => {
+      const store = new InMemoryStore();
+      await build(store, () => ({ selection: visible })).agent.run({
+        message: 'original',
+        identity,
+      });
+      await build(store).agent.run({ message: 'other original', identity: otherIdentity });
+      const original = assistant((await store.list(identity)).entries, 1);
+      const target = assistant((await store.list(otherIdentity)).entries, 1);
+      const crossed: MemoryEntry = JSON.parse(
+        JSON.stringify({
+          ...target,
+          metadata: { ...original.metadata, sibling: 'other-sibling' },
+        }),
+      );
+      const restored = new InMemoryStore();
+      const other = (await store.list(otherIdentity)).entries;
+      await restored.putMany(
+        otherIdentity,
+        other.map((entry) => (entry.id === target.id ? crossed : entry)),
+      );
+      expect(readEpisodicTurnFacts(crossed)).toEqual(noFacts);
+      const later = build(
+        restored,
+        armed ? () => ({ selection: 'current-local-selection' }) : undefined,
+      );
+      const recording = recordRun(later.agent);
+      await later.agent.run({ message: 'follow up', identity: otherIdentity });
+      const saved = JSON.stringify(recording.toRecording());
+      expect(saved.includes(visible)).toBe(false);
+      expect(saved.includes('other-sibling')).toBe(true);
+      expect(later.prompts[0]).not.toContain(visible);
+    },
+  );
+
   it('preserves unknown legacy descriptors without reading them and omits a bound carrier with unreadable facts', async () => {
     const store = new InMemoryStore();
     const { agent } = build(store, () => ({ selection: visible }));
@@ -153,7 +190,7 @@ describe('same-key legacy metadata', () => {
     const bound = entry.metadata?.[carrier] as Record<string, unknown>;
     expect(bound).toHaveProperty('binding');
     const get = vi.fn(() => visible);
-    const unreadable = Object.defineProperty({ version: 1, binding: bound.binding }, 'observed', {
+    const unreadable = Object.defineProperty({ ...bound }, 'observed', {
       get,
       enumerable: true,
     });
@@ -172,6 +209,13 @@ describe('same-key legacy metadata', () => {
     expect(readEpisodicTurnFacts(legacy)).toEqual(noFacts);
     expect(withoutTurnFacts(legacy)).toBe(legacy);
     expect(legacyGetter).not.toHaveBeenCalled();
+    const lookalike = { ...entry, metadata: { [carrier]: { version: 1, binding: bound.binding } } };
+    expect(readEpisodicTurnFacts(lookalike)).toEqual(noFacts);
+    expect(withoutTurnFacts(lookalike)).toBe(lookalike);
+
+    const future = { ...entry, metadata: { [carrier]: { ...bound, version: 2 } } };
+    expect(readEpisodicTurnFacts(future)).toEqual(noFacts);
+    expect(withoutTurnFacts(future).metadata).toBeUndefined();
   });
 });
 

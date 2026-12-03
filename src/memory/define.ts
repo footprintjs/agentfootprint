@@ -35,11 +35,8 @@ import { refuseAsRole } from './asRoleRefusal.js';
 import { refuseMemoryRedact } from './redactRefusal.js';
 import { assertStrategyRequirements, assertStrategyShape } from './strategies.js';
 import { resolveRankingMode } from './store/capability.js';
-import {
-  assertStoreHonours,
-  bindWriteOptions,
-  type BoundMemoryOptions,
-} from './store/writeOptions.js';
+import { assertStoreHonours } from './store/writeOptions.js';
+import { boundOptionsOf, withBoundWrites } from './defineStore.js';
 
 import { defaultPipeline, type DefaultPipelineConfig } from './pipeline/default.js';
 import { ephemeralPipeline } from './pipeline/ephemeral.js';
@@ -256,25 +253,6 @@ function validate(options: DefineMemoryOptions): void {
 }
 
 // ─── Pipeline dispatch ─────────────────────────────────────────────
-
-/** The write options and scope to bind to the store, when either was given. */
-function boundOptionsOf(options: DefineMemoryOptions): BoundMemoryOptions | undefined {
-  if (options.writeOptions === undefined && options.namespaceScope === undefined) return undefined;
-  return {
-    ...options.writeOptions,
-    ...(options.namespaceScope !== undefined && { namespaceScope: options.namespaceScope }),
-  };
-}
-
-/**
- * The options with the store bound: writes carrying `writeOptions` and the
- * scope, searches confined to the scope — when either was given.
- */
-function withBoundWrites(options: DefineMemoryOptions): DefineMemoryOptions {
-  const bound = boundOptionsOf(options);
-  if (bound === undefined) return options;
-  return { ...options, store: bindWriteOptions(options.store, bound) };
-}
 
 function buildPipeline(options: DefineMemoryOptions): MemoryPipeline {
   switch (options.type) {
