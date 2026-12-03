@@ -1,3 +1,4 @@
+import { READ_KEYS_INCOMPLETE } from '../recordedStageReads.js';
 import type { TraceToolpackArtifacts, ResolvedToolpackOptions } from '../types.js';
 import type { ToolpackIndex } from './packIndex.js';
 import type { Tool } from '../../tools/tools.js';
@@ -134,21 +135,25 @@ function buildTraceNode(
 
       // Reads + parents.
       const reads = index.keysReadOf(runtimeStageId);
+      const incomplete = index.incompleteReadStages.has(runtimeStageId);
       if (index.stageTreeGap !== undefined) {
         lines.push(`read: ${index.stageTreeGap}`);
-      } else if (reads.length === 0) {
-        lines.push(
-          index.hasReadTracking
-            ? 'read: no tracked reads recorded'
-            : 'read: no tracked reads recorded ⚠ (artifacts carry no read tracking)',
-        );
       } else {
-        const shownReads = reads.slice(0, NODE_READ_CAP).map(displayKey).join(', ');
-        lines.push(
-          `read (${reads.length}): ${shownReads}${
-            reads.length > NODE_READ_CAP ? ', … (output capped)' : ''
-          }`,
-        );
+        if (incomplete) lines.push(`⚠ ${READ_KEYS_INCOMPLETE}`);
+        if (reads.length > 0) {
+          const shownReads = reads.slice(0, NODE_READ_CAP).map(displayKey).join(', ');
+          lines.push(
+            `read (${reads.length}${incomplete ? ' known' : ''}): ${shownReads}${
+              reads.length > NODE_READ_CAP ? ', … (output capped)' : ''
+            }`,
+          );
+        } else if (!incomplete) {
+          lines.push(
+            index.hasReadTracking || index.incompleteReadStages.size > 0
+              ? 'read: no tracked reads recorded'
+              : 'read: no tracked reads recorded ⚠ (artifacts carry no read tracking)',
+          );
+        }
       }
 
       const parentCodes: HonestyCode[] = [];

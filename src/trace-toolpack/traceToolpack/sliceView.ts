@@ -1,3 +1,4 @@
+import { READ_KEYS_INCOMPLETE } from '../recordedStageReads.js';
 import type { TraceToolpackArtifacts, ResolvedToolpackOptions } from '../types.js';
 import type { ToolpackIndex } from './packIndex.js';
 import type { Tool } from '../../tools/tools.js';
@@ -58,7 +59,8 @@ function buildTraceSlice(
               ? `It read: ${reads
                   .map(displayKey)
                   .join(', ')} — use who_wrote on each, or trace_slice from a downstream step.`
-              : 'Use trace_node for its details, or trace_slice from a downstream step.')
+              : 'Use trace_node for its details, or trace_slice from a downstream step.') +
+            (index.incompleteReadStages.has(runtimeStageId) ? ` ⚠ ${READ_KEYS_INCOMPLETE}` : '')
           );
         }
         return unknownIdMessage(runtimeStageId, index);
@@ -103,6 +105,8 @@ function buildTraceSlice(
       }
       if (index.stageTreeGap !== undefined) {
         lines.push(index.stageTreeGap);
+      } else if (index.incompleteReadStages.size > 0) {
+        lines.push(`⚠ ${READ_KEYS_INCOMPLETE}`);
       } else if (!index.hasReadTracking) {
         lines.push(
           '⚠ artifacts carry no per-step read tracking — read→write edges cannot be followed; ' +

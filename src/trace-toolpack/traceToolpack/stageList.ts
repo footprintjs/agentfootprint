@@ -1,6 +1,6 @@
 import type { StageSnapshot } from 'footprintjs/advanced';
 import { copyJson, jsonBytes, readOwnList } from '../../lib/boundedJson.js';
-import { recordedStageReadKeys } from '../recordedStageReads.js';
+import { recordedStageReads, type RecordedStageReads } from '../recordedStageReads.js';
 
 /** The same stage ceiling as the restricted trace projection. Branch slots share the budget. */
 const MAX_STAGE_LIST_ENTRIES = 8192;
@@ -28,7 +28,7 @@ function textField(row: object, key: string): string | undefined {
 
 interface StageListRow {
   readonly stage: StageSnapshot;
-  readonly readKeys: string[];
+  readonly reads: RecordedStageReads | undefined;
 }
 
 function admittedRow(
@@ -46,7 +46,7 @@ function admittedRow(
   if (reads !== undefined && !isStageRecord(reads)) throw new TypeError('Invalid stage reads.');
   // Keep values and their accessors out of the index.
   return {
-    readKeys: recordedStageReadKeys(value) ?? [],
+    reads: recordedStageReads(value),
     stage: {
       id: textField(value, 'id') ?? '',
       runtimeStageId: textField(value, 'runtimeStageId'),
