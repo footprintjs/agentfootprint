@@ -5,7 +5,7 @@ Lens: `buildSystemPromptSlot.ts` (joined into the prompt by
 served tool list, the `read_skill` offer and the step narrowing; it reads
 `hiddenSkillIds` from its mount, resolved by the Injection Engine —
 `../../injection-engine/buildInjectionEngineSubflow/gather.ts` · `hiddenSkillIdsOf`).
-Trace: `buildMessagesSlot.ts` — its own header says it is not the wire but the
+Trace: `buildMessagesSlot/compose.ts` — its own header says it is not the wire but the
 observability projection of the conversation.
 Correction to the text below: the three slots are not the whole wire. The
 request is assembled in `../agent/stages/callLLM/prepareCall.ts` · `prepareCall` —
@@ -33,7 +33,8 @@ The three slot subflow builders — one per context slot an LLM API receives.
 ```
 slots/
 ├── buildSystemPromptSlot.ts    Resolves the system-prompt content.
-├── buildMessagesSlot.ts        Records the conversation for observability.
+├── buildMessagesSlot.ts        Messages slot facade.
+├── buildMessagesSlot/          Compose stage and generated chart guide.
 ├── buildToolsSlot.ts           Resolves the tool schemas.
 └── helpers.ts                  Shared utils (fnv1a, truncate, breakdown, composeSlot).
 ```
