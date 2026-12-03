@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# Check the exact main push's aggregate coverage and tested tree. A release
+# build can supply exact-source coverage only when the normal run never tested
+# it. Write steps repeat the lookup and never wait for pending evidence.
+set -euo pipefail
+
+PHASE="$1"
+WAIT_SECONDS="${2:-0}"
+
+refuse() {
+  echo "::error::Main coverage for $SHA: $1"
+  exit 1
+}
+
+fallback() {
+  local reason="$1"
+  if [ "$PHASE" = preflight ]; then
+    printf 'fallback=true\n' >> "$GITHUB_OUTPUT"
+    printf '**Main coverage:** %s. Build must cover pinned source `%s`.\n' \
+      "$reason" "$SHA" >> "$GITHUB_STEP_SUMMARY"
+  elif [ "${LOCAL_COVERAGE_SHA:-}" = "$SHA" ]; then
+    printf '**Main coverage:** %s. Release build covered pinned source `%s`.\n' \
+      "$reason" "$SHA" >> "$GITHUB_STEP_SUMMARY"
+  else
+    refuse "$reason and the release build has no coverage for this commit"
+  fi
+  exit 0
+}
+
+[[ "$PHASE" = preflight || "$PHASE" = write ]] || refuse "invalid verification phase"
+[[ "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || refuse "invalid repository"
+[[ "$WAIT_SECONDS" =~ ^(0|[1-9][0-9]*)$ ]] || refuse "invalid wait budget"
+[[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || refuse "plan pinned no commit"
+TREE="$(gh api --method GET "repos/$REPO/git/commits/$SHA" --jq .tree.sha)" ||
+  refuse "could not read the commit tree"
+[[ "$TREE" =~ ^[0-9a-f]{40}$ ]] || refuse "commit has no readable tree"
+
+latest_run() {
+  gh api --method GET "repos/$REPO/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=$SHA&per_page=100" |
+    jq -c --arg repo "$REPO" --arg sha "$SHA" '
+      if (.workflow_runs | type != "array") or .total_count != (.workflow_runs | length)
+        then error("incomplete CI runs") else
+        [.workflow_runs[] | select(.event == "push" and .head_branch == "main"
+          and .head_sha == $sha and .head_repository.full_name == $repo)] as $matching
+        | ($matching | max_by(.id)) as $run
+        | if $run == null then {count: 0}
+          elif ($run.id | type != "number" or . <= 0 or floor != .) or
+            ($run.run_attempt | type != "number" or . <= 0 or floor != .) or
+            ($run.status | type != "string") then error("invalid CI run identity")
+          else ($run | {id, run_attempt, status, conclusion}) + {count: ($matching | length)} end
+      end'
+}
+
+coverage_result() {
+  local attempt="$1"
+  gh api --method GET "repos/$REPO/actions/runs/$RUN/attempts/$attempt/jobs?per_page=100" |
+    jq -er --arg sha "$SHA" --arg tree "$TREE" --argjson run "$RUN" --argjson attempt "$attempt" '
+      def green: .status == "completed" and .conclusion == "success";
+      if (.jobs | type != "array") or .total_count != (.jobs | length) or
+        any(.jobs[]; .run_id != $run or .head_sha != $sha or .run_attempt != $attempt)
+        then error("incomplete or crossed CI attempt")
+      else
+        [.jobs[] | select(.name == "coverage")] as $coverage
+        | [.jobs[] | select(.name == "tested-tree")] as $proof
+        | [$proof[].steps[] | select(.name | startswith("tested tree ")) | {name, conclusion}] as $trees
+        | [{name: ("tested tree " + $tree), conclusion: "success"}] as $expected
+        | if ($coverage | length == 1 and all(.[]; green)) and
+            ($proof | length == 1 and all(.[]; green)) and $trees == $expected then "covered"
+          elif (.jobs | length == 0) then "unstarted"
+          elif ($coverage | length <= 1 and all(.[]; green)) and
+            ($proof | length <= 1 and all(.[]; green)) and
+            ($trees == [] or $trees == $expected) then "missing"
+          else "refused" end
+      end'
+}
+
+DEADLINE=$((SECONDS + WAIT_SECONDS))
+while true; do
+  RUN_STATE="$(latest_run)" || refuse "could not list matching CI runs"
+  if jq -e '.count == 0' <<<"$RUN_STATE" >/dev/null && [ "$EVENT_NAME" = release ]; then
+    # An admitted legacy tag can name a main ancestor that was never a push tip.
+    CONFIRMED="$(latest_run)" || refuse "could not confirm the missing legacy CI run"
+    if [ "$CONFIRMED" = "$RUN_STATE" ]; then
+      fallback "no exact main push exists for the legacy tag"
+    fi
+  fi
+  if jq -e '.status == "completed"' <<<"$RUN_STATE" >/dev/null; then
+    RUN="$(jq -r .id <<<"$RUN_STATE")"
+    ATTEMPT="$(jq -r .run_attempt <<<"$RUN_STATE")"
+    RESULT="$(coverage_result "$ATTEMPT")" || refuse "could not qualify jobs for CI run $RUN attempt $ATTEMPT"
+    CONFIRMED="$(latest_run)" || refuse "could not confirm CI run $RUN"
+    if [ "$CONFIRMED" = "$RUN_STATE" ]; then
+      if [ "$RESULT" = covered ]; then
+        printf '**Main coverage:** [CI run %s, attempt %s](https://github.com/%s/actions/runs/%s/attempts/%s) passed on tree `%s`.\n' \
+          "$RUN" "$ATTEMPT" "$REPO" "$RUN" "$ATTEMPT" "$TREE" >> "$GITHUB_STEP_SUMMARY"
+        exit 0
+      fi
+      # GitHub can replace the one pending main run before any jobs start.
+      # A second run or attempt could hide an earlier real failure.
+      if jq -e '.count == 1 and .run_attempt == 1' <<<"$RUN_STATE" >/dev/null; then
+        CONCLUSION="$(jq -r .conclusion <<<"$RUN_STATE")"
+        if [ "$RESULT" = unstarted ] && [ "$CONCLUSION" = cancelled ]; then
+          fallback "the exact main push was cancelled before any CI jobs ran"
+        fi
+        if [ "$RESULT" = missing ] && [ "$CONCLUSION" = success ] && [ "$EVENT_NAME" = release ]; then
+          fallback "the legacy main run predates the exact coverage proof"
+        fi
+      fi
+      refuse "CI run $RUN attempt $ATTEMPT lacks successful full coverage and exact tree proof"
+    fi
+  fi
+  if (( SECONDS >= DEADLINE )); then
+    if (( WAIT_SECONDS == 0 )); then
+      refuse "normal CI push is missing, unfinished or changed during verification"
+    fi
+    refuse "timed out waiting for the normal CI push run"
+  fi
+  sleep 30
+done

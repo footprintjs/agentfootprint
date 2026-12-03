@@ -159,10 +159,16 @@ const writingJobs = jobIds(PUBLISH).filter((id) =>
   /^ {6}(contents: write|id-token: write)\b/m.test(jobBlock(PUBLISH, id)),
 );
 
-/** What each writing job's own `permissions:` must be: its write power plus the hold's two reads. */
+/** Each writing job gets just its write power and the hold and coverage reads. */
 const GRANTS: Record<string, string[]> = {
-  release: ['contents: write', 'issues: read', 'pull-requests: read'],
-  publish: ['contents: read', 'id-token: write', 'issues: read', 'pull-requests: read'],
+  release: ['actions: read', 'contents: write', 'issues: read', 'pull-requests: read'],
+  publish: [
+    'actions: read',
+    'contents: read',
+    'id-token: write',
+    'issues: read',
+    'pull-requests: read',
+  ],
 };
 
 /** The job-level `if:` of each writing job, pinned by exact text like `build`'s. */
@@ -235,7 +241,7 @@ describe('publish.yml · every job that writes part of a release runs the hold s
   });
 
   it.each(writingJobs)(
-    '%s: its own permissions are exactly its write power plus the hold reads',
+    '%s: its own permissions are exactly its write power plus the hold and coverage reads',
     (id) => {
       expect(grantsOf(jobBlock(PUBLISH, id))).toEqual(GRANTS[id]);
     },
