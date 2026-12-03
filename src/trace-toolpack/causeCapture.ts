@@ -13,7 +13,8 @@ export type CaptureReason =
   | 'channel-not-captured'
   | 'capture-limited'
   | 'control-not-retained'
-  | 'projection-incomplete';
+  | 'projection-incomplete'
+  | 'read-keys-incomplete';
 
 export type SourceCaptureStatus = 'captured' | 'partial' | 'failed' | 'unknown';
 
@@ -23,6 +24,7 @@ export interface SnapshotCapture {
   readonly scope: 'root-log';
   readonly persistence: 'memory-only';
   readonly readSources: 'not-collected' | SourceCaptureStatus;
+  readonly readKeysIncomplete?: true;
 }
 
 /** Own DATA only. A metadata getter is never a source of captured evidence. */
