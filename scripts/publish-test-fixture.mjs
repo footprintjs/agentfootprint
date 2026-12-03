@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import os from 'node:os';
 import { archiveBytes } from './publish-archive/archive-fixture.mjs';
+import { exactCoverageFixture } from './release-coverage-test-fixture.mjs';
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const active = (text) =>
   text
@@ -47,6 +48,7 @@ export function stagedPublish(
     digest = path.join(root, 'digest');
   t.after(() => rmSync(root, { recursive: true, force: true }));
   for (const folder of [bin, incoming, publish, trusted]) mkdirSync(folder);
+  const coverage = exactCoverageFixture(root, bin, '1'.repeat(40), '2'.repeat(40));
   for (const name of ['archive.cjs', 'verify.cjs', 'archivePolicy.cjs', 'tarReader.cjs'])
     copyFileSync(path.join(ROOT, 'scripts/publish-archive', name), path.join(trusted, name));
   const bytes =
@@ -95,6 +97,7 @@ export function stagedPublish(
       timeout: 10000,
       maxBuffer: 512 * 1024,
       env: {
+        ...coverage,
         PATH: bin + ':' + path.dirname(process.execPath) + ':/usr/bin:/bin',
         NPM_ARGS: output,
         NPM_DIGEST: digest,
