@@ -51,7 +51,7 @@ function buildTraceSlice(
     execute: ({ runtimeStageId, key, maxDepth, maxNodes }) => {
       if (!index.firstIdxOf.has(runtimeStageId)) {
         if (index.nodes.has(runtimeStageId)) {
-          const reads = Object.keys(index.nodes.get(runtimeStageId)?.stageReads ?? {});
+          const reads = index.keysReadOf(runtimeStageId);
           return (
             `step '${runtimeStageId}' committed nothing — the commit-log slice cannot root there. ` +
             (reads.length > 0
@@ -72,10 +72,7 @@ function buildTraceSlice(
         TOOLPACK_HARD_CAPS.sliceMaxNodes,
       );
 
-      const keysReadOf = (id: string): string[] => {
-        const node = index.nodes.get(id);
-        return node?.stageReads ? Object.keys(node.stageReads) : [];
-      };
+      const { keysReadOf } = index;
       const normalizedKey = key !== undefined ? normalizeKey(key, index.knownPaths) : undefined;
       const keysFn =
         normalizedKey !== undefined

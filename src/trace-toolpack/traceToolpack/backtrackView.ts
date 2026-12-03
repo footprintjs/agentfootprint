@@ -126,11 +126,7 @@ function buildBacktrack(
         2,
         TOOLPACK_HARD_CAPS.sliceMaxNodes,
       );
-      const keysReadOf = (id: string): string[] => {
-        const node = index.nodes.get(id);
-        return node?.stageReads ? Object.keys(node.stageReads) : [];
-      };
-      const slice = sliceForKey(index.commitLog, key, keysReadOf, {
+      const slice = sliceForKey(index.commitLog, key, index.keysReadOf, {
         maxDepth: depth,
         maxNodes: nodeBudget,
         ...(before !== undefined && { before }),

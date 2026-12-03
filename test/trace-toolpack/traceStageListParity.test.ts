@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import type { RuntimeSnapshot, StageSnapshot } from 'footprintjs/advanced';
 import { it } from 'vitest';
-import { callTraceTool, traceToolpack } from '../../src/observe.js';
+import { callTraceTool, openRecording, traceToolpack } from '../../src/observe.js';
 import fixtures from './fixtures/traceStageListLinked.json';
 
 type StageRow = Omit<StageSnapshot, 'next' | 'children'> & { branches?: StageRow[][] };
@@ -120,6 +120,7 @@ it('keeps protected trace output identical for two different concealed recording
           : {
               ...row,
               stageReads: { ['read_' + marker]: true },
+              undefinedReadKeys: ['undefined_' + marker],
               errors: { ['err_' + marker]: marker },
             },
       ),
@@ -139,5 +140,67 @@ it('keeps protected trace output identical for two different concealed recording
     const first = await call(a, tool, args);
     assert.equal(first, await call(b, tool, args));
     assert.doesNotMatch(first, /private_marker|read \(1\): greeting/);
+  }
+});
+
+it('reopens a stage with a recorded undefined read, in linked and list form', async () => {
+  const baseline = fixtures.sequential as unknown as RuntimeSnapshot;
+  const seed = baseline.executionTree;
+  const reading = seed?.next;
+  assert(seed && reading);
+  const runtimeStageId = 'read-write#1';
+  const node = {
+    ...reading,
+    stageReads: { former: undefined, ...reading.stageReads },
+    undefinedReadKeys: ['former', 'former'],
+  };
+  const live = { ...baseline, executionTree: { ...seed, next: node } };
+  const written = { snapshot: live, events: [] };
+  const reopened = openRecording(JSON.parse(JSON.stringify(written))).snapshot;
+  assert(reopened.executionTree?.next);
+  assert(!Object.hasOwn(reopened.executionTree.next.stageReads ?? {}, 'former'));
+  const listed = asList(reopened, listOf(reopened.executionTree));
+  const linkLine = await call(live, 'trace_node', { runtimeStageId });
+  assert.match(linkLine, /read \(2\): former, greeting/);
+  assert.equal(await call(reopened, 'trace_node', { runtimeStageId }), linkLine);
+  assert.equal(await call(listed, 'trace_node', { runtimeStageId }), linkLine);
+  const legacy = {
+    ...reopened,
+    executionTree: {
+      ...reopened.executionTree,
+      next: { ...reopened.executionTree.next, undefinedReadKeys: undefined },
+    },
+  };
+  assert.equal(
+    await call(legacy, 'trace_node', { runtimeStageId }),
+    await call(baseline, 'trace_node', { runtimeStageId }),
+  );
+});
+
+it('counts a recorded undefined name with no remaining read map and bounds the side record', async () => {
+  const baseline = fixtures.sequential as unknown as RuntimeSnapshot;
+  const runtimeStageId = 'read-write#1';
+  const rows = listOf(baseline.executionTree);
+  const getter = () => {
+    throw Error('A saved read-name accessor must not run.');
+  };
+  const unusable = Object.defineProperty(['ignore', 'bad'], '1', { get: getter });
+  const tooMany = Object.assign(new Array<string>(4097), { 0: 'ignore' });
+  const tooLong = ['x'.repeat(128 * 1024 + 1)];
+  const withNames = (undefinedReadKeys: readonly string[]) =>
+    asList(
+      baseline,
+      rows.map((row) =>
+        row.runtimeStageId === runtimeStageId
+          ? { ...row, stageReads: undefined, undefinedReadKeys }
+          : row,
+      ),
+    );
+  const args = { runtimeStageId };
+  assert.match(await call(withNames(['remembered']), 'trace_node', args), /read \(1\): remembered/);
+  const unavailable = await call(withNames([]), 'trace_node', args);
+  assert.match(unavailable, /no tracked reads recorded/);
+  for (const malformed of [unusable, tooMany, tooLong]) {
+    assert.equal(await call(withNames(malformed), 'trace_node', args), unavailable);
   }
 });

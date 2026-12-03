@@ -133,7 +133,7 @@ function buildTraceNode(
       }
 
       // Reads + parents.
-      const reads = node?.stageReads ? Object.keys(node.stageReads) : [];
+      const reads = index.keysReadOf(runtimeStageId);
       if (index.stageTreeGap !== undefined) {
         lines.push(`read: ${index.stageTreeGap}`);
       } else if (reads.length === 0) {

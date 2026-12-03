@@ -1,5 +1,6 @@
 import type { StageSnapshot } from 'footprintjs/advanced';
 import { copyJson, jsonBytes, readOwnList } from '../../lib/boundedJson.js';
+import { recordedStageReadKeys } from '../recordedStageReads.js';
 
 /** The same stage ceiling as the restricted trace projection. Branch slots share the budget. */
 const MAX_STAGE_LIST_ENTRIES = 8192;
@@ -25,10 +26,15 @@ function textField(row: object, key: string): string | undefined {
   return field;
 }
 
+interface StageListRow {
+  readonly stage: StageSnapshot;
+  readonly readKeys: string[];
+}
+
 function admittedRow(
   value: unknown,
   admitErrors: (value: unknown) => Record<string, unknown>,
-): { stage: StageSnapshot; branches: unknown } {
+): StageListRow & { branches: unknown } {
   if (!isStageRecord(value) || 'next' in value || 'children' in value) {
     throw new TypeError('Invalid stage list row.');
   }
@@ -38,13 +44,9 @@ function admittedRow(
   }
   const reads = readField(value, 'stageReads');
   if (reads !== undefined && !isStageRecord(reads)) throw new TypeError('Invalid stage reads.');
-  // Trace detail reads only the names. Keep values and their accessors out of the index.
-  const stageReads =
-    reads === undefined
-      ? undefined
-      : Object.fromEntries(Object.keys(reads).map((key) => [key, true]));
-
+  // Keep values and their accessors out of the index.
   return {
+    readKeys: recordedStageReadKeys(value) ?? [],
     stage: {
       id: textField(value, 'id') ?? '',
       runtimeStageId: textField(value, 'runtimeStageId'),
@@ -52,7 +54,6 @@ function admittedRow(
       description: textField(value, 'description'),
       subflowId: textField(value, 'subflowId'),
       isDecider,
-      stageReads,
       errors: admitErrors(readField(value, 'errors')),
       logs: {},
       metrics: {},
@@ -78,8 +79,8 @@ function errorDataReader(): (value: unknown) => Record<string, unknown> {
  * group spends from one budget, so a wide or cyclic input cannot stall a pack.
  * The resulting order matches the linked owner: stage, each branch, next stage.
  */
-export function stageListRows(root: readonly unknown[]): readonly StageSnapshot[] | undefined {
-  const rows: StageSnapshot[] = [];
+export function stageListRows(root: readonly unknown[]): readonly StageListRow[] | undefined {
+  const rows: StageListRow[] = [];
   const seen = new WeakSet<object>();
   let remaining = MAX_STAGE_LIST_ENTRIES;
   const admitErrors = errorDataReader();
@@ -102,8 +103,8 @@ export function stageListRows(root: readonly unknown[]): readonly StageSnapshot[
         pending.pop();
         continue;
       }
-      const { stage, branches } = admittedRow(frame.rows[frame.next++], admitErrors);
-      rows.push(stage);
+      const { branches, ...row } = admittedRow(frame.rows[frame.next++], admitErrors);
+      rows.push(row);
       if (branches === undefined) continue;
       const lists = read(branches).map(read);
       for (let at = lists.length - 1; at >= 0; at--) pending.push({ rows: lists[at], next: 0 });

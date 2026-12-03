@@ -13,6 +13,7 @@ import {
 } from './causeCapture.js';
 import { capturedControl } from './causeControl.js';
 import { sourceLinksOf } from './sourceLinks.js';
+import { recordedStageReadKeys } from './recordedStageReads.js';
 
 export interface SnapshotCauseArtifacts extends TraceCauseArtifacts {
   readonly capture: SnapshotCapture;
@@ -55,9 +56,8 @@ export function projectCauseBasis(
   let visited = 0;
   for (const [id, stage] of nodes) {
     if (visited++ >= 4096) return 'truncated';
-    const capturedReads = own(stage, 'stageReads');
-    if (capturedReads !== null && typeof capturedReads === 'object')
-      reads[id] = Object.keys(capturedReads);
+    const capturedReads = recordedStageReadKeys(stage);
+    if (capturedReads !== undefined) reads[id] = capturedReads;
     else if (capture.status === 'admitted') reads[id] = [];
     const omitted = extras?.readKeys?.get(id);
     if (omitted) reads[id] = [...new Set([...(reads[id] ?? []), ...omitted])];
