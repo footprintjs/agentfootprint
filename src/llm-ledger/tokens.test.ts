@@ -388,8 +388,9 @@ describe('readTokens — the receipt caps', () => {
   });
 
   it('never looks past the cap: each character past it is counted once, and none is copied or read', () => {
-    // 36 MiB of nested JSON with grouped-looking runs: the shape that cost 954 MiB to check whole.
-    const real = '[{"id":"vm-0042","n":[1,234],"x":"y'.repeat(1_048_576);
+    // Four times the receipt cap, rounded up to a whole unit, with grouped-looking runs.
+    const unit = '[{"id":"vm-0042","n":[1,234],"x":"y';
+    const real = unit.repeat(Math.ceil((4 * MiB) / unit.length));
     let counted = 0;
     let widest = 0;
     // Only these three are offered: any other reach into the text fails the test.
