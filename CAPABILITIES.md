@@ -22,6 +22,7 @@ not in this table, search `src/index.ts` for the nearest noun before writing cod
 
 | If you are about to build… | It is | Where | Since |
 |---|---|---|---|
+| keep a host's tool menu closed with an artifact store attached via `autoPresent: false` | `AgentArtifactsOptions` | `src/core/agent/types/artifacts.ts` | 20.12.0 |
 | declare the precision a time tool can parse, including microsecond and nanosecond ISO or wall bounds, with readback before exactness and cap checks | `PeriodForm` | `src/time/periodForm.ts` | 20.11.0 |
 | withhold an answer when a required field has no comparison, even if other fields pass | `requiredPaths` | `src/answer-validation/types.ts` | 20.10.0 |
 | Claim a nested tool approval in SQLite and reconcile a service receipt | `sqliteApprovalSessions` | `src/hosting/durableApproval/runtime.ts` | 20.9.0 |

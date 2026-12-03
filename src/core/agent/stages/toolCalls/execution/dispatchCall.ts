@@ -446,7 +446,7 @@ export function buildCallDispatch(
       // miss is an errored call: the model holds no presentation, and a
       // procedure step whose tool presented nothing must not advance.
       if (
-        deps.artifactStore &&
+        operations.hasAutomaticPresent &&
         tc.name === PRESENT_TOOL_NAME &&
         execution.executed &&
         !outcome.error &&

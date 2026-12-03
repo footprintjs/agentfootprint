@@ -182,6 +182,7 @@ export function emitRunManifest(
           configured: true as const,
           placement: this.configuration.artifactPlacement !== undefined,
           recordings: this.configuration.artifactRecordings !== undefined,
+          ...(this.configuration.artifactAutoPresent === false && { autoPresent: false as const }),
         },
       }),
     }),

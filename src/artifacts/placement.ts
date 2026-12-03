@@ -137,6 +137,7 @@ export function placedToolResult(
   meta: ArtifactMeta,
   sizeChars: number,
   maxInlineChars: number,
+  hasAutomaticPresent = true,
 ): PlacedToolResult {
   return {
     placed: true,
@@ -148,8 +149,10 @@ export function placedToolResult(
       `${toolName} returned ${sizeChars} chars, over the ${maxInlineChars}-char placement ` +
       `threshold, so the full result was stored as artifact '${meta.ref}' ` +
       `(${meta.kind}) instead of entering this conversation. Route the ref: pass the ` +
-      `string '${meta.ref}' to a tool whose argument wants '${meta.kind}', or call ` +
-      `present({ ref: '${meta.ref}', as: … }) to hand it to the screen. Do not retype or ` +
-      `summarize content you have not read.`,
+      `string '${meta.ref}' to a tool whose argument wants '${meta.kind}'` +
+      (hasAutomaticPresent
+        ? `, or call present({ ref: '${meta.ref}', as: … }) to hand it to the screen`
+        : '') +
+      '. Do not retype or summarize content you have not read.',
   };
 }

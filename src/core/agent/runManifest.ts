@@ -80,6 +80,7 @@ export interface RunManifestSources {
     readonly configured: true;
     readonly placement: boolean;
     readonly recordings: boolean;
+    readonly autoPresent?: false;
   };
   /**
    * The recipes `.recipe()` applied, in declaration order.
@@ -149,13 +150,13 @@ export function buildRunManifest(sources: RunManifestSources): AgentRunConfigure
     ...(sources.evidenceGatePosture !== undefined && {
       evidenceGate: sources.evidenceGatePosture,
     }),
-    // Only the TRUE dials are written. `placement: false` would be noise on
-    // every artifact-configured agent; the object's presence already says a
-    // store is wired.
+    // Record only non-default dials. The object's presence already says
+    // a store is wired.
     ...(artifacts !== undefined && {
       artifacts: {
         ...(artifacts.placement && { placement: true as const }),
         ...(artifacts.recordings && { recordings: true as const }),
+        ...(artifacts.autoPresent === false && { autoPresent: false as const }),
       },
     }),
     // Rebuilt row by row rather than passed through: `AgentRecipe` also carries

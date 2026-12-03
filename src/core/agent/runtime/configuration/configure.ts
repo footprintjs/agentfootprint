@@ -5,7 +5,7 @@ import type { ReliabilityConfig } from '../../../../reliability/types.js';
 import { cacheStrategyFor } from '../../../../cache/cacheStrategyFor.js';
 import { cacheRequestedWithoutSupport } from '../../cacheSupport.js';
 import { registerConsentLedger, registerConsentRules } from '../../../consentRequest.js';
-import { assertArtifactPlacement } from '../../../../artifacts/placement.js';
+import { configureArtifacts } from './configureArtifacts.js';
 import { assertRedactionPolicy } from '../../../../redaction/policy.js';
 import { declarePrivateFields, declareRedaction } from '../../../../redaction/declared.js';
 import { TOOL_TEARDOWN_TIMEOUT_MS } from '../../../../tools/toolSessions.js';
@@ -501,54 +501,7 @@ export function configureAgent(
     }
     config.checkColumnTypes = opts.checkColumnTypes;
   }
-  // The claim-check seam (9.21.0). One store per agent, attached at
-  // construction — idempotent by shape: there is no second door to attach a
-  // competing one through, so "one per agent" is a fact of the type rather
-  // than a runtime check. Since 9.22.0 the option also takes the object
-  // form `{ store, placement? }` — normalized HERE so every downstream
-  // reader keeps seeing exactly one store and one optional dial.
-  if (opts.artifacts) {
-    if ('store' in opts.artifacts) {
-      // The object form. A shape with `placement` but no store cannot be
-      // SPELLED in TypeScript, but plain JavaScript can hand us one — and a
-      // threshold with nowhere to put what it catches is configuration
-      // that lies, so it is refused by name rather than half-read.
-      if (opts.artifacts.store === undefined || opts.artifacts.store === null) {
-        throw new Error(
-          'Agent: artifacts was passed in its object form without a `store`. The placement ' +
-            'threshold refs results INTO the store, so it cannot exist without one — pass ' +
-            '`artifacts: { store: inMemoryArtifacts(), placement: { maxInlineChars } }` (or ' +
-            'fileArtifacts / sqliteArtifacts / any ArtifactStore), or drop `artifacts`.',
-        );
-      }
-      assertArtifactPlacement('Agent', opts.artifacts.placement);
-      config.artifactStore = opts.artifacts.store;
-      if (opts.artifacts.placement !== undefined) {
-        config.artifactPlacement = opts.artifacts.placement;
-      }
-      // The recordings dial (9.26.0). `true` and `{ … }` normalize to ONE
-      // shape here, so every downstream reader asks a single question
-      // ("is there a recordings option?") rather than re-deriving the union.
-      if (opts.artifacts.recordings === true) {
-        config.artifactRecordings = {};
-      } else if (
-        typeof opts.artifacts.recordings === 'object' &&
-        opts.artifacts.recordings !== null
-      ) {
-        const recordings = opts.artifacts.recordings;
-        const trust = recordings.trustBoundaries;
-        if (trust !== undefined && typeof trust !== 'function')
-          throw new TypeError(
-            'Agent artifacts.recordings.trustBoundaries needs a recorder factory.',
-          );
-        if (![undefined, 'whole', 'parts'].includes(recordings.layout))
-          throw new TypeError("Agent artifacts.recordings.layout is 'whole' or 'parts'.");
-        config.artifactRecordings = { ...recordings, trustBoundaries: trust };
-      }
-    } else {
-      config.artifactStore = opts.artifacts;
-    }
-  }
+  configureArtifacts(config, opts.artifacts);
   if (opts.sourceEvidence !== undefined) {
     if (!config.artifactStore) throw new Error('Agent.sourceEvidence requires an artifact store.');
     config.sourceEvidenceConfig = resolveSourceEvidenceOptions(opts.sourceEvidence);
