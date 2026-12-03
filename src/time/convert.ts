@@ -81,31 +81,24 @@
  * ```
  */
 
-import {
-  AXIS_UNITS,
-  durationMs,
-  isDuration,
-  LOOKBACK_UNITS,
-  type DurationText,
-} from './duration.js';
+import { AXIS_UNITS, durationMs, type DurationText } from './duration.js';
+import { resolvedBoundText, type BoundResolution } from './boundResolution.js';
 import { instantOf, type InstantText } from './instant.js';
-import { lookbackRange, reachMs, sameRange, type Edge, type TimeRange } from './range.js';
+import { reachMs, sameRange, type TimeRange } from './range.js';
 
 // `sameRange` moved to `range.ts` (the range owner) so the turn's windows
 // (`windows.ts`) read it without this module; re-exported for its callers.
 export { sameRange };
-import { isZoneName, readWall, type ZoneName } from './zone.js';
+import { isZoneName, readWall, wallAt, type ZoneName } from './zone.js';
 import {
-  dateOf,
   DEFAULT_GRANULARITY_MS,
   FACT_UNITS,
-  formMaxRange,
+  fitsDeclaredSpan,
+  hasBoundResolution,
   isPlain,
-  needsZone,
   periodFactProblem,
   toolFacts,
   wallOf,
-  type BoundAs,
   type PeriodFacts,
   type PeriodForm,
   type TimeRefusal,
@@ -146,14 +139,17 @@ export type {
   ZoneArgument,
 } from './periodForm.js';
 
-import { epochOrText, formZone, readPeriodBounds, readZone } from './convert/bounds.js';
-import { dateAt, midnightOf, nextDay, spellDate } from './convert/calendar.js';
+import { formZone } from './convert/bounds.js';
+import { dateAt, spellDate } from './convert/calendar.js';
 import { formCapMs, sourceClockConversion } from './convert/covering.js';
 import { convertOne, supportsFrozenLookback } from './convert/exact.js';
 import type { WindowEndpoint } from './windowEndpoint.js';
 import { absoluteOf, msOf, spanRange } from './convert/instants.js';
 import { dayWidened, extraOfPrecise, lookbackWidened } from './convert/widen.js';
 
+import { readBack } from './convert/readBack.js';
+
+export { readBack, readBackLacksZone } from './convert/readBack.js';
 export { supportsFrozenLookback };
 
 // ─── Converting a range into a form ──────────────────────────────────────
@@ -209,6 +205,18 @@ export function convertExact(
     const form = forms[i] as PeriodForm;
     if (window.freezeLookback === true && !supportsFrozenLookback(form)) continue;
     const done = convertOne(window, form, ctx);
+    if (done?.requested !== undefined) {
+      const sent = conversionReadBack(done.values, form, ctx, window);
+      const cap = formCapMs(form, undefined);
+      if (
+        sent !== undefined &&
+        sameRange(sent, done.requested) &&
+        (cap === undefined || fitsDeclaredSpan(sent, cap))
+      ) {
+        return { form: i, values: done.values };
+      }
+      continue;
+    }
     const exactBounds = window.endpoint !== undefined && form.kind !== 'lookback';
     if (done !== undefined && (!done.rounded || (!exactBounds && window.freezeLookback !== true))) {
       return { form: i, values: done.values, ...(done.rounded && { rounded: true as const }) };
@@ -245,7 +253,9 @@ export function convertWidened(
 ): WidenedConversion | undefined {
   for (let i = 0; i < forms.length; i++) {
     const form = forms[i] as PeriodForm;
+    const declared = hasBoundResolution(form);
     const absolute =
+      declared ||
       window.freezeLookback === true ||
       (window.endpoint !== undefined && form.kind !== 'day' && form.kind !== 'lookback');
     // A CONFIRMED window is never covered from the frozen clock: its look-back is measured where
@@ -258,7 +268,8 @@ export function convertWidened(
       ? lookbackWidened(window, form, ctx)
       : undefined;
     if (done === undefined || done.extra.length === 0) continue;
-    if (widestMs !== undefined && !fitsCap(window, widestMs, done.sent)) continue;
+    const cap = declared ? formCapMs(form, undefined) ?? widestMs : widestMs;
+    if (cap !== undefined && !fitsCap(window, cap, done.sent, declared)) continue;
     return { form: i, ...done };
   }
   return undefined;
@@ -272,14 +283,24 @@ function roundedAbsolute(
 ): Omit<WidenedConversion, 'form'> | undefined {
   if (window.freezeLookback === true && !supportsFrozenLookback(form)) return undefined;
   const converted = convertOne(window, form, ctx);
-  if (converted?.rounded !== true) return undefined;
-  const sent = readBack(converted.values, form, {
+  if (converted === undefined || (!converted.rounded && converted.requested === undefined))
+    return undefined;
+  const sent = conversionReadBack(converted.values, form, ctx, window);
+  if (sent === undefined) return undefined;
+  const extra = extraOfPrecise(sent, converted.requested ?? window.range);
+  return extra === undefined ? undefined : { values: converted.values, rounded: true, sent, extra };
+}
+
+function conversionReadBack(
+  values: Readonly<Record<string, unknown>>,
+  form: PeriodForm,
+  ctx: ConvertContext,
+  window: WindowToConvert,
+): TimeRange | undefined {
+  return readBack(values, form, {
     ...ctx,
     ...(window.endpoint !== undefined && { precise: true as const }),
   });
-  if (sent === undefined) return undefined;
-  const extra = extraOfPrecise(sent, window.range);
-  return extra === undefined ? undefined : { values: converted.values, rounded: true, sent, extra };
 }
 
 /**
@@ -372,7 +393,7 @@ export function convertForTool(
   const toolCap = widestMsOf(facts);
   const checkEachCap =
     eligible.some((form) => form.maxRange !== undefined) ||
-    (window.endpoint !== undefined && toolCap !== undefined);
+    (toolCap !== undefined && (window.endpoint !== undefined || eligible.some(hasBoundResolution)));
   const read = checkEachCap
     ? convertWithinFormCaps(window, forms, facts, ctx)
     : convertExact(window, forms, ctx) ?? convertWidened(window, forms, ctx, toolCap);
@@ -402,9 +423,15 @@ function convertWithinFormCaps(
   for (let i = 0; i < forms.length; i++) {
     const form = forms[i] as PeriodForm;
     const cap = capMs(form);
-    if (cap !== undefined && !fitsCap(window, cap)) continue;
+    const declared = hasBoundResolution(form);
+    if (cap !== undefined && !declared && !fitsCap(window, cap)) continue;
     const exact = convertExact(window, [form], ctx);
-    if (exact !== undefined) return { ...exact, form: i };
+    if (exact === undefined) continue;
+    if (cap !== undefined && declared) {
+      const sent = conversionReadBack(exact.values, form, ctx, window);
+      if (sent === undefined || !fitsCap(window, cap, sent, true)) continue;
+    }
+    return { ...exact, form: i };
   }
   for (let i = 0; i < forms.length; i++) {
     const form = forms[i] as PeriodForm;
@@ -414,8 +441,14 @@ function convertWithinFormCaps(
   return undefined;
 }
 
-function fitsCap(window: WindowToConvert, cap: number, sent?: TimeRange): boolean {
+function fitsCap(
+  window: WindowToConvert,
+  cap: number,
+  sent?: TimeRange,
+  declared = false,
+): boolean {
   const range = sent ?? window.range;
+  if (declared) return fitsDeclaredSpan(range, cap);
   const end = sent?.to ?? window.endpoint?.cutoff ?? range.to;
   const from = instantOf(range.from, 'strict');
   const cutoff = instantOf(end, 'strict');
@@ -447,13 +480,17 @@ export function wallGapArgument(
     ...(ctx.appZone !== undefined && { appZone: ctx.appZone }),
   });
   if (zone === undefined) return undefined;
-  const inGap = (value: unknown): boolean => {
-    const read = wallOf(value);
-    return read !== undefined && readWall(read.wall, zone).kind === 'gap';
+  const inGap = (value: unknown, resolution: BoundResolution | undefined): boolean => {
+    const parsed =
+      resolution === undefined ? undefined : resolvedBoundText(value, 'wall', resolution);
+    const wall =
+      resolution === undefined ? wallOf(value)?.wall : parsed && wallAt('UTC', parsed.ms);
+    return wall !== undefined && readWall(wall, zone).kind === 'gap';
   };
   if (form.kind === 'bounds') {
     for (const bound of [form.from, form.to]) {
-      if (bound.as === 'wall' && inGap(args[bound.argument])) return bound.argument;
+      if (bound.as === 'wall' && inGap(args[bound.argument], bound.resolution))
+        return bound.argument;
     }
     return undefined;
   }
@@ -461,93 +498,15 @@ export function wallGapArgument(
   const value = args[form.argument];
   if (form.kind === 'joined') {
     if (typeof value !== 'string') return undefined;
-    return value.split(form.joiner).some(inGap) ? form.argument : undefined;
+    return value.split(form.joiner).some((part) => inGap(part, form.resolution))
+      ? form.argument
+      : undefined;
   }
   if (!isPlain(value)) return undefined;
-  return inGap(value[form.keys.from]) || inGap(value[form.keys.to]) ? form.argument : undefined;
-}
-
-/**
- * Whether {@link readBack} cannot read `args` for want of a zone alone — a
- * wall or date form whose zone argument is not in the call yet and no app
- * zone stands in. A caller that finds every bound present and still gets no
- * range tells "the zone is still to come" (this) from "the bounds name no
- * window" (misspelled, a wall time the zone skips, `from` not before `to`).
- */
-export function readBackLacksZone(
-  args: Readonly<Record<string, unknown>>,
-  form: PeriodForm,
-  ctx: { readonly appZone?: ZoneName },
-): boolean {
-  return form.kind !== 'lookback' && needsZone(form) && readZone(args, form, ctx) === undefined;
-}
-
-/**
- * The half-open range the arguments of `form` name — the § 3.3 conversion back
- * from each bound — or `undefined` when they do not name one (missing,
- * misspelled, a wall time the zone doubles or skips, `from` not before `to`).
- * A look-back is read at the turn's clock (`lookbackRange`). The range is
- * spelled in UTC: compare it as instants ({@link sameRange}).
- */
-export function readBack(
-  args: Readonly<Record<string, unknown>>,
-  form: PeriodForm,
-  ctx: { readonly now: InstantText; readonly appZone?: ZoneName; readonly precise?: true },
-): TimeRange | undefined {
-  if (form.kind === 'lookback') {
-    const value = args[form.argument];
-    if (typeof value !== 'string') return undefined;
-    const units = form.units ?? LOOKBACK_UNITS;
-    if (form.signed && !value.startsWith('-')) return undefined;
-    const length = form.signed ? value.slice(1) : value;
-    if (!isDuration(length, units) || durationMs(length, units) === undefined) return undefined;
-    return lookbackRange(ctx.now, length, units);
-  }
-  const zone = readZone(args, form, ctx);
-  if (needsZone(form) && zone === undefined) return undefined;
-  if (form.kind === 'day') {
-    if (zone === undefined) return undefined;
-    const date = dateOf(args[form.argument]);
-    if (date === undefined) return undefined;
-    const from = midnightOf(date, zone);
-    const to = midnightOf(nextDay(date), zone);
-    return from === undefined || to === undefined ? undefined : spanRange(from, to);
-  }
-  let fromValue: unknown;
-  let toValue: unknown;
-  let fromAs: BoundAs;
-  let toAs: BoundAs;
-  let edge: Edge;
-  if (form.kind === 'bounds') {
-    fromValue = args[form.from.argument];
-    toValue = args[form.to.argument];
-    fromAs = form.from.as;
-    toAs = form.to.as;
-    edge = form.to.edge;
-  } else if (form.kind === 'joined') {
-    const text = args[form.argument];
-    if (typeof text !== 'string') return undefined;
-    const halves = text.split(form.joiner);
-    if (halves.length !== 2) return undefined;
-    fromValue = epochOrText(form.as, halves[0] as string);
-    toValue = epochOrText(form.as, halves[1] as string);
-    fromAs = toAs = form.as;
-    edge = form.edge ?? 'inclusive';
-  } else {
-    const object = args[form.argument];
-    if (!isPlain(object)) return undefined;
-    fromValue = object[form.keys.from];
-    toValue = object[form.keys.to];
-    fromAs = toAs = form.as;
-    edge = form.edge;
-  }
-  return readPeriodBounds(
-    { value: fromValue, as: fromAs },
-    { value: toValue, as: toAs },
-    edge,
-    zone,
-    ctx.precise,
-  );
+  return inGap(value[form.keys.from], form.resolution) ||
+    inGap(value[form.keys.to], form.resolution)
+    ? form.argument
+    : undefined;
 }
 
 /**

@@ -3,8 +3,8 @@
 # Period conversion helpers
 
 The public [`convert.ts`](../convert.ts) facade keeps its declarations,
-documentation, exact-before-wider search and read-back entry points. These
-modules contain whole private units moved from that file.
+documentation and exact-before-wider search. The read-back door re-exports the
+shared reader from this folder.
 
 | Module | One responsibility |
 | --- | --- |
@@ -12,7 +12,10 @@ modules contain whole private units moved from that file.
 | [`instants.ts`](instants.ts) | Millisecond instants and absolute half-open window ranges. |
 | [`bounds.ts`](bounds.ts) | Form zones and the existing bound write/read conversion table. |
 | [`lookback.ts`](lookback.ts) | Exact look-back spelling in the form's declared units. |
-| [`exact.ts`](exact.ts) | One form's existing exact conversion. |
+| [`exact.ts`](exact.ts) | Assemble one form's arguments, including the declared bound writer. |
+| [`declaredBounds.ts`](declaredBounds.ts) | The declared ISO/wall grid, inclusive tick arithmetic and shared read/write codec. |
+| [`readBack.ts`](readBack.ts) | Read each form shape and verify that the outgoing period arguments agree with the selected declared interval. |
+| [`declaredResolution.test.ts`](declaredResolution.test.ts) | Cover both endpoints, consumer digit limits, mixed forms, widening and cap refusals. |
 | [`widen.ts`](widen.ts) | Covering day/look-back conversions and their extra ranges. |
 | [`covering.ts`](covering.ts) | A confirmed look-back for a length-only form: its value before dispatch and the covering value at dispatch. |
 | [`convert.test.ts`](convert.test.ts) | Public composition across rounding, DST, form caps and retention. |
@@ -39,8 +42,9 @@ The facade retains its per-form cap search. `bounds`, `lookback`, `exact` and
 neighbouring sealed folder. Grammar stays in the existing parent time modules.
 References to facade contracts are type-only and add no runtime cycle.
 
-Stage A, step 1 only: private declarations move whole, with their bodies and
-comments preserved. Public functions, public types, re-exports and JSDoc stay
-in the facade. No Stage B algorithm, lifecycle or form-order rewrite is made.
+The original Stage A split moved private declarations whole, with bodies and
+comments preserved. Public functions, types, re-exports and JSDoc stayed in the
+facade. The declared format now uses the same form order and reuses the
+existing read-back door for both conversion and final dispatch.
 The original cases remain in [`test/time/convert.test.ts`](../../../test/time/convert.test.ts)
 and [`test/time/widen.test.ts`](../../../test/time/widen.test.ts).

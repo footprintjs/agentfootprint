@@ -274,12 +274,20 @@ confirmed upper instant. “8:00 to 8:40” uses `[08:00, 08:40)`. A control win
 `end: 'inclusive'` to include the endpoint itself and `precision: 'minute'` when its ISO
 input pads the confirmed minute with seconds. The clock or time-answer row stores the cutoff,
 policy and precision together. Standalone times and whole calendar periods still use their grain.
-Written into a tool's INCLUSIVE ISO end, a cutoff is the last instant inside on its grid — one
+Without a resolution declaration, written into a tool's INCLUSIVE ISO end, a cutoff is the last instant inside on its grid — one
 second before a whole-second cutoff, one millisecond before a millisecond one — and is read back
 on the grid it was written at (never nanoseconds: tool parsers refuse them). An inclusive control
 point therefore lands ON a grid second the tool reads whole: that fill is recorded as wider
 (`sent`, `differs.extra`), not as exact.
 Saved historical rows retain their stored bounds.
+
+A tool with a fixed parser tick can declare `resolution: 's' | 'ms' | 'us' | 'ns'` on
+each ISO or wall member of a split `bounds` form, or on a joined or object form for both
+members. Epoch bounds already specify their unit. The declared ISO or wall inclusive end
+is the last grid instant before the exclusive cutoff. For example a microsecond inclusive end
+of `18:44:59.999999Z` reads through `18:45:00Z` as an exclusive cutoff. The actual arguments
+are read back on the same grid before the converter records exactness or widening. A coarser
+grid may expand the window, and the converted half-open span must still fit the form’s cap.
 
 **Confirmed look-backs use absolute bounds.** The accepted window keeps the run's recorded
 `time.now`. A tool with both duration and absolute forms receives the absolute range

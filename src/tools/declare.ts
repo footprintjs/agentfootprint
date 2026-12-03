@@ -98,6 +98,7 @@ export type ArgumentRule =
 /** Per argument name, its rule. Arguments with no rule run free. */
 export type AskOrAssume = Readonly<Record<string, ArgumentRule>>;
 
+export { untakenBesides } from '../time/periodForm.js';
 export type { PeriodSpelling, PeriodForm, PeriodFacts } from '../time/periodForm.js';
 export { PERIOD_SPELLINGS };
 
@@ -984,19 +985,6 @@ export function sentFormOf(
   if (whole >= 0) return whole;
   const part = forms.findIndex((form) => given(form).some(Boolean));
   return part >= 0 ? part : undefined;
-}
-
-/**
- * The arguments of every form but `forms[taken]` that it does not also name — an
- * alternative the call did not take. Empty for a single form: one form is one window.
- */
-export function untakenBesides(forms: readonly PeriodForm[], taken: number): ReadonlySet<string> {
-  const chosen = forms[taken];
-  if (chosen === undefined) return new Set();
-  const mine = new Set(formArguments(chosen).map((a) => a.argument));
-  return new Set(
-    forms.flatMap((form) => formArguments(form).map((a) => a.argument)).filter((a) => !mine.has(a)),
-  );
 }
 
 /**

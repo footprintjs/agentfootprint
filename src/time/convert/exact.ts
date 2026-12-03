@@ -1,12 +1,30 @@
 import type { ConvertContext, WindowToConvert } from '../convert.js';
-import { needsZone, type BoundAs, type PeriodForm } from '../periodForm.js';
+import { hasBoundResolution, needsZone, type BoundAs, type PeriodForm } from '../periodForm.js';
 import { wallAt, type ZoneName } from '../zone.js';
 import { formZone, writeBound } from './bounds.js';
 import { midnightOf, nextDay, spellDate } from './calendar.js';
 import { absoluteOf, msOf } from './instants.js';
 import { lookbackInto } from './lookback.js';
 import { adjacentInstant } from '../windowEndpoint.js';
-import { instantOf, spellInstant, type InstantText } from '../instant.js';
+import {
+  compareInstants,
+  instantOf,
+  shiftInstant,
+  spellInstant,
+  type InstantText,
+  type ParsedInstant,
+} from '../instant.js';
+
+import { AXIS_UNITS, durationMs } from '../duration.js';
+import type { Edge, TimeRange } from '../range.js';
+import type { BoundResolution } from '../boundResolution.js';
+import { alignBound, writeResolvedBound } from './declaredBounds.js';
+
+type BoundForm = Extract<PeriodForm, { kind: 'bounds' | 'joined' | 'object' }>;
+interface BoundWire {
+  readonly value: string | number;
+  readonly rounded: boolean;
+}
 
 const isAbsoluteBound = (as: BoundAs): boolean =>
   as === 'iso' || as === 'epoch-ms' || as === 'epoch-s';
@@ -61,7 +79,13 @@ function convertOne(
   window: WindowToConvert,
   form: PeriodForm,
   ctx: ConvertContext,
-): { readonly values: Record<string, unknown>; readonly rounded: boolean } | undefined {
+):
+  | {
+      readonly values: Record<string, unknown>;
+      readonly rounded: boolean;
+      readonly requested?: TimeRange;
+    }
+  | undefined {
   if (form.kind === 'lookback') {
     const sent = lookbackInto(window, form, ctx);
     return sent === undefined
@@ -91,6 +115,9 @@ function convertOne(
       : form.kind === 'bounds'
       ? form.to.edge
       : form.edge;
+  if (hasBoundResolution(form)) {
+    return convertResolved(window, form, ctx, edge, zone, zoneValue);
+  }
   const exactFrom = window.endpoint !== undefined && fromAs === 'iso';
   const exactTo = window.endpoint !== undefined && toAs === 'iso';
   const utc = window.freezeLookback === true;
@@ -109,6 +136,15 @@ function convertOne(
     : to === undefined
     ? undefined
     : writeBound(to, 'to', toAs, edge, zone);
+  return packBounds(form, a, b, zoneValue);
+}
+
+function packBounds(
+  form: BoundForm,
+  a: BoundWire | undefined,
+  b: BoundWire | undefined,
+  zoneValue: Record<string, unknown>,
+) {
   if (a === undefined || b === undefined) return undefined;
   const rounded = a.rounded || b.rounded;
   switch (form.kind) {
@@ -131,6 +167,91 @@ function convertOne(
         rounded,
       };
   }
+}
+
+function writeMixedBound(
+  at: ParsedInstant,
+  text: InstantText,
+  as: BoundAs,
+  resolution: BoundResolution | undefined,
+  which: 'from' | 'to',
+  edge: Edge,
+  utc: boolean,
+  zone: ZoneName | undefined,
+  precise: boolean,
+): BoundWire | undefined {
+  const offsetMinutes = utc ? 0 : at.offsetMinutes;
+  if (resolution !== undefined) {
+    const value = writeResolvedBound(at, which, as, edge, resolution, offsetMinutes, zone);
+    return value === undefined ? undefined : { value, rounded: false };
+  }
+  if (as === 'iso' && precise) {
+    return which === 'to' && edge === 'inclusive'
+      ? inclusiveIsoEnd(text, utc)
+      : writeIso(text, utc);
+  }
+  if (as === 'epoch-ms' || as === 'epoch-s') {
+    const aligned = alignBound(at, as === 'epoch-ms' ? 1_000_000 : 1_000_000_000, which);
+    return writeBound({ ms: aligned.ms, offsetMinutes }, which, as, edge, zone);
+  }
+  return at.nanos === 0
+    ? writeBound({ ms: at.ms, offsetMinutes }, which, as, edge, zone)
+    : undefined;
+}
+
+/** The actual absolute target of a length at the conversion clock, or the requested bounds. */
+function resolvedTarget(window: WindowToConvert, now: InstantText): TimeRange | undefined {
+  if (window.lookback === undefined || window.freezeLookback === true) return window.range;
+  const end = instantOf(now, 'strict');
+  const length = durationMs(window.lookback, AXIS_UNITS);
+  if (end === undefined || length === undefined) return undefined;
+  const from = spellInstant(shiftInstant(end, -length), end.offsetMinutes);
+  return from === undefined ? undefined : { from, to: now };
+}
+
+/** Write a declared form. Its authority to claim an interval comes from the shared reader. */
+function convertResolved(
+  window: WindowToConvert,
+  form: BoundForm,
+  ctx: ConvertContext,
+  edge: Edge,
+  zone: ZoneName | undefined,
+  zoneValue: Record<string, unknown>,
+) {
+  const requested = resolvedTarget(window, ctx.now);
+  if (requested === undefined) return undefined;
+  const start = instantOf(requested.from, 'strict');
+  const stop = instantOf(requested.to, 'strict');
+  if (start === undefined || stop === undefined || compareInstants(start, stop) >= 0)
+    return undefined;
+  const utc = window.freezeLookback === true;
+  const precise = window.endpoint !== undefined;
+  const lower = form.kind === 'bounds' ? form.from : form;
+  const upper = form.kind === 'bounds' ? form.to : form;
+  const a = writeMixedBound(
+    start,
+    requested.from,
+    lower.as,
+    lower.resolution,
+    'from',
+    'inclusive',
+    utc,
+    zone,
+    precise,
+  );
+  const b = writeMixedBound(
+    stop,
+    requested.to,
+    upper.as,
+    upper.resolution,
+    'to',
+    edge,
+    utc,
+    zone,
+    precise,
+  );
+  const packed = packBounds(form, a, b, zoneValue);
+  return packed === undefined ? undefined : { ...packed, requested };
 }
 
 export { convertOne, supportsFrozenLookback };

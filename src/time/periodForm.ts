@@ -31,9 +31,13 @@ import {
   LOOKBACK_UNITS,
   type DurationText,
 } from './duration.js';
-import { compareInstants, daysInMonth, instantOf, type InstantText } from './instant.js';
+import { isBoundResolution, type BoundResolution } from './boundResolution.js';
+import { compareInstants, instantOf, type InstantText } from './instant.js';
 import { reachMs, type Edge, type TimeRange } from './range.js';
-import { isZoneName, type WallTime } from './zone.js';
+import { isZoneName } from './zone.js';
+import { dateOf, epochFromText, isBoundValue, type BoundAs } from './periodText.js';
+
+export { dateOf, epochFromText, isBoundValue, wallOf, type BoundAs } from './periodText.js';
 
 // ─── The declaration's shapes ────────────────────────────────────────────
 
@@ -47,9 +51,6 @@ export const PERIOD_SPELLINGS: readonly PeriodSpelling[] = Object.freeze([
   'iso-range',
   'wall-range',
 ]);
-
-/** How one bound is written: an instant with its offset, epoch milliseconds or seconds, a calendar date, a wall time. */
-export type BoundAs = 'iso' | 'epoch-ms' | 'epoch-s' | 'date' | 'wall';
 
 export const BOUND_AS: readonly BoundAs[] = Object.freeze([
   'iso',
@@ -68,6 +69,8 @@ export const BOUND_AS: readonly BoundAs[] = Object.freeze([
 export interface Bound {
   readonly argument: string;
   readonly as: BoundAs;
+  /** The accepted ISO or wall tick. Omit it to keep the existing format inference. */
+  readonly resolution?: BoundResolution;
   readonly edge?: Edge;
 }
 
@@ -100,6 +103,8 @@ export type PeriodForm =
       readonly kind: 'joined';
       readonly argument: string;
       readonly as: BoundAs;
+      /** The same accepted ISO or wall tick for both members. */
+      readonly resolution?: BoundResolution;
       readonly joiner: '..' | '/';
       readonly edge?: Edge;
       readonly zone?: ZoneArgument;
@@ -110,6 +115,8 @@ export type PeriodForm =
       readonly argument: string;
       readonly keys: { readonly from: string; readonly to: string };
       readonly as: BoundAs;
+      /** The same accepted ISO or wall tick for both members. */
+      readonly resolution?: BoundResolution;
       /** Declared, never defaulted (TQ18). */
       readonly edge: Edge;
       readonly zone?: ZoneArgument;
@@ -215,18 +222,31 @@ const isName = (value: unknown): value is string =>
 
 const FORM_KEYS: Readonly<Record<PeriodForm['kind'], readonly string[]>> = Object.freeze({
   bounds: ['kind', 'from', 'to', 'zone', 'maxRange'],
-  joined: ['kind', 'argument', 'as', 'joiner', 'edge', 'zone', 'maxRange'],
-  object: ['kind', 'argument', 'keys', 'as', 'edge', 'zone', 'maxRange'],
+  joined: ['kind', 'argument', 'as', 'joiner', 'edge', 'zone', 'maxRange', 'resolution'],
+  object: ['kind', 'argument', 'keys', 'as', 'edge', 'zone', 'maxRange', 'resolution'],
   day: ['kind', 'argument', 'zone', 'maxRange'],
   lookback: ['kind', 'argument', 'signed', 'units', 'maxRange'],
 });
+
+function resolutionIssue(as: unknown, resolution: unknown): string | undefined {
+  if (resolution === undefined) return undefined;
+  return (as === 'iso' || as === 'wall') && isBoundResolution(resolution)
+    ? undefined
+    : "resolution must be 's', 'ms', 'us' or 'ns' on an ISO or wall bound.";
+}
+
+export function hasBoundResolution(form: PeriodForm): boolean {
+  if (form.kind === 'bounds')
+    return form.from.resolution !== undefined || form.to.resolution !== undefined;
+  return (form.kind === 'joined' || form.kind === 'object') && form.resolution !== undefined;
+}
 
 function boundIssue(value: unknown, which: 'from' | 'to'): string | undefined {
   if (!isPlain(value))
     return which === 'to' ? 'to must be { argument, as, edge }.' : 'from must be { argument, as }.';
   for (const key of Object.keys(value)) {
-    if (key !== 'argument' && key !== 'as' && key !== 'edge') {
-      return `${which} has an unknown key '${key}' — a bound reads \`argument\`, \`as\` and \`edge\`.`;
+    if (key !== 'argument' && key !== 'as' && key !== 'edge' && key !== 'resolution') {
+      return `${which} has an unknown key '${key}' — a bound reads \`argument\`, \`as\`, \`edge\` and \`resolution\`.`;
     }
   }
   if (!isName(value.argument)) return `${which}.argument must name an argument.`;
@@ -240,7 +260,7 @@ function boundIssue(value: unknown, which: 'from' | 'to'): string | undefined {
     return "from.edge is 'exclusive' — a start bound holds the instant it names; only a `to` bound says its edge.";
   }
   if (which === 'to' && value.edge === undefined) return EDGE_UNDECLARED('to.edge');
-  return undefined;
+  return resolutionIssue(value.as, value.resolution);
 }
 
 /** TQ18: a `bounds` / `object` form declares its end edge — the library never guesses it. */
@@ -300,7 +320,9 @@ export function formIssue(form: unknown): string | undefined {
       if (!BOUND_AS.includes(form.as as BoundAs))
         return `as must be one of ${BOUND_AS.join(', ')}.`;
       if (form.joiner !== '..' && form.joiner !== '/') return "joiner must be '..' or '/'.";
-      return edgeIssue(form.edge) ?? zoneIssue(form.zone);
+      return (
+        edgeIssue(form.edge) ?? zoneIssue(form.zone) ?? resolutionIssue(form.as, form.resolution)
+      );
     case 'object': {
       if (!isName(form.argument)) return 'argument must name an argument.';
       const keys = form.keys;
@@ -316,7 +338,9 @@ export function formIssue(form: unknown): string | undefined {
       if (!BOUND_AS.includes(form.as as BoundAs))
         return `as must be one of ${BOUND_AS.join(', ')}.`;
       if (form.edge === undefined) return EDGE_UNDECLARED('edge');
-      return edgeIssue(form.edge) ?? zoneIssue(form.zone);
+      return (
+        edgeIssue(form.edge) ?? zoneIssue(form.zone) ?? resolutionIssue(form.as, form.resolution)
+      );
     }
     case 'day':
       if (!isName(form.argument)) return 'argument must name an argument.';
@@ -388,73 +412,23 @@ export function formArguments(form: PeriodForm): readonly FormArgument[] {
   }
 }
 
+/**
+ * The arguments of every form but `forms[taken]` that it does not also name — an
+ * alternative the call did not take. Empty for a single form: one form is one window.
+ */
+export function untakenBesides(forms: readonly PeriodForm[], taken: number): ReadonlySet<string> {
+  const chosen = forms[taken];
+  if (chosen === undefined) return new Set();
+  const mine = new Set(formArguments(chosen).map((a) => a.argument));
+  return new Set(
+    forms.flatMap((form) => formArguments(form).map((a) => a.argument)).filter((a) => !mine.has(a)),
+  );
+}
+
 /** The argument a form is known by — the results layer's join key (its first bound). */
 export function primaryArgument(form: PeriodForm): string {
   return form.kind === 'bounds' ? form.from.argument : form.argument;
 }
-
-// ─── Wall times and dates as text ────────────────────────────────────────
-
-const WALL_TEXT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$/;
-const DATE_TEXT = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-/** A wall time written with no offset, and the step its spelling is precise to. */
-export function wallOf(
-  text: unknown,
-): { readonly wall: WallTime; readonly stepMs: number } | undefined {
-  if (typeof text !== 'string') return undefined;
-  const m = WALL_TEXT.exec(text);
-  if (m === null) return undefined;
-  const wall: WallTime = {
-    year: Number(m[1]),
-    month: Number(m[2]),
-    day: Number(m[3]),
-    hour: Number(m[4]),
-    minute: Number(m[5]),
-    second: m[6] === undefined ? 0 : Number(m[6]),
-    millisecond: m[7] === undefined ? 0 : Number(m[7].padEnd(3, '0')),
-  };
-  if (wall.year < 0 || wall.month < 1 || wall.month > 12) return undefined;
-  if (wall.day < 1 || wall.day > daysInMonth(wall.year, wall.month)) return undefined;
-  if (wall.hour > 23 || wall.minute > 59 || (wall.second ?? 0) > 59) return undefined;
-  return { wall, stepMs: m[7] !== undefined ? 1 : m[6] !== undefined ? 1_000 : 60_000 };
-}
-
-/** A calendar date `YYYY-MM-DD`, day-checked. */
-export function dateOf(
-  text: unknown,
-): { readonly year: number; readonly month: number; readonly day: number } | undefined {
-  if (typeof text !== 'string') return undefined;
-  const m = DATE_TEXT.exec(text);
-  if (m === null) return undefined;
-  const year = Number(m[1]);
-  const month = Number(m[2]);
-  const day = Number(m[3]);
-  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) return undefined;
-  return { year, month, day };
-}
-
-// ─── A declared value's spelling ─────────────────────────────────────────
-
-/** Whether a single bound value is written the way `as` declares. */
-export function isBoundValue(value: unknown, as: BoundAs): boolean {
-  switch (as) {
-    case 'iso':
-      return instantOf(value, 'strict') !== undefined;
-    case 'epoch-ms':
-    case 'epoch-s':
-      return typeof value === 'number' && Number.isSafeInteger(value);
-    case 'date':
-      return dateOf(value) !== undefined;
-    case 'wall':
-      return wallOf(value) !== undefined;
-  }
-}
-
-/** An epoch bound inside a joined string: its digits, read as a number. */
-const EPOCH_TEXT = /^-?(0|[1-9][0-9]*)$/;
-export const epochFromText = (text: string): number | undefined =>
-  EPOCH_TEXT.test(text) && Number.isSafeInteger(Number(text)) ? Number(text) : undefined;
 
 /**
  * Whether a declared value (an `assume` default, an `ask` choice) of
@@ -480,15 +454,22 @@ export function parsesUnderForm(value: unknown, form: PeriodForm, argument: stri
       return halves.every((h) =>
         form.as === 'epoch-ms' || form.as === 'epoch-s'
           ? epochFromText(h) !== undefined
-          : isBoundValue(h, form.as),
+          : isBoundValue(h, form.as, form.resolution),
       );
     }
     case 'day':
       return dateOf(value) !== undefined;
-    case 'bounds':
-      return isBoundValue(value, (named.bound as Bound).as);
+    case 'bounds': {
+      const bound = named.bound as Bound;
+      return isBoundValue(value, bound.as, bound.resolution);
+    }
     case 'object':
-      return true;
+      return (
+        form.resolution === undefined ||
+        (isPlain(value) &&
+          isBoundValue(value[form.keys.from], form.as, form.resolution) &&
+          isBoundValue(value[form.keys.to], form.as, form.resolution))
+      );
   }
 }
 
@@ -523,6 +504,28 @@ export function periodFactProblem(
   const widest = facts.maxRange === undefined ? undefined : durationMs(facts.maxRange, FACT_UNITS);
   if (widest !== undefined && reachMs(from.ms, to.ms) > widest) return 'over-max-range';
   return undefined;
+}
+
+/** A declared grid compares the actual half-open span, including its sub-millisecond remainder. */
+export function fitsDeclaredSpan(range: TimeRange, capMs: number): boolean {
+  const from = instantOf(range.from, 'strict');
+  const to = instantOf(range.to, 'strict');
+  if (from === undefined || to === undefined) return false;
+  const wholeMs = to.ms - from.ms;
+  return wholeMs < capMs || (wholeMs === capMs && to.nanos <= from.nanos);
+}
+
+/** Apply the source's effective cap to the interval read back from this form. */
+export function periodFormFactProblem(
+  range: TimeRange,
+  facts: PeriodFacts,
+  now: InstantText,
+  form: PeriodForm | undefined,
+): PeriodFactProblem | undefined {
+  const problem = periodFactProblem(range, facts, now);
+  if (problem !== undefined || form === undefined || !hasBoundResolution(form)) return problem;
+  const cap = facts.maxRange === undefined ? undefined : durationMs(facts.maxRange, FACT_UNITS);
+  return cap !== undefined && !fitsDeclaredSpan(range, cap) ? 'over-max-range' : undefined;
 }
 
 // ─── A form's own `maxRange` (the one owner) ─────────────────────────────

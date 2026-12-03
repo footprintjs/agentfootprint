@@ -3,13 +3,13 @@ import { validatePropertyValue } from '../../../../tools/toolArgsValidation.js';
 import {
   formArguments,
   formFacts,
-  periodFactProblem,
   readBack,
   readBackLacksZone,
   type PeriodFactProblem,
   type PeriodFacts,
   type PeriodForm,
 } from '../../../../time/convert.js';
+import { periodFormFactProblem } from '../../../../time/periodForm.js';
 import { isRefused, periodFactsOf, periodFormsOf, rulesOf } from '../../../../tools/declare.js';
 import { memberValue } from '../answerRows.js';
 import type { BatchCall, ToolOf } from '../resolve.js';
@@ -92,7 +92,7 @@ function factBroken(
     if (range === undefined) continue;
     // Read back through THIS form, so held to this form's own `maxRange` (`formFacts`).
     const facts = formFacts(form, declared);
-    const problem = periodFactProblem(range, facts, time.now);
+    const problem = periodFormFactProblem(range, facts, time.now, form);
     return problem === undefined ? undefined : { problem, facts };
   }
   return undefined;
@@ -177,7 +177,7 @@ export function pairsBroken(
       const facts = formFacts(form, declared);
       const expectation =
         range !== undefined
-          ? pairExpectation(periodFactProblem(range, facts, time.now), facts)
+          ? pairExpectation(periodFormFactProblem(range, facts, time.now, form), facts)
           : readBackLacksZone(args, form, time)
           ? undefined
           : WINDOW_FORM_EXPECTATION;

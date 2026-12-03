@@ -1357,7 +1357,7 @@ deterministic and are measured over retained recorded runs or unit tables, with 
   a second window the tool refuses — and without `.time()` sent bounds were handed the assumed
   look-back too. Now the form the call sent, else the form the rules owe (kept answers, else the
   ASSUMED form, else the first form's own asks), is the window and the other forms are untaken
-  (`tools/declare.ts` · `sentFormOf` / `owedFormOf` / `untakenBesides`); inner dispatch owes
+  (`tools/declare.ts` · `sentFormOf` / `owedFormOf`, `time/periodForm.ts` · `untakenBesides`); inner dispatch owes
   and names the window once. (8) **Not
   in this step:** § 9.1's `partly-future` (a range straddling now to a `past` tool dispatches
   unmarked), and nothing new is exported — `CallRow['drift']` and `CallWindowRow['refused']` name
