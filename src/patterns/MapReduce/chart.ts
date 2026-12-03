@@ -14,7 +14,9 @@ export function buildShardChart(
   // input is the extracted shard.
   const innerChart = inner.getSpec();
 
-  return flowChart<ShardState>('Unpack', unpackShard(shardIndex, enterComposition), 'unpack')
+  return flowChart<ShardState>('Unpack', unpackShard(shardIndex, enterComposition), 'unpack', {
+    description: 'Select the input shard for this branch and adopt the parent run.',
+  })
     .addSubFlowChartNext('inner', innerChart, 'InnerCall', {
       inputMapper: (parent) =>
         withParentRun({ message: parent.shard ?? '' }, parentRunIn(parent), inner),
