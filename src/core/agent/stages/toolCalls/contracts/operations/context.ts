@@ -23,7 +23,7 @@ export interface ToolContextOperations {
   ) => Pick<ToolExecutionContext, 'artifacts' | 'hasArtifacts'>;
   readonly toolDispatchCtx: (
     scope: TypedScope<AgentState>,
-    session: ReturnType<ToolResourcesOperations['sessionContext']>,
+    session: ReturnType<ToolResourcesOperations['sessionContext']>['context'],
     call: {
       readonly toolName: string;
       readonly toolCallId: string;
@@ -40,6 +40,7 @@ export interface ToolContextOperations {
     },
     signal?: AbortSignal,
     liveRole?: SkillRoleView,
-  ) => ReturnType<ToolResourcesOperations['sessionContext']> & Pick<ToolExecutionContext, 'tools'>;
+  ) => ReturnType<ToolResourcesOperations['sessionContext']>['context'] &
+    Pick<ToolExecutionContext, 'tools'>;
   readonly runScopeOf: (scope: TypedScope<AgentState>) => ArtifactScope;
 }

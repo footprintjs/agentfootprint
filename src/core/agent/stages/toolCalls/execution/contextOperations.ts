@@ -334,7 +334,7 @@ export function buildToolContextOperations(
    */
   const toolDispatchCtx = (
     scope: TypedScope<AgentState>,
-    session: ReturnType<ToolResourcesOperations['sessionContext']>,
+    session: Parameters<ToolContextOperations['toolDispatchCtx']>[1],
     call: {
       readonly toolName: string;
       readonly toolCallId: string;
