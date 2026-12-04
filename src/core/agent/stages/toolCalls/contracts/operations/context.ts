@@ -1,3 +1,4 @@
+import type { ToolResourcesOperations } from './resources.js';
 import type { PendingDatasetLimits } from '../../../../honesty/libraryResultLimits.js';
 import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../../../../types.js';
@@ -22,6 +23,7 @@ export interface ToolContextOperations {
   ) => Pick<ToolExecutionContext, 'artifacts' | 'hasArtifacts'>;
   readonly toolDispatchCtx: (
     scope: TypedScope<AgentState>,
+    session: ReturnType<ToolResourcesOperations['sessionContext']>,
     call: {
       readonly toolName: string;
       readonly toolCallId: string;
@@ -30,6 +32,7 @@ export interface ToolContextOperations {
         readonly proposal: { readonly callOccurrenceKey?: CallOccurrenceKey };
         readonly tool: import('../../../../../../tools/tools.js').Tool;
       };
+      readonly callOccurrenceKey?: CallOccurrenceKey;
       /** The history the outer call's own gates were handed — its inner calls' gates get it too. */
       readonly history: () => LLMMessage[];
       /** The outer call's hold on its inner calls: ended when `execute` settles, and a halt. */
@@ -37,6 +40,6 @@ export interface ToolContextOperations {
     },
     signal?: AbortSignal,
     liveRole?: SkillRoleView,
-  ) => Pick<ToolExecutionContext, 'tools'>;
+  ) => ReturnType<ToolResourcesOperations['sessionContext']> & Pick<ToolExecutionContext, 'tools'>;
   readonly runScopeOf: (scope: TypedScope<AgentState>) => ArtifactScope;
 }

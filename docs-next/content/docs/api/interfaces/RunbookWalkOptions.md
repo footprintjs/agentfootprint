@@ -4,7 +4,7 @@ title: RunbookWalkOptions
 
 # Interface: RunbookWalkOptions
 
-Defined in: [src/core/runbook/types.ts:97](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L97)
+Defined in: [src/core/runbook/types.ts:110](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L110)
 
 The walk policy.
 
@@ -14,7 +14,7 @@ The walk policy.
 
 > `readonly` `optional` **cap?**: `number`
 
-Defined in: [src/core/runbook/types.ts:100](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L100)
+Defined in: [src/core/runbook/types.ts:113](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L113)
 
 Row cap on the minted walk (default 500). When the full walk does not
  fit, the CONTROL FLOW survives — see `walk.ts` for the projection law.
@@ -25,7 +25,7 @@ Row cap on the minted walk (default 500). When the full walk does not
 
 > `readonly` `optional` **recording?**: `boolean` \| [`RunbookRecordingOptions`](/docs/api/interfaces/RunbookRecordingOptions)
 
-Defined in: [src/core/runbook/types.ts:140](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L140)
+Defined in: [src/core/runbook/types.ts:153](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L153)
 
 ALSO file the inner chart's own RECORDING (9.79.0) — `{ snapshot, events,
 structure }`, the shape `observeRecording()` mounts — under kind

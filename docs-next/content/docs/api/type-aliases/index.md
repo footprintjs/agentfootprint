@@ -2,7 +2,7 @@
 title: Type Aliases
 ---
 
-166 exported from `agentfootprint`.
+167 exported from `agentfootprint`.
 
 - [`ActKey`](/docs/api/type-aliases/ActKey)
 - [`AgentCheckName`](/docs/api/type-aliases/AgentCheckName)
@@ -111,6 +111,7 @@ title: Type Aliases
 - [`ResumeDecisionRefusal`](/docs/api/type-aliases/ResumeDecisionRefusal)
 - [`ResumeRedactionReason`](/docs/api/type-aliases/ResumeRedactionReason)
 - [`RetrievalRejectReason`](/docs/api/type-aliases/RetrievalRejectReason)
+- [`RunbookInvocationFacts`](/docs/api/type-aliases/RunbookInvocationFacts)
 - [`RunbookPresentation`](/docs/api/type-aliases/RunbookPresentation)
 - [`RunbookProcedure`](/docs/api/type-aliases/RunbookProcedure)
 - [`RunConfigFn`](/docs/api/type-aliases/RunConfigFn)

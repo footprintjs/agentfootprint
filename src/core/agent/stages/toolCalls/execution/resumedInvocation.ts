@@ -209,6 +209,7 @@ export function buildResumedInvocation(
       // Keep runner facts on this dispatch even when another call reuses its provider ID.
       const codeRunSlot: CodeRunSlot = {};
       const session = links.sessionContext(scope, toolName, toolCallId);
+      const callIdentity = { toolName, toolCallId, iteration, ...occurrence };
       const executionContext = {
         [CODE_RUN_SLOT]: codeRunSlot,
         toolCallId,
@@ -233,17 +234,15 @@ export function buildResumedInvocation(
           session.registerPointerCleanup,
         ),
         ...(wantedMeta !== undefined && { wanted: wantedMeta }),
-        ...links.toolProgress(scope, { toolName, toolCallId, iteration, ...occurrence }),
-        ...requestEvidenceFor(scope, { toolName, toolCallId, iteration, ...occurrence }),
+        ...links.toolProgress(scope, callIdentity),
+        ...requestEvidenceFor(scope, callIdentity),
         ...mcpClientUseFor(scope, { toolCallId }),
-        ...session.context,
         // The resume doors hand their gates the committed history; so does an inner call.
         ...links.toolDispatchCtx(
           scope,
+          session.context,
           {
-            toolName,
-            toolCallId,
-            iteration,
+            ...callIdentity,
             history: () => [...(scope.history ?? [])],
             binding,
           },

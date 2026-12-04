@@ -1070,6 +1070,27 @@
     "witness.keyword": "kept",
     "witness.text": "chars"
   },
+  "agentfootprint.stream.inner_tool_end": {
+    "entered": "kept",
+    "innerSequence": "kept",
+    "iteration": "kept",
+    "outcome": "kept",
+    "outerToolCallId": "kept",
+    "parentCallOccurrenceKey[]": "kept",
+    "runId": "kept",
+    "toolCallId": "kept",
+    "toolName": "kept"
+  },
+  "agentfootprint.stream.inner_tool_start": {
+    "entered": "kept",
+    "innerSequence": "kept",
+    "iteration": "kept",
+    "outerToolCallId": "kept",
+    "parentCallOccurrenceKey[]": "kept",
+    "runId": "kept",
+    "toolCallId": "kept",
+    "toolName": "kept"
+  },
   "agentfootprint.stream.llm_end": {
     "content": "chars",
     "contentWithheld": "kept",
@@ -1168,8 +1189,12 @@
   },
   "agentfootprint.stream.tool_progress": {
     "callOccurrenceKey[]": "kept",
+    "innerSequence": "kept",
     "iteration": "kept",
+    "outerToolCallId": "kept",
+    "parentCallOccurrenceKey[]": "kept",
     "payload": "keys",
+    "runId": "kept",
     "toolCallId": "kept",
     "toolName": "kept"
   },

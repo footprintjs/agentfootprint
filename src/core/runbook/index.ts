@@ -26,6 +26,7 @@ export type {
   RunbookAsToolOptions,
   RunbookEnvelope,
   RunbookPresentation,
+  RunbookInvocationFacts,
   RunbookProcedure,
   RunbookRecordingOptions,
   RunbookRules,

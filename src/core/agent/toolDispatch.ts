@@ -61,9 +61,10 @@ import {
  *     for the other forms' arguments.
  */
 
+import type { RedactionPolicy } from 'footprintjs';
+import { bindRunbookDispatch, type RunbookDispatchObserver } from '../runbookDispatch.js';
 import { isDevMode } from 'footprintjs';
 import { linkedController } from '../../lib/abort.js';
-import type { Credential } from '../../identity/types.js';
 import {
   formatToolArgIssues,
   validateToolArgs,
@@ -91,6 +92,7 @@ import type {
 import { isPauseRequest } from '../pause.js';
 import { notCopyableRefusal, notObjectRefusal, takeArguments } from './innerCallArguments.js';
 import { prepareTrialAdmission, type ArtifactTrial } from './innerArtifactTrial/admission.js';
+import { resolveInnerCredential } from './innerCallCredential.js';
 import { bindOuterCall, type OuterCallBinding } from './innerCallOuter.js';
 import { isAutomaticPresentTool } from './presentTool.js';
 
@@ -172,6 +174,7 @@ export interface InnerCallFacts {
 /** What the handler wires in — everything the dispatch cannot know itself. */
 export interface AgentToolDispatchDeps {
   readonly artifactTrial?: ArtifactTrial;
+  readonly observeRunbook?: (policy?: RedactionPolicy) => RunbookDispatchObserver;
   /** The model's call whose tool holds this dispatch — every inner id derives from it. */
   readonly outerToolCallId: string;
   /** Name → Tool over the agent's dispatch map (static + skill-carried).
@@ -256,7 +259,7 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
       }
     }
   };
-  return {
+  const view = (observer?: RunbookDispatchObserver): ToolDispatch => ({
     has(name: string): boolean {
       return deps.lookup(name) !== undefined;
     },
@@ -279,6 +282,7 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
       );
       const linked = signals.length > 1 ? linkedController(...signals) : undefined;
       const signal = linked?.controller.signal ?? signals[0];
+      const observed = observer?.child(name, toolCallId, ordinal, signal);
       const assertOpen = (): void => {
         if (outer.ended)
           throw new GateRefusal(endedRefusal(name, deps.outerToolCallId), 'ended', false);
@@ -383,6 +387,8 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
           const base = deps.innerContext(name, toolCallId);
           const ctx: ToolExecutionContext = {
             ...base,
+            ...observer?.facts,
+            ...observed?.context,
             ...(redeemed !== undefined && { wanted: redeemed.wanted }),
             ...(signal !== undefined && { signal }),
             ...(tool.needs !== undefined && {
@@ -399,6 +405,12 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
             trial.assertCurrent();
             await pass('permission');
             trial.assertCurrent();
+          }
+          if (observed) {
+            observed.start();
+            // Inline listeners can cancel or retire the enrolled authority.
+            assertOpen();
+            trial?.assertCurrent();
           }
           outer.admit({ toolCallId, toolName: name, args: submitted });
           const executionArgs = redeemed?.args ?? ran;
@@ -417,6 +429,7 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
           return { result };
         });
         const value = await result;
+        observed?.end(true, 'returned');
         end('returned');
         return value;
       } catch (err) {
@@ -424,13 +437,28 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
           refusedBy = err.refusedBy;
           halted = err.halted;
         }
-        end(!entered ? 'refused' : isPauseRequest(err) ? 'paused' : 'threw');
+        const outcome = !entered ? 'refused' : isPauseRequest(err) ? 'paused' : 'threw';
+        observed?.end(entered, outcome);
+        end(outcome);
         throw err;
       } finally {
         linked?.unlink();
       }
     },
-  };
+  });
+  const ordinary = view();
+  const enroll = deps.observeRunbook;
+  return enroll === undefined
+    ? ordinary
+    : bindRunbookDispatch(ordinary, (policy) => {
+        const observer = enroll(policy);
+        return {
+          outerToolCallId: deps.outerToolCallId,
+          tools: view(observer),
+          facts: observer.facts,
+          callerPolicy: observer.callerPolicy,
+        };
+      });
 }
 
 /**
@@ -562,31 +590,4 @@ function formsSpelled(forms: readonly PeriodForm[]): string {
         .join(' and '),
     )
     .join(', or ');
-}
-
-/**
- * Resolve a declared `needs` for an inner call — the simple, non-interactive
- * path only. Fail-closed: anything short of an issued credential refuses by
- * name, because the consent flow the outer loop would ride (pause, URL,
- * resume) has no seat inside a dispatch call.
- */
-async function resolveInnerCredential(
-  name: string,
-  tool: Tool,
-  ctx: ToolExecutionContext,
-): Promise<Credential> {
-  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-  const need = tool.needs!;
-  const result = await ctx.credentials.getCredential({
-    service: need.credential,
-    ...(need.scopes && { scopes: need.scopes }),
-    ...(need.mode && { mode: need.mode }),
-  });
-  if (result.status === 'issued') return result.credential;
-  throw new Error(
-    `ctx.tools.call('${name}'): the tool's declared credential '${need.credential}' did not ` +
-      `resolve to an issued credential (status '${result.status}'). An inner dispatch call ` +
-      `cannot pause for consent — complete the authorization first, or call the tool at the ` +
-      `top level where the consent rail can hold the run.`,
-  );
 }

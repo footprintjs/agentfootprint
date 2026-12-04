@@ -211,9 +211,9 @@ export async function invokeInitialTool(
         iteration: frame.iteration,
       }),
       ...mcpClientUseFor(scope, { toolCallId: frame.tc.id }),
-      ...session.context,
       ...frame.toolDispatchCtx(
         scope,
+        session.context,
         {
           ...declarationCall,
           trialInitial: { proposal: frame.tc, tool: frame.tool },
