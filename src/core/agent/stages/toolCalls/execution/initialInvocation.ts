@@ -1,3 +1,5 @@
+import { startInitialExecution } from './initialExecution.js';
+import type { PreparedInitialArgumentAdmission } from './initialArgumentAdmission.js';
 import type { buildCallStart } from './callStart.js';
 import type { buildDispatchContext } from '../batch/dispatchContext.js';
 import type { buildToolCatalogOperations } from './catalogOperations.js';
@@ -19,9 +21,6 @@ import type { InputsDispatch } from '../contracts/inputsDispatch.js';
 import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../../../types.js';
 import { checkInvocationPauseComponent, commitInvocationPause } from './invocationPause.js';
-import { markWantedResultsRead } from '../../../honesty/libraryResultLimits.js';
-import { noteExecutionEntry } from '../../../scripts/executionEvidence.js';
-import { recordToolEntry } from '../../../honesty/enteredToolCalls.js';
 import type { ToolCallsHandlerDeps } from '../contracts/handlerDeps.js';
 import { unknownToolResult } from '../helpers/dispatchRefusals.js';
 import type { ToolArgs } from '../../../../../tools/runChain.js';
@@ -57,14 +56,13 @@ import {
 } from '../../../../../tools/inputRequest.js';
 import type { DispatchCall } from '../contracts/batchCall.js';
 import { captureToolReturn, readExecutedResult } from './readExecutedResult.js';
-import { beginDeclaredToolDispatch } from '../../../honesty/declaredToolDispatch.js';
-
 type CallStartFacts = ReturnType<ReturnType<typeof buildCallStart>['beginDispatchCall']>;
 type DispatchContext = ReturnType<
   ReturnType<typeof buildDispatchContext>['prepareDispatchContext']
 >;
 
 interface InvokeInitialToolFrame {
+  readonly argumentAdmission: PreparedInitialArgumentAdmission | undefined;
   readonly tool: CallStartFacts['tool'];
   readonly resolved: CallStartFacts['resolved'];
   readonly tc: DispatchCall;
@@ -126,7 +124,7 @@ export async function invokeInitialTool(
     NestedToolAdmission,
   frame: InvokeInitialToolFrame,
 ) {
-  let toolInvoked = false;
+  const entry = { entered: false };
   const declarationCall = {
     toolName: frame.tc.name,
     toolCallId: frame.tc.id,
@@ -256,33 +254,35 @@ export async function invokeInitialTool(
       frame.callArguments.callArgs,
       frame.execution.negativeDispatch?.resultId ?? searchDispatch?.resultId,
     );
-    frame.execution.executed = true;
-    frame.execution.submittedProgram = frame.programOfCall(
-      frame.tool,
-      frame.callArguments.callArgs,
-    );
+    if (frame.argumentAdmission === undefined) frame.execution.executed = true;
+    const { callArgs } = frame.callArguments;
+    frame.execution.submittedProgram = frame.programOfCall(frame.tool, callArgs);
     let returned = false;
     let declaredFailure: ReturnType<typeof captureToolReturn>['declaredFailure'];
     try {
-      markWantedResultsRead(scope, frame.wanted.wantedMeta);
-      recordToolEntry(scope, frame.tc.callOccurrenceKey);
-      noteExecutionEntry(scope);
-      toolInvoked = true;
-      const dispatch = beginDeclaredToolDispatch(scope, frame.tc.name);
-      const startedAt = Date.now();
-      const startedMonotonic = performance.now();
-      const { callArgs } = frame.callArguments;
-      const { outcome } = frame;
-      outcome.result = await frame.tool.execute(callArgs, executionContext);
+      const { result, dispatch, startedAt, startedMonotonic } = startInitialExecution(
+        scope,
+        frame.tool,
+        frame,
+        executionContext,
+        entry,
+      );
+      frame.outcome.result = await result;
       returned = true;
-      const captured = captureToolReturn(outcome.result, startedAt, startedMonotonic, dispatch);
+      const captured = captureToolReturn(
+        frame.outcome.result,
+        startedAt,
+        startedMonotonic,
+        dispatch,
+      );
       frame.outcome.result = captured.result;
       declaredFailure = captured.declaredFailure;
       frame.execution.resultFinalizer?.captureReturned?.(frame.outcome.result);
     } finally {
       // Keep the verdict of an admission already in flight before landing a result or pause.
       await binding.close(frame.env.signal);
-      frame.execution.toolResultExecution = returned ? 'returned' : 'threw';
+      if (entry.entered || frame.argumentAdmission === undefined)
+        frame.execution.toolResultExecution = returned ? 'returned' : 'threw';
       if (binding.halt !== undefined) frame.execution.haltContext ??= { ...binding.halt };
     }
     throwIfAborted(frame.env.signal);
@@ -568,7 +568,7 @@ export async function invokeInitialTool(
     frame.outcome.toolStatus = undefined;
     frame.execution.executeThrew = frame.execution.executed;
     if (
-      toolInvoked &&
+      entry.entered &&
       frame.execution.toolResultExecution === 'threw' &&
       !paused &&
       halt === undefined

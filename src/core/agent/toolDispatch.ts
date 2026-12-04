@@ -1,3 +1,7 @@
+import {
+  ARGUMENT_ADMISSION_UNAVAILABLE,
+  initialArgumentConstraintOf,
+} from '../../tools/initialArgumentConstraint.js';
 /**
  * toolDispatch — the run's own tool dispatch, delivered as `ctx.tools`.
  *
@@ -356,6 +360,8 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
           if (wantsRequested)
             trial = prepareTrialAdmission(deps.artifactTrial, tool, innerOccurrence, assertOpen);
           await pass('permission');
+          if (tool !== undefined && initialArgumentConstraintOf(tool) !== undefined)
+            throw new GateRefusal(ARGUMENT_ADMISSION_UNAVAILABLE, 'dispatch', false);
           if (tool !== undefined) refuseUnaccountedRuledArguments(name, tool, ran);
           const originallyAllowed = ran;
           await pass('middleware');
