@@ -160,6 +160,7 @@ beforeAll(() => {
         moduleResolution: 'node',
         strict: true,
         skipLibCheck: true,
+        types: [], // The fixture imports its engine types explicitly.
       },
       include: ['src/**/*.ts'],
       exclude: ['src/**/*.test.ts', 'node_modules'],
