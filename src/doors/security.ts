@@ -33,4 +33,6 @@ export {
   type InitialArgumentAdmission,
   type InitialArgumentConstraint,
   type InitialArgumentConstraintInput,
+  type InitialArgumentMembershipConstraint,
+  type InitialArgumentMembershipAdmission,
 } from '../tools/initialArgumentConstraint.js';
