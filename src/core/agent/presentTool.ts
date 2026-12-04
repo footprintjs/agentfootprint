@@ -21,12 +21,14 @@
 import { PRESENT_TOOL_NAME } from '../../artifacts/present.js';
 import { defineTool, type Tool } from '../../tools/tools.js';
 
+const automaticPresentTools = new WeakSet<Tool>();
+
 // LENS · tool-description · request-ephemeral
 // reads: the declared shell only; the artifact facts are read at dispatch by src/artifacts/present.ts
 // law: may omit, never deny; every clause anchored to the call it was composed on.
 /** Build the placeholder `present` tool. See the module header. */
 export function buildPresentTool(): Tool {
-  return defineTool<{ ref: string; as: string; label?: string }, string>({
+  const tool = defineTool<{ ref: string; as: string; label?: string }, string>({
     name: PRESENT_TOOL_NAME,
     description:
       'Hand a stored artifact to the screen instead of writing its contents out. Pass the ' +
@@ -54,19 +56,16 @@ export function buildPresentTool(): Tool {
       required: ['ref', 'as'],
       additionalProperties: false,
     },
-    execute: presentPlaceholder,
+    execute: () =>
+      'present noted. (Raw placeholder — the agent loop replaces this result with the ' +
+      'description snapshot; reading it verbatim means the runner that dispatched present ' +
+      'has no artifact store behind it.)',
   }) as unknown as Tool;
+  automaticPresentTools.add(tool);
+  return tool;
 }
 
-/** Identify the framework's own placeholder, including through registry copies. */
+/** The native registry retains this object. Membership never reads the supplied tool. */
 export function isAutomaticPresentTool(tool: Tool): boolean {
-  return tool.execute === presentPlaceholder;
-}
-
-function presentPlaceholder(): string {
-  return (
-    'present noted. (Raw placeholder — the agent loop replaces this result with the ' +
-    'description snapshot; reading it verbatim means the runner that dispatched present ' +
-    'has no artifact store behind it.)'
-  );
+  return automaticPresentTools.has(tool);
 }

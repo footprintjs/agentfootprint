@@ -48,7 +48,8 @@ export function prepareTrialAdmission(
   }
 
   function assertCurrent() {
-    if (currentGeneration() !== generation || receiver.execute !== execute || !isCurrentRun())
+    // The executable lookup can run a getter. Check the grant and lifetime after it.
+    if (receiver.execute !== execute || currentGeneration() !== generation || !isCurrentRun())
       return unavailable();
     assertOpen();
   }
