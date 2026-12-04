@@ -1,24 +1,8 @@
-import { readCallOccurrenceKey, type CallOccurrenceKey } from './callOccurrence.js';
-
-export interface InnerOccurrenceOwner {
-  readonly runId: string;
-  readonly callOccurrenceKey: CallOccurrenceKey;
-}
-
-export interface InnerOccurrenceAddress extends InnerOccurrenceOwner {
-  readonly ordinal: number;
-}
-
-export interface InnerOccurrenceReceipt extends InnerOccurrenceOwner {
-  readonly entered: number;
-}
-
-/** The host witnesses issue at store admission. A resolved read may still be refused. */
-export interface InnerArtifactReads {
-  readonly issued: number;
-  readonly returned: number;
-  readonly redeemed: number;
-}
+import {
+  readCallOccurrenceKey,
+  type InnerOccurrenceAddress,
+  type InnerOccurrenceOwner,
+} from './callOccurrence.js';
 
 export function innerAddressOf(
   owner: InnerOccurrenceOwner,

@@ -8,7 +8,7 @@ import { recordRun } from '../../../src/observe.js';
 import { enrollInnerArtifactStore } from '../../../src/doors/hosting.js';
 import { SHOWN_ARGS } from '../../../src/core/toolShownArgs.js';
 import type { InnerToolCallRow } from '../../../src/core/agent/innerToolCalls.js';
-import type { InnerOccurrenceAddress } from '../../../src/lib/innerOccurrence.js';
+import type { InnerOccurrenceAddress } from '../../../src/lib/callOccurrence.js';
 import type { LLMMessage } from '../../../src/provider-contract/types.js';
 import { extractSequenceForPolicy } from '../../../src/security/extractSequence.js';
 import { checkerOf } from './fixtures/innerCalls.js';

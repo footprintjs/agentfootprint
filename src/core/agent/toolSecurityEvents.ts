@@ -4,9 +4,8 @@
  * belong to. No policy, buffering, joins or scope reads.
  */
 import type { AgentfootprintEventMap } from '../../events/registry.js';
-import type { InnerOccurrenceAddress } from '../../lib/innerOccurrence.js';
 import type { ToolCallEventIdentity } from '../../events/types.js';
-import { callOccurrenceField } from '../../lib/callOccurrence.js';
+import { callOccurrenceField, type InnerOccurrenceAddress } from '../../lib/callOccurrence.js';
 import { typedEmit, type EmitableScope } from '../../recorders/core/typedEmit.js';
 
 type ToolSecurityEvent =

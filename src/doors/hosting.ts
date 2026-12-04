@@ -18,4 +18,4 @@ export {
   enrollInnerArtifactStore,
   type InnerArtifactHostAuthority,
 } from '../core/agent/innerArtifactTrial/authority.js';
-export type { InnerOccurrenceAddress } from '../lib/innerOccurrence.js';
+export type { InnerOccurrenceAddress } from '../lib/callOccurrence.js';

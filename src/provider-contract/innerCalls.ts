@@ -20,10 +20,19 @@
  * `[compose, read_swatch (inner)]`.
  */
 
+import type { InnerOccurrenceAddress } from '../lib/callOccurrence.js';
+
+/** The host witnesses issue at store admission. A resolved read may still be refused. */
+export interface InnerArtifactReads {
+  readonly issued: number;
+  readonly returned: number;
+  readonly redeemed: number;
+}
+
 /** One inner call whose tool's function was entered, as the record shows it. */
 export interface InnerCallRan {
-  readonly artifactReads?: import('../lib/innerOccurrence.js').InnerArtifactReads;
-  readonly innerOccurrence?: import('../lib/innerOccurrence.js').InnerOccurrenceAddress;
+  readonly artifactReads?: InnerArtifactReads;
+  readonly innerOccurrence?: InnerOccurrenceAddress;
   /** The inner call's own id: `<outer call id>#inner-<n>`. */
   readonly toolCallId: string;
   /** The tool the composing tool called. */

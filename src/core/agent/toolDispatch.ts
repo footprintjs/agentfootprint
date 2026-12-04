@@ -74,12 +74,9 @@ import {
   untakenBesides,
 } from '../../tools/declare.js';
 import { formArguments, type PeriodForm } from '../../time/periodForm.js';
-import {
-  innerAddressOf,
-  type InnerArtifactReads,
-  type InnerOccurrenceAddress,
-} from '../../lib/innerOccurrence.js';
-import type { InnerCallRan } from '../../provider-contract/innerCalls.js';
+import type { InnerOccurrenceAddress } from '../../lib/callOccurrence.js';
+import { innerAddressOf } from '../../lib/innerOccurrence.js';
+import type { InnerArtifactReads, InnerCallRan } from '../../provider-contract/innerCalls.js';
 import type { ToolArgs } from '../../tools/runChain.js';
 import type {
   Tool,

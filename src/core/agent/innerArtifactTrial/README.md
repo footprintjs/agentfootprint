@@ -1,4 +1,4 @@
-# Scoped artifact reads in inner tools
+# Walker — Scoped artifact reads in inner tools
 
 A trusted host can opt in before creating its Agent. Import
 `enrollInnerArtifactStore` from `agentfootprint/hosting`, enroll the store

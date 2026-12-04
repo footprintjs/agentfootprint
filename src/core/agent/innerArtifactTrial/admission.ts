@@ -1,10 +1,7 @@
 import type { ArtifactScope } from '../../../artifacts/types.js';
 import { resolveToolWants } from '../../../artifacts/wants.js';
-import {
-  innerOrdinal,
-  innerOwnerKey,
-  type InnerOccurrenceAddress,
-} from '../../../lib/innerOccurrence.js';
+import type { InnerOccurrenceAddress } from '../../../lib/callOccurrence.js';
+import { innerOrdinal, innerOwnerKey } from '../../../lib/innerOccurrence.js';
 import type { ToolArgs } from '../../../tools/runChain.js';
 import type { Tool } from '../../../tools/tools.js';
 import type { TrialParent } from './authority.js';

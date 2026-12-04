@@ -41,21 +41,19 @@ import type { TypedScope } from 'footprintjs';
 
 import { frozenProjectionOf, frozenView } from '../../lib/frozenCopy.js';
 import { shownInnerArgs } from './innerCallPolicyArgs.js';
-import type { InnerCallRan } from '../../provider-contract/innerCalls.js';
+import type { InnerArtifactReads, InnerCallRan } from '../../provider-contract/innerCalls.js';
 import {
   innerCallNumberOf,
   type InnerCallEnd,
   type InnerCallFacts,
   type InnerCallRefuser,
 } from './toolDispatch.js';
-import {
-  innerOrdinal,
-  innerOwnerKey,
-  type InnerArtifactReads,
-  type InnerOccurrenceAddress,
-  type InnerOccurrenceOwner,
-  type InnerOccurrenceReceipt,
-} from '../../lib/innerOccurrence.js';
+import type {
+  InnerOccurrenceAddress,
+  InnerOccurrenceOwner,
+  InnerOccurrenceReceipt,
+} from '../../lib/callOccurrence.js';
+import { innerOrdinal, innerOwnerKey } from '../../lib/innerOccurrence.js';
 
 /** One inner call, as the record keeps it on `innerToolCalls`. */
 export interface InnerToolCallRow {

@@ -222,5 +222,5 @@ export interface LLMMessage extends MessageRecord {
   readonly answersAsk?: import('../typedAnswerMark.js').TypedAnswerMark;
   /** On a `role: 'tool'` message: the calls its tool made through `ctx.tools` that ran (`./innerCalls.ts`); never sent. */
   readonly calls?: readonly import('../innerCalls.js').InnerCallRan[];
-  readonly innerOccurrenceReceipt?: import('../../lib/innerOccurrence.js').InnerOccurrenceReceipt;
+  readonly innerOccurrenceReceipt?: import('../../lib/callOccurrence.js').InnerOccurrenceReceipt;
 }

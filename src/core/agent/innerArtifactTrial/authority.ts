@@ -4,8 +4,7 @@ import type {
   ArtifactScope,
   ArtifactStore,
 } from '../../../artifacts/types.js';
-import type { InnerOccurrenceAddress } from '../../../lib/innerOccurrence.js';
-import type { CallOccurrenceKey } from '../../../lib/callOccurrence.js';
+import type { CallOccurrenceKey, InnerOccurrenceAddress } from '../../../lib/callOccurrence.js';
 import type { PermissionChecker } from '../../../provider-contract/types.js';
 import type { Tool } from '../../../tools/tools.js';
 
