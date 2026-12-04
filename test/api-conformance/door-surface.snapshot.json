@@ -678,6 +678,7 @@
       "RunTurn",
       "RunbookAsToolOptions",
       "RunbookEnvelope",
+      "RunbookInvocationFacts",
       "RunbookPresentation",
       "RunbookProcedure",
       "RunbookRecordingOptions",
@@ -2900,7 +2901,8 @@
       "staticTokens",
       "unconfiguredCredentialProvider",
       "vaultCredentials",
-      "withCredentialRetry"
+      "withCredentialRetry",
+      "withInitialArgumentConstraint"
     ],
     "types": [
       "AccessTokenLike",
@@ -2942,6 +2944,9 @@
       "IdentityConfig",
       "IdentityMode",
       "IdentityStrategyName",
+      "InitialArgumentAdmission",
+      "InitialArgumentConstraint",
+      "InitialArgumentConstraintInput",
       "JoseBackend",
       "JwksIdentityOptions",
       "LdapDirectoryOptions",

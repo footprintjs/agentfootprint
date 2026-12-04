@@ -1,3 +1,7 @@
+import {
+  ARGUMENT_ADMISSION_UNAVAILABLE,
+  initialArgumentConstraintOf,
+} from '../../../../../tools/initialArgumentConstraint.js';
 import { callOccurrenceField } from '../../../../../lib/callOccurrence.js';
 import { batchAddress } from '../../../arguments/batchAddress.js';
 import type { ToolCallsHandlerDeps } from '../contracts/handlerDeps.js';
@@ -50,7 +54,6 @@ import { nativeResultFinalizer } from '../../../resultRowsets/finalization.js';
 import { bindOuterCall, type OuterCallBinding } from '../../../innerCallOuter.js';
 import { captureToolReturn, readExecutedResult } from './readExecutedResult.js';
 import { beginDeclaredToolDispatch } from '../../../honesty/declaredToolDispatch.js';
-
 /** Compose the existing resumed invocation without changing its catch/cleanup boundary. */
 export function buildResumedInvocation(
   deps: Pick<
@@ -128,6 +131,8 @@ export function buildResumedInvocation(
       };
     }
     env.signal?.throwIfAborted();
+    if (initialArgumentConstraintOf(tool) !== undefined)
+      return { result: ARGUMENT_ADMISSION_UNAVAILABLE, error: true };
     if (
       heldTo === 'credential' &&
       (tool.needs === undefined || tool.needs.credential !== scope.pausedCredentialService)
@@ -215,6 +220,7 @@ export function buildResumedInvocation(
       const args = (dispatched?.args ?? gatedArgs) as typeof gatedArgs;
       // Keep runner facts on this dispatch even when another call reuses its provider ID.
       const codeRunSlot: CodeRunSlot = {};
+      const callIdentity = { toolName, toolCallId, iteration, ...occurrence };
       const executionContext = {
         [CODE_RUN_SLOT]: codeRunSlot,
         toolCallId,
@@ -238,18 +244,15 @@ export function buildResumedInvocation(
           seen,
         ),
         ...(wantedMeta !== undefined && { wanted: wantedMeta }),
-        ...links.toolProgress(scope, { toolName, toolCallId, iteration, ...occurrence }),
-        ...requestEvidenceFor(scope, { toolName, toolCallId, iteration, ...occurrence }),
+        ...links.toolProgress(scope, callIdentity),
+        ...requestEvidenceFor(scope, callIdentity),
         ...mcpClientUseFor(scope, { toolCallId }),
         // The resume doors hand their gates the committed history; so does an inner call.
         ...links.toolDispatchCtx(
           scope,
           links.sessionContext(scope, toolName, toolCallId),
           {
-            toolName,
-            toolCallId,
-            iteration,
-            ...occurrence,
+            ...callIdentity,
             history: () => [...(scope.history ?? [])],
             binding,
           },

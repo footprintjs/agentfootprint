@@ -1,3 +1,9 @@
+import { initialArgumentConstraintOf } from '../../../../../tools/initialArgumentConstraint.js';
+import {
+  admitConstraint,
+  type PreparedInitialArgumentAdmission,
+} from './initialArgumentAdmission.js';
+import type { ToolArgs } from '../../../../../tools/runChain.js';
 import { isLibrarySkillReader } from '../../../../../injection-engine/skillTools.js';
 import { recordServedLimits } from '../../../honesty/libraryResultLimits.js';
 import { callOccurrenceField } from '../../../../../lib/callOccurrence.js';
@@ -80,23 +86,27 @@ export function buildCallDispatch(
       operations.runFactsOf(scope)?.runId,
       resolved.party,
     );
+    const permissionChecker = operations.permissionChecker;
+    const checkPermission = (runArgs: ToolArgs, runIdentity = batch.runIdentity) =>
+      permissionChecker === undefined
+        ? undefined
+        : checkToolPermission({
+            historyForCallbacks,
+            innerArgsOf: (inner) => policyArgsOf(scope, inner),
+            iteration: batch.iteration,
+            permissionChecker,
+            tc,
+            viewOf,
+            runArgs,
+            runIdentity,
+            env: batch.env,
+            emitSecurity,
+            execution,
+            outcome,
+          });
+    let argumentAdmission: PreparedInitialArgumentAdmission | undefined;
     try {
-      if (!execution.denied && operations.permissionChecker) {
-        await checkToolPermission({
-          historyForCallbacks,
-          innerArgsOf: (inner) => policyArgsOf(scope, inner),
-          iteration: batch.iteration,
-          permissionChecker: operations.permissionChecker,
-          tc,
-          viewOf,
-          runArgs,
-          runIdentity: batch.runIdentity,
-          env: batch.env,
-          emitSecurity,
-          execution,
-          outcome,
-        });
-      }
+      if (!execution.denied && permissionChecker !== undefined) await checkPermission(runArgs);
       const askCapability = buildCapabilityQuestion({
         permissionChecker: operations.permissionChecker,
         viewOf,
@@ -220,6 +230,23 @@ export function buildCallDispatch(
           }
         }
       }
+      const registration = tool && initialArgumentConstraintOf(tool);
+      if (tool && registration && !execution.denied && !argumentGate.argsRejected) {
+        argumentAdmission = await admitConstraint({
+          scope,
+          registration,
+          tool,
+          tc,
+          batch,
+          resolved,
+          callArguments,
+          execution,
+          outcome,
+          argumentGate,
+          permissions: { checkPermission, askCapability, permissionChecker },
+          runFactsOf: operations.runFactsOf,
+        });
+      }
       // ── Skill-activation gate (9.11.0) — `access/skillReadQuestion.ts` ──
       // After arg validation (the id judged is the one that will run) and
       // before check-in, credentials and execute; the inner call asks it too.
@@ -300,11 +327,6 @@ export function buildCallDispatch(
           });
         }
         const authorization: CallCredentialInput = {
-          // Declare-and-push: resolve the tool's declared credential BEFORE
-          // invoking, and inject it as ctx.credential. On consent-required or
-          // failure, surface the reason to the LLM (tool result) + emit; the
-          // tool does NOT run (fail-closed — never half-authed; a denial that
-          // throws is surfaced, not retried).
           resolvedCredential: undefined,
           credentialBlocked: false,
         };
@@ -315,6 +337,8 @@ export function buildCallDispatch(
             need,
             credentialsIn: operations.credentialsIn,
             runIdentity: batch.runIdentity,
+            initialAdmission: argumentAdmission?.receipt,
+            runFactsOf: operations.runFactsOf,
             authorization,
             onAuthorizationRequired: operations.onAuthorizationRequired,
             oneQuestionAsked: batch.oneQuestionAsked,
@@ -336,6 +360,7 @@ export function buildCallDispatch(
         }
         if (!authorization.credentialBlocked && !wanted.wantsBlocked) {
           const pause = await invokeInitialTool(scope, deps, {
+            argumentAdmission,
             tool,
             resolved,
             tc,
