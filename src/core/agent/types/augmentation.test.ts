@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = '/agent-contract';
 const rootFile = `${ROOT}/src/index.ts`;
+const agentHostFile = `${ROOT}/src/agentHost.ts`;
 const agentFile = `${ROOT}/src/core/Agent.ts`;
 const facadeFile = `${ROOT}/src/core/agent/types.ts`;
 const inputFile = `${ROOT}/src/core/agent/types/input.ts`;
@@ -19,6 +20,15 @@ function source(fileName: string, relativePath: string): ts.SourceFile {
 }
 
 const root = source(rootFile, '../../../index.ts');
+const agentHost = source(agentHostFile, '../../../agentHost.ts');
+const publicHost = root.statements.find(
+  (node): node is ts.ExportDeclaration =>
+    ts.isExportDeclaration(node) &&
+    node.exportClause === undefined &&
+    node.moduleSpecifier !== undefined &&
+    ts.isStringLiteral(node.moduleSpecifier) &&
+    node.moduleSpecifier.text === './agentHost.js',
+);
 const agent = source(agentFile, '../../Agent.ts');
 const facade = source(facadeFile, '../types.ts');
 const input = source(inputFile, './input.ts');
@@ -78,8 +88,10 @@ function program(contract: Contract, target: string, augmentation: string, inher
   const declaration = inherited
     ? `interface Inherited { ${member} } export interface ${name} extends Inherited {}`
     : `export interface ${name} { ${member} }`;
+  if (!publicHost) throw new Error('Missing public export of the Agent host facade');
   const files: Record<string, string> = {
-    [rootFile]: exportedFrom(root, name),
+    [rootFile]: publicHost.getText(root),
+    [agentHostFile]: exportedFrom(agentHost, name),
     [agentFile]: exportedFrom(agent, name),
     [facadeFile]: name === 'AgentOptions' ? declaration : exportedFrom(facade, name),
     [inputFile]: name === 'AgentInput' ? declaration : 'export {};',

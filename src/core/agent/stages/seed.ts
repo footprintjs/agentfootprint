@@ -41,7 +41,7 @@ import type { Ontology } from '../../../ontology/types.js';
 import { recordOntology } from '../../../ontology/roleView.js';
 import type { Tool } from '../../../tools/tools.js';
 import type { ClockDraft } from '../../../time/clock.js';
-import { commitRunRedaction } from '../run/commitRunRedaction.js';
+import { seedWithTurnStart } from './seedStart.js';
 import { MemberIdentityError, memberIdentityOf, resolveParentRun } from '../../memberRun.js';
 import { incompleteToolCalls } from '../../../answer-validation/toolLedger.js';
 import type { SourceEvidenceIndex } from '../../../artifacts/sourceEvidence/types.js';
@@ -57,6 +57,7 @@ import { restoreInnerCallPolicyArgs } from '../innerCallPolicyArgs.js';
 export type { PendingResumeHistory } from '../runtime/conversation/seedHistory.js';
 
 export interface SeedStageDeps {
+  readonly catalog?: import('../turnResourceCatalog/runtime.js').CatalogRun;
   readonly hostOnly?: boolean;
   readonly hostDecision?: boolean;
   readonly sourceEvidenceMaxReceipts?: number;
@@ -354,15 +355,7 @@ export interface SeedStageDeps {
 export function buildSeedStage(
   deps: SeedStageDeps,
 ): (scope: TypedScope<AgentState>) => void | Promise<void> {
-  const body = buildSeedBody(deps);
-  // The run's redaction is committed FIRST — before the input chain, which can
-  // stop or pause the run — so every checkpoint a policy-covered run leaves
-  // carries the policy it was covered by (`Agent · resume` refuses one that
-  // kept names out without it). The body keeps its own shape: sync stays sync.
-  return (scope) => {
-    commitRunRedaction(scope);
-    return body(scope);
-  };
+  return seedWithTurnStart(deps, buildSeedBody(deps));
 }
 
 function buildSeedBody(
@@ -607,7 +600,9 @@ function seedFrom(
     history,
     resume,
     resumeLedger,
-    deps.honestyLayers !== undefined || deps.negativeClaimsArmed === true,
+    deps.honestyLayers !== undefined ||
+      deps.negativeClaimsArmed === true ||
+      deps.catalog !== undefined,
   );
   // THE SCRIPT RECORD'S BOUND, at the turn boundary: a restored `script` row
   // of an EARLIER turn keeps its facts — ids, counts, outcome — and loses its

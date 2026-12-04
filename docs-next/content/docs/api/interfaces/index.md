@@ -2,7 +2,7 @@
 title: Interfaces
 ---
 
-419 exported from `agentfootprint`.
+425 exported from `agentfootprint`.
 
 [Scope event payloads](/docs/api/interfaces/scope-events) · [Flow event payloads](/docs/api/interfaces/flow-events)
 
@@ -68,6 +68,7 @@ title: Interfaces
 - [`BudgetPressureRecord`](/docs/api/interfaces/BudgetPressureRecord)
 - [`CallRow`](/docs/api/interfaces/CallRow)
 - [`CallWindowRow`](/docs/api/interfaces/CallWindowRow)
+- [`CatalogCapture`](/docs/api/interfaces/CatalogCapture)
 - [`CheckInAssemblerInput`](/docs/api/interfaces/CheckInAssemblerInput)
 - [`CheckInBuilderOptions`](/docs/api/interfaces/CheckInBuilderOptions)
 - [`CheckInContextFrame`](/docs/api/interfaces/CheckInContextFrame)
@@ -403,8 +404,13 @@ title: Interfaces
 - [`TruncatedToolResult`](/docs/api/interfaces/TruncatedToolResult)
 - [`TryInsteadTool`](/docs/api/interfaces/TryInsteadTool)
 - [`Turn`](/docs/api/interfaces/Turn)
+- [`TurnCatalogAddress`](/docs/api/interfaces/TurnCatalogAddress)
+- [`TurnCatalogContext`](/docs/api/interfaces/TurnCatalogContext)
+- [`TurnCatalogSnapshot`](/docs/api/interfaces/TurnCatalogSnapshot)
 - [`TurnChanges`](/docs/api/interfaces/TurnChanges)
 - [`TurnEndScripts`](/docs/api/interfaces/TurnEndScripts)
+- [`TurnResource`](/docs/api/interfaces/TurnResource)
+- [`TurnResourceCatalog`](/docs/api/interfaces/TurnResourceCatalog)
 - [`TypedAnswerMark`](/docs/api/interfaces/TypedAnswerMark)
 - [`UnsettledByAbsenceRow`](/docs/api/interfaces/UnsettledByAbsenceRow)
 - [`UnsupportedValue`](/docs/api/interfaces/UnsupportedValue)

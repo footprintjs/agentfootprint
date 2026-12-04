@@ -1,3 +1,10 @@
+import {
+  ownsCatalogLeg,
+  bindCatalogLeg,
+  coveredCatalog,
+} from '../../turnResourceCatalog/continuation.js';
+import type { CatalogCapture } from '../../turnResourceCatalog/types.js';
+import { needsSignedReplay } from '../../turnResourceCatalog/signed.js';
 import { withdrawProvenWindow } from './provenWindowCheckpoint.js';
 import { startRunRecording } from '../recording/recording.js';
 import { nestedInterruptQuestion, readNestedToolAnswer } from '../../../nestedToolApproval.js';
@@ -114,6 +121,17 @@ export async function resumeLeg(
   const citationsEnabled = this.configuration.citationOptions !== undefined;
   checkpoint = resumeCitationCheckpoint(checkpoint, citationsEnabled);
   const state = resumeStateOf(checkpoint);
+  if (
+    this.configuration.turnResourceCatalog &&
+    needsSignedReplay(Array.isArray(state.history) ? state.history : [], state.requestReplay)
+  ) {
+    throw new TypeError('Turn resource catalog cannot continue immutable signed history');
+  }
+  const catalog = this.configuration.turnResourceCatalog;
+  // A resumed recording inherits evidence even when this Agent has no live catalog.
+  const capture = state.turnCatalogCapture as CatalogCapture | undefined;
+  const address = catalog && capture?.address;
+  const previousLegId = checkpoint.pausedExecution?.runId;
   const sourceDeclarationCorrection = sourceDeclarationCorrectionOf(
     checkpoint.sharedState,
     'sourceDeclarationCorrectionSpent',
@@ -204,6 +222,15 @@ export async function resumeLeg(
   ) {
     throw new ResumeIdentityConflictError();
   }
+  if (
+    catalog &&
+    address &&
+    (!restored ||
+      !sameIdentity(address.identity, restored) ||
+      address.turn !== state.turnNumber ||
+      !ownsCatalogLeg(catalog, address, previousLegId))
+  )
+    throw new TypeError('Turn catalog capture does not belong to the paused run');
   const sessionId = resumeSessionOf(checkpoint);
   if (options?.sessionId !== undefined && options.sessionId !== sessionId)
     throw new ResumeIdentityConflictError('session');
@@ -350,16 +377,35 @@ export async function resumeLeg(
   invocation.value.consentOutstanding.clear();
   // Beside the `try` whose `finally` clears it (the fresh-run path's terms).
   invocation.value.resumePassedTime = passedTime;
+  const coverCatalog =
+    !!capture &&
+    (leg.policy !== undefined || invocation.value.redaction?.privateFields() !== undefined);
   const legCheckpoint: FlowchartCheckpoint =
-    leg.policy === undefined
+    leg.policy === undefined && !coverCatalog
       ? checkpoint
       : {
           ...checkpoint,
           sharedState: {
             ...checkpoint.sharedState,
-            runRedaction: carriedRunPolicy(leg.policy),
+            ...(leg.policy && { runRedaction: carriedRunPolicy(leg.policy) }),
+            ...(coverCatalog &&
+              capture && {
+                turnCatalogCapture: coveredCatalog(capture),
+                turnCatalogAttempts: [],
+              }),
           },
         };
+  // Bind only the origin that the engine actually admits, including a leg that pauses before its next model call.
+  const setup =
+    catalog && address && previousLegId
+      ? ({
+          ...prepared.setup,
+          onOrigin: (cells, origin) => {
+            bindCatalogLeg(catalog, address, previousLegId, origin.runId);
+            return prepared.setup.onOrigin?.(cells, origin);
+          },
+        } satisfies typeof prepared.setup)
+      : prepared.setup;
   // The native resumed leg owns its signal and deadline.
   try {
     const result = await invocation.execute(
@@ -370,7 +416,7 @@ export async function resumeLeg(
         input,
         options: resumeOptions,
       },
-      prepared.setup,
+      setup,
       prepared.binding,
     );
     const finalized = this.finalizeResult(invocation, result);

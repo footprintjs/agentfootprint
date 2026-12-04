@@ -49,6 +49,11 @@ export function requestFactory(environment: RequestEnvironment) {
         );
   return (run: RunnerScopeValues<AgentRunValues>) =>
     buildCallLLMStage({
+      ...(environment.configuration.turnResourceCatalog && {
+        catalog: (run.value.turnCatalogRun ??= {
+          port: environment.configuration.turnResourceCatalog,
+        }),
+      }),
       ...(governsSkillRead && { skillListingChecker: permissionChecker }),
       ...(environment.configuration.citationOptions !== undefined && { offerCitations: true }),
       ...(environment.configuration.answerLayerOption?.sourceNotConsulted === true && {
