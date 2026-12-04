@@ -25,6 +25,8 @@
       "totalCacheReadTokens": ["3bcfecfc4e8c46bb5b797fbbb08a483b2fadafa1fd42497405eb961515590163",true,false],
       "turnStartMs": ["3bcfecfc4e8c46bb5b797fbbb08a483b2fadafa1fd42497405eb961515590163",false,false],
       "runIdentity": ["36c7f92555c4e81ab30b787e6b818723900887da797b435d66e9d65a0c7824c1",false,false],
+      "turnCatalogCapture": ["292cfcc011c9107e40b29e92444594f061d793ff8d225b9d816571493b9bad9f",true,false],
+      "turnCatalogAttempts": ["ac92e52412c1d24657c5c6ae92cb9c5bae2f37823c26936226972fec2e8848f9",true,false],
       "runIdentitySource": ["28b1fef2fed2a5c14b6ca4e8d7fe14e5285b5d05cb4bd503ccb29f572329748c",true,false],
       "memberRun": ["27014ce02d0cca87b2aaee5c8231e96ba5a2334fee5a9d55bacd83b739aa16ae",true,false],
       "runSessionId": ["d2b615c5cbe2e20bba8a9e2dd7ef6c8344f0fd0776b3120958055a6174cdc35f",true,false],

@@ -1,3 +1,4 @@
+import { TURN_CATALOG_HEADER } from '../../../lib/saidByPerson.js';
 import { throwIfAborted } from '../../../lib/abort.js';
 import type { TypedScope } from 'footprintjs';
 import type { CatalogAttempt } from '../../../provider-contract/turnCatalog.js';
@@ -93,7 +94,7 @@ export async function prepareCatalogAttempt(
   }
   const text =
     run.current?.text ??
-    'Resource catalog as of when this turn started\n' +
+    TURN_CATALOG_HEADER +
       JSON.stringify({ status: capture?.status === 'withheld' ? 'withheld' : 'unavailable' });
   const frameSha256 = sha256Hex(text);
   const rows: { operation: string; status: string; index?: number; frameSha256?: string }[] = [];

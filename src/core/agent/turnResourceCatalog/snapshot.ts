@@ -1,4 +1,5 @@
 import { sha256Hex } from '../../../lib/sha256.js';
+import { TURN_CATALOG_HEADER } from '../../../lib/saidByPerson.js';
 import type {
   TurnCatalogSnapshot,
   TurnResource,
@@ -7,9 +8,8 @@ import type {
 } from './types.js';
 
 export const LIMITS = Object.freeze({ rows: 32, bytes: 8192 });
-const TITLE = 'Resource catalog as of when this turn started';
 const encode = (status: string, rows: readonly TurnResource[]) =>
-  TITLE + '\n' + JSON.stringify({ status, rows });
+  TURN_CATALOG_HEADER + JSON.stringify({ status, rows });
 const field = (s: unknown, max: number): s is string =>
   typeof s === 'string' && s.length > 0 && s.length <= max;
 

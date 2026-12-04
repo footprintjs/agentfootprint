@@ -72,8 +72,10 @@ export function fixture(
     canRead: (_address, reader) => active && reader.tenant === 't',
   } satisfies TurnResourceCatalog;
   const commands: { name: string; body: BedrockConverseCommand }[] = [];
+  const sdkSignals: (AbortSignal | undefined)[] = [];
   const client: BedrockClient = {
-    async send(command) {
+    async send(command, options) {
+      sdkSignals.push(options?.abortSignal);
       const request = command as Converse;
       commands.push({ name: request.constructor.name, body: structuredClone(request.input) });
       if (request instanceof ConverseStream) {
@@ -112,6 +114,7 @@ export function fixture(
     provider,
     port,
     commands,
+    sdkSignals,
     change: (next: string) => {
       visible = next;
     },
