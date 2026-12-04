@@ -481,12 +481,67 @@ export type CodeListFilesResult =
   | ({ readonly status: 'listed' } & CodeFileListing)
   | { readonly status: 'unsupported' };
 
-/** Ask an existing session for a list. A missing capability has its own result. */
+const MAX_ENTRIES = 128;
+export const MAX_CODE_FILE_LIST_BYTES = 16 * 1024;
+
+export function codeFileListLimit(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > MAX_ENTRIES) {
+    throw new TypeError('code session: listFiles needs maxEntries from 1 to 128.');
+  }
+  return value;
+}
+
+/** Charge one whole JSON name and its separator against the remaining array budget. */
+export function codeFileNameBytes(
+  name: string,
+  remaining: number,
+  hasPrevious: boolean,
+): number | undefined {
+  const separator = hasPrevious ? 1 : 0;
+  // The UTF-16 length is a lower bound. Skip serialization of arbitrarily long names.
+  if (name.length + 2 + separator > remaining) return undefined;
+  const bytes = new TextEncoder().encode(JSON.stringify(name)).length + separator;
+  return bytes <= remaining ? bytes : undefined;
+}
+
+function invalidListing(): never {
+  throw new TypeError('code session: provider returned an invalid file listing.');
+}
+
+/**
+ * List names from an existing session. A session without the capability reports
+ * `unsupported`. Results are bounded by `maxEntries` and the 16 KiB UTF-8 JSON
+ * array budget. An incomplete prefix or an unknown completeness flag reports
+ * `truncated: true`. An unusable files field or an invalid admitted name rejects.
+ */
 export async function listCodeFiles(
   session: CodeSession,
   options: CodeListFilesOptions,
 ): Promise<CodeListFilesResult> {
-  if (typeof session.listFiles !== 'function') return { status: 'unsupported' };
-  const { files, truncated } = await session.listFiles(options);
+  const list = session.listFiles;
+  if (typeof list !== 'function') return { status: 'unsupported' };
+  const limit = codeFileListLimit(options?.maxEntries);
+  const result: unknown = await Reflect.apply(list, session, [options]);
+  if (result === null || typeof result !== 'object') return invalidListing();
+  const raw: unknown = Reflect.get(result, 'files');
+  if (!Array.isArray(raw)) return invalidListing();
+  const length: unknown = raw.length;
+  if (typeof length !== 'number' || !Number.isSafeInteger(length) || length < 0) {
+    return invalidListing();
+  }
+
+  const files: string[] = [];
+  let remaining = MAX_CODE_FILE_LIST_BYTES - 2;
+  // Read only the prefix that could be returned, using no provider-owned iterator.
+  const take = Math.min(limit, length);
+  for (let index = 0; index < take; index++) {
+    const name: unknown = raw[index];
+    if (typeof name !== 'string') return invalidListing();
+    const bytes = codeFileNameBytes(name, remaining, index !== 0);
+    if (bytes === undefined) return { status: 'listed', files, truncated: true };
+    files.push(name);
+    remaining -= bytes;
+  }
+  const truncated = take < length || Reflect.get(result, 'truncated') !== false;
   return { status: 'listed', files, truncated };
 }
