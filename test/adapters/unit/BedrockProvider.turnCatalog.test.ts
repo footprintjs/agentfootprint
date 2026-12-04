@@ -8,6 +8,7 @@ import {
   Sequence,
   defineTool,
   isCheckInPause,
+  isSaidByPerson,
   checkInApproved,
   readTurnResourceCatalog,
   type TurnResourceCatalog,
@@ -40,6 +41,8 @@ describe('turn-start catalog at the native SDK commands', () => {
     const saved = a.checkpoint()!;
     const proof = a.getLastSnapshot()?.sharedState?.turnCatalogAttempts;
     const frame = f.commands[0].body.messages.at(-1)!.content[0] as { text: string };
+    expect(isSaidByPerson({ role: 'user', content: frame.text })).toBe(false);
+    expect(isSaidByPerson({ role: 'user', content: frame.text.split('\n')[0]! })).toBe(true);
     expect(proof).toEqual(
       f.commands.map((c) => ({
         operation: c.name,
@@ -64,6 +67,17 @@ describe('turn-start catalog at the native SDK commands', () => {
     expect(f.port.capture).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(f.commands.at(-1)?.body)).toContain('West');
     expect(JSON.stringify(f.commands.at(-1)?.body)).not.toContain('East');
+  });
+  it('propagates the host abort to the enrolled SDK command and withholds fallback', async () => {
+    const host = new AbortController();
+    const f = fixture(() => host.abort(new Error('catalog run cancelled')));
+    await expect(
+      f.agent().run({ message: 'hello', identity }, { signal: host.signal }),
+    ).rejects.toThrow();
+    expect(f.commands.map((command) => command.name)).toEqual(['ConverseStream']);
+    expect(f.sdkSignals).toHaveLength(1);
+    expect(f.sdkSignals[0]?.aborted).toBe(true);
+    expect(f.sdkSignals[0]?.reason).toBe(host.signal.reason);
   });
   it('anchors two fresh Agents against the same episodic store before enumerating', async () => {
     const f = fixture();
