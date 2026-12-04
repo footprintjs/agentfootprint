@@ -1,0 +1,1 @@
+| checking the current generation of an external resource before an artifact argument is redeemed or recommended, with optional tool-session cleanup | `PointerLiveness` | `src/artifacts/pointers.ts` | unreleased |

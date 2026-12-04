@@ -258,6 +258,20 @@ describe('artifacts.refused commentary', () => {
     );
   });
 
+  it.each([
+    ['pointer-stale', 'the external resource changed or was removed'],
+    ['pointer-unknown', 'the external resource may be stale'],
+  ])('explains a %s refusal before the tool runs', (reason, phrase) => {
+    const text = line(
+      ev('agentfootprint.artifacts.refused', { op: 'dispatch', tool: 'read_rows', reason }),
+    );
+    expect(text).toBe(
+      '`read_rows` never ran — the artifact it asked for could not be delivered (' +
+        phrase +
+        '), and the model was told what it can ask for instead.',
+    );
+  });
+
   it('a dispatch refusal with no tool named keeps the generic sentence', () => {
     const text = line(
       ev('agentfootprint.artifacts.refused', { op: 'dispatch', reason: 'invalid-input' }),

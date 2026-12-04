@@ -296,17 +296,25 @@
     "toolCallId": "kept"
   },
   "agentfootprint.artifacts.refused": {
+    "callOccurrenceKey[]": "kept",
     "detail": "chars",
     "op": "kept",
+    "pointerChecks[]": "keys",
+    "pointerScans[]": "keys",
     "reason": "kept",
     "ref": "kept",
-    "tool": "kept"
+    "tool": "kept",
+    "toolCallId": "kept"
   },
   "agentfootprint.artifacts.resolved": {
     "bytes": "kept",
+    "callOccurrenceKey[]": "kept",
     "kind": "kept",
+    "pointerChecks[]": "keys",
+    "pointerScans[]": "keys",
     "ref": "kept",
     "tool": "kept",
+    "toolCallId": "kept",
     "via": "kept"
   },
   "agentfootprint.checkin.decision": {

@@ -1,3 +1,9 @@
+import { isPointerRef } from '../../../../../artifacts/naming.js';
+import {
+  PointerObservationDenied,
+  pointerOwnerCurrent,
+} from '../../../../../artifacts/pointers.js';
+import type { PointerScan, WantsObservation } from '../../../../../artifacts/pointerSuggestions.js';
 import type { ToolCallsHandlerDeps } from '../contracts/handlerDeps.js';
 import { callOccurrenceField } from '../../../../../lib/callOccurrence.js';
 import type { ToolCallEventIdentity } from '../../../../../events/types.js';
@@ -7,7 +13,11 @@ import type { Tool } from '../../../../../tools/tools.js';
 import type { ToolArgs } from '../../../../../tools/runChain.js';
 import type { ArtifactMeta } from '../../../../../artifacts/types.js';
 import { typedEmit } from '../../../../../recorders/core/typedEmit.js';
-import { wantsNeedsStoreRefusal, resolveToolWants } from '../../../../../artifacts/wants.js';
+import {
+  wantsNeedsStoreRefusal,
+  resolveToolWants,
+  admissionRefused,
+} from '../../../../../artifacts/wants.js';
 import {
   type AskComponent,
   assertAskComponent,
@@ -30,7 +40,10 @@ interface ToolArtifactsOperationsLinks {
 
 /** Compose the existing artifacts callbacks once for this handler. */
 export function buildToolArtifactsOperations(
-  deps: Pick<ToolCallsHandlerDeps, 'artifactStore' | 'placement' | 'registryByName'>,
+  deps: Pick<
+    ToolCallsHandlerDeps,
+    'artifactStore' | 'placement' | 'registryByName' | 'pointerLiveness' | 'isRunRetired'
+  >,
   links: ToolArtifactsOperationsLinks,
 ): ToolArtifactsOperations {
   // With a store, only the framework can own this static registration.
@@ -58,10 +71,13 @@ export function buildToolArtifactsOperations(
      *  gate). */
     inputSchema: Readonly<Record<string, unknown>> | undefined,
     recordRedeemedRef?: (argName: string, ref: string) => void,
+    pointerCall?: Parameters<ToolArtifactsOperations['resolveWantsAtDispatch']>[6],
   ): Promise<
     | {
         readonly ok: true;
         readonly args: ToolArgs;
+        readonly permissionCurrent?: () => Promise<boolean>;
+        readonly ownerCurrent?: () => boolean;
         readonly wanted?: Readonly<Record<string, ArtifactMeta>>;
       }
     | { readonly ok: false; readonly refusal: string }
@@ -78,21 +94,55 @@ export function buildToolArtifactsOperations(
       });
       return { ok: false, refusal: wantsNeedsStoreRefusal(toolName, wants) };
     }
+    const observed: WantsObservation[] = [];
+    const scans: PointerScan[] = [];
+    const pointerAware =
+      deps.pointerLiveness !== undefined ||
+      Object.keys(wants).some((key) => isPointerRef(args[key]));
+    // Keep the post-middleware reference arguments for every check, including after redemption.
+    const effectiveArgs = pointerAware && pointerCall?.canDisclose ? { ...args } : args;
+    const bound = links.runScopeOf(scope);
+    const runCurrent = () =>
+      !deps.isRunRetired() &&
+      !scope.$getEnv().signal?.aborted &&
+      scope.policyHaltReason === undefined;
+    const permissionCurrent = async () =>
+      runCurrent() && ((await pointerCall?.canDisclose?.(effectiveArgs)) ?? true) && runCurrent();
     const verdict = await resolveToolWants(
       store,
-      links.runScopeOf(scope),
+      bound,
       toolName,
       wants,
-      args,
+      effectiveArgs,
       inputSchema,
       recordRedeemedRef,
-    );
+      {
+        probe: deps.pointerLiveness,
+        record: (fact) => observed.push(fact),
+        recordScan: (scan) => scans.push(scan),
+        ...(pointerAware && { beforeObserve: pointerCall?.beforeObserve }),
+        canDisclose: async () => (!observed.length && !pointerAware) || permissionCurrent(),
+      },
+    ).catch((error: unknown) => {
+      if (error instanceof PointerObservationDenied) return admissionRefused();
+      throw error;
+    });
+    const evidence =
+      observed.length || scans.length
+        ? {
+            ...(observed.length && { pointerChecks: observed }),
+            ...(scans.length && { pointerScans: scans }),
+            toolCallId: pointerCall?.toolCallId,
+            ...callOccurrenceField(pointerCall?.callOccurrenceKey),
+          }
+        : {};
     if (!verdict.ok) {
       for (const refusal of verdict.refusals) {
         typedEmit(scope, 'agentfootprint.artifacts.refused', {
           op: 'dispatch',
           reason: refusal.reason,
           ...(refusal.ref !== undefined && { ref: refusal.ref }),
+          ...evidence,
           detail: refusal.detail,
           tool: toolName,
         });
@@ -102,6 +152,7 @@ export function buildToolArtifactsOperations(
     for (const { meta } of verdict.resolved) {
       typedEmit(scope, 'agentfootprint.artifacts.resolved', {
         ref: meta.ref,
+        ...evidence,
         via: 'get',
         kind: meta.kind,
         bytes: meta.bytes,
@@ -111,6 +162,11 @@ export function buildToolArtifactsOperations(
     return {
       ok: true,
       args: verdict.args,
+      ...(observed.length && { permissionCurrent }),
+      ...(verdict.resolved.some(({ meta }) => meta.pointer?.sessionGeneration !== undefined) && {
+        ownerCurrent: () =>
+          verdict.resolved.every(({ meta }) => pointerOwnerCurrent(store, bound, meta)),
+      }),
       // Absent when nothing resolved (no declared arg was passed): absent
       // and empty are different facts, and `ctx.wanted` keeps them apart.
       ...(verdict.resolved.length > 0 && { wanted: verdict.wanted }),

@@ -1,3 +1,4 @@
+import type { PointerLiveness } from '../../../artifacts/pointers.js';
 import type { ArtifactScope } from '../../../artifacts/types.js';
 import { resolveToolWants } from '../../../artifacts/wants.js';
 import type { InnerOccurrenceAddress } from '../../../lib/callOccurrence.js';
@@ -8,6 +9,7 @@ import type { TrialParent } from './authority.js';
 
 export interface ArtifactTrial {
   readonly scope: ArtifactScope;
+  readonly pointerLiveness?: PointerLiveness;
   readonly parent: TrialParent;
   readonly isCurrentRun: () => boolean;
 }
@@ -20,7 +22,7 @@ export function prepareTrialAdmission(
   assertOpen: () => void,
 ) {
   if (trial === undefined || tool === undefined || tool.wants === undefined) return unavailable();
-  const { parent, isCurrentRun } = trial;
+  const { parent, isCurrentRun, pointerLiveness } = trial;
   const scope = Object.freeze({ ...trial.scope });
   const { host } = parent;
   if (tool !== host.inner || address === undefined || innerOrdinal(address) === undefined)
@@ -57,7 +59,7 @@ export function prepareTrialAdmission(
   return {
     assertCurrent,
     readCounts: () => ({ issued, returned, redeemed }),
-    async redeem(args: ToolArgs) {
+    async redeem(args: ToolArgs, checkPermission: () => Promise<void>) {
       const result = await resolveToolWants(
         {
           get: async (requestedScope, ref) => {
@@ -92,6 +94,17 @@ export function prepareTrialAdmission(
         () => {
           assertCurrent();
           redeemed++;
+        },
+        pointerLiveness && {
+          canObserve: async () => {
+            await checkPermission();
+            return true;
+          },
+          probe(request) {
+            // Reconfirm the original occurrence and generation at the host callback itself.
+            assertCurrent();
+            return pointerLiveness(request);
+          },
         },
       );
       assertCurrent();

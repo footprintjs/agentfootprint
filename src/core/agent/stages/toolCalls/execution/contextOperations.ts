@@ -76,6 +76,7 @@ export function buildToolContextOperations(
     | 'isOwnRun'
     | 'time'
     | 'artifactStore'
+    | 'pointerLiveness'
     | 'sourceEvidenceConfig'
     | 'permissionChecker'
     | 'toolClaimants'
@@ -188,6 +189,7 @@ export function buildToolContextOperations(
     callOccurrenceKey?: CallOccurrenceKey,
     binding?: OuterCallBinding,
     pending?: PendingDatasetLimits,
+    registerPointerCleanup?: import('../../../../../artifacts/pointers.js').RegisterPointerCleanup,
   ): Pick<ToolExecutionContext, 'artifacts' | 'hasArtifacts'> => {
     const bindRun = links.runFactsOf(scope);
     const occurrence = callOccurrenceField(callOccurrenceKey);
@@ -294,6 +296,12 @@ export function buildToolContextOperations(
       return { artifacts: unconfiguredArtifacts(onEvent), hasArtifacts: false };
     }
     const artifacts: ToolArtifacts = bindArtifacts(store, runScopeOf(scope), {
+      ...(registerPointerCleanup && {
+        registerPointerCleanup: (key, cleanup) => {
+          if (binding?.ended || deps.isRunRetired()) throw new Error('No active pointer mint.');
+          return registerPointerCleanup(key, cleanup);
+        },
+      }),
       origin: { ...(bindRun?.runId !== undefined && { runId: bindRun.runId }), toolCallId },
       onEvent,
     });
@@ -326,7 +334,7 @@ export function buildToolContextOperations(
    */
   const toolDispatchCtx = (
     scope: TypedScope<AgentState>,
-    session: ReturnType<ToolResourcesOperations['sessionContext']>,
+    session: Parameters<ToolContextOperations['toolDispatchCtx']>[1],
     call: {
       readonly toolName: string;
       readonly toolCallId: string;
@@ -382,6 +390,7 @@ export function buildToolContextOperations(
         ...(parent !== undefined && {
           artifactTrial: {
             parent,
+            pointerLiveness: deps.pointerLiveness,
             scope: runScopeOf(scope),
             isCurrentRun: () => !deps.isRunRetired() && deps.currentRun?.()?.runId === parent.runId,
           },

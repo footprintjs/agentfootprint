@@ -21,7 +21,7 @@ type CapabilityIdentity = { tenant?: string; principal?: string; conversationId:
 
 interface EffectiveCapabilityBinding {
   readonly args: ToolArgs;
-  readonly identity: CapabilityIdentity;
+  readonly identity?: CapabilityIdentity;
 }
 
 interface CapabilityQuestionBindings {

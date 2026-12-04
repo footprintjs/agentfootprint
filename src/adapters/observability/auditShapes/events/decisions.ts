@@ -490,11 +490,17 @@ export function decisionsShapes() {
     }),
 
     'agentfootprint.artifacts.refused': eventShape<'agentfootprint.artifacts.refused'>({
+      toolCallId: str,
+      callOccurrenceKey: listOf(num),
+      pointerChecks: listOf(keysMarker),
+      pointerScans: listOf(keysMarker),
       op: oneOf('delete', 'dispatch', 'get', 'head', 'list', 'put'),
       reason: oneOf(
         'digest-mismatch',
         'invalid-input',
         'kind-mismatch',
+        'pointer-unknown',
+        'pointer-stale',
         'missing-or-expired',
         'no-store',
         'unknown-parent',

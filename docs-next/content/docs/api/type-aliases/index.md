@@ -2,7 +2,7 @@
 title: Type Aliases
 ---
 
-165 exported from `agentfootprint`.
+167 exported from `agentfootprint`.
 
 - [`ActKey`](/docs/api/type-aliases/ActKey)
 - [`AgentCheckName`](/docs/api/type-aliases/AgentCheckName)
@@ -96,6 +96,8 @@ title: Type Aliases
 - [`PeriodForm`](/docs/api/type-aliases/PeriodForm)
 - [`PeriodSpelling`](/docs/api/type-aliases/PeriodSpelling)
 - [`PermissionCapability`](/docs/api/type-aliases/PermissionCapability)
+- [`PointerLiveness`](/docs/api/type-aliases/PointerLiveness)
+- [`PointerObservation`](/docs/api/type-aliases/PointerObservation)
 - [`Predicate`](/docs/api/type-aliases/Predicate)
 - [`ProceedWithTurn`](/docs/api/type-aliases/ProceedWithTurn)
 - [`ProposedEffect`](/docs/api/type-aliases/ProposedEffect)

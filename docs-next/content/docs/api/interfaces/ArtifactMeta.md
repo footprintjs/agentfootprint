@@ -16,7 +16,7 @@ bytes. This is what `head` returns, what `list` rows are, and what every
 
 > `readonly` **bytes**: `number`
 
-Defined in: [src/artifacts/types.ts:93](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L93)
+Defined in: [src/artifacts/types.ts:95](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L95)
 
 Payload size in bytes (UTF-8 for text/JSON, byteLength for binary).
 
@@ -26,7 +26,7 @@ Payload size in bytes (UTF-8 for text/JSON, byteLength for binary).
 
 > `readonly` **createdAt**: `number`
 
-Defined in: [src/artifacts/types.ts:122](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L122)
+Defined in: [src/artifacts/types.ts:124](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L124)
 
 Unix ms when the artifact was stored.
 
@@ -36,7 +36,7 @@ Unix ms when the artifact was stored.
 
 > `readonly` `optional` **digest?**: `string`
 
-Defined in: [src/artifacts/types.ts:99](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L99)
+Defined in: [src/artifacts/types.ts:101](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L101)
 
 `sha-256:<hex>` — integrity + idempotent re-put detection, computed at
  `put` when asked. Metadata, NEVER the key. Verified on `get`; a mismatch
@@ -48,7 +48,7 @@ Defined in: [src/artifacts/types.ts:99](https://github.com/footprintjs/agentfoot
 
 > `readonly` `optional` **expiresAt?**: `number`
 
-Defined in: [src/artifacts/types.ts:103](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L103)
+Defined in: [src/artifacts/types.ts:105](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L105)
 
 Unix ms when this artifact stops resolving — STATED at mint (from the
  store's ttl or the caller's own value, whichever is sooner), so consumers
@@ -60,7 +60,7 @@ Unix ms when this artifact stops resolving — STATED at mint (from the
 
 > `readonly` **kind**: `string`
 
-Defined in: [src/artifacts/types.ts:89](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L89)
+Defined in: [src/artifacts/types.ts:91](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L91)
 
 Consumer vocabulary — what this IS to whoever redeems it:
  `'dataset/rows'`, `'chart/spec'`, `'report/csv'`. Declared by the
@@ -72,7 +72,7 @@ Consumer vocabulary — what this IS to whoever redeems it:
 
 > `readonly` `optional` **label?**: `string`
 
-Defined in: [src/artifacts/types.ts:95](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L95)
+Defined in: [src/artifacts/types.ts:97](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L97)
 
 The human name: `"Q3 sales by region"`.
 
@@ -82,7 +82,7 @@ The human name: `"Q3 sales by region"`.
 
 > `readonly` **mediaType**: `string`
 
-Defined in: [src/artifacts/types.ts:91](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L91)
+Defined in: [src/artifacts/types.ts:93](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L93)
 
 MIME type of the payload: `'application/json'`, `'text/csv'`, …
 
@@ -92,7 +92,7 @@ MIME type of the payload: `'application/json'`, `'text/csv'`, …
 
 > `readonly` `optional` **naiveCount?**: `number`
 
-Defined in: [src/artifacts/types.ts:120](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L120)
+Defined in: [src/artifacts/types.ts:122](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L122)
 
 Number of values in the declared time column with no offset or source zone, when positive.
 
@@ -102,7 +102,7 @@ Number of values in the declared time column with no offset or source zone, when
 
 > `readonly` `optional` **origin?**: [`ArtifactOrigin`](/docs/api/interfaces/ArtifactOrigin)
 
-Defined in: [src/artifacts/types.ts:105](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L105)
+Defined in: [src/artifacts/types.ts:107](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L107)
 
 The join to the causal record.
 
@@ -112,7 +112,7 @@ The join to the causal record.
 
 > `readonly` `optional` **parentRefs?**: readonly `string`[]
 
-Defined in: [src/artifacts/types.ts:113](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L113)
+Defined in: [src/artifacts/types.ts:115](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L115)
 
 Derivation FACTS — the refs this artifact was computed from. Validated at
 mint: naming a parent that does not resolve in the same scope is a
@@ -122,11 +122,27 @@ lineage-graph engine: walking parents is the consumer's fold over
 
 ***
 
+### pointer?
+
+> `readonly` `optional` **pointer?**: [`ArtifactPointer`](/docs/api/interfaces/ArtifactPointer) & `object`
+
+Defined in: [src/artifacts/types.ts:86](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L86)
+
+External generation this ticket designates, when explicitly minted as a pointer.
+
+#### Type Declaration
+
+##### binding
+
+> `readonly` **binding**: `string`
+
+***
+
 ### ref
 
 > `readonly` **ref**: `string`
 
-Defined in: [src/artifacts/types.ts:85](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L85)
+Defined in: [src/artifacts/types.ts:87](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L87)
 
 ***
 
@@ -134,7 +150,7 @@ Defined in: [src/artifacts/types.ts:85](https://github.com/footprintjs/agentfoot
 
 > `readonly` `optional` **timeAxis?**: [`DatasetTimeAxis`](/docs/api/interfaces/DatasetTimeAxis)
 
-Defined in: [src/artifacts/types.ts:118](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L118)
+Defined in: [src/artifacts/types.ts:120](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L120)
 
 The rows' TIME AXIS as the producer declared it — which column is time,
  how its values are written, and how each row summarises its interval.

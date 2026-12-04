@@ -28,3 +28,9 @@ An entered call carries its counts on its parent's saved history projection.
 A refused call remains in the saved inner rows. The provider receives neither
 projection. Under restricted event serving, the generic redaction vocabulary
 continues to mask private occurrence fields.
+
+A configured pointer observer uses the same get-only capability as the enrolled
+read. Before the callback, dispatch checks the selected tool's permissions and
+capabilities for that inner occurrence. The host generation must still match at
+callback entry and redemption. The original entry gate checks permission again
+before the tool runs. The scoped reader cannot list alternative references.

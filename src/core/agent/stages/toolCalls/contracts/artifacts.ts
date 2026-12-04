@@ -14,6 +14,7 @@ export interface ToolArtifactsPort {
    * byte-identical behavior and events (zero-cost-when-unused).
    */
   readonly artifactStore?: ArtifactStore;
+  readonly pointerLiveness?: import('../../../../../artifacts/pointers.js').PointerLiveness;
   /**
    * The placement threshold (9.22.0) — the operator's ref-ing dial. When set
    * (only ever beside `artifactStore`; the Agent option's shape enforces it),

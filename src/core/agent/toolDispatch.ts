@@ -381,7 +381,8 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
           await pass('skillRead');
           assertOpen();
           refuseWhatAnInnerCallCannotHonor(name, tool, trial !== undefined);
-          const redeemed = trial === undefined ? undefined : await trial.redeem(ran);
+          const redeemed =
+            trial === undefined ? undefined : await trial.redeem(ran, () => pass('permission'));
           trial?.assertCurrent();
           const base = deps.innerContext(name, toolCallId);
           const ctx: ToolExecutionContext = {

@@ -143,6 +143,7 @@ export async function resumeNestedTool(
   const iteration = scope.iteration as number;
   const occurrence = storedCallOccurrenceField(proposal);
   const binding = bindOuterCall();
+  const session = operations.sessionContext(scope, toolName, toolCallId);
   const context: ToolExecutionContext = {
     toolCallId,
     iteration,
@@ -156,11 +157,13 @@ export async function resumeNestedTool(
       undefined,
       occurrence.callOccurrenceKey,
       binding,
+      undefined,
+      session.registerPointerCleanup,
     ),
     ...operations.toolProgress(scope, { toolName, toolCallId, iteration }),
     ...operations.toolDispatchCtx(
       scope,
-      operations.sessionContext(scope, toolName, toolCallId),
+      session.context,
       { toolName, toolCallId, iteration, ...occurrence, history: () => [...history], binding },
       signal,
     ),
