@@ -1737,3 +1737,9 @@ fact, never the payload, which is the same split the
 - [Skills, explained](doc:skills-explained) — LLM-activated tool bundles
 - [Permission gating](doc:security) — restrict which tools an agent can call
 - [Tools and gateways](doc:tools-and-gateways) — the `CodeRunner` port, `localCodeRunner`, and AgentCore Code Interpreter
+
+### Limit an argument to current host values
+
+Use `withInitialArgumentConstraint` from `agentfootprint/security` to enroll a static tool's initial model calls. The `InitialArgumentConstraint` declares one string argument and up to three scalar selectors. The host resolves an `InitialArgumentConstraintInput` after middleware and permission. The model receives the original tool schema.
+
+The host owns current permission, the allowed set revision and the store. Its synchronous admission callback compares all three against the `InitialArgumentAdmission` and returns the supplied digest after the exact row commits. A missing or uncertain acknowledgement withholds execution. A committed row records admission. The native tool-entry mark records invocation. The host must check current authority before serving a saved row. Enrolled tools refuse entry through inner and resumed calls. The initial profile covers flat standalone arguments and excludes calls with result finalization, tool-declared waits, artifact arguments, time conversion, or search declarations.

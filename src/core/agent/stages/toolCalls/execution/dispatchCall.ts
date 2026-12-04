@@ -1,3 +1,9 @@
+import { initialArgumentConstraintOf } from '../../../../../tools/initialArgumentConstraint.js';
+import {
+  admitConstraint,
+  type PreparedInitialArgumentAdmission,
+} from './initialArgumentAdmission.js';
+import type { ToolArgs } from '../../../../../tools/runChain.js';
 import { isLibrarySkillReader } from '../../../../../injection-engine/skillTools.js';
 import { recordServedLimits } from '../../../honesty/libraryResultLimits.js';
 import { callOccurrenceField } from '../../../../../lib/callOccurrence.js';
@@ -80,23 +86,27 @@ export function buildCallDispatch(
       operations.runFactsOf(scope)?.runId,
       resolved.party,
     );
+    const permissionChecker = operations.permissionChecker;
+    const checkPermission = (runArgs: ToolArgs) =>
+      permissionChecker === undefined
+        ? undefined
+        : checkToolPermission({
+            historyForCallbacks,
+            innerArgsOf: (inner) => policyArgsOf(scope, inner),
+            iteration: batch.iteration,
+            permissionChecker,
+            tc,
+            viewOf,
+            runArgs,
+            runIdentity: batch.runIdentity,
+            env: batch.env,
+            emitSecurity,
+            execution,
+            outcome,
+          });
+    let argumentAdmission: PreparedInitialArgumentAdmission | undefined;
     try {
-      if (!execution.denied && operations.permissionChecker) {
-        await checkToolPermission({
-          historyForCallbacks,
-          innerArgsOf: (inner) => policyArgsOf(scope, inner),
-          iteration: batch.iteration,
-          permissionChecker: operations.permissionChecker,
-          tc,
-          viewOf,
-          runArgs,
-          runIdentity: batch.runIdentity,
-          env: batch.env,
-          emitSecurity,
-          execution,
-          outcome,
-        });
-      }
+      if (!execution.denied && permissionChecker !== undefined) await checkPermission(runArgs);
       const askCapability = buildCapabilityQuestion({
         permissionChecker: operations.permissionChecker,
         viewOf,
@@ -220,6 +230,23 @@ export function buildCallDispatch(
           }
         }
       }
+      const registration = tool && initialArgumentConstraintOf(tool);
+      if (tool && registration && !execution.denied && !argumentGate.argsRejected) {
+        argumentAdmission = await admitConstraint({
+          scope,
+          registration,
+          tool,
+          tc,
+          batch,
+          resolved,
+          callArguments,
+          execution,
+          outcome,
+          argumentGate,
+          checkPermission,
+          runFactsOf: operations.runFactsOf,
+        });
+      }
       // ── Skill-activation gate (9.11.0) — `access/skillReadQuestion.ts` ──
       // After arg validation (the id judged is the one that will run) and
       // before check-in, credentials and execute; the inner call asks it too.
@@ -336,6 +363,7 @@ export function buildCallDispatch(
         }
         if (!authorization.credentialBlocked && !wanted.wantsBlocked) {
           const pause = await invokeInitialTool(scope, deps, {
+            argumentAdmission,
             tool,
             resolved,
             tc,
