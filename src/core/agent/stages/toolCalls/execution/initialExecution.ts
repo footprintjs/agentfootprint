@@ -59,10 +59,15 @@ function refusalAtEntry(
     throwIfAborted(signal);
     reason = 'ack-missing';
     const constraint = registration.constraint;
-    const acknowledged: unknown =
-      constraint.additionalArguments === 'declared'
-        ? constraint.admit(receipt, digest, plan.args)
-        : constraint.admit(receipt, digest);
+    const extra: [] | [ToolArgs] = constraint.additionalArguments === 'declared' ? [plan.args] : [];
+    let acknowledged: unknown;
+    if ('member' in receipt) {
+      if (!('membership' in constraint)) return 'binding-changed';
+      acknowledged = constraint.admit(receipt, digest, ...extra);
+    } else {
+      if ('membership' in constraint) return 'binding-changed';
+      acknowledged = constraint.admit(receipt, digest, ...extra);
+    }
     if (acknowledged === digest) {
       throwIfAborted(signal);
       return undefined;
@@ -108,8 +113,7 @@ export function startInitialExecution(
     { ...context, identity: admission.receipt.identity },
   ] as const;
   const refusal = refusalAtEntry(admission, scope, tool, args, context);
-  const { runId, callOccurrenceKey, sourceId, argument, value, revision, allowed } =
-    admission.receipt;
+  const { runId, callOccurrenceKey, sourceId, argument, value, revision } = admission.receipt;
   if (refusal !== undefined) {
     const identifiedRun =
       context.runId === runId && nativeRuntimeStageId(scope) === admission.receipt.runtimeStageId
@@ -120,6 +124,20 @@ export function startInitialExecution(
       reason: refusal,
       sourceId,
       revision,
+    });
+    throw new Error(ARGUMENT_ADMISSION_UNAVAILABLE);
+  }
+  const receipt = admission.receipt;
+  if ('member' in receipt && !receipt.member) {
+    recordInitialArgumentCheck(scope, runId, callOccurrenceKey, {
+      status: 'refused',
+      reason: 'not-in-set',
+      sourceId,
+      argument,
+      value,
+      revision,
+      member: false,
+      digest: admission.digest,
     });
     throw new Error(ARGUMENT_ADMISSION_UNAVAILABLE);
   }
@@ -137,7 +155,7 @@ export function startInitialExecution(
       argument,
       value,
       revision,
-      allowed,
+      ...('member' in receipt ? { member: true as const } : { allowed: receipt.allowed }),
       digest: admission.digest,
     });
   }

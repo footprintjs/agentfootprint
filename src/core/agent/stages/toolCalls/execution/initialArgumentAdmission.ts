@@ -21,8 +21,10 @@ import { nativeRuntimeStageId, retainedStateValue } from '../../../../../redacti
 import {
   ARGUMENT_ADMISSION_UNAVAILABLE,
   readAllowedArgumentValues,
+  readMembershipDecision,
   initialArgumentConstraintOf,
   type InitialArgumentAdmission,
+  type InitialArgumentMembershipAdmission,
   type InitialArgumentConstraintInput,
 } from '../../../../../tools/initialArgumentConstraint.js';
 import type { ToolArgs } from '../../../../../tools/runChain.js';
@@ -40,7 +42,7 @@ type Identity = InitialArgumentConstraintInput['identity'];
 export interface PreparedInitialArgumentAdmission {
   readonly args: ToolArgs;
   readonly registration: Registration;
-  readonly receipt: InitialArgumentAdmission;
+  readonly receipt: InitialArgumentAdmission | InitialArgumentMembershipAdmission;
   readonly digest: string;
 }
 
@@ -108,7 +110,8 @@ async function prepareInitialArgumentAdmission(input: {
   signal: AbortSignal | undefined;
 }): Promise<Preparation> {
   const { scope, registration, tool, runId, key, signal } = input;
-  const { sourceId, argument, selectors: names = [], read } = registration.constraint;
+  const constraint = registration.constraint;
+  const { sourceId, argument, selectors: names = [] } = constraint;
   const runtimeStageId = nativeRuntimeStageId(scope);
   const { callOccurrenceKey } = callOccurrenceField(key);
   if (!input.registered || registration.schema !== tool.schema)
@@ -147,19 +150,32 @@ async function prepareInitialArgumentAdmission(input: {
     ) as InitialArgumentConstraintInput['selectors'];
     throwIfAborted(signal);
     reason = 'source-unavailable';
-    const current = await untilAborted(
-      read(Object.freeze({ identity, selectors }), signal),
-      signal,
-    );
+    const query = Object.freeze({ identity, selectors });
+    let reply: unknown;
+    if ('membership' in constraint) {
+      // A single candidate must still fit the original singleton-list ceiling.
+      reason = 'invalid-arguments';
+      copyJson([value], 4_096, false, 1);
+      reason = 'source-unavailable';
+      reply = await untilAborted(
+        constraint.membership(Object.freeze({ ...query, value }), signal),
+        signal,
+      );
+    } else {
+      const read = constraint.read;
+      reply = await untilAborted(read(query, signal), signal);
+    }
     throwIfAborted(signal);
-    const allowedValues = readAllowedArgumentValues(current);
-    revision = allowedValues.revision;
-    const { allowed } = allowedValues;
-    if (!allowed.includes(value)) return { reason: 'not-in-set', revision };
+    const decision =
+      'membership' in constraint ? readMembershipDecision(reply) : readAllowedArgumentValues(reply);
+    throwIfAborted(signal);
+    revision = decision.revision;
+    if ('allowed' in decision && !decision.allowed.includes(value))
+      return { reason: 'not-in-set', revision };
 
     reason = 'record-withheld';
-    const receipt: InitialArgumentAdmission = Object.freeze({
-      phase: 'initial',
+    const receipt = Object.freeze({
+      phase: 'initial' as const,
       identity,
       selectors,
       runId,
@@ -169,8 +185,7 @@ async function prepareInitialArgumentAdmission(input: {
       sourceId,
       argument,
       value,
-      revision,
-      allowed,
+      ...decision,
     });
     const wire = JSON.stringify(receipt);
     if (JSON.stringify(retainedStateValue(scope, 'initialArgumentAdmission', receipt)) !== wire)

@@ -51,8 +51,35 @@ export interface InitialArgumentConstraint {
   ) => string | undefined;
 }
 
+/** What the host confirmed about this value in its own source revision. */
+export interface InitialArgumentMembershipAdmission
+  extends Omit<InitialArgumentAdmission, 'allowed'> {
+  readonly member: boolean;
+}
+
+type MembershipDecision = { readonly revision: string; readonly member: boolean };
+
+/** Check one value against a host-owned set without serving the set to the agent. */
+export interface InitialArgumentMembershipConstraint
+  extends Omit<InitialArgumentConstraint, 'read' | 'admit'> {
+  readonly read?: never;
+  readonly membership: (
+    input: InitialArgumentConstraintInput & { readonly value: string },
+    signal?: AbortSignal,
+  ) => MembershipDecision | undefined | Promise<MembershipDecision | undefined>;
+  /** Check current permission, revision and membership and persist this exact row.
+   * Acknowledge both positive and negative decisions by returning the supplied digest. */
+  readonly admit: (
+    row: InitialArgumentMembershipAdmission,
+    digest: string,
+    effectiveArgs?: Readonly<Record<string, unknown>>,
+  ) => string | undefined;
+}
+
+type Constraint = InitialArgumentConstraint | InitialArgumentMembershipConstraint;
+
 interface Registration {
-  readonly constraint: InitialArgumentConstraint;
+  readonly constraint: Constraint;
   readonly execute: Tool['execute'];
   readonly receiver: object;
   readonly schema: Tool['schema'];
@@ -99,9 +126,21 @@ function captureCredentialNeed({ credential, scopes, mode }: NonNullable<Tool['n
 /** Enroll a flat registered tool for the Agent's initial model-call path. */
 export function withInitialArgumentConstraint<TArgs, TResult>(
   tool: Tool<TArgs, TResult>,
+  constraint: InitialArgumentMembershipConstraint,
+): Tool<TArgs, TResult>;
+export function withInitialArgumentConstraint<TArgs, TResult>(
+  tool: Tool<TArgs, TResult>,
   constraint: InitialArgumentConstraint,
+): Tool<TArgs, TResult>;
+export function withInitialArgumentConstraint<TArgs, TResult>(
+  tool: Tool<TArgs, TResult>,
+  constraint: Constraint,
 ): Tool<TArgs, TResult> {
-  const { sourceId, argument, read, admit, additionalArguments } = constraint;
+  const { sourceId, argument, additionalArguments } = constraint;
+  const callbacks =
+    'membership' in constraint
+      ? { membership: constraint.membership, admit: constraint.admit }
+      : { read: constraint.read, admit: constraint.admit };
   const selectors = Object.freeze([...(constraint.selectors ?? [])]);
   const names = [argument, ...selectors];
   const { schema: originalSchema, execute, capabilities, needs, ...fields } = tool;
@@ -124,8 +163,10 @@ export function withInitialArgumentConstraint<TArgs, TResult>(
     !names.every((name) => nameRule.test(name) && Object.hasOwn(properties, name)) ||
     ownData(properties[argument]).type !== 'string' ||
     typeof execute !== 'function' ||
-    typeof read !== 'function' ||
-    typeof admit !== 'function' ||
+    ('membership' in constraint
+      ? 'read' in constraint || typeof callbacks.membership !== 'function'
+      : typeof callbacks.read !== 'function') ||
+    typeof callbacks.admit !== 'function' ||
     fields.wants !== undefined ||
     fields.period !== undefined ||
     fields.search !== undefined ||
@@ -144,7 +185,7 @@ export function withInitialArgumentConstraint<TArgs, TResult>(
     },
   });
   registrations.set(guarded, {
-    constraint: Object.freeze({ sourceId, argument, selectors, read, admit, additionalArguments }),
+    constraint: Object.freeze({ sourceId, argument, selectors, additionalArguments, ...callbacks }),
     execute: execute as Tool['execute'],
     receiver: tool,
     schema,
@@ -171,4 +212,30 @@ export function readAllowedArgumentValues(value: unknown) {
     throw new Error(ARGUMENT_ADMISSION_UNAVAILABLE);
   const values = copyJson(list.entries, 4_096, true, 1) as readonly string[];
   return { revision, allowed: values };
+}
+
+/** Read only the two data properties the host owes for this lookup. */
+export function readMembershipDecision(input: unknown): MembershipDecision {
+  if (
+    input === null ||
+    typeof input !== 'object' ||
+    Array.isArray(input) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(input)) ||
+    Object.hasOwn(input, 'allowed')
+  )
+    throw new Error(ARGUMENT_ADMISSION_UNAVAILABLE);
+  const revisionField = Object.getOwnPropertyDescriptor(input, 'revision');
+  const memberField = Object.getOwnPropertyDescriptor(input, 'member');
+  const revision: unknown = revisionField?.value;
+  const member: unknown = memberField?.value;
+  if (
+    typeof revision !== 'string' ||
+    !revision ||
+    revision.length > 256 ||
+    typeof member !== 'boolean' ||
+    !revisionField?.enumerable ||
+    !memberField?.enumerable
+  )
+    throw new Error(ARGUMENT_ADMISSION_UNAVAILABLE);
+  return { revision, member };
 }

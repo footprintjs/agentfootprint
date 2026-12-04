@@ -4,6 +4,7 @@ import { mock } from '../../src/doors/providers.js';
 import {
   withInitialArgumentConstraint,
   type InitialArgumentAdmission,
+  type InitialArgumentMembershipAdmission,
 } from '../../src/doors/security.js';
 import { isCliEntry, printResult, type ExampleMeta } from '../helpers/cli.js';
 
@@ -17,7 +18,7 @@ export const meta: ExampleMeta = {
   tags: ['feature', 'security', 'tools'],
 };
 
-export async function run(): Promise<string> {
+async function runConstraint(useMembership: boolean): Promise<string> {
   const rows = new Map<string, InitialArgumentAdmission>();
   const catalog = { revision: 'current', tables: ['sales'] };
   const query = defineTool<{ table: string; region: string; columns: string[] }, string>({
@@ -59,6 +60,33 @@ export async function run(): Promise<string> {
     },
   });
   // #endregion argument-siblings
+  const tables = new Set(['sales', ...Array.from({ length: 500 }, (_, i) => 'table_' + i)]);
+  const membershipRows = new Map<string, InitialArgumentMembershipAdmission>();
+  // #region argument-membership
+  const membershipTool = withInitialArgumentConstraint(query, {
+    sourceId: 'tables',
+    argument: 'table',
+    selectors: ['region'],
+    additionalArguments: 'declared',
+    membership({ identity, selectors, value }) {
+      if (identity.principal !== 'reader' || selectors.region !== 'north') return undefined;
+      return { revision: catalog.revision, member: tables.has(value) };
+    },
+    admit(row, digest, args) {
+      if (
+        row.identity.principal !== 'reader' ||
+        row.selectors.region !== 'north' ||
+        row.revision !== catalog.revision ||
+        row.member !== tables.has(row.value) ||
+        !Array.isArray(args?.columns) ||
+        !args.columns.every((column) => column === 'count')
+      )
+        return undefined;
+      membershipRows.set(digest, row);
+      return digest;
+    },
+  });
+  // #endregion argument-membership
   const provider = mock({
     replies: [
       {
@@ -73,14 +101,21 @@ export async function run(): Promise<string> {
       { content: 'Query complete.' },
     ],
   });
-  const agent = Agent.create({ provider, model: 'mock' }).tools([tool]).build();
+  const agent = Agent.create({ provider, model: 'mock' })
+    .tools([useMembership ? membershipTool : tool])
+    .build();
   const result = await agent.run({
     message: 'Read the counts.',
     identity: { conversationId: 'example', principal: 'reader' },
   });
-  assert.equal(rows.size, 1);
+  assert.equal((useMembership ? membershipRows : rows).size, 1);
   assert.equal(result, 'Query complete.');
   return result as string;
+}
+
+export async function run(): Promise<string> {
+  await runConstraint(false);
+  return runConstraint(true);
 }
 
 if (isCliEntry(import.meta.url)) {
