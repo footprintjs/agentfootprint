@@ -74,6 +74,11 @@ import {
   untakenBesides,
 } from '../../tools/declare.js';
 import { formArguments, type PeriodForm } from '../../time/periodForm.js';
+import {
+  innerAddressOf,
+  type InnerArtifactReads,
+  type InnerOccurrenceAddress,
+} from '../../lib/innerOccurrence.js';
 import type { InnerCallRan } from '../../provider-contract/innerCalls.js';
 import type { ToolArgs } from '../../tools/runChain.js';
 import type {
@@ -84,6 +89,7 @@ import type {
 } from '../../tools/tools.js';
 import { isPauseRequest } from '../pause.js';
 import { notCopyableRefusal, notObjectRefusal, takeArguments } from './innerCallArguments.js';
+import { prepareTrialAdmission, type ArtifactTrial } from './innerArtifactTrial/admission.js';
 import { bindOuterCall, type OuterCallBinding } from './innerCallOuter.js';
 
 /** The one spelling of an inner call's id: the outer call's id, `#inner-`, its number. */
@@ -98,12 +104,14 @@ export function innerCallNumberOf(toolCallId: string): number {
 
 /** One inner call as a gate is asked about it — its own id, tool and arguments. */
 export interface InnerCallAsked {
+  readonly innerOccurrence?: InnerOccurrenceAddress;
   readonly toolCallId: string;
   readonly toolName: string;
   /** The tool the name resolved to — absent for a name the map does not hold, as on a model call. */
   readonly tool?: Tool;
   readonly args: ToolArgs;
   readonly signal?: AbortSignal;
+  readonly assertCurrent?: () => void;
 }
 
 /**
@@ -137,6 +145,8 @@ export type InnerCallRefuser = 'permission' | 'middleware' | 'dispatch' | 'ended
 
 /** The facts of one finished inner call, handed to `deps.record`. */
 export interface InnerCallFacts {
+  readonly innerOccurrence?: InnerOccurrenceAddress;
+  readonly artifactReads?: InnerArtifactReads;
   readonly toolCallId: string;
   readonly toolName: string;
   /** The tool the name resolved to — absent for a name the map does not hold. */
@@ -159,6 +169,7 @@ export interface InnerCallFacts {
 
 /** What the handler wires in — everything the dispatch cannot know itself. */
 export interface AgentToolDispatchDeps {
+  readonly artifactTrial?: ArtifactTrial;
   /** The model's call whose tool holds this dispatch — every inner id derives from it. */
   readonly outerToolCallId: string;
   /** Name → Tool over the agent's dispatch map (static + skill-carried).
@@ -249,11 +260,18 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
     },
     async call(name: string, args: unknown, opts?: ToolDispatchCallOptions): Promise<unknown> {
       seq += 1;
-      const toolCallId = innerToolCallId(deps.outerToolCallId, seq);
+      const ordinal = seq;
+      const innerOccurrence =
+        deps.artifactTrial === undefined
+          ? undefined
+          : innerAddressOf(deps.artifactTrial.parent, ordinal);
+      const wantsRequested = opts?.resolveWants === true;
+      const toolCallId = innerToolCallId(deps.outerToolCallId, ordinal);
       let tool: Tool | undefined;
       let ran: ToolArgs = {};
       let entered = false;
       let recorded: InnerCallFacts['recorded'];
+      let trial: ReturnType<typeof prepareTrialAdmission> | undefined;
       const signals = [...new Set([deps.signal, opts?.signal, deps.outer?.haltSignal])].filter(
         (source) => source !== undefined,
       );
@@ -277,6 +295,8 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
         keepRow({
           toolCallId,
           toolName: name,
+          ...(innerOccurrence !== undefined && { innerOccurrence }),
+          ...(trial !== undefined && { artifactReads: trial.readCounts() }),
           ...(tool !== undefined && { tool }),
           args: ran,
           ...(recorded !== undefined && { recorded }),
@@ -287,6 +307,7 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
         });
       const pass = async (gate: keyof InnerCallGates, auditOnly?: true): Promise<void> => {
         assertOpen();
+        trial?.assertCurrent();
         const ask = deps.gates?.[gate];
         if (ask === undefined) return;
         const answer = await askGate((call) => ask(call, auditOnly), {
@@ -295,8 +316,11 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
           ...(tool !== undefined && { tool }),
           args: ran,
           ...(signal !== undefined && { signal }),
+          ...(innerOccurrence !== undefined && { innerOccurrence }),
+          ...(trial !== undefined && { assertCurrent: trial.assertCurrent }),
         });
         if (answer.kind === 'allow') {
+          trial?.assertCurrent();
           // Only a rewrite replaces what runs; an allow hands nothing back.
           assertOpen();
           if (answer.args !== undefined) {
@@ -331,9 +355,13 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
             );
           }
           if (taken.kind === 'not-copyable') throw new Error(notCopyableRefusal(name));
+          if (wantsRequested)
+            trial = prepareTrialAdmission(deps.artifactTrial, tool, innerOccurrence, assertOpen);
           await pass('permission');
           if (tool !== undefined) refuseUnaccountedRuledArguments(name, tool, ran);
+          const originallyAllowed = ran;
           await pass('middleware');
+          if (trial !== undefined && ran !== originallyAllowed) await pass('permission');
           if (tool === undefined) throw new Error(unknownNameRefusal(name));
           const roleIssue = deps.skillArgumentIssue?.(tool, ran);
           if (roleIssue !== undefined) {
@@ -344,10 +372,13 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
           if (!validation.ok) throw new Error(formatToolArgIssues(name, validation.issues));
           await pass('skillRead');
           assertOpen();
-          refuseWhatAnInnerCallCannotHonor(name, tool);
+          refuseWhatAnInnerCallCannotHonor(name, tool, trial !== undefined);
+          const redeemed = trial === undefined ? undefined : await trial.redeem(ran);
+          trial?.assertCurrent();
           const base = deps.innerContext(name, toolCallId);
           const ctx: ToolExecutionContext = {
             ...base,
+            ...(redeemed !== undefined && { wanted: redeemed.wanted }),
             ...(signal !== undefined && { signal }),
             ...(tool.needs !== undefined && {
               credential: await resolveInnerCredential(name, tool, {
@@ -359,14 +390,24 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
           assertOpen();
           const submitted = structuredClone(ran);
           recorded = deps.prepareRecord?.(tool, submitted);
+          if (trial !== undefined) {
+            trial.assertCurrent();
+            await pass('permission');
+            trial.assertCurrent();
+          }
           outer.admit({ toolCallId, toolName: name, args: submitted });
-          const executionArgs = ran;
+          const executionArgs = redeemed?.args ?? ran;
           // The row and policy keep the bound input even if the tool writes to its copy.
           ran = submitted;
           entered = true;
-          end('unsettled');
+          if (trial === undefined) end('unsettled');
           // Keep the result inside a cell so admission finishes without awaiting the tool.
-          const result = Promise.resolve(tool.execute(executionArgs, ctx));
+          const result = Promise.resolve(
+            trial === undefined
+              ? tool.execute(executionArgs, ctx)
+              : Reflect.apply(trial.execute, tool, [executionArgs, ctx]),
+          );
+          if (trial !== undefined) end('unsettled');
           void result.catch(() => undefined);
           return { result };
         });
@@ -429,7 +470,7 @@ function endedRefusal(name: string, outerToolCallId: string): string {
 }
 
 /** The shapes an inner call cannot honour — after the schema and the skill-read question, as on a model call. */
-function refuseWhatAnInnerCallCannotHonor(name: string, tool: Tool): void {
+function refuseWhatAnInnerCallCannotHonor(name: string, tool: Tool, wantsQualified: boolean): void {
   if (tool.checkIn !== undefined) {
     throw new Error(
       `ctx.tools.call('${name}'): that tool declares a human check-in, and an inner ` +
@@ -438,7 +479,7 @@ function refuseWhatAnInnerCallCannotHonor(name: string, tool: Tool): void {
         `holds.`,
     );
   }
-  if (tool.wants !== undefined) {
+  if (tool.wants !== undefined && !wantsQualified) {
     throw new Error(
       `ctx.tools.call('${name}'): that tool declares artifact arguments (wants), and ` +
         `inner dispatch does not resolve refs — the tool would run believing the ` +

@@ -10,6 +10,7 @@ export type {
   ToolProtocol,
   ToolCallEventIdentity,
 } from '../types.js';
+export type { InnerOccurrenceAddress } from '../../lib/innerOccurrence.js';
 export type { LLMMessage, PermissionCapability } from '../../provider-contract/types.js';
 export type { MemoryFlavor, MemoryStrategyKind, MemoryType } from '../../memory/define.types.js';
 export type { ArtifactOp, ArtifactRefusalReason } from '../../artifacts/capability.js';

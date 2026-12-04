@@ -794,6 +794,8 @@ export function assertGates(toolName: string, gates: boolean | undefined): void 
 
 /** Options for one {@link ToolDispatch.call}. */
 export interface ToolDispatchCallOptions {
+  /** Private qualification only. Resolve declared artifact refs for this invocation. */
+  readonly resolveWants?: true;
   /** Abort signal for the inner call. Defaults to the outer call's own. */
   readonly signal?: AbortSignal;
   /**

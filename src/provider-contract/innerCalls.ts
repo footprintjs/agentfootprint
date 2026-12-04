@@ -22,6 +22,8 @@
 
 /** One inner call whose tool's function was entered, as the record shows it. */
 export interface InnerCallRan {
+  readonly artifactReads?: import('../lib/innerOccurrence.js').InnerArtifactReads;
+  readonly innerOccurrence?: import('../lib/innerOccurrence.js').InnerOccurrenceAddress;
   /** The inner call's own id: `<outer call id>#inner-<n>`. */
   readonly toolCallId: string;
   /** The tool the composing tool called. */
