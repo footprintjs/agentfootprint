@@ -125,6 +125,29 @@ export interface LLMTokenPayload {
   readonly content: string;
 }
 
+export interface InnerToolParent {
+  readonly runId?: string;
+  readonly outerToolCallId: string;
+  readonly parentCallOccurrenceKey?: ToolCallEventIdentity['callOccurrenceKey'];
+  readonly innerSequence: number;
+}
+
+interface InnerToolAddress extends InnerToolParent {
+  readonly toolCallId: string;
+  readonly toolName: string;
+  readonly iteration: number;
+}
+
+/** Admission is observable before the final cancellation check and handler entry. */
+export interface InnerToolStartPayload extends InnerToolAddress {
+  readonly entered: false;
+}
+
+export interface InnerToolEndPayload extends InnerToolAddress {
+  readonly entered: boolean;
+  readonly outcome: 'returned' | 'threw' | 'paused' | 'refused';
+}
+
 export interface ToolStartPayload
   extends Pick<ToolCallEventIdentity, 'toolCallId' | 'callOccurrenceKey'> {
   readonly toolName: string;
@@ -178,7 +201,9 @@ export interface ToolStartPayload
  * Absent entirely for every tool that never reports: a run whose tools call
  * nothing files no `tool_progress` events at all.
  */
-export interface ToolProgressPayload extends Pick<ToolCallEventIdentity, 'callOccurrenceKey'> {
+export interface ToolProgressPayload
+  extends Partial<InnerToolParent>,
+    Pick<ToolCallEventIdentity, 'callOccurrenceKey'> {
   /** The invocation this report belongs to — matches `stream.tool_start.toolCallId`. */
   readonly toolCallId: string;
   /** The tool that reported. */

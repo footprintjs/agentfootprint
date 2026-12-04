@@ -20,10 +20,20 @@
 
 import type { CombinedRecorder, FlowChart, RedactionPolicy } from 'footprintjs';
 import type { CoverageItem } from '../../semantics/coverage/types.js';
-import type { ToolDispatch, ToolOwner, ToolResultCeiling } from '../../tools/tools.js';
+import type {
+  ToolDispatch,
+  ToolOwner,
+  ToolResultCeiling,
+  ToolExecutionContext,
+} from '../../tools/tools.js';
 import type { ToolResultClass } from '../../semantics/types.js';
 import type { ToolWants } from '../../artifacts/wants.js';
 import type { ChartToolObservability } from '../chartToolObservability.js';
+
+/** Caller-supplied identity and native coordinates of an enrolled runbook invocation. */
+export type RunbookInvocationFacts = Readonly<
+  Pick<ToolExecutionContext, 'runId' | 'identity' | 'sessionId'>
+>;
 
 /**
  * The procedure: a factory invoked PER CALL with the run's own tool dispatch
@@ -40,7 +50,10 @@ import type { ChartToolObservability } from '../chartToolObservability.js';
  * run at build, so a well-formed factory pays nothing; a factory with side
  * effects at build time is a factory that lies about being a declaration.
  */
-export type RunbookProcedure = (tools: ToolDispatch) => FlowChart;
+export type RunbookProcedure = (
+  tools: ToolDispatch,
+  invocation?: RunbookInvocationFacts,
+) => FlowChart;
 
 /** Rule provenance — threaded bridge → envelope → coverage sentence, so an
  *  answer produced under one reading of the rules can be told apart from an
@@ -169,6 +182,8 @@ export interface RunbookRecordingOptions {
 /** Everything `runbookAsTool` accepts. Smallest legal call:
  *  `{ name, description, procedure }` — and it still yields the spine. */
 export interface RunbookAsToolOptions {
+  /** Forward parent-addressed inner admission, progress and settlement on the native Agent stream. */
+  readonly forwardInnerToolEvents?: boolean;
   /** Opt a static Agent tool into addressed child approvals on Node with FootPrintJS 14.8.0 or later. */
   readonly nestedApproval?: import('../nestedToolApproval.js').NestedToolApproval;
   /** Tool name the LLM dispatches by. */

@@ -241,14 +241,15 @@ export function buildResumedInvocation(
         ...links.toolProgress(scope, { toolName, toolCallId, iteration, ...occurrence }),
         ...requestEvidenceFor(scope, { toolName, toolCallId, iteration, ...occurrence }),
         ...mcpClientUseFor(scope, { toolCallId }),
-        ...links.sessionContext(scope, toolName, toolCallId),
         // The resume doors hand their gates the committed history; so does an inner call.
         ...links.toolDispatchCtx(
           scope,
+          links.sessionContext(scope, toolName, toolCallId),
           {
             toolName,
             toolCallId,
             iteration,
+            ...occurrence,
             history: () => [...(scope.history ?? [])],
             binding,
           },

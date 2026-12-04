@@ -27,6 +27,7 @@ import {
   type ToolArtifacts,
   bindArtifacts,
 } from '../../../../../artifacts/capability.js';
+import { observeRunbook, runbookFactsOf } from '../observation/runbookObserver.js';
 import { agentToolDispatch } from '../../../toolDispatch.js';
 import { recordInnerToolCall } from '../../../innerToolCalls.js';
 import { prepareInnerCallRecord } from '../../../innerCallPolicyArgs.js';
@@ -323,89 +324,109 @@ export function buildToolContextOperations(
    */
   const toolDispatchCtx = (
     scope: TypedScope<AgentState>,
+    session: ReturnType<ToolResourcesOperations['sessionContext']>,
     call: {
       readonly toolName: string;
       readonly toolCallId: string;
       readonly iteration: number;
+      readonly callOccurrenceKey?: CallOccurrenceKey;
       /** The history the outer call's own gates were handed. */
       readonly history: () => LLMMessage[];
       readonly binding: OuterCallBinding;
     },
     signal?: AbortSignal,
     liveRole?: SkillRoleView,
-  ): Pick<ToolExecutionContext, 'tools'> => ({
-    ...skillListingIn(scope, call.binding, false),
-    tools: agentToolDispatch({
-      outerToolCallId: call.toolCallId,
-      lookup: (name) => lookupInnerTool(scope, name, liveRole),
-      ...(governsSkillRole && {
-        skillArgumentIssue: (tool, args) =>
-          skillReadArgumentIssue(tool, args, liveRole ?? { hiddenSkillIds: scope.hiddenSkillIds }),
-      }),
-      gates: buildInnerCallGates(
-        scope,
-        deps,
-        links.parkedNow,
-        {
-          toolCallId: call.toolCallId,
-          iteration: call.iteration,
-          history: call.history,
-          binding: call.binding,
-        },
-        liveRole,
-      ),
-      record: (facts) => {
-        recordInnerToolCall(scope, call, facts);
-        if (facts.entered && facts.tool !== undefined && !deps.isRunRetired()) {
-          deps.sourceConsultation?.innerAttempt(scope, facts.toolName, facts.tool);
-        }
-      },
-      prepareRecord: (tool, args) => prepareInnerCallRecord(scope, tool, args),
-      outer: call.binding,
-      ...(signal !== undefined && { signal }),
-      innerContext: (name, innerId) => {
-        // An inner call runs inside the same run, under the same policy.
-        const redact = policyInForce(scope);
-        const facts = deps.sourceEvidenceConfig !== undefined ? links.runFactsOf(scope) : undefined;
-        return {
-          toolCallId: innerId,
-          iteration: call.iteration,
-          ...skillListingIn(scope, call.binding, true),
-          ...(signal && { signal }),
-          ...(redact !== undefined && { redact }),
-          credentials: reportingCredentials(
-            links.credentialsIn(scope, links.registryByName.get(name)?.needs?.credential),
-            bindToolSecurityEvents(scope, { toolCallId: innerId, iteration: call.iteration }),
-            name,
+  ) => {
+    const facts = runbookFactsOf(session);
+    return {
+      ...session,
+      ...skillListingIn(scope, call.binding, false),
+      tools: agentToolDispatch({
+        outerToolCallId: call.toolCallId,
+        observeRunbook: (policy) =>
+          observeRunbook(
+            scope,
+            call,
+            facts,
+            links.toolProgress,
+            () => !call.binding.ended && !signal?.aborted && !deps.isRunRetired(),
+            policy,
           ),
-          hasCredentials: links.hasCredentials,
-          artifacts: unconfiguredArtifacts(),
-          hasArtifacts: false,
-          ...links.toolProgress(scope, {
-            toolName: name,
+        lookup: (name) => lookupInnerTool(scope, name, liveRole),
+        ...(governsSkillRole && {
+          skillArgumentIssue: (tool, args) =>
+            skillReadArgumentIssue(
+              tool,
+              args,
+              liveRole ?? { hiddenSkillIds: scope.hiddenSkillIds },
+            ),
+        }),
+        gates: buildInnerCallGates(
+          scope,
+          deps,
+          links.parkedNow,
+          {
+            toolCallId: call.toolCallId,
+            iteration: call.iteration,
+            history: call.history,
+            binding: call.binding,
+          },
+          liveRole,
+        ),
+        record: (facts) => {
+          recordInnerToolCall(scope, call, facts);
+          if (facts.entered && facts.tool !== undefined && !deps.isRunRetired()) {
+            deps.sourceConsultation?.innerAttempt(scope, facts.toolName, facts.tool);
+          }
+        },
+        prepareRecord: (tool, args) => prepareInnerCallRecord(scope, tool, args),
+        outer: call.binding,
+        ...(signal !== undefined && { signal }),
+        innerContext: (name, innerId) => {
+          // An inner call runs inside the same run, under the same policy.
+          const redact = policyInForce(scope);
+          const facts =
+            deps.sourceEvidenceConfig !== undefined ? links.runFactsOf(scope) : undefined;
+          return {
             toolCallId: innerId,
             iteration: call.iteration,
-          }),
-          ...requestEvidenceFor(scope, {
-            toolName: name,
-            toolCallId: innerId,
-            iteration: call.iteration,
-          }),
-          ...mcpClientUseFor(scope, { toolCallId: innerId }),
-          ...(deps.sourceEvidenceConfig !== undefined && {
-            ...(facts?.identity !== undefined && { identity: facts.identity }),
-            ...(facts?.runId !== undefined && { runId: facts.runId }),
-            ...(facts?.sessionId !== undefined && { sessionId: facts.sessionId }),
-            ...readerAccess(
-              scope,
-              toolArtifacts(scope, name, innerId, false, undefined, call.binding).artifacts,
+            ...skillListingIn(scope, call.binding, true),
+            ...(signal && { signal }),
+            ...(redact !== undefined && { redact }),
+            credentials: reportingCredentials(
+              links.credentialsIn(scope, links.registryByName.get(name)?.needs?.credential),
+              bindToolSecurityEvents(scope, { toolCallId: innerId, iteration: call.iteration }),
               name,
             ),
-          }),
-        };
-      },
-    }),
-  });
+            hasCredentials: links.hasCredentials,
+            artifacts: unconfiguredArtifacts(),
+            hasArtifacts: false,
+            ...links.toolProgress(scope, {
+              toolName: name,
+              toolCallId: innerId,
+              iteration: call.iteration,
+            }),
+            ...requestEvidenceFor(scope, {
+              toolName: name,
+              toolCallId: innerId,
+              iteration: call.iteration,
+            }),
+            ...mcpClientUseFor(scope, { toolCallId: innerId }),
+            ...(deps.sourceEvidenceConfig !== undefined && {
+              ...(facts?.identity !== undefined && { identity: facts.identity }),
+              ...(facts?.runId !== undefined && { runId: facts.runId }),
+              ...(facts?.sessionId !== undefined && { sessionId: facts.sessionId }),
+              ...readerAccess(
+                scope,
+                toolArtifacts(scope, name, innerId, false, undefined, call.binding).artifacts,
+                name,
+              ),
+            }),
+          };
+        },
+      }),
+    };
+  };
 
   /**
    * The run's artifact scope — `scope.runIdentity`, detached to a plain

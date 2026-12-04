@@ -591,6 +591,7 @@ title: agentfootprint
 - [ResumeDecisionRefusal](/docs/api/type-aliases/ResumeDecisionRefusal)
 - [ResumeRedactionReason](/docs/api/type-aliases/ResumeRedactionReason)
 - [RetrievalRejectReason](/docs/api/type-aliases/RetrievalRejectReason)
+- [RunbookInvocationFacts](/docs/api/type-aliases/RunbookInvocationFacts)
 - [RunbookPresentation](/docs/api/type-aliases/RunbookPresentation)
 - [RunbookProcedure](/docs/api/type-aliases/RunbookProcedure)
 - [RunConfigFn](/docs/api/type-aliases/RunConfigFn)

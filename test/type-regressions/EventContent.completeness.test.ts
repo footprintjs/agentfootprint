@@ -199,6 +199,8 @@ export const EVENT_CONTENT = {
   'agentfootprint.stream.thinking_end': 'fields',
   'agentfootprint.stream.token': 'fields',
   'agentfootprint.stream.tool_end': 'fields',
+  'agentfootprint.stream.inner_tool_start': 'structure',
+  'agentfootprint.stream.inner_tool_end': 'structure',
   'agentfootprint.stream.tool_progress': 'shape',
   'agentfootprint.stream.tool_start': 'fields',
   // tool_choice.*

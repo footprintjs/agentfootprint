@@ -57,6 +57,8 @@
  *     for the other forms' arguments.
  */
 
+import type { RedactionPolicy } from 'footprintjs';
+import { bindRunbookDispatch, type RunbookDispatchObserver } from '../runbookDispatch.js';
 import { isDevMode } from 'footprintjs';
 import { linkedController } from '../../lib/abort.js';
 import type { Credential } from '../../identity/types.js';
@@ -159,6 +161,7 @@ export interface InnerCallFacts {
 
 /** What the handler wires in — everything the dispatch cannot know itself. */
 export interface AgentToolDispatchDeps {
+  readonly observeRunbook?: (policy?: RedactionPolicy) => RunbookDispatchObserver;
   /** The model's call whose tool holds this dispatch — every inner id derives from it. */
   readonly outerToolCallId: string;
   /** Name → Tool over the agent's dispatch map (static + skill-carried).
@@ -243,7 +246,7 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
       }
     }
   };
-  return {
+  const view = (observer?: RunbookDispatchObserver): ToolDispatch => ({
     has(name: string): boolean {
       return deps.lookup(name) !== undefined;
     },
@@ -259,6 +262,7 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
       );
       const linked = signals.length > 1 ? linkedController(...signals) : undefined;
       const signal = linked?.controller.signal ?? signals[0];
+      const observed = observer?.child(name, toolCallId, seq, signal);
       const assertOpen = (): void => {
         if (outer.ended)
           throw new GateRefusal(endedRefusal(name, deps.outerToolCallId), 'ended', false);
@@ -348,6 +352,8 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
           const base = deps.innerContext(name, toolCallId);
           const ctx: ToolExecutionContext = {
             ...base,
+            ...observer?.facts,
+            ...observed?.context,
             ...(signal !== undefined && { signal }),
             ...(tool.needs !== undefined && {
               credential: await resolveInnerCredential(name, tool, {
@@ -359,6 +365,11 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
           assertOpen();
           const submitted = structuredClone(ran);
           recorded = deps.prepareRecord?.(tool, submitted);
+          if (observed) {
+            observed.start();
+            // Inline listeners can cancel while receiving the admitted child address.
+            assertOpen();
+          }
           outer.admit({ toolCallId, toolName: name, args: submitted });
           const executionArgs = ran;
           // The row and policy keep the bound input even if the tool writes to its copy.
@@ -371,6 +382,7 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
           return { result };
         });
         const value = await result;
+        observed?.end(true, 'returned');
         end('returned');
         return value;
       } catch (err) {
@@ -378,13 +390,28 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
           refusedBy = err.refusedBy;
           halted = err.halted;
         }
-        end(!entered ? 'refused' : isPauseRequest(err) ? 'paused' : 'threw');
+        const outcome = !entered ? 'refused' : isPauseRequest(err) ? 'paused' : 'threw';
+        observed?.end(entered, outcome);
+        end(outcome);
         throw err;
       } finally {
         linked?.unlink();
       }
     },
-  };
+  });
+  const ordinary = view();
+  const enroll = deps.observeRunbook;
+  return enroll === undefined
+    ? ordinary
+    : bindRunbookDispatch(ordinary, (policy) => {
+        const observer = enroll(policy);
+        return {
+          outerToolCallId: deps.outerToolCallId,
+          tools: view(observer),
+          facts: observer.facts,
+          callerPolicy: observer.callerPolicy,
+        };
+      });
 }
 
 /**

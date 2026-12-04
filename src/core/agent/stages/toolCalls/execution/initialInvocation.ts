@@ -215,13 +215,14 @@ export async function invokeInitialTool(
         iteration: frame.iteration,
       }),
       ...mcpClientUseFor(scope, { toolCallId: frame.tc.id }),
-      ...frame.sessionContext(scope, frame.tc.name, frame.tc.id),
       ...frame.toolDispatchCtx(
         scope,
+        frame.sessionContext(scope, frame.tc.name, frame.tc.id),
         {
           toolName: frame.tc.name,
           toolCallId: frame.tc.id,
           iteration: frame.iteration,
+          callOccurrenceKey: frame.tc.callOccurrenceKey,
           history: frame.historyForCallbacks,
           binding,
         },

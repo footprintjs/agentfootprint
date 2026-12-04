@@ -4,7 +4,7 @@ title: VerdictRow
 
 # Interface: VerdictRow
 
-Defined in: [src/core/runbook/types.ts:311](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L311)
+Defined in: [src/core/runbook/types.ts:326](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L326)
 
 One verdict row, as the chart wrote it. The bridge reads rows from the
  final state's `verdicts` key and requires only `verdict`; every other
@@ -20,4 +20,4 @@ One verdict row, as the chart wrote it. The bridge reads rows from the
 
 > `readonly` **verdict**: `string`
 
-Defined in: [src/core/runbook/types.ts:312](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L312)
+Defined in: [src/core/runbook/types.ts:327](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L327)

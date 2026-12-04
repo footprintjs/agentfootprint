@@ -4,7 +4,7 @@ title: RunbookEnvelope
 
 # Interface: RunbookEnvelope
 
-Defined in: [src/core/runbook/types.ts:320](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L320)
+Defined in: [src/core/runbook/types.ts:335](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L335)
 
 The mandatory-spine + optional-projection envelope every runbook returns
  (unless an inner absence passed through — then the answer IS that absence,
@@ -17,7 +17,7 @@ The mandatory-spine + optional-projection envelope every runbook returns
 
 > `readonly` **af\_coverage**: `object`
 
-Defined in: [src/core/runbook/types.ts:321](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L321)
+Defined in: [src/core/runbook/types.ts:336](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L336)
 
 #### cannot\_cover?
 
@@ -49,7 +49,7 @@ The run's own sentence — names the rule set and version.
 
 > `readonly` **result**: `object`
 
-Defined in: [src/core/runbook/types.ts:330](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L330)
+Defined in: [src/core/runbook/types.ts:345](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L345)
 
 #### Index Signature
 
