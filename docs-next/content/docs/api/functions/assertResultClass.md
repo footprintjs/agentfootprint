@@ -6,7 +6,7 @@ title: assertResultClass
 
 > **assertResultClass**(`toolName`, `resultClass`): `void`
 
-Defined in: [src/tools/tools.ts:610](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L610)
+Defined in: [src/tools/tools.ts:612](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L612)
 
 Refuse a `resultClass` outside the closed set, at definition time — naming
 the tool, the value and the whole vocabulary (the `assertResultCeiling`
