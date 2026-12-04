@@ -678,6 +678,7 @@
       "RunTurn",
       "RunbookAsToolOptions",
       "RunbookEnvelope",
+      "RunbookInvocationFacts",
       "RunbookPresentation",
       "RunbookProcedure",
       "RunbookRecordingOptions",
