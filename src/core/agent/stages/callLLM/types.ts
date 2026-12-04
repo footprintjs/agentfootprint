@@ -21,6 +21,7 @@ import type { RecallRequestSummary } from '../../honesty/retrievalRequests.js';
 import type { AgentState } from '../../types.js';
 
 export interface CallLLMStageDeps {
+  readonly catalog?: import('../../turnResourceCatalog/runtime.js').CatalogRun;
   readonly skillListingChecker?: PermissionChecker;
   readonly offerCitations?: true;
   readonly sourceConsultation?: SourceConsultation;
