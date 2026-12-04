@@ -112,6 +112,7 @@
     "cache.requested": "kept",
     "cache.status": "kept",
     "cache.strategy": "kept",
+    "cache.unavailableFor": "kept",
     "evidenceGate": "kept",
     "llm.model": "kept",
     "llm.modelOverrides[]": "kept",

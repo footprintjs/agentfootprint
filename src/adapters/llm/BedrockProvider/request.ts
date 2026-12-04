@@ -1,5 +1,6 @@
 /** Request and history wire translation, including existing cache placement. */
 import type { LLMMessage, LLMRequest, LLMToolSchema } from '../../../provider-contract/types.js';
+import { nativeSystemCachePrefix } from '../../../provider-contract/systemCachePrefix.js';
 import { UnsupportedThinkingError } from '../../../thinking/errors.js';
 import type { CacheCommandReason } from '../../../provider-contract/requestObserver.js';
 import { UnsupportedToolChoiceError } from '../../../provider-contract/forcedToolChoice.js';
@@ -49,7 +50,8 @@ export function buildInput(
     modelId: model,
     messages: toBedrockMessages(req.messages, positions),
   };
-  if (req.systemPrompt) input.system = [{ text: req.systemPrompt }];
+  const system = req.systemPrompt;
+  if (system) input.system = [{ text: system }];
   if (req.tools && req.tools.length > 0) {
     input.toolConfig = {
       tools: req.tools.map(toBedrockTool),
@@ -65,8 +67,18 @@ export function buildInput(
   if (req.temperature !== undefined) inference.temperature = req.temperature;
   if (req.stop && req.stop.length > 0) inference.stopSequences = [...req.stop];
   input.inferenceConfig = inference;
-  const markers = req.cacheMarkers ?? [];
+  const offered = req.cacheMarkers;
+  const prefix = nativeSystemCachePrefix(offered, system, req.model);
+  const markers = prefix?.markers ?? offered ?? [];
   const points = applyCacheMarkers(input, markers, cacheFacts, positions);
+  // Split only if the actual command accepted a system point within its cap.
+  if (prefix && input.system?.[1] && 'cachePoint' in input.system[1]) {
+    input.system = [
+      { text: prefix.system.slice(0, prefix.end) },
+      input.system[1],
+      { text: prefix.system.slice(prefix.end) },
+    ];
+  }
   const reason =
     cacheFacts === undefined
       ? 'route-unresolved'

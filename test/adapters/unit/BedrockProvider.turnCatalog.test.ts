@@ -123,17 +123,18 @@ describe('turn-start catalog at the native SDK commands', () => {
       spy.mockRestore();
     }
     const prepareRequest = vi.fn();
-    const custom = Agent.create({
-      provider: f.provider,
-      model,
-      turnResourceCatalog: f.port,
-      cacheStrategy: {
-        name: 'breakpoints',
-        prepareRequest,
-        readCacheMetrics: () => undefined,
-      } as never,
-    }).build();
-    await expect(custom.run('read')).rejects.toThrow(/qualified/);
+    expect(() =>
+      Agent.create({
+        provider: f.provider,
+        model,
+        turnResourceCatalog: f.port,
+        cacheStrategy: {
+          name: 'breakpoints',
+          prepareRequest,
+          readCacheMetrics: () => undefined,
+        } as never,
+      }).build(),
+    ).toThrow(/qualified/);
     expect(prepareRequest).not.toHaveBeenCalled();
   });
   it('keeps a covered capture out of saved readers including with a live storage grant', async () => {
@@ -516,12 +517,14 @@ describe('turn-start catalog at the native SDK commands', () => {
   it('refuses a name-matched wrapper before giving it any bytes', async () => {
     const f = fixture();
     const complete = vi.fn();
-    const a = Agent.create({
-      provider: { name: f.provider.name, complete },
-      model,
-      turnResourceCatalog: f.port,
-    }).build();
-    await expect(a.run('read')).rejects.toThrow(/qualified/);
+    expect(() =>
+      Agent.create({
+        provider: { name: f.provider.name, complete },
+        model,
+        turnResourceCatalog: f.port,
+      }).build(),
+    ).toThrow(/qualified/);
+    expect(f.port.capture).not.toHaveBeenCalled();
     expect(complete).not.toHaveBeenCalled();
   });
 });

@@ -14,7 +14,7 @@ import {
 } from './providerRequest.js';
 import { resilienceHooks } from '../../../../recorders/core/resilienceHooks.js';
 import { replayAttempts } from '../../../../resilience/replayAttempt.js';
-import { throwIfAborted } from '../../../../lib/abort.js';
+import { eitherSignal, throwIfAborted } from '../../../../lib/abort.js';
 import { tagThinkingResponse } from '../../../../thinking/dispatch.js';
 import { applyOutputSchema } from '../../../../answer-validation/outputSchema.js';
 import { sameReplayProjection } from '../../requestTurn/state.js';
@@ -118,8 +118,10 @@ export async function executeCall(
   const capture = (req: LLMRequest) => captureFindingsRequest(req, committed, iteration, issued);
   // The run signal reaches the wire. See callLLM/README.md#dispatch-lifetime.
   const runSignal = scope.$getEnv?.()?.signal;
+  const policySignal = prepared.catalogPolicy?.signal;
+  const callSignal = policySignal === undefined ? runSignal : eitherSignal(runSignal, policySignal);
   const dispatchFor = providerDispatchFor(
-    runSignal,
+    callSignal,
     deps.nativeOutputAuto === true,
     detached.outputFormat,
   );
@@ -138,7 +140,7 @@ export async function executeCall(
         throw new Error('Turn resource catalog recipient changed');
       req = dispatchFor.forAttempt(req, selectedProvider);
       assertForcedRequestSupported(selectedProvider, req);
-      throwIfAborted(runSignal);
+      throwIfAborted(req.signal);
       let selectedHooks = hooks.providerHooks ?? providerHooks;
       if (prepared.catalogPolicy) {
         const { markCatalogPolicy } = await import(
@@ -189,7 +191,7 @@ export async function executeCall(
       // the run hands back. A fresh scanner per attempt; unarmed, the chunks
       // go out as the provider sent them.
       const shown = deps.suppressDraftTokens === true ? undefined : peel?.reservedMemberFilter();
-      const liveChunks = liveChunkEmitter(scope, runSignal, {
+      const liveChunks = liveChunkEmitter(scope, req.signal, {
         providerName: selectedProvider.name,
         iteration,
         suppressDraftTokens: deps.suppressDraftTokens === true,
@@ -201,7 +203,7 @@ export async function executeCall(
         catalogBinding?.transport ?? selectedProvider,
         attempts.request,
         attemptHooks,
-        runSignal,
+        req.signal,
         liveChunks,
         () => {
           const completion = selectedProvider.stream
@@ -218,7 +220,7 @@ export async function executeCall(
       );
       // An answer that arrived after the abort is not an answer: refused here,
       // before the usage is counted, the turn committed or `llm_end` fired.
-      throwIfAborted(runSignal);
+      throwIfAborted(req.signal);
       let resp = captureProviderResponse(observedResponse);
       if (isTerminalIntervention(resp)) {
         answeredBy = dispatch;
@@ -333,6 +335,7 @@ export async function executeCall(
       {
         ...(deps.withholdDraftContent === true && { withholdDraftContent: true }),
         providerHooks,
+        ...(policySignal !== undefined && { signal: callSignal }),
         prepareFallback: (request: LLMRequest) => {
           serving?.discard();
           const witness = deps.findings === true ? capture(request) : undefined;
@@ -365,6 +368,7 @@ export async function executeCall(
     response = await singleProviderCall(llmRequest, {});
   }
 
+  throwIfAborted(callSignal);
   cacheCommands?.accept(response);
   return {
     response,

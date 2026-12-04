@@ -1,3 +1,4 @@
+import { callUnder } from '../../../lib/abort.js';
 import { automaticReplayForbidden } from '../../../provider-contract/replaySafety.js';
 import {
   ValidationFailure,
@@ -119,6 +120,8 @@ export async function executeWithReliability(
   options?: {
     readonly withholdDraftContent?: true;
     readonly providerHooks?: LLMCallHooks;
+    /** Call-scoped policy cancellation shares the run's retry/fallback boundary. */
+    readonly signal?: AbortSignal;
     /** Observe a callback transport boundary before it runs; accept only after success. */
     readonly prepareFallback?: (request: LLMRequest) => () => void;
     /** A provider refusal must reach the caller's terminal judge unchanged,
@@ -152,7 +155,7 @@ export async function executeWithReliability(
   // classified, never handed to a rule — a retry rule would re-ask a cancelled
   // run — never counted against a breaker), and a call that returned anyway is
   // not judged, retried or recorded. No `fail_fast` event, no record.
-  const signal = scope.$getEnv().signal;
+  const signal = options?.signal ?? scope.$getEnv().signal;
   const aborted = (): boolean => signal?.aborted === true;
 
   // Closure-local state — see header comment for rationale.
@@ -282,6 +285,7 @@ export async function executeWithReliability(
 
   if (preRules.length > 0) {
     const pre = evalRules(preRules, 'continue');
+    if (aborted()) throw signal?.reason;
     if (pre.branch === 'fail-fast') {
       const kind = pre.matched?.kind ?? 'pre-check-failed';
       const label = pre.matched?.label ?? kind;
@@ -432,6 +436,8 @@ export async function executeWithReliability(
       postBranch = 'fail-fast';
     }
 
+    if (aborted()) throw signal?.reason;
+
     // First-chunk arbitration: post-first-chunk only `ok` and
     // `fail-fast` are honored. Other decisions escalate to fail-fast
     // with the mid-stream-not-retryable kind. This matches the
@@ -543,7 +549,13 @@ export async function executeWithReliability(
       }
       try {
         const acceptFallback = options?.prepareFallback?.(attempts.request);
-        const repaired = await fallbackFn(attempts.request, lastError);
+        if (aborted()) throw signal?.reason;
+        const repaired =
+          options?.signal === undefined
+            ? await fallbackFn(attempts.request, lastError)
+            : await callUnder(attempts.request, signal, (request) =>
+                fallbackFn(request, lastError),
+              );
         if (aborted()) throw signal?.reason;
         acceptFallback?.();
         // Successful fallback IS a recovery — the failure that triggered

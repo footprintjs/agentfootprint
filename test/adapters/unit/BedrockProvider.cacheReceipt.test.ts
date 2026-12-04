@@ -159,6 +159,33 @@ describe('Bedrock prepared cache commands in native receipts', () => {
     },
   );
 
+  it.each([true, false])(
+    'records the actual source of identical breakpoint strategies (override %s)',
+    async (override) => {
+      const { provider } = fixture();
+      const agent = Agent.create({
+        provider,
+        model,
+        ...(override && { cacheStrategy: cacheStrategyFor(provider, model) }),
+      })
+        .system('Stable instructions', { cache: 'always' })
+        .build();
+      const recording = recordRun(agent);
+      try {
+        await agent.run({ message: 'go' });
+        const snapshot = JSON.parse(JSON.stringify(recording.toRecording().snapshot));
+        expect(receiptAt(snapshot, 1)?.cache).toMatchObject({
+          strategy: 'breakpoints',
+          strategySource: override ? 'override' : 'provider',
+          commandPreparations: [expect.objectContaining({ reason: 'prepared' })],
+        });
+      } finally {
+        recording.stop();
+        await agent.shutdown();
+      }
+    },
+  );
+
   it('names the fallback parent and attributes only the terminal command', async () => {
     const { provider } = fixture({ missingStream: true });
     const agent = agentOf(provider);

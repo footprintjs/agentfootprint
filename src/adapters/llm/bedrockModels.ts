@@ -47,7 +47,8 @@ export const BEDROCK_CACHE_MODELS: Readonly<Record<string, BedrockCacheFacts>> =
   'anthropic.claude-fable-5': claude(512),
   'anthropic.claude-mythos-5': claude(512),
   'anthropic.claude-opus-5': claude(512),
-  'anthropic.claude-opus-4-8': claude(1024),
+  // Programmatic access on the Bedrock Claude Opus 4.8 model card.
+  'anthropic.claude-opus-4-8': claude(1024, true, ['us', 'eu', 'jp', 'au', 'global']),
   'anthropic.claude-opus-4-7': claude(4096),
   'anthropic.claude-opus-4-6-v1': claude(4096),
   'anthropic.claude-opus-4-5-20251101-v1:0': claude(4096),

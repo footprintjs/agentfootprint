@@ -54,6 +54,10 @@ import {
   captureProviderResponse,
 } from '../provider-contract/responseAdmission.js';
 import { automaticReplayForbidden } from '../provider-contract/replaySafety.js';
+import {
+  catalogAttemptProvider,
+  registerCatalogResilience,
+} from '../provider-contract/turnCatalog.js';
 import { replayAttempts } from './replayAttempt.js';
 import { requestAttempt, type RequestSettlement } from '../provider-contract/requestObserver.js';
 import { throwIfAborted } from '../lib/abort.js';
@@ -325,7 +329,13 @@ export function withFallback(
         let settlement: RequestSettlement = 'failed';
         try {
           const response = attempts.response(
-            answered(await primary.complete(primaryRequest, attempt.hooks), 'primary'),
+            answered(
+              await (catalogAttemptProvider(attempt.hooks, primary) ?? primary).complete(
+                primaryRequest,
+                attempt.hooks,
+              ),
+              'primary',
+            ),
           );
           settlement = 'response';
           return response;
@@ -350,7 +360,13 @@ export function withFallback(
         let settlement: RequestSettlement = 'failed';
         try {
           const response = attempts.response(
-            answered(await fallback.complete(fallbackRequest, attempt.hooks), 'fallback'),
+            answered(
+              await (catalogAttemptProvider(attempt.hooks, fallback) ?? fallback).complete(
+                fallbackRequest,
+                attempt.hooks,
+              ),
+              'fallback',
+            ),
           );
           settlement = 'response';
           return response;
@@ -378,10 +394,11 @@ export function withFallback(
         const fallbackReq = requestFor(fallback, attempts.request);
         const attempt = requestAttempt(attempts.hooks, fallbackReq);
         try {
+          const target = catalogAttemptProvider(attempt.hooks, fallback) ?? fallback;
           for await (const chunk of answeredStream(
-            fallback.stream
-              ? fallback.stream(fallbackReq, attempt.hooks)
-              : completeAsStream(fallback, fallbackReq, attempt.hooks),
+            target.stream
+              ? target.stream(fallbackReq, attempt.hooks)
+              : completeAsStream(target, fallbackReq, attempt.hooks),
             'fallback',
           )) {
             attempt.observeChunk?.(chunk);
@@ -400,8 +417,11 @@ export function withFallback(
         const primaryRequest = requestFor(primary, attempts.request);
         const attempt = requestAttempt(attempts.hooks, primaryRequest);
         try {
+          const target = catalogAttemptProvider(attempt.hooks, primary) ?? primary;
           for await (const chunk of answeredStream(
-            primary.stream(primaryRequest, attempt.hooks),
+            // The primary stream was selected above, or is pinned by its catalog enrollment.
+            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+            target.stream!(primaryRequest, attempt.hooks),
             'primary',
           )) {
             yieldedAny = true;
@@ -427,6 +447,7 @@ export function withFallback(
     };
   }
 
+  registerCatalogResilience(wrapped, primary, fallback);
   return wrapped;
 }
 

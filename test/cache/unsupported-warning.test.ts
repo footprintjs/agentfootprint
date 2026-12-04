@@ -47,7 +47,12 @@ describe('requested caching without a matching capability', () => {
     expect(metadata).toHaveLength(2);
     for (const row of metadata)
       expect(row).toMatchObject({
-        cache: { requested: 'explicit', strategy: 'none', status: 'not-applicable' },
+        cache: {
+          requested: 'explicit',
+          strategy: 'none',
+          status: 'not-applicable',
+          unavailableFor: 'provider',
+        },
       });
     expect(JSON.stringify(metadata)).not.toContain('PRIVATE');
   });
@@ -119,7 +124,30 @@ describe('requested caching without a matching capability', () => {
     await agent.run({ message: 'one' });
     await agent.run({ message: 'two' });
     expect(cacheWarnings(warning)).toHaveLength(1);
-    for (const row of metadata) expect(row).toMatchObject({ cache: { requested: 'default' } });
+    for (const row of metadata)
+      expect(row).toMatchObject({ cache: { requested: 'default', unavailableFor: 'model' } });
+    expect(cacheWarnings(warning)[0]).toContain('model');
+  });
+
+  it('attributes a requested cache disabled by a host override to that override', async () => {
+    enableDevMode();
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const agent = Agent.create({
+      provider: mock({ reply: 'ok' }),
+      model: 'mock',
+      cacheStrategy: new NoOpCacheStrategy(),
+    })
+      .system('s', { cache: 'always' })
+      .build();
+    const metadata: unknown[] = [];
+    agent.on('agentfootprint.agent.run_configured', (event) => metadata.push(event.payload));
+    await agent.run({ message: 'go' });
+    expect(metadata[0]).toMatchObject({
+      cache: { requested: 'explicit', unavailableFor: 'override' },
+    });
+    expect(cacheWarnings(warning)).toHaveLength(1);
+    expect(cacheWarnings(warning)[0]).toContain('host cache strategy override');
+    expect(cacheWarnings(warning)[0]).not.toContain("provider 'mock'");
   });
 
   it('does not blame a supported model when the host deliberately overrides caching with none', () => {

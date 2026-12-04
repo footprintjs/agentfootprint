@@ -8,7 +8,6 @@ import type { TypedScope } from 'footprintjs';
 import { iterationsRemainingOf } from '../../../../lib/iterationBudget.js';
 import type { LLMMessage, LLMToolSchema } from '../../../../provider-contract/types.js';
 import type { CacheMarker } from '../../../../cache/types.js';
-import { cacheStrategyFor } from '../../../../cache/cacheStrategyFor.js';
 import { typedEmit } from '../../../../recorders/core/typedEmit.js';
 import { danglingReferencesOf } from '../../../../integrity/dangling-reference/check.js';
 import { toolNameOfMessage } from '../../window/toolNames.js';
@@ -17,6 +16,7 @@ import { joinSystemPrompt, stripFrameworkFields, toolsWithheld } from '../../com
 import { recoveryFeedback, requestOnlyMessages } from './requestOnly.js';
 import {
   assertForcedRequestSupported,
+  selectRequestCache,
   detachProviderInput,
   receiptProviderRequest,
   selectOutputFormat,
@@ -82,23 +82,17 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
   // adapter's same capability for the model actually being sent, while a
   // host's explicit strategy remains authoritative.
   if (deps.catalog) {
-    const { catalogLeafModel } = await import('../../../../provider-contract/turnCatalog.js');
-    catalogModel = catalogLeafModel(provider, model);
-    if (
-      catalogModel === undefined ||
-      deps.cacheStrategyIsOverride ||
-      deps.reliability?.providers?.some((candidate) => candidate.provider !== provider)
-    )
-      throw new Error('Turn resource catalog requires a qualified provider and cache strategy');
+    const { assertCatalogProvider } = await import('../../../../provider-contract/turnCatalog.js');
+    catalogModel = assertCatalogProvider(
+      provider,
+      model,
+      deps.cacheStrategyIsOverride === true,
+      deps.reliability?.providers,
+    );
     if (needsSignedReplay(scope.history ?? [], scope.$getValue('requestReplay')))
       throw new Error('Turn resource catalog cannot continue immutable signed history');
   }
-  const cacheStrategy =
-    deps.cacheStrategyIsOverride === true && provider === deps.provider
-      ? deps.cacheStrategy
-      : typeof provider.promptCaching === 'function'
-      ? cacheStrategyFor(provider, model)
-      : brain?.cacheStrategy ?? deps.cacheStrategy;
+  const { cacheStrategy, hostStrategy } = selectRequestCache(deps, brain, provider, model);
 
   // Per-iteration boundary marker (was a dedicated `IterationStart` stage —
   // folded here since emitting is passive observability, not work that needs
@@ -440,8 +434,6 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
   // nothing.
   if (deps.recordReceipt !== false) {
     const evictedForAttention = deps.evictedTurns?.read(iteration) ?? [];
-    const hostStrategy =
-      deps.cacheStrategyIsOverride === true && cacheStrategy === deps.cacheStrategy;
     scope[RECEIPT_KEY] = buildReceipt(
       {
         runId: deps.getRunId?.() ?? '',
@@ -476,6 +468,7 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
         // is still a strategy, and is recorded as one under the empty name
         // rather than denied.
         strategy: typeof cacheStrategy.name === 'string' ? cacheStrategy.name : '',
+        strategySource: hostStrategy ? 'override' : 'provider',
         ...(evictedForAttention.length > 0 && { omittedForAttention: evictedForAttention }),
       },
       // Host strategies can reissue their own objects with nested edits.

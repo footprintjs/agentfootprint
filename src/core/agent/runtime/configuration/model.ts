@@ -1,3 +1,4 @@
+import type { AgentRunConfiguredPayload } from '../../../../events/payloads.js';
 import type { CachePolicy, CacheStrategy } from '../../../../cache/types.js';
 
 import type { LLMProvider } from '../../../../provider-contract/types.js';
@@ -51,7 +52,7 @@ export interface ModelConfiguration {
 
   readonly cacheStrategyIsOverride: boolean;
 
-  readonly cacheUnsupported: 'explicit' | 'default' | undefined;
+  readonly cacheUnsupported: AgentRunConfiguredPayload['cache'];
 
   readonly registry: readonly ToolRegistryEntry[];
 

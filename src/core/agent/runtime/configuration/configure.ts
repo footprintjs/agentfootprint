@@ -54,6 +54,7 @@ import type { AgentConfigurationValues } from './values.js';
 import { resolveSourceEvidenceOptions } from '../../../../tools/sourceEvidence.js';
 import { resolveProseCitations } from '../../citations/config.js';
 import { applySkillContext } from '../../skillContext/apply.js';
+import { assertCatalogProvider } from '../../../../provider-contract/turnCatalog.js';
 
 /** Public identity remains on the original runner, at its existing construction points. */
 interface AgentIdentity {
@@ -154,7 +155,10 @@ export function configureAgent(
   // caller overrides it — never one looked up by `provider.name`, which a
   // renaming decorator (`withRetry`, an app's own wrapper) rewrites. A
   // provider that declares nothing gets the no-op strategy.
-  config.cacheStrategy = cacheStrategy ?? cacheStrategyFor(opts.provider, opts.model);
+  const declaration = cacheStrategy === undefined ? opts.provider.promptCaching : undefined;
+  config.cacheStrategy =
+    cacheStrategy ??
+    cacheStrategyFor({ name: opts.provider.name, promptCaching: declaration }, opts.model);
   config.cacheStrategyIsOverride = cacheStrategy !== undefined;
   config.cacheUnsupported = cacheRequestedWithoutSupport({
     strategy: config.cacheStrategy,
@@ -162,10 +166,12 @@ export function configureAgent(
     systemPrompt: systemPromptValue,
     systemPolicy: systemPromptCachePolicy,
     systemExplicit: systemPromptCacheExplicit,
-    modelAwareUnavailable:
-      cacheStrategy === undefined &&
-      typeof opts.provider.promptCaching === 'function' &&
-      config.cacheStrategy.name === 'none',
+    unavailableFor:
+      cacheStrategy !== undefined
+        ? 'override'
+        : typeof declaration === 'function'
+        ? 'model'
+        : 'provider',
     injections,
     disabled: cachingDisabled,
   });
@@ -196,7 +202,24 @@ export function configureAgent(
   config.skillGraphDeclared = skillGraphDeclared;
   config.mapsPlan = mapsPlan;
   config.claimContract = claimContract;
-  if (opts.turnResourceCatalog !== undefined) config.turnResourceCatalog = opts.turnResourceCatalog;
+  if (opts.turnResourceCatalog !== undefined) {
+    const choices = reliabilityConfig?.providers;
+    const first = choices?.[0];
+    // A routing decider chooses the route, but never serves CallLLM.
+    const hasServingBrain =
+      (skillBrains?.bySkill.size ?? 0) > 0 || skillBrains?.escalation !== undefined;
+    const staticallySelectedModel =
+      runConfigFn === undefined && !hasServingBrain ? opts.model : undefined;
+    if (first || !hasServingBrain || cacheStrategy !== undefined) {
+      assertCatalogProvider(
+        first?.provider ?? opts.provider,
+        first?.model ?? staticallySelectedModel,
+        cacheStrategy !== undefined,
+        choices,
+      );
+    }
+    config.turnResourceCatalog = opts.turnResourceCatalog;
+  }
   if (opts.recordSystemPrompt === true) config.recordSystemPromptValue = true;
   // The receipt's OFF SWITCH (9.88.0). Default ON, so only an explicit
   // `false` is remembered and every other agent's dep bag is byte-identical.

@@ -23,6 +23,7 @@
  */
 
 import type { LLMChunk, LLMRequest, LLMResponse } from '../../provider-contract/types.js';
+import { nativeSystemCachePrefix } from '../../provider-contract/systemCachePrefix.js';
 import {
   applyCacheMarkers,
   readCacheUsage,
@@ -189,7 +190,8 @@ export function buildMessagesBody(
     max_tokens: thinking?.maxTokens ?? req.maxTokens ?? options.maxTokensDefault,
     messages: toAnthropicMessages(req.messages, messageIndexMap, options.observeToolResult),
   };
-  if (req.systemPrompt) body.system = req.systemPrompt;
+  const system = req.systemPrompt;
+  if (system) body.system = system;
   if (req.tools && req.tools.length > 0) body.tools = req.tools.map(toAnthropicTool);
   if (req.temperature !== undefined) body.temperature = req.temperature;
   if (req.stop && req.stop.length > 0) body.stop_sequences = [...req.stop];
@@ -224,8 +226,11 @@ export function buildMessagesBody(
   // Cache markers — applied AFTER body construction so the materialized
   // fields (system / tools / messages) exist to mark. Clamped to the declared
   // `maxBreakpoints` (four) by BreakpointCacheStrategy before we get here.
-  if (req.cacheMarkers && req.cacheMarkers.length > 0) {
-    applyCacheMarkers(body, req.cacheMarkers, messageIndexMap);
+  const offered = req.cacheMarkers;
+  const prefix = nativeSystemCachePrefix(offered, system, req.model);
+  const markers = prefix?.markers ?? offered;
+  if (markers && markers.length > 0) {
+    applyCacheMarkers(body, markers, messageIndexMap, prefix?.end);
   }
   return body;
 }

@@ -112,7 +112,10 @@ export async function prepareCatalogAttempt(
         throwIfAborted(signal);
         if (
           actualModel !== model ||
-          (address && run.port.canServe(address, { model: actualModel, operation }) !== true)
+          (address &&
+            (run.port.canServe(address, { model: actualModel, operation }) !== true ||
+              !sameIdentity(address.identity, scope.runIdentity) ||
+              address.turn !== scope.turnNumber))
         ) {
           write();
           throw new Error('Turn resource catalog disclosure withheld');

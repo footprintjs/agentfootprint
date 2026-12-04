@@ -84,8 +84,7 @@ interface MarkableBody {
  *
  * Per-field positional rules (Anthropic API):
  *   - `system`: convert from `string` → array of text blocks; mark the block
- *     with `cache_control`. The body carries the whole system prompt in ONE
- *     block today, so any system marker caches the whole prompt.
+ *     with `cache_control`. A verified split marks the prefix block only.
  *   - `tools`: mark the tool at `boundaryIndex` (clamped to last tool).
  *   - `messages`: mark the LAST content block of the LAST message in the
  *     cacheable prefix. Anthropic only honors `cache_control` there.
@@ -103,6 +102,7 @@ export function applyCacheMarkers(
   body: MarkableBody,
   markers: readonly { field: string; boundaryIndex: number; ttl: 'short' | 'long' }[],
   messageIndexMap?: MessageIndexMap,
+  systemPrefixEnd?: number,
 ): void {
   for (const m of markers) {
     const cacheControl: AnthropicCacheControl =
@@ -110,7 +110,13 @@ export function applyCacheMarkers(
     if (m.field === 'system') {
       // Convert string system → array form so we can attach cache_control.
       if (typeof body.system === 'string') {
-        body.system = [{ type: 'text', text: body.system, cache_control: cacheControl }];
+        const text = body.system;
+        body.system = [
+          { type: 'text', text: text.slice(0, systemPrefixEnd), cache_control: cacheControl },
+          ...(systemPrefixEnd === undefined
+            ? []
+            : [{ type: 'text', text: text.slice(systemPrefixEnd) }]),
+        ];
       }
     } else if (m.field === 'tools' && body.tools && body.tools.length > 0) {
       const idx = Math.min(m.boundaryIndex, body.tools.length - 1);

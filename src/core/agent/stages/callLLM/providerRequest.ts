@@ -1,3 +1,6 @@
+import { cacheStrategyFor } from '../../../../cache/cacheStrategyFor.js';
+import type { ResolvedBrain } from '../../skillBrains.js';
+import type { CallLLMStageDeps } from './types.js';
 import type { CacheMarker } from '../../../../cache/types.js';
 import { withRequestSignal } from '../../../../lib/abort.js';
 import {
@@ -11,6 +14,25 @@ import {
 } from '../../../../provider-contract/nativeOutputSchema.js';
 import type { LLMProvider, LLMRequest } from '../../../../provider-contract/types.js';
 import { freezeNativeOutputFormat } from '../../nativeOutputFormat.js';
+
+// Report the branch that actually supplied this call's strategy. A host may
+// pass the same shared no-op instance a different model would select itself.
+export function selectRequestCache(
+  deps: Pick<CallLLMStageDeps, 'provider' | 'cacheStrategy' | 'cacheStrategyIsOverride'>,
+  brain: ResolvedBrain | undefined,
+  provider: LLMProvider,
+  model: string,
+) {
+  const overridden = deps.cacheStrategyIsOverride === true;
+  if (overridden && provider === deps.provider)
+    return { cacheStrategy: deps.cacheStrategy, hostStrategy: true };
+  if (typeof provider.promptCaching === 'function')
+    return { cacheStrategy: cacheStrategyFor(provider, model), hostStrategy: false };
+  return {
+    cacheStrategy: brain?.cacheStrategy ?? deps.cacheStrategy,
+    hostStrategy: overridden && (brain?.provider === undefined || brain.provider === deps.provider),
+  };
+}
 
 type OutputFormat = LLMRequest['outputFormat'];
 

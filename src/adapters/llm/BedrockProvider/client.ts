@@ -3,6 +3,10 @@ import { lazyRequire } from '../../../lib/lazyRequire.js';
 import { abortErrorOf } from '../../../lib/abort.js';
 import { asContextWindowExceeded } from '../../../provider-contract/contextWindow.js';
 import { isProviderInterventionError } from '../../../provider-contract/intervention.js';
+import {
+  automaticReplayForbidden,
+  forbidAutomaticReplay,
+} from '../../../provider-contract/replaySafety.js';
 import { retryAfterMsFromError } from '../retryAfter.js';
 import type {
   BedrockClient,
@@ -93,7 +97,7 @@ export function wrapError(err: unknown, signal?: AbortSignal): Error {
     // A Retry-After on the raw response (`$response.headers`), declared for
     // withRetry — absent when none, so the error shape is unchanged.
     const retryAfterMs = retryAfterMsFromError(err);
-    return Object.assign(new Error(`[bedrock] ${err.message}`), {
+    const wrapped = Object.assign(new Error(`[bedrock] ${err.message}`), {
       name: 'BedrockProviderError',
       cause: err,
       status:
@@ -101,6 +105,7 @@ export function wrapError(err: unknown, signal?: AbortSignal): Error {
         (err as { status?: number }).status,
       ...(retryAfterMs !== undefined && { retryAfterMs }),
     });
+    return automaticReplayForbidden(err) ? forbidAutomaticReplay(wrapped) : wrapped;
   }
   return new Error(`[bedrock] ${String(err)}`);
 }

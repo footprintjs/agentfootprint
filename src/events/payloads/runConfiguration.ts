@@ -174,6 +174,8 @@ export interface AgentRunConfiguredPayload {
     readonly requested: 'explicit' | 'default';
     readonly strategy: 'none';
     readonly status: 'not-applicable';
+    /** How the starting strategy was selected. Absent in older records. */
+    readonly unavailableFor?: 'model' | 'provider' | 'override';
   };
   /** Which chart shape ran the loop. A strategy choice with its own
    *  behaviour, not a cosmetic one (see `AgentOptions.reactMode`). */

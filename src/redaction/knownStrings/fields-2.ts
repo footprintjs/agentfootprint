@@ -92,6 +92,7 @@ export const fields2 = {
   turn: true,
   turnIndex: true,
   type: true,
+  unavailableFor: true,
   unit: true,
   unknownId: true,
   unknownStatus: true,

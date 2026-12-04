@@ -384,6 +384,8 @@ export interface Receipt {
      * says so, and the one every reader is handed.
      */
     readonly strategy: string | null;
+    /** Origin of the strategy used at call preparation. Older receipts omit it. */
+    readonly strategySource?: 'provider' | 'override';
   };
   /** The sampling knobs the call went out with — see {@link ReceiptParams}. */
   readonly params: ReceiptParams;
@@ -615,11 +617,8 @@ export interface BuildReceiptInput {
   readonly preparedRequest: unknown;
   /** The breakpoints the strategy reported applying (`prepareRequest`'s
    *  `markersApplied`). Absent ⇒ recorded as none. */
-  readonly markersApplied?: readonly {
-    readonly field: 'system' | 'tools' | 'messages';
-    readonly boundaryIndex: number;
-    readonly ttl: 'short' | 'long';
-  }[];
+  readonly markersApplied?: readonly ReceiptCacheMarker[];
+  readonly strategySource?: Receipt['cache']['strategySource'];
   /** The `name` of the strategy `preparedRequest` came back from, or
    *  `null` when no strategy stood between assembly and the port — see
    *  {@link Receipt.cache.strategy}. A mint must say which; it may not omit. */
@@ -965,6 +964,7 @@ export function buildReceipt(input: BuildReceiptInput, digests?: ReceiptDigests)
         ttl: marker.ttl,
       })),
       strategy: input.strategy,
+      ...(input.strategySource !== undefined && { strategySource: input.strategySource }),
     },
     // The PREPARED request, not the base one: the port is handed what the cache
     // strategy returned, and a strategy that rewrote maxTokens must not leave
