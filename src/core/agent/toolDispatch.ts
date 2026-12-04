@@ -407,8 +407,9 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
           }
           if (observed) {
             observed.start();
-            // Inline listeners can cancel while receiving the admitted child address.
+            // Inline listeners can cancel or retire the enrolled authority.
             assertOpen();
+            trial?.assertCurrent();
           }
           outer.admit({ toolCallId, toolName: name, args: submitted });
           const executionArgs = redeemed?.args ?? ran;
