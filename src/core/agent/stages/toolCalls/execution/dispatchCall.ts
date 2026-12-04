@@ -327,11 +327,6 @@ export function buildCallDispatch(
           });
         }
         const authorization: CallCredentialInput = {
-          // Declare-and-push: resolve the tool's declared credential BEFORE
-          // invoking, and inject it as ctx.credential. On consent-required or
-          // failure, surface the reason to the LLM (tool result) + emit; the
-          // tool does NOT run (fail-closed — never half-authed; a denial that
-          // throws is surfaced, not retried).
           resolvedCredential: undefined,
           credentialBlocked: false,
         };
@@ -342,6 +337,8 @@ export function buildCallDispatch(
             need,
             credentialsIn: operations.credentialsIn,
             runIdentity: batch.runIdentity,
+            initialAdmission: argumentAdmission?.receipt,
+            runFactsOf: operations.runFactsOf,
             authorization,
             onAuthorizationRequired: operations.onAuthorizationRequired,
             oneQuestionAsked: batch.oneQuestionAsked,

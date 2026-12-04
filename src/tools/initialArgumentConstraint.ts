@@ -53,6 +53,40 @@ export const ARGUMENT_ADMISSION_UNAVAILABLE = 'Tool argument admission is unavai
 const registrations = new WeakMap<object, Registration>();
 const nameRule = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 
+// Keep native declarations even when a class exposes them through a getter.
+// Schema, invocation, capabilities and credentials have dedicated captures.
+const toolDeclarations = {
+  wants: true,
+  checkIn: true,
+  checkInComponent: true,
+  source: true,
+  resultCeiling: true,
+  resultClass: true,
+  resultKind: true,
+  resultColumns: true,
+  resultRowsets: true,
+  owner: true,
+  argumentsFrom: true,
+  composedOf: true,
+  gates: true,
+  repeatedWhen: true,
+  askOrAssume: true,
+  period: true,
+  search: true,
+  effects: true,
+  script: true,
+  displayName: true,
+} satisfies Record<Exclude<keyof Tool, 'schema' | 'execute' | 'capabilities' | 'needs'>, true>;
+const toolDeclarationNames = Object.keys(toolDeclarations) as (keyof typeof toolDeclarations)[];
+
+function captureCredentialNeed({ credential, scopes, mode }: NonNullable<Tool['needs']>) {
+  return Object.freeze({
+    credential,
+    ...(scopes !== undefined && { scopes: Object.freeze([...scopes]) }),
+    ...(mode !== undefined && { mode }),
+  });
+}
+
 /** Enroll a flat registered tool for the Agent's initial model-call path. */
 export function withInitialArgumentConstraint<TArgs, TResult>(
   tool: Tool<TArgs, TResult>,
@@ -61,7 +95,13 @@ export function withInitialArgumentConstraint<TArgs, TResult>(
   const { sourceId, argument, read, admit } = constraint;
   const selectors = Object.freeze([...(constraint.selectors ?? [])]);
   const names = [argument, ...selectors];
-  const { schema: originalSchema, execute, capabilities, ...fields } = tool;
+  const { schema: originalSchema, execute, capabilities, needs, ...fields } = tool;
+  for (const name of toolDeclarationNames) {
+    if (Object.hasOwn(fields, name)) continue;
+    const declaration = tool[name];
+    if (declaration !== undefined)
+      Object.defineProperty(fields, name, { value: declaration, enumerable: true });
+  }
   const properties = ownData(ownData(originalSchema.inputSchema).properties);
   if (
     typeof argument !== 'string' ||
@@ -76,10 +116,10 @@ export function withInitialArgumentConstraint<TArgs, TResult>(
     typeof execute !== 'function' ||
     typeof read !== 'function' ||
     typeof admit !== 'function' ||
-    tool.wants !== undefined ||
-    tool.period !== undefined ||
-    tool.search !== undefined ||
-    tool.checkIn !== undefined
+    fields.wants !== undefined ||
+    fields.period !== undefined ||
+    fields.search !== undefined ||
+    fields.checkIn !== undefined
   )
     throw new TypeError('Expected a static flat tool and one declared string argument constraint.');
 
@@ -87,6 +127,7 @@ export function withInitialArgumentConstraint<TArgs, TResult>(
   const guarded = Object.freeze({
     ...fields,
     schema,
+    ...(needs !== undefined && { needs: captureCredentialNeed(needs) }),
     ...(capabilities !== undefined && { capabilities: Object.freeze([...capabilities]) }),
     execute(): never {
       throw new Error(ARGUMENT_ADMISSION_UNAVAILABLE);

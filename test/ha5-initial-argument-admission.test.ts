@@ -45,6 +45,9 @@ type Fault =
   | 'governed-denied'
   | 'identity-before-ack'
   | 'identity-during-policy'
+  | 'identity-before-credential-send'
+  | 'credential-unavailable'
+  | 'inherited-ceiling'
   | 'identity-during-ack'
   | 'chart-visible'
   | 'chart-hidden'
@@ -139,7 +142,10 @@ async function run(
   const offered: unknown[] = [];
   const served: string[] = [];
   const stageByOccurrence = new Map<string, string>();
+  const credentialRequests: unknown[] = [];
+  const handlerCredentials: boolean[] = [];
   let credentials = 0;
+  let credentialEvents = 0;
   let admissionCalls = 0;
   let submitted: InitialArgumentAdmission | undefined;
   const originalField = profile === 'plain' ? 'before-rewrite' : 'north';
@@ -153,10 +159,11 @@ async function run(
       properties: { field: { type: 'string' }, table: { type: 'string' } },
       required: ['field', 'table'],
     },
-    needs: { credential: 'lookup' },
+    needs: { credential: 'lookup', scopes: ['fixture:read'], mode: 'user' },
     ...(profile === 'governed' && { capabilities: ['user_data'] as const }),
     execute(args, context) {
       entries.push({ ...args });
+      handlerCredentials.push(context.credential !== undefined);
       seenIdentities.push({
         principal: context.identity?.principal,
         frozen: Object.isFrozen(context.identity),
@@ -176,8 +183,16 @@ async function run(
   });
   class Lookup {
     readonly schema = plain.schema;
-    readonly needs = plain.needs;
+    readonly #needs = plain.needs;
+
+    get needs() {
+      return this.#needs;
+    }
     readonly #prefix = 'observed:';
+
+    get resultCeiling() {
+      return fault === 'inherited-ceiling' ? { maxChars: 5 } : undefined;
+    }
 
     get capabilities() {
       return ['user_data'] as const;
@@ -298,8 +313,15 @@ async function run(
     },
     credentials: {
       id: 'lookup',
-      async getCredential() {
+      async getCredential(request) {
         credentials++;
+        credentialRequests.push({
+          service: request.service,
+          identity: request.identity,
+          scopes: request.scopes,
+          mode: request.mode,
+        });
+        if (fault === 'credential-unavailable') throw new Error('fixture credential unavailable');
         if (fault === 'identity-before-ack') suppliedIdentity.principal = 'replacement';
         if (fault === 'chart-hidden-late') chartRedaction.keys.push('table');
         if (fault === 'retired' || fault === 'rotated') owner.change();
@@ -327,6 +349,10 @@ async function run(
     if (typeof occurrence === 'string')
       stageByOccurrence.set(occurrence, event.meta.runtimeStageId);
   });
+  agent.on('agentfootprint.credential.requested', () => {
+    credentialEvents++;
+    if (fault === 'identity-before-credential-send') suppliedIdentity.principal = 'replacement';
+  });
   const first = await agent.run({
     message: 'Perform a fixture lookup.',
     identity: suppliedIdentity,
@@ -351,6 +377,9 @@ async function run(
     served,
     entries,
     credentials,
+    credentialRequests,
+    credentialEvents,
+    handlerCredentials,
     admissionCalls,
     submitted,
     nativeMarks: (marks ?? []).map(readCallOccurrenceKey),
@@ -513,6 +542,79 @@ it.each(['classic', 'dynamic-grouped'] as const)(
       expect(result.nativeMarks).toEqual([]);
       expect(result.served).toEqual([refusal]);
     }
+  },
+);
+
+const expectedCredentialRequest = {
+  service: 'lookup',
+  identity: { principal: identity.principal, tenant: identity.tenant },
+  scopes: ['fixture:read'],
+  mode: 'user',
+};
+
+it.each(['classic', 'dynamic-grouped'] as const)(
+  'keeps an inherited credential gate and passes only the issued credential in %s mode',
+  async (mode) => {
+    for (const armed of [false, true]) {
+      const refused = await run('credential-unavailable', armed, mode, 'class');
+      expect(refused.credentialRequests).toEqual([expectedCredentialRequest]);
+      expect(refused.admissionCalls).toBe(0);
+      expect(refused.owner.count()).toBe(0);
+      expect(refused.entries).toEqual([]);
+      expect(refused.nativeMarks).toEqual([]);
+      expect(refused.served).toEqual([
+        "credential error for 'lookup': fixture credential unavailable",
+      ]);
+
+      const issued = await run(undefined, armed, mode, 'class');
+      expect(issued.credentialRequests).toEqual([expectedCredentialRequest]);
+      expect(issued.handlerCredentials).toEqual([true]);
+      expect(issued.nativeMarks).toHaveLength(1);
+      expect(issued.served).toEqual(['observed:north']);
+      expect(issued.owner.count()).toBe(armed ? 1 : 0);
+    }
+  },
+);
+
+it.each(['classic', 'dynamic-grouped'] as const)(
+  'checks the exact admitted identity at credential entry in %s mode',
+  async (mode) => {
+    const early = await run('identity-during-policy', true, mode, 'governed');
+    const late = await run('identity-before-credential-send', true, mode, 'governed');
+    const ordinary = await run('identity-before-credential-send', false, mode, 'class');
+    expect({ early: early.credentialRequests, late: late.credentialRequests }).toEqual({
+      early: [],
+      late: [],
+    });
+    expect(early.credentialEvents).toBe(0);
+    expect(late.credentialEvents).toBe(1);
+    for (const result of [early, late]) {
+      expect(result.suppliedIdentity.principal).toBe('replacement');
+      expect(result.reads).toEqual([{ identity, selectors: { table: 'current' } }]);
+      expect(result.admissionCalls).toBe(0);
+      expect(result.owner.count()).toBe(0);
+      expect(result.entries).toEqual([]);
+      expect(result.nativeMarks).toEqual([]);
+      expect(result.served).toEqual([refusal]);
+    }
+    expect(ordinary.suppliedIdentity.principal).toBe('replacement');
+    expect(ordinary.credentialRequests).toEqual([expectedCredentialRequest]);
+    expect(ordinary.handlerCredentials).toEqual([true]);
+    expect(ordinary.nativeMarks).toHaveLength(1);
+    expect(ordinary.served).toEqual(['observed:north']);
+  },
+);
+
+it.each(['classic', 'dynamic-grouped'] as const)(
+  'preserves the native result ceiling declared by a class getter in %s mode',
+  async (mode) => {
+    const ordinary = await run('inherited-ceiling', false, mode, 'class');
+    const enrolled = await run('inherited-ceiling', true, mode, 'class');
+    expect(ordinary.served[0]).toContain('5-char ceiling');
+    expect(enrolled.served).toEqual(ordinary.served);
+    expect(enrolled.handlerCredentials).toEqual([true]);
+    expect(enrolled.nativeMarks).toHaveLength(1);
+    expect(enrolled.owner.count()).toBe(1);
   },
 );
 
