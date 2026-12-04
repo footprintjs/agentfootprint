@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [20.15.0] - 2026-12-04
+
+### Added
+
+- **Host-owned allowed argument values.** Enroll a static tool to check one string argument against current host values during an initial model call. Execution requires the host to acknowledge the exact admission after checking permission and revision. The tool schema remains fixed.
+
 ## [20.14.0] - 2026-12-04
 
 ### Added
