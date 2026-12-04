@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [20.16.0] - 2026-12-04
+
+### Added
+
+- **Attach a host runner's reported outcome to a script.** A tool can report an exit code, failure or service error. The attachment identifies the host as the source. A custom heading keeps the call label and truncation notice.
+
 ## [20.15.4] - 2026-12-04
 
 ### Fixed
