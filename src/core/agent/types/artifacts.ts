@@ -9,6 +9,8 @@ import type { TrustBoundaryRecorder } from '../../../trust-boundaries/types.js';
  * lies, and the shape refuses it before a runtime check has to.
  */
 export interface AgentArtifactsOptions {
+  /** Observe a pointer before wants dispatch or recommendation in a refusal. */
+  readonly pointerLiveness?: import('../../../artifacts/pointers.js').PointerLiveness;
   /** The claim-check store — same seam as the bare `ArtifactStore` form. */
   readonly store: ArtifactStore;
   /**

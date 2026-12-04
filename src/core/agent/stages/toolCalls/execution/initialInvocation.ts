@@ -169,14 +169,11 @@ export async function invokeInitialTool(
         frame.callArguments.chainedArgs,
       ) as ToolArgs;
     }
-    // Set BEFORE the await: a tool that throws has still run, and a
-    // tool that does not exist has not. This flag is the entire
-    // precondition of the after-tool moment below.
-    // This dispatch's own slot for the runner's facts — see the
-    // resume path's twin in `resolveCredentialAndExecute`.
+    // Capture this invocation's runner facts independently of its provider call ID.
     const codeRunSlot: CodeRunSlot = {};
     // The outer call's hold on the inner calls its tool makes (`innerCallOuter.ts`).
     const binding = bindOuterCall(frame.execution);
+    const session = frame.sessionContext(scope, frame.tc.name, frame.tc.id);
     const executionContext = {
       [CODE_RUN_SLOT]: codeRunSlot,
       toolCallId: frame.tc.id,
@@ -200,6 +197,7 @@ export async function invokeInitialTool(
         frame.tc.callOccurrenceKey,
         binding,
         frame.execution,
+        session.registerPointerCleanup,
       ),
       ...(frame.wanted.wantedMeta !== undefined && { wanted: frame.wanted.wantedMeta }),
       ...frame.toolProgress(scope, {
@@ -213,13 +211,12 @@ export async function invokeInitialTool(
         iteration: frame.iteration,
       }),
       ...mcpClientUseFor(scope, { toolCallId: frame.tc.id }),
-      ...frame.sessionContext(scope, frame.tc.name, frame.tc.id),
       ...frame.toolDispatchCtx(
         scope,
+        session.context,
         {
-          toolName: frame.tc.name,
-          toolCallId: frame.tc.id,
-          iteration: frame.iteration,
+          ...declarationCall,
+          trialInitial: { proposal: frame.tc, tool: frame.tool },
           history: frame.historyForCallbacks,
           binding,
         },
@@ -237,6 +234,14 @@ export async function invokeInitialTool(
       executionContext,
       frame.oneQuestionAsked,
     );
+    if (
+      (frame.wanted.permissionCurrent && !(await frame.wanted.permissionCurrent())) ||
+      (frame.wanted.ownerCurrent && !frame.wanted.ownerCurrent())
+    ) {
+      frame.outcome.error = true;
+      frame.outcome.result = 'This pointer could not be authorized for tool entry.';
+      return undefined;
+    }
     const searchDispatch = frame.searchFunnel.dispatch(scope, frame.tool, callTime);
     frame.execution.negativeDispatch =
       deps.negativeClaimsArmed === true
@@ -295,15 +300,8 @@ export async function invokeInitialTool(
         frame.outcome.result,
         frame.tool,
       );
-    // A code-runner tool leaves the SHAPE of what it just ran, keyed by
-    // this call. Taken and deleted here so the map cannot grow across
-    // a long run, and emitted from the dispatch loop rather than from
-    // the tool because this is the layer that holds `typedEmit`.
-    //
-    // The code itself is never on this channel — the same rule the
-    // session events follow with `keyHash`, never the key. Generated
-    // code quotes the data it was handed, so the program is the one
-    // part of a code run that must not reach an exporter.
+    // Consume the per-call shape to bound the map. Generated code can quote
+    // caller data, so only its shape can reach the typed export channel.
     frame.execution.ranCode = frame.takeCodeRun(scope, frame.tool, codeRunSlot, {
       toolName: frame.tc.name,
       toolCallId: frame.tc.id,

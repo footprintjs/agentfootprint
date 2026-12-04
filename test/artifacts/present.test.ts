@@ -121,6 +121,77 @@ describe('functional — the snapshot lives inside the tool result, and on the r
     }
   });
 
+  it.each(['inner', 'model'] as const)(
+    'only completes actual presentation on the %s dispatch route',
+    async (route) => {
+      const scope = { conversationId: 'present-route' };
+      const store = inMemoryArtifacts();
+      const { meta } = await store.put(scope, {
+        kind: 'sample',
+        mediaType: 'text/plain',
+        data: 'inert fixture',
+      });
+      const args = { ref: meta.ref, as: 'table' };
+      const inner = defineTool({
+        name: 'compose_presentation',
+        description: 'Compose an artifact presentation.',
+        async execute(_, context) {
+          return context.tools!.call(PRESENT_TOOL_NAME, args);
+        },
+      });
+      const permissions: string[] = [];
+      const agent = Agent.create({
+        model: 'mock',
+        provider: mock({
+          replies: [
+            route === 'inner'
+              ? call('compose_presentation', 't1')
+              : call(PRESENT_TOOL_NAME, 't1', args),
+            final('done'),
+          ],
+        }),
+        artifacts: store,
+        permissionChecker: {
+          name: 'fixture',
+          check(question) {
+            if (question.target === PRESENT_TOOL_NAME) permissions.push(question.capability);
+            return { result: 'allow' };
+          },
+        },
+      })
+        .tool(inner)
+        .build();
+      const artifacts = artifactCapture(agent);
+      const ends: Array<{ result?: unknown; error?: boolean }> = [];
+      agent.on('agentfootprint.stream.tool_end', ({ payload }) => ends.push(payload));
+      try {
+        await agent.run({ message: 'Show the fixture.', identity: scope });
+        expect(permissions).toContain('tool_call');
+        expect(ends).toHaveLength(1);
+        if (route === 'inner') {
+          expect(ends[0].error).toBe(true);
+          expect(ends[0].result).toContain(
+            "The automatic 'present' tool requires model-facing dispatch.",
+          );
+          expect(ends[0].result).not.toContain('Raw placeholder');
+          expect(artifacts).toEqual([]);
+        } else {
+          expect(ends[0].error).toBeUndefined();
+          expect(JSON.parse(String(ends[0].result))).toMatchObject({
+            presented: true,
+            ref: meta.ref,
+            as: 'table',
+          });
+          expect(
+            artifacts.filter((event) => event.name === 'agentfootprint.artifacts.presented'),
+          ).toHaveLength(1);
+        }
+      } finally {
+        await agent.shutdown();
+      }
+    },
+  );
+
   it("the call's label wins over the mint's on the snapshot", async () => {
     const store = inMemoryArtifacts();
     let ref = '';

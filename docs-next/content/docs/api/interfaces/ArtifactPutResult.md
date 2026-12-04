@@ -4,7 +4,7 @@ title: ArtifactPutResult
 
 # Interface: ArtifactPutResult
 
-Defined in: [src/artifacts/types.ts:165](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L165)
+Defined in: [src/artifacts/types.ts:168](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L168)
 
 What `put` hands back: the ticket, plus everything retention swept to admit
 it. Sweeps ride the RESULT (collect during traversal, never post-process) so
@@ -17,7 +17,7 @@ that evicted silently would be a store that lies by omission.
 
 > `readonly` **meta**: [`ArtifactMeta`](/docs/api/interfaces/ArtifactMeta)
 
-Defined in: [src/artifacts/types.ts:166](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L166)
+Defined in: [src/artifacts/types.ts:169](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L169)
 
 ***
 
@@ -25,4 +25,4 @@ Defined in: [src/artifacts/types.ts:166](https://github.com/footprintjs/agentfoo
 
 > `readonly` **swept**: readonly [`SweptArtifact`](/docs/api/interfaces/SweptArtifact)[]
 
-Defined in: [src/artifacts/types.ts:167](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L167)
+Defined in: [src/artifacts/types.ts:170](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L170)

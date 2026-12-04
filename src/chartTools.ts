@@ -37,6 +37,7 @@ export {
   type RunbookAsToolOptions,
   type RunbookEnvelope,
   type RunbookPresentation,
+  type RunbookInvocationFacts,
   type RunbookProcedure,
   type RunbookRecordingOptions,
   type RunbookRules,

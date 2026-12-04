@@ -82,6 +82,8 @@ export interface ArtifactOrigin {
  * `artifacts.*` event carries (events never carry payloads).
  */
 export interface ArtifactMeta {
+  /** External generation this ticket designates, when explicitly minted as a pointer. */
+  readonly pointer?: import('./pointers.js').ArtifactPointer & { readonly binding: string };
   readonly ref: ArtifactRef;
   /** Consumer vocabulary — what this IS to whoever redeems it:
    *  `'dataset/rows'`, `'chart/spec'`, `'report/csv'`. Declared by the
@@ -125,6 +127,7 @@ export interface ArtifactMeta {
 /** What `put` takes — everything on {@link ArtifactMeta} the CALLER owns.
  *  `ref`, `bytes`, `digest` and `createdAt` are the store's to stamp. */
 export interface PutArtifactInput {
+  readonly pointer?: import('./pointers.js').ArtifactPointer;
   readonly kind: string;
   readonly mediaType: string;
   /**
@@ -238,6 +241,8 @@ export interface ArtifactStreamRecord {
  * exactly this.
  */
 export interface ArtifactStore {
+  /** Supports distinct pointer tickets and preserves descriptors across all metadata reads. */
+  readonly supportsPointers?: true;
   /**
    * Store a payload; mint and return the ticket. Validates the input (a
    * malformed put is refused by name), validates `parentRefs` resolve in the

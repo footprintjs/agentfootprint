@@ -62,6 +62,8 @@ export const ARTIFACT_OP_PHRASES: Readonly<Record<ArtifactOp, string>> = {
 
 /** Why the door said no, in a sentence a reader can act on. Exhaustive. */
 export const ARTIFACT_REFUSAL_PHRASES: Readonly<Record<ArtifactRefusalReason, string>> = {
+  'pointer-unknown': 'the external resource may be stale',
+  'pointer-stale': 'the external resource changed or was removed',
   'no-store': 'this agent has no artifact store attached',
   // The API's deliberate ambiguity, kept in the prose: missing, expired and
   // another session's artifact are ONE answer, and pretending to tell them

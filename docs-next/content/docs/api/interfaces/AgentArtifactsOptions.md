@@ -17,7 +17,7 @@ lies, and the shape refuses it before a runtime check has to.
 
 > `readonly` `optional` **autoPresent?**: `boolean`
 
-Defined in: [src/core/agent/types/artifacts.ts:68](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L68)
+Defined in: [src/core/agent/types/artifacts.ts:70](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L70)
 
 Offer the built-in `present` tool when this store is attached. Defaults
 to true. Set false to keep the host's tool menu while retaining artifact
@@ -29,7 +29,7 @@ access, placement and recording. The static tool name stays reserved.
 
 > `readonly` `optional` **placement?**: [`ArtifactPlacement`](/docs/api/interfaces/ArtifactPlacement)
 
-Defined in: [src/core/agent/types/artifacts.ts:24](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L24)
+Defined in: [src/core/agent/types/artifacts.ts:26](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L26)
 
 The placement threshold. A tool result whose finalized text exceeds
 `maxInlineChars` is checked into the store (under the tool's declared
@@ -42,11 +42,21 @@ results are never measured and never placed, exactly as before.
 
 ***
 
+### pointerLiveness?
+
+> `readonly` `optional` **pointerLiveness?**: [`PointerLiveness`](/docs/api/type-aliases/PointerLiveness)
+
+Defined in: [src/core/agent/types/artifacts.ts:13](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L13)
+
+Observe a pointer before wants dispatch or recommendation in a refusal.
+
+***
+
 ### recordings?
 
 > `readonly` `optional` **recordings?**: `boolean` \| [`AgentRecordingsOptions`](/docs/api/interfaces/AgentRecordingsOptions)
 
-Defined in: [src/core/agent/types/artifacts.ts:62](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L62)
+Defined in: [src/core/agent/types/artifacts.ts:64](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L64)
 
 Check each completed run's RECORDING into the store (9.26.0), so a screen
 can replay the turn later without the deployment inventing a place to keep
@@ -90,6 +100,6 @@ RESUMED run — which is what the recorder saw.
 
 > `readonly` **store**: [`ArtifactStore`](/docs/api/interfaces/ArtifactStore)
 
-Defined in: [src/core/agent/types/artifacts.ts:13](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L13)
+Defined in: [src/core/agent/types/artifacts.ts:15](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L15)
 
 The claim-check store — same seam as the bare `ArtifactStore` form.

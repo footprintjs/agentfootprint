@@ -5,7 +5,7 @@
  */
 import type { AgentfootprintEventMap } from '../../events/registry.js';
 import type { ToolCallEventIdentity } from '../../events/types.js';
-import { callOccurrenceField } from '../../lib/callOccurrence.js';
+import { callOccurrenceField, type InnerOccurrenceAddress } from '../../lib/callOccurrence.js';
 import { typedEmit, type EmitableScope } from '../../recorders/core/typedEmit.js';
 
 type ToolSecurityEvent =
@@ -19,7 +19,10 @@ type ToolSecurityEvent =
 /** Internal emitter: callers cannot supply or forget the captured identity. */
 export type ToolSecurityEmitter = <K extends ToolSecurityEvent>(
   type: K,
-  payload: Omit<AgentfootprintEventMap[K]['payload'], keyof ToolCallEventIdentity>,
+  payload: Omit<
+    AgentfootprintEventMap[K]['payload'],
+    keyof ToolCallEventIdentity | 'innerOccurrence'
+  >,
 ) => void;
 
 /**
@@ -29,10 +32,10 @@ export type ToolSecurityEmitter = <K extends ToolSecurityEvent>(
  */
 export function bindToolSecurityEvents(
   scope: EmitableScope,
-  call: ToolCallEventIdentity,
+  call: ToolCallEventIdentity & { readonly innerOccurrence?: InnerOccurrenceAddress },
   phase?: 'resume',
 ): ToolSecurityEmitter {
-  const { toolCallId, iteration } = call;
+  const { toolCallId, iteration, innerOccurrence } = call;
   const occurrence = callOccurrenceField(call.callOccurrenceKey);
   return (type, payload): void => {
     // The mapped payload omits the identity fields restored here. TS cannot
@@ -42,6 +45,8 @@ export function bindToolSecurityEvents(
       toolCallId,
       iteration,
       ...occurrence,
+      ...(type === 'agentfootprint.permission.check' &&
+        innerOccurrence !== undefined && { innerOccurrence }),
       ...(type === 'agentfootprint.permission.check' && phase !== undefined && { phase }),
     } as AgentfootprintEventMap[typeof type]['payload']);
   };

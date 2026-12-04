@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [20.15.0] - 2026-12-04
+
+### Added
+
+- **Host-owned allowed argument values.** Enroll a static tool to check one string argument against current host values during an initial model call. Execution requires the host to acknowledge the exact admission after checking permission and revision. The tool schema remains fixed.
+
+- **Resolve artifact arguments in enrolled inner tool calls.** A trusted host can
+  use `enrollInnerArtifactStore` from `agentfootprint/hosting` to bind the store and
+  exact registrations. Pass `{ resolveWants: true }` to `ctx.tools.call` in a fresh
+  Agent call. Inner calls still pass the normal permission checks. An inner call
+  to the automatic `present` tool now reports that it needs model-facing dispatch.
+
+- **Check a pointer artifact before a tool uses it.** Hosts can attest to an external resource generation when a tool resolves a `wants` argument or recommends a ticket after a refusal. An unverifiable pointer is reported as “may be stale.” A tool can also bind the ticket to its session so closing that session retires the ticket.
+
+- **See which inner tool a runbook is waiting for.** Set `forwardInnerToolEvents: true` on `runbookAsTool` to observe each ingredient’s admission, progress and settlement under its parent call. The procedure and its ingredients receive the current run’s supplied identity. Child events belong to the outer run recording and preserve the model’s original tool-call history.
+
+- **Show an authorized resource directory as of the start of an Agent turn.** A host can supply a bounded resource catalog for native Bedrock Converse calls on supported models. Newly restored conversations read the current directory, and an authorized reader can reopen the exact retained snapshot.
+
 ## [20.14.0] - 2026-12-04
 
 ### Added
