@@ -4,9 +4,10 @@ import type {
   ArtifactScope,
   ArtifactStore,
 } from '../../../artifacts/types.js';
-import type { CallOccurrenceKey, InnerOccurrenceAddress } from '../../../lib/callOccurrence.js';
+import type { InnerOccurrenceAddress } from '../../../lib/callOccurrence.js';
 import type { PermissionChecker } from '../../../provider-contract/types.js';
 import type { Tool } from '../../../tools/tools.js';
+import type { RecordedInnerParent } from '../innerCallOuter.js';
 
 /**
  * Authority for one trusted host's inner artifact registry. Deployments own
@@ -41,15 +42,11 @@ export interface InnerArtifactHostAuthority {
   ) => Promise<ArtifactRecord | null>;
 }
 
-export interface TrialParent {
-  readonly runId: string;
-  readonly callOccurrenceKey: CallOccurrenceKey;
+export interface TrialParent extends RecordedInnerParent {
   readonly host: InnerArtifactHostAuthority;
-  readonly entered: () => number;
 }
 
 const hosts = new WeakMap<ArtifactStore, InnerArtifactHostAuthority>();
-const parents = new WeakMap<object, TrialParent>();
 
 /**
  * Enroll an artifact store once, before constructing its Agent. The Agent
@@ -79,13 +76,4 @@ export function trialHostFor(
   store: ArtifactStore | undefined,
 ): InnerArtifactHostAuthority | undefined {
   return store === undefined ? undefined : hosts.get(store);
-}
-
-export function bindTrialParent(call: object, parent: TrialParent): void {
-  if (parents.has(call)) throw new Error('The native parent is already bound.');
-  parents.set(call, parent);
-}
-
-export function trialParentOf(call: object | undefined): TrialParent | undefined {
-  return call === undefined ? undefined : parents.get(call);
 }

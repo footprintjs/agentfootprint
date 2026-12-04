@@ -28,7 +28,7 @@ export interface ToolContextOperations {
       readonly toolName: string;
       readonly toolCallId: string;
       readonly iteration: number;
-      readonly trialInitial?: {
+      readonly initialCall?: {
         readonly proposal: { readonly callOccurrenceKey?: CallOccurrenceKey };
         readonly tool: import('../../../../../../tools/tools.js').Tool;
       };

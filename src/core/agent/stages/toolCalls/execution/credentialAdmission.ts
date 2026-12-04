@@ -14,6 +14,7 @@ import type { InputsDispatch } from '../contracts/inputsDispatch.js';
 import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../../../types.js';
 import { commitSettledToolHistory } from '../../../honesty/settledToolCalls.js';
+import { recordInitialArgumentCheck } from '../../../honesty/initialArgumentAdmissionRecord.js';
 import type { ToolCallsHandlerDeps } from '../contracts/handlerDeps.js';
 import { errorClassOf } from '../decorators/reportingCredentials.js';
 import type { DispatchCall } from '../contracts/batchCall.js';
@@ -36,7 +37,9 @@ interface AdmitToolCredentialFrame {
   readonly need: NonNullable<NonNullable<CallStartFacts['tool']>['needs']>;
   readonly credentialsIn: ReturnType<typeof buildToolCredentialsOperations>['credentialsIn'];
   readonly runIdentity: DispatchContext['runIdentity'];
-  readonly initialAdmission: Pick<InitialArgumentAdmission, 'runId' | 'identity'> | undefined;
+  readonly initialAdmission:
+    | Pick<InitialArgumentAdmission, 'runId' | 'identity' | 'sourceId' | 'revision'>
+    | undefined;
   readonly runFactsOf: ToolResourcesOperations['runFactsOf'];
   readonly authorization: CallCredentialInput;
   readonly onAuthorizationRequired: AuthorizationRequiredMode;
@@ -70,6 +73,17 @@ function refuseStaleIdentity(scope: TypedScope<AgentState>, frame: AdmitToolCred
   frame.authorization.credentialBlocked = true;
   frame.outcome.error = true;
   frame.outcome.result = ARGUMENT_ADMISSION_UNAVAILABLE;
+  recordInitialArgumentCheck(
+    scope,
+    current?.runId === admitted.runId ? admitted.runId : undefined,
+    frame.tc.callOccurrenceKey,
+    {
+      status: 'refused',
+      reason: 'identity-changed',
+      sourceId: admitted.sourceId,
+      revision: admitted.revision,
+    },
+  );
   return true;
 }
 

@@ -79,7 +79,7 @@ import {
   untakenBesides,
 } from '../../tools/declare.js';
 import { formArguments, type PeriodForm } from '../../time/periodForm.js';
-import type { InnerOccurrenceAddress } from '../../lib/callOccurrence.js';
+import type { InnerOccurrenceAddress, InnerOccurrenceOwner } from '../../lib/callOccurrence.js';
 import { innerAddressOf } from '../../lib/innerOccurrence.js';
 import type { InnerArtifactReads, InnerCallRan } from '../../provider-contract/innerCalls.js';
 import type { ToolArgs } from '../../tools/runChain.js';
@@ -167,12 +167,14 @@ export interface InnerCallFacts {
   readonly entered: boolean;
   readonly ended: InnerCallEnd;
   readonly refusedBy?: InnerCallRefuser;
+  readonly argumentAdmissionRefusal?: 'inner-call';
   /** The refusal was a checker's `'halt'`: the run ends after the outer call settles. */
   readonly halted?: true;
 }
 
 /** What the handler wires in — everything the dispatch cannot know itself. */
 export interface AgentToolDispatchDeps {
+  readonly nativeParent?: InnerOccurrenceOwner;
   readonly artifactTrial?: ArtifactTrial;
   readonly observeRunbook?: (policy?: RedactionPolicy) => RunbookDispatchObserver;
   /** The model's call whose tool holds this dispatch — every inner id derives from it. */
@@ -266,10 +268,8 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
     async call(name: string, args: unknown, opts?: ToolDispatchCallOptions): Promise<unknown> {
       seq += 1;
       const ordinal = seq;
-      const innerOccurrence =
-        deps.artifactTrial === undefined
-          ? undefined
-          : innerAddressOf(deps.artifactTrial.parent, ordinal);
+      const nativeParent = deps.nativeParent ?? deps.artifactTrial?.parent;
+      const innerOccurrence = nativeParent && innerAddressOf(nativeParent, ordinal);
       const wantsRequested = opts?.resolveWants === true;
       const toolCallId = innerToolCallId(deps.outerToolCallId, ordinal);
       let tool: Tool | undefined;
@@ -296,6 +296,7 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
         signal?.throwIfAborted();
       };
       let refusedBy: InnerCallRefuser = 'dispatch';
+      let argumentAdmissionRefusal: 'inner-call' | undefined;
       let halted = false;
       const end = (ended: InnerCallEnd): void =>
         keepRow({
@@ -309,6 +310,8 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
           entered,
           ended,
           ...(ended === 'refused' && { refusedBy }),
+          ...(innerOccurrence !== undefined &&
+            argumentAdmissionRefusal !== undefined && { argumentAdmissionRefusal }),
           ...(ended === 'refused' && halted && { halted: true as const }),
         });
       const pass = async (gate: keyof InnerCallGates, auditOnly?: true): Promise<void> => {
@@ -364,8 +367,10 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
           if (wantsRequested)
             trial = prepareTrialAdmission(deps.artifactTrial, tool, innerOccurrence, assertOpen);
           await pass('permission');
-          if (tool !== undefined && initialArgumentConstraintOf(tool) !== undefined)
+          if (tool !== undefined && initialArgumentConstraintOf(tool) !== undefined) {
+            argumentAdmissionRefusal = 'inner-call';
             throw new GateRefusal(ARGUMENT_ADMISSION_UNAVAILABLE, 'dispatch', false);
+          }
           if (tool !== undefined) refuseUnaccountedRuledArguments(name, tool, ran);
           const originallyAllowed = ran;
           await pass('middleware');

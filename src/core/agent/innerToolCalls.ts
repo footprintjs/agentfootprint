@@ -80,6 +80,8 @@ export interface InnerToolCallRow {
   readonly ended: InnerCallEnd;
   /** Who refused it — present exactly when `ended` is `'refused'`. */
   readonly refusedBy?: InnerCallRefuser;
+  /** The initial argument constraint blocked entry through this inner route. */
+  readonly argumentAdmissionRefusal?: InnerCallFacts['argumentAdmissionRefusal'];
   /** The refusal was a checker's `'halt'`: the run ended after the outer call settled. */
   readonly halted?: true;
 }
@@ -116,6 +118,9 @@ export function recordInnerToolCall(
     entered: facts.entered,
     ended: facts.ended,
     ...(facts.refusedBy !== undefined && { refusedBy: facts.refusedBy }),
+    ...(facts.argumentAdmissionRefusal !== undefined && {
+      argumentAdmissionRefusal: facts.argumentAdmissionRefusal,
+    }),
     ...(facts.halted === true && { halted: true as const }),
   };
   const prior =

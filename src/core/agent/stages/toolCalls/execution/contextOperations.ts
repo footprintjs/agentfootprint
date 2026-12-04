@@ -29,7 +29,7 @@ import {
 } from '../../../../../artifacts/capability.js';
 import { observeRunbook, runbookFactsOf } from '../observation/runbookObserver.js';
 import { agentToolDispatch } from '../../../toolDispatch.js';
-import { bindTrialParent, trialHostFor } from '../../../innerArtifactTrial/authority.js';
+import { trialHostFor } from '../../../innerArtifactTrial/authority.js';
 import { recordInnerToolCall } from '../../../innerToolCalls.js';
 import { prepareInnerCallRecord } from '../../../innerCallPolicyArgs.js';
 import { buildInnerCallGates } from '../access/innerCallGates.js';
@@ -45,7 +45,8 @@ import type { ToolResourcesOperations } from '../contracts/operations/resources.
 import type { ToolCredentialsOperations } from '../contracts/operations/credentials.js';
 import type { ToolProgressOperations } from '../contracts/operations/progress.js';
 import type { ToolCatalogOperations } from '../contracts/operations/catalog.js';
-import type { OuterCallBinding } from '../../../innerCallOuter.js';
+import { bindRecordedInnerParent, type OuterCallBinding } from '../../../innerCallOuter.js';
+import { initialArgumentConstraintOf } from '../../../../../tools/initialArgumentConstraint.js';
 import { recordSourceClock } from '../evidence/sourceClock.js';
 import { madeInRun } from '../evidence/madeInRun.js';
 import { createSourceEvidenceAccess } from '../../../sourceEvidence/access.js';
@@ -84,6 +85,9 @@ export function buildToolContextOperations(
   >,
   links: ToolContextOperationsLinks,
 ): ToolContextOperations {
+  const recordArgumentRefusals = [...links.registryByName.values()].some(
+    (tool) => initialArgumentConstraintOf(tool) !== undefined,
+  );
   const governsSkillRole = checkerGoverns(deps.permissionChecker, 'skill_read');
   const skillListingIn = (
     scope: TypedScope<AgentState>,
@@ -339,9 +343,7 @@ export function buildToolContextOperations(
       readonly toolName: string;
       readonly toolCallId: string;
       readonly iteration: number;
-      readonly trialInitial?: Parameters<
-        ToolContextOperations['toolDispatchCtx']
-      >[2]['trialInitial'];
+      readonly initialCall?: Parameters<ToolContextOperations['toolDispatchCtx']>[2]['initialCall'];
       readonly callOccurrenceKey?: CallOccurrenceKey;
       /** The history the outer call's own gates were handed. */
       readonly history: () => LLMMessage[];
@@ -351,27 +353,30 @@ export function buildToolContextOperations(
     liveRole?: SkillRoleView,
   ) => {
     const host = trialHostFor(deps.artifactStore);
-    const initial = call.trialInitial;
-    const runId = host === undefined ? undefined : links.runFactsOf(scope)?.runId;
+    const initial = call.initialCall;
+    const runId =
+      initial !== undefined && (host !== undefined || recordArgumentRefusals)
+        ? links.runFactsOf(scope)?.runId
+        : undefined;
     const occurrence = initial?.proposal.callOccurrenceKey;
-    const parent =
-      host !== undefined &&
-      initial !== undefined &&
+    const nativeParent =
       typeof runId === 'string' &&
       runId.length > 0 &&
       deps.isOwnRun?.(scope) === true &&
-      initial.tool === host.parent &&
-      deps.permissionChecker === host.checker &&
-      occurrence !== undefined &&
-      !governsSkillRole
-        ? {
-            runId,
-            callOccurrenceKey: occurrence,
-            host,
-            entered: () => call.binding.admitted().length,
-          }
+      occurrence !== undefined
+        ? { runId, callOccurrenceKey: occurrence, entered: () => call.binding.admitted().length }
         : undefined;
-    if (parent !== undefined && initial !== undefined) bindTrialParent(initial.proposal, parent);
+    const artifactParent =
+      nativeParent !== undefined &&
+      host !== undefined &&
+      initial?.tool === host.parent &&
+      deps.permissionChecker === host.checker &&
+      !governsSkillRole
+        ? { ...nativeParent, host }
+        : undefined;
+    const parent = recordArgumentRefusals ? nativeParent : artifactParent;
+    if (parent !== undefined && initial !== undefined)
+      bindRecordedInnerParent(initial.proposal, parent);
     const facts = runbookFactsOf(session);
     return {
       ...session,
@@ -387,12 +392,14 @@ export function buildToolContextOperations(
             () => !call.binding.ended && !signal?.aborted && !deps.isRunRetired(),
             policy,
           ),
-        ...(parent !== undefined && {
+        ...(parent !== undefined && { nativeParent: parent }),
+        ...(artifactParent !== undefined && {
           artifactTrial: {
-            parent,
+            parent: artifactParent,
             pointerLiveness: deps.pointerLiveness,
             scope: runScopeOf(scope),
-            isCurrentRun: () => !deps.isRunRetired() && deps.currentRun?.()?.runId === parent.runId,
+            isCurrentRun: () =>
+              !deps.isRunRetired() && deps.currentRun?.()?.runId === artifactParent.runId,
           },
         }),
         lookup: (name) => lookupInnerTool(scope, name, liveRole),
