@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [20.15.2] - 2026-12-04
+
+### Fixed
+
+- **Record checks on host-owned argument values.** Enroll a statically registered tool with `withInitialArgumentConstraint` from `agentfootprint/security`. Initial model calls record the allowed-values check under the run's redaction policy, or record a stable reason when admission is refused. Inner `ctx.tools.call` calls, approval-resumed calls, tools supplied only by `.toolProvider()`, and direct calls to the enrolled wrapper's `execute` still refuse entry. The tool schema stays fixed, and host acknowledgement still governs entry.
+
 ## [20.15.1] - 2026-12-04
 
 ### Fixed
