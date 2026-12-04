@@ -1092,6 +1092,126 @@ describe('app-authorized replay — R13 `retryOnThrottle: false` turns off the 4
   });
 });
 
+describe('app-authorized replay — request-bound unknown-effect advice', () => {
+  const keyValue = 'synthetic-key-that-must-stay-out-of-advice';
+  const refused = (): Response => json({ message: 'controlled received error' }, 503);
+
+  it.each([
+    { label: 'without a key', keyed: false, replies: [timedOut], unknownAttempt: 1 },
+    { label: 'with a key', keyed: true, replies: [timedOut], unknownAttempt: 1 },
+    {
+      label: 'followed by a received error',
+      keyed: true,
+      replies: [timedOut, refused],
+      unknownAttempt: 1,
+    },
+    {
+      label: 'after a received refusal',
+      keyed: true,
+      replies: [throttled, timedOut],
+      unknownAttempt: 2,
+    },
+    {
+      label: 'received error, no key',
+      keyed: false,
+      replies: [refused],
+      unknownAttempt: undefined,
+    },
+    { label: 'received error, key', keyed: true, replies: [refused], unknownAttempt: undefined },
+  ])('$label', async ({ keyed, replies, unknownAttempt }) => {
+    const endpoint = server(
+      ({ n }) => {
+        const reply = replies[n - 1];
+        if (reply === undefined) throw new Error('Unexpected request');
+        return reply();
+      },
+      [
+        {
+          ...SEARCH,
+          inputSchema: { type: 'object', properties: { idempotency_key: { type: 'string' } } },
+        },
+      ],
+    );
+    const client = await mcpClient({
+      name: 'tickets',
+      transport: { transport: 'http', url: URL_, fetch: endpoint.fetch },
+      retryOnThrottle: { maxAttempts: replies.length, baseDelayMs: 1, jitter: 'none' },
+      replay: {
+        policy: STRICT,
+        tools: { search_tickets: { on: ['network', 'throttle'], changes: true } },
+        deduplicates: { argument: 'idempotency_key' },
+      },
+    });
+    let resultAtProvider: string | undefined;
+    try {
+      const agent = Agent.create({
+        provider: mock({
+          respond: (request) => {
+            const delivered = request.messages.find(
+              (message) => message.role === 'tool' && message.toolCallId === 'tc-effect',
+            );
+            if (delivered !== undefined) {
+              resultAtProvider = delivered.content;
+              return 'done';
+            }
+            return {
+              toolCalls: [
+                {
+                  id: 'tc-effect',
+                  name: 'search_tickets',
+                  args: keyed ? { idempotency_key: keyValue } : {},
+                },
+              ],
+            };
+          },
+        }),
+        model: 'mock',
+        maxIterations: 3,
+      })
+        .tools([...(await client.tools())])
+        .build();
+      const events = await savedRun(agent);
+      const evidence = evidenceIn(events);
+      const request = endpoint.received[0];
+      expect(endpoint.calls()).toBe(replies.length);
+      expect(request).toBeDefined();
+      expect(endpoint.received.map(({ id }) => id)).toEqual(replies.map(() => request?.id));
+      expect(endpoint.received.every(({ body }) => body.includes(keyValue) === keyed)).toBe(true);
+      expect(resultAtProvider).toBeDefined();
+      expect(toolEndOf(events)?.result).toBe(resultAtProvider);
+      expect(evidence.end).toMatchObject({ attempts: replies.length, effect: 'unknown' });
+      expect(resultAtProvider).not.toContain(keyValue);
+      expect(JSON.stringify(evidence)).not.toContain(keyValue);
+      if (unknownAttempt === undefined) {
+        expect(resultAtProvider).toContain('controlled received error');
+        expect(resultAtProvider).not.toContain('reconcile');
+        expect(evidence.end).not.toHaveProperty('mayHaveRun');
+        return;
+      }
+      expect(evidence.end.mayHaveRun).toBe(true);
+      expect(evidence.attempts[unknownAttempt - 1]).toMatchObject({
+        attempt: unknownAttempt,
+        outcome: 'failed',
+      });
+      expect(resultAtProvider).toContain(
+        `MCP request ${String(request?.id)}, attempt ${unknownAttempt}`,
+      );
+      if (keyed) {
+        expect(resultAtProvider).toContain('carried an idempotency key');
+        expect(resultAtProvider).toContain('look up the operation by that key');
+      } else {
+        expect(resultAtProvider).toContain('no idempotency key');
+        expect(resultAtProvider).toContain(
+          'adding one later does not deduplicate the earlier call',
+        );
+        expect(resultAtProvider).not.toContain('look up the operation by that key');
+      }
+    } finally {
+      await client.close();
+    }
+  });
+});
+
 // ─── R14 a single attempt of unknown effect ──────────────────────────
 
 describe('app-authorized replay — R14 a single attempt of unknown effect', () => {
@@ -1116,7 +1236,12 @@ describe('app-authorized replay — R14 a single attempt of unknown effect', () 
       ]);
       expect(evidence.end).toMatchObject({ attempts: 1, effect: 'unknown', mayHaveRun: true });
       // The model reads "may have run" — never the bare timeout, which reads as "try again".
-      expect(String(toolEndOf(events)?.result)).toContain('is unknown');
+      expect(String(toolEndOf(events)?.result)).toContain(
+        `MCP request ${String(endpoint.received[0]?.id)}, attempt 1, is unknown`,
+      );
+      expect(String(toolEndOf(events)?.result)).toContain(
+        'No idempotency key was declared for this request',
+      );
 
       const failure = await failureOf(client);
       expect(failure).toBeInstanceOf(UnknownEffectError);
@@ -1257,7 +1382,9 @@ describe('app-authorized replay — R15 a request accepted over HTTP whose MCP a
         expect.objectContaining({ outcome: 'answered', status: 202, effect: 'unknown' }),
       ]);
       expect(evidence.end).toMatchObject({ attempts: 1, effect: 'unknown', mayHaveRun: true });
-      expect(String(toolEndOf(events)?.result)).toContain('is unknown');
+      expect(String(toolEndOf(events)?.result)).toContain(
+        `MCP request ${String(endpoint.received[0]?.id)}, attempt 1, is unknown`,
+      );
 
       const failure = await failureOf(client);
       expect(failure).toBeInstanceOf(UnknownEffectError);

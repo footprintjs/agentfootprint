@@ -529,7 +529,11 @@ accepted and never carry it). Then:
   all, or a request accepted over HTTP whose JSON-RPC answer never came — and then
   fails, fails as "may have run": `UnknownEffectError`, its final error (a later
   refusal's, or the timeout) as the `cause` (`callLifetime.ts`), and the `end` says
-  `mayHaveRun: true`;
+  `mayHaveRun: true`. The advice identifies the request and its first
+  unanswered attempt. It says whether the request carried a key in the
+  declared argument and keeps the value private. Check for the original
+  operation before retrying. Adding a key later cannot deduplicate an earlier
+  call;
 - a call that completes returns normally, and the series' effect stays `unknown`
   after an earlier unknown attempt;
 - a cancellation keeps the caller's reason; once a request was sent, the record

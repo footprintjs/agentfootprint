@@ -49,7 +49,7 @@
  *   'app-authorized' — opt-in, by name only: a 429 or a network failure is
  *       repeated only when the app's entry for the tool names it. What the
  *       caller sees follows footprintjs's law
- *       (`RequestReplay` · `uncertain`, `callLifetime.ts`): a received refusal
+ *       (`RequestReplay` · `unansweredAttempt`, `callLifetime.ts`): a received refusal
  *       or error keeps the server's error as it came, its effect still
  *       `unknown`; a call that genuinely lacked an answer somewhere — an
  *       attempt with no response, or a request accepted over HTTP whose
@@ -475,7 +475,8 @@ export type CallVerdict = 'completed' | 'tool-error' | 'failed';
 export class RequestReplay {
   private requests = 0;
   private appAuthorized = false;
-  private attemptUnanswered = false;
+  private keyCarried: boolean | undefined;
+  private firstUnansweredAttempt: number | undefined;
   private delivered: number | undefined;
   private logical: 'unwatched' | 'awaited' | 'answered';
   private settled: CallVerdict | undefined;
@@ -495,17 +496,25 @@ export class RequestReplay {
     this.requests += 1;
   }
 
-  /** The series runs under the `'app-authorized'` policy. */
-  appAuthorizedPolicy(): void {
-    this.appAuthorized = true;
+  /** The series uses the same request body and policy on every send. */
+  setPolicy(declaration: ReplayDeclaration, target: ReplayTarget): void {
+    this.appAuthorized = declaration.policy === 'app-authorized';
+    if (this.appAuthorized && target.kind === 'tool' && declaration.keyArgument !== undefined) {
+      this.keyCarried = target.keyCarried;
+    }
+  }
+
+  /** Presence in the declared argument on this request, or unknown without a declaration. */
+  get idempotencyKeyCarried(): boolean | undefined {
+    return this.keyCarried;
   }
 
   /**
    * The series: an attempt genuinely lacked an answer — no response arrived
    * (a lost connection, a timeout, a cut). A received refusal is never this.
    */
-  noAnswer(): void {
-    this.attemptUnanswered = true;
+  noteAttempt(attempt: number, answered: boolean): void {
+    if (!answered) this.firstUnansweredAttempt ??= attempt;
   }
 
   /** The series handed the MCP SDK a response with this status. */
@@ -536,8 +545,9 @@ export class RequestReplay {
    * response never came. A chain of received refusals and errors is an answer
    * throughout: it keeps the server's error.
    */
-  get uncertain(): boolean {
-    return this.appAuthorized && (this.attemptUnanswered || this.acceptedWithoutAnswer);
+  get unansweredAttempt(): number | undefined {
+    if (!this.appAuthorized) return undefined;
+    return this.firstUnansweredAttempt ?? (this.acceptedWithoutAnswer ? this.requests : undefined);
   }
 
   /** The HTTP layer took the request (2xx), and the logical answer never arrived. */
