@@ -62,6 +62,8 @@ export const eventDispositions: Readonly<
   'agentfootprint.agent.thinking_omitted': 'Some older reasoning was left out of this request.',
   'agentfootprint.agent.budget_exhausted': 'The run reached its iteration budget.',
   'agentfootprint.agent.around_turn_failed': 'The turn wrapper failed.',
+  'agentfootprint.stream.inner_tool_start': 'A runbook ingredient started.',
+  'agentfootprint.stream.inner_tool_end': 'The runbook recorded an ingredient call’s outcome.',
   'agentfootprint.stream.token': null,
   'agentfootprint.stream.thinking_delta': null,
   'agentfootprint.stream.thinking_end': null,

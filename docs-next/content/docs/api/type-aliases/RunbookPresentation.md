@@ -6,7 +6,7 @@ title: RunbookPresentation
 
 > **RunbookPresentation** = `"prose"` \| `"panel"`
 
-Defined in: [src/core/runbook/types.ts:94](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L94)
+Defined in: [src/core/runbook/types.ts:107](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L107)
 
 WHO RENDERS THE ROWSET — the one thing about its client a runbook cannot
 work out for itself.

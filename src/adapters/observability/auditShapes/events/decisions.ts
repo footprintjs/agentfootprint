@@ -16,6 +16,14 @@ import {
 import { eventShape } from '../vocabulary.js';
 import { policyReasonTag, routeEvidence } from '../../auditKeptByContract.js';
 
+const innerParent = {
+  runId: str,
+  outerToolCallId: str,
+  parentCallOccurrenceKey: listOf(num),
+  innerSequence: num,
+};
+const innerAddress = { ...innerParent, toolCallId: str, toolName: str, iteration: num };
+
 export function decisionsShapes() {
   return {
     // ── The same rule, everywhere else the run's words ride ────────────
@@ -130,7 +138,17 @@ export function decisionsShapes() {
         retriesSpent: num,
       }),
 
+    'agentfootprint.stream.inner_tool_start': eventShape<'agentfootprint.stream.inner_tool_start'>({
+      ...innerAddress,
+      entered: bool,
+    }),
+    'agentfootprint.stream.inner_tool_end': eventShape<'agentfootprint.stream.inner_tool_end'>({
+      ...innerAddress,
+      entered: bool,
+      outcome: oneOf('returned', 'threw', 'paused', 'refused'),
+    }),
     'agentfootprint.stream.tool_progress': eventShape<'agentfootprint.stream.tool_progress'>({
+      ...innerParent,
       toolCallId: str,
       callOccurrenceKey: listOf(num),
       toolName: str,

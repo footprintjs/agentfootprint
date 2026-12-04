@@ -158,10 +158,10 @@ export async function resumeNestedTool(
       binding,
     ),
     ...operations.toolProgress(scope, { toolName, toolCallId, iteration }),
-    ...operations.sessionContext(scope, toolName, toolCallId),
     ...operations.toolDispatchCtx(
       scope,
-      { toolName, toolCallId, iteration, history: () => [...history], binding },
+      operations.sessionContext(scope, toolName, toolCallId),
+      { toolName, toolCallId, iteration, ...occurrence, history: () => [...history], binding },
       signal,
     ),
     redact: policyInForce(scope),

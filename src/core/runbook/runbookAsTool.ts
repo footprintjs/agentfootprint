@@ -92,6 +92,7 @@
  *   });
  */
 
+import { forwardsInnerEvents, invocationOf } from './invocation.js';
 import { FlowChartExecutor, narrative, type CombinedRecorder } from 'footprintjs';
 import { controlDepRecorder } from 'footprintjs/trace';
 
@@ -125,7 +126,7 @@ import {
   foldInnerCoverage,
   VERDICT_ROWS_UNAVAILABLE_NOTE,
 } from './coverage.js';
-import { absenceSignalOf, probeDispatch, recordingDispatch } from './dispatch.js';
+import { absenceSignalOf, probeDispatch } from './dispatch.js';
 import { chartRecordingOf, mintChartRecording, resolveRecordingPolicy } from './recording.js';
 import { admitReport, REPORT_NOTE_KEY, shadowedFieldsNote } from './report.js';
 import type {
@@ -209,6 +210,7 @@ export function runbookAsTool(opts: RunbookAsToolOptions): Tool {
         `your chart: \`procedure: () => chart\` builds it fresh each run.)`,
     );
   }
+  const forward = forwardsInnerEvents(opts.forwardInnerToolEvents);
   if (opts.rules !== undefined) {
     const { name, version } = opts.rules;
     if (
@@ -342,14 +344,13 @@ export function runbookAsTool(opts: RunbookAsToolOptions): Tool {
     ...(opts.argumentsFrom !== undefined && { argumentsFrom: opts.argumentsFrom }),
     ...(opts.composedOf !== undefined && { composedOf: opts.composedOf }),
     execute: async (args, ctx: ToolExecutionContext) => {
-      const dispatch = recordingDispatch(ctx.tools, opts.name);
-      const chart = opts.procedure(dispatch.tools);
+      const { dispatch, chart, address, callerPolicy } = invocationOf(opts, ctx, forward);
       // This tool's own policy joined with the one the calling run is covered
       // by (`ctx.redact`) — the procedure runs NESTED in the agent's run, and a
       // run's policy covers the runs nested in it: one union for the run, the
       // walk, the recording and the kept record. The envelope the MODEL reads
       // is the tool's own business (`modelFacingState`, below).
-      const policy = unionRedactionPolicies(opts.redact, ctx.redact);
+      const policy = unionRedactionPolicies(opts.redact, callerPolicy);
       const watch = policy !== opts.redact ? watchRunRule(chart) : undefined;
       const executor = new FlowChartExecutor(
         chart,
@@ -387,8 +388,7 @@ export function runbookAsTool(opts: RunbookAsToolOptions): Tool {
             .map((entry) => entry.text)
             .filter((text) => typeof text === 'string' && text.length > 0);
           store.keep({
-            toolCallId: ctx.toolCallId,
-            ...(ctx.runId !== undefined && { runId: ctx.runId }),
+            ...address,
             toolName: opts.name,
             outcome,
             steps: Array.isArray(commitLog) ? commitLog.length : 0,
@@ -401,8 +401,7 @@ export function runbookAsTool(opts: RunbookAsToolOptions): Tool {
           });
         } catch (e) {
           store.keep({
-            toolCallId: ctx.toolCallId,
-            ...(ctx.runId !== undefined && { runId: ctx.runId }),
+            ...address,
             toolName: opts.name,
             outcome,
             steps: 0,
@@ -454,7 +453,7 @@ export function runbookAsTool(opts: RunbookAsToolOptions): Tool {
       const state = modelFacingState(
         executor,
         opts.redact,
-        watch !== undefined ? ctx.redact : undefined,
+        watch !== undefined ? callerPolicy : undefined,
         watch?.rule(),
       );
 
@@ -463,8 +462,7 @@ export function runbookAsTool(opts: RunbookAsToolOptions): Tool {
       const projected = projectWalk(entries, walkCap);
       const walkOnly = await mintWalk(ctx, projected, {
         toolName: opts.name,
-        toolCallId: ctx.toolCallId,
-        ...(ctx.runId !== undefined && { runId: ctx.runId }),
+        ...address,
         stepsExecuted: walkRecorder.stepCount,
         ...(approval !== undefined && isNestedToolResume(ctx) && { segment: 'post-resume' }),
       });
@@ -485,8 +483,7 @@ export function runbookAsTool(opts: RunbookAsToolOptions): Tool {
                 chartRecordingOf(served, chart.buildTimeStructure),
                 {
                   toolName: opts.name,
-                  toolCallId: ctx.toolCallId,
-                  ...(ctx.runId !== undefined && { runId: ctx.runId }),
+                  ...address,
                   policy: recordingPolicy,
                 },
               )),
@@ -525,7 +522,7 @@ export function runbookAsTool(opts: RunbookAsToolOptions): Tool {
       const af_provenance = {
         ...carriedProvenanceOf(dispatch.records),
         tool: opts.name,
-        toolCallId: ctx.toolCallId,
+        toolCallId: address.toolCallId,
       };
 
       // ── The envelope ────────────────────────────────────────────────────

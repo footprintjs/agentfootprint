@@ -4,7 +4,7 @@ title: RunbookRecordingOptions
 
 # Interface: RunbookRecordingOptions
 
-Defined in: [src/core/runbook/types.ts:144](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L144)
+Defined in: [src/core/runbook/types.ts:157](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L157)
 
 The object form of [RunbookWalkOptions.recording](/docs/api/interfaces/RunbookWalkOptions#recording).
 
@@ -14,7 +14,7 @@ The object form of [RunbookWalkOptions.recording](/docs/api/interfaces/RunbookWa
 
 > `readonly` `optional` **label?**: `string`
 
-Defined in: [src/core/runbook/types.ts:153](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L153)
+Defined in: [src/core/runbook/types.ts:166](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L166)
 
 The label the minted recording carries, verbatim.
 
@@ -29,7 +29,7 @@ make it unique would be overruling you (the `recordingPutInput` law).
 
 > `readonly` `optional` **maxBytes?**: `number`
 
-Defined in: [src/core/runbook/types.ts:166](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L166)
+Defined in: [src/core/runbook/types.ts:179](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L179)
 
 The size ceiling, in bytes of the serialized recording. Default
 `DEFAULT_RECORDING_MAX_BYTES` (5,000,000).

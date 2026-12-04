@@ -125,6 +125,29 @@ export interface LLMTokenPayload {
   readonly content: string;
 }
 
+export interface InnerToolParent {
+  readonly runId?: string;
+  readonly outerToolCallId: string;
+  readonly parentCallOccurrenceKey?: ToolCallEventIdentity['callOccurrenceKey'];
+  readonly innerSequence: number;
+}
+
+interface InnerToolAddress extends InnerToolParent {
+  readonly toolCallId: string;
+  readonly toolName: string;
+  readonly iteration: number;
+}
+
+/** Admission is observable before the final cancellation check and handler entry. */
+export interface InnerToolStartPayload extends InnerToolAddress {
+  readonly entered: false;
+}
+
+export interface InnerToolEndPayload extends InnerToolAddress {
+  readonly entered: boolean;
+  readonly outcome: 'returned' | 'threw' | 'paused' | 'refused';
+}
+
 export interface ToolStartPayload
   extends Pick<ToolCallEventIdentity, 'toolCallId' | 'callOccurrenceKey'> {
   readonly toolName: string;
@@ -193,6 +216,13 @@ export interface ToolProgressPayload extends Pick<ToolCallEventIdentity, 'callOc
    */
   readonly payload: unknown;
 }
+
+export type InnerToolProgressPayload = ToolProgressPayload & InnerToolParent;
+
+/** Ordinary progress has no inner address. Enrolled progress carries the parent and sequence together. */
+export type ToolProgressEventPayload =
+  | (ToolProgressPayload & { readonly [K in keyof InnerToolParent]?: never })
+  | InnerToolProgressPayload;
 
 export interface ToolEndPayload
   extends Pick<ToolCallEventIdentity, 'toolCallId' | 'callOccurrenceKey'> {

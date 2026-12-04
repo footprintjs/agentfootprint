@@ -34,6 +34,8 @@ export type {
   LLMStartPayload,
   LLMEndPayload,
   LLMTokenPayload,
+  InnerToolStartPayload,
+  InnerToolEndPayload,
   ToolStartPayload,
   ToolProgressPayload,
   ToolEndPayload,

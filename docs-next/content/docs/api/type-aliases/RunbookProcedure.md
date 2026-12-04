@@ -4,9 +4,9 @@ title: RunbookProcedure
 
 # Type Alias: RunbookProcedure
 
-> **RunbookProcedure** = (`tools`) => `FlowChart`
+> **RunbookProcedure** = (`tools`, `invocation?`) => `FlowChart`
 
-Defined in: [src/core/runbook/types.ts:43](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L43)
+Defined in: [src/core/runbook/types.ts:53](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L53)
 
 The procedure: a factory invoked PER CALL with the run's own tool dispatch
 (`ctx.tools`), returning a FRESH chart whose stages close over it.
@@ -27,6 +27,10 @@ effects at build time is a factory that lies about being a declaration.
 ### tools
 
 [`ToolDispatch`](/docs/api/interfaces/ToolDispatch)
+
+### invocation?
+
+[`RunbookInvocationFacts`](/docs/api/type-aliases/RunbookInvocationFacts)
 
 ## Returns
 
