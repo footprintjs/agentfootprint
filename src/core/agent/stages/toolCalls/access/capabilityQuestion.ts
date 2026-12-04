@@ -3,6 +3,7 @@ import type { buildCallStart } from '../execution/callStart.js';
 import type { ToolCallsHandlerDeps } from '../contracts/handlerDeps.js';
 import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../../../types.js';
+import type { ToolArgs } from '../../../../../tools/runChain.js';
 import {
   checkerGoverns,
   type PermissionCapability,
@@ -16,12 +17,19 @@ import type { DispatchCall } from '../contracts/batchCall.js';
 
 type CallStartFacts = ReturnType<ReturnType<typeof buildCallStart>['beginDispatchCall']>;
 
+type CapabilityIdentity = { tenant?: string; principal?: string; conversationId: string };
+
+interface EffectiveCapabilityBinding {
+  readonly args: ToolArgs;
+  readonly identity: CapabilityIdentity;
+}
+
 interface CapabilityQuestionBindings {
   readonly permissionChecker: ToolCallsHandlerDeps['permissionChecker'];
   readonly viewOf: CallStartFacts['viewOf'];
   readonly historyForCallbacks: CallStartFacts['historyForCallbacks'];
   readonly iteration: number;
-  readonly runIdentity: { tenant?: string; principal?: string; conversationId: string } | undefined;
+  readonly runIdentity: CapabilityIdentity | undefined;
   readonly env: ReturnType<TypedScope<AgentState>['$getEnv']>;
   readonly emitSecurity: CallStartFacts['emitSecurity'];
   readonly tc: DispatchCall;
@@ -51,6 +59,7 @@ export function buildCapabilityQuestion(bindings: CapabilityQuestionBindings) {
     target: string,
     genericHaltText: string,
     auditOnly = false,
+    effective?: EffectiveCapabilityBinding,
   ): Promise<void> => {
     if (!bindings.permissionChecker) return;
     // The ONE fail-closed refusal, shared by a checker that threw and one
@@ -72,14 +81,17 @@ export function buildCapabilityQuestion(bindings: CapabilityQuestionBindings) {
         `what you are unable to do.]`;
     };
     try {
+      const identity = effective?.identity ?? bindings.runIdentity;
       const decision = await bindings.permissionChecker.check({
         capability,
         actor: 'agent',
         target,
-        context: checkerContextOf(bindings.viewOf(bindings.callArguments.callArgs)),
+        context: checkerContextOf(
+          bindings.viewOf(effective?.args ?? bindings.callArguments.callArgs),
+        ),
         history: bindings.historyForCallbacks(),
         iteration: bindings.iteration,
-        ...(bindings.runIdentity && { identity: bindings.runIdentity }),
+        ...(identity && { identity }),
         ...(bindings.env.signal && { signal: bindings.env.signal }),
       });
       // Read ONCE, by the one reader (`readPermissionDecision`): only
@@ -141,6 +153,7 @@ export async function askDeclaredCapabilities(
   capabilities: readonly ToolCapability[],
   toolName: string,
   execution: CallExecution,
+  effective?: EffectiveCapabilityBinding,
 ): Promise<void> {
   for (const capability of capabilities) {
     if (execution.denied) break;
@@ -149,6 +162,8 @@ export async function askDeclaredCapabilities(
       capability,
       toolName,
       `Tool '${toolName}' is not available in this context.`,
+      false,
+      effective,
     );
   }
 }

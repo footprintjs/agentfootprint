@@ -133,12 +133,15 @@ describe('requestCredentials — the provider', () => {
   });
 
   it('asBearer is the default strategy', async () => {
-    expect(asBearer()('t').toHeaders()).toEqual({ authorization: 'Bearer t' });
-    expect(asApiKey()('k').toHeaders()).toEqual(apiKey('k').toHeaders());
+    expect((await asBearer()('t')).toHeaders()).toEqual({ authorization: 'Bearer t' });
+    expect((await asApiKey()('k')).toHeaders()).toEqual(apiKey('k').toHeaders());
   });
 });
 
-describe('bindRequest — the framework decides which request a call carries', () => {
+describe.each([
+  { path: 'ordinary', checkBeforeSend: undefined },
+  { path: 'checked', checkBeforeSend: () => undefined },
+])('bindRequest $path path', ({ checkBeforeSend }) => {
   const spyProvider = (seen: unknown[]) => ({
     id: 'spy',
     getCredential: async (req: { request?: unknown }) => {
@@ -151,24 +154,28 @@ describe('bindRequest — the framework decides which request a call carries', (
     const seen: unknown[] = [];
     const mine = requestContext({ secrets: { a: '1' } });
     const theirs = requestContext({ secrets: { a: '2' } });
-    await bindRequest(spyProvider(seen), mine, 's').getCredential({
+    await bindRequest(spyProvider(seen), mine, 's', checkBeforeSend).getCredential({
       service: 's',
       request: theirs,
     });
-    await bindRequest(spyProvider(seen), undefined, 's').getCredential({
+    await bindRequest(spyProvider(seen), undefined, 's', checkBeforeSend).getCredential({
       service: 's',
       request: theirs,
     });
     expect(seen[0]).toBe(mine);
     expect(seen[1]).toBeUndefined();
-    expect(bindRequest(spyProvider(seen), mine, 's').id).toBe('spy');
+    expect(bindRequest(spyProvider(seen), mine, 's', checkBeforeSend).id).toBe('spy');
   });
 
   it('carries the request only for the service the tool declares', async () => {
     const seen: unknown[] = [];
     const mine = requestContext({ secrets: { a: '1' } });
-    await bindRequest(spyProvider(seen), mine, 'crm').getCredential({ service: 'billing' });
-    await bindRequest(spyProvider(seen), mine, undefined).getCredential({ service: 'crm' });
+    await bindRequest(spyProvider(seen), mine, 'crm', checkBeforeSend).getCredential({
+      service: 'billing',
+    });
+    await bindRequest(spyProvider(seen), mine, undefined, checkBeforeSend).getCredential({
+      service: 'crm',
+    });
     expect(seen).toEqual([undefined, undefined]);
   });
 });
