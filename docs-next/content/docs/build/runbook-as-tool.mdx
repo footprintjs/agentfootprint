@@ -322,7 +322,7 @@ This path uses the ordinary serial tool batch. Earlier completed results, such a
 ## Other tool boundaries
 
 - **Default pause behavior**. Without `nestedApproval`, an inner pause still reaches the Agent as a tool error. A direct caller of `execute` can read the inner checkpoint attached to that error.
-- **Inner dispatch ceilings**: `checkIn` and `wants` tools refuse by name, and so does a middleware `ask` (an inner call cannot pause); a checker's `'halt'` refuses the inner call and ends the turn once the procedure's own call settles; composition depth stops at one (an inner tool does not get `ctx.tools`); a `tools` kept past the procedure's `execute` refuses every later call.
+- **Inner dispatch ceilings**: `checkIn` tools and middleware `ask` refuse by name (an inner call cannot pause). Inner `wants` requires [eligible host enrollment](doc:artifacts#admit-a-scoped-read-from-an-inner-tool); a checker's `'halt'` refuses the inner call and ends the turn once the procedure's own call settles; composition depth stops at one (an inner tool does not get `ctx.tools`); a `tools` kept past the procedure's `execute` refuses every later call.
 
 ## The API surface
 

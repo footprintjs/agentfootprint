@@ -4,7 +4,7 @@ title: ToolDispatchCallOptions
 
 # Interface: ToolDispatchCallOptions
 
-Defined in: [src/tools/tools.ts:796](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L796)
+Defined in: [src/tools/dispatch.ts:2](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/dispatch.ts#L2)
 
 Options for one [ToolDispatch.call](/docs/api/interfaces/ToolDispatch#call).
 
@@ -14,7 +14,7 @@ Options for one [ToolDispatch.call](/docs/api/interfaces/ToolDispatch#call).
 
 > `readonly` `optional` **allowAbsent?**: `boolean`
 
-Defined in: [src/tools/tools.ts:810](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L810)
+Defined in: [src/tools/dispatch.ts:22](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/dispatch.ts#L22)
 
 Declare an inner ABSENCE survivable (9.76.0). By default a dispatch
 consumer that composes answers (runbookAsTool) propagates an inner
@@ -28,10 +28,22 @@ consumer that wraps it.
 
 ***
 
+### resolveWants?
+
+> `readonly` `optional` **resolveWants?**: `true`
+
+Defined in: [src/tools/dispatch.ts:8](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/dispatch.ts#L8)
+
+Resolve declared artifact references for this call under an explicit host
+enrollment through agentfootprint/hosting. Ineligible calls refuse before
+issuing an artifact read.
+
+***
+
 ### signal?
 
 > `readonly` `optional` **signal?**: `AbortSignal`
 
-Defined in: [src/tools/tools.ts:798](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L798)
+Defined in: [src/tools/dispatch.ts:10](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/dispatch.ts#L10)
 
 Abort signal for the inner call. Defaults to the outer call's own.

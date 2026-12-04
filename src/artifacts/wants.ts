@@ -160,7 +160,7 @@ function requiredArgNames(
 /** The live refs of `kind` in scope, newest first, bounded — what a refusal
  *  names so the model can correct instead of retrying the same dead ref. */
 async function liveRefsOfKind(
-  store: ArtifactStore,
+  list: ArtifactStore['list'],
   scope: ArtifactScope,
   kind: string,
 ): Promise<readonly ArtifactMeta[]> {
@@ -172,7 +172,7 @@ async function liveRefsOfKind(
   // row-based SCAN_LIMIT only advances when pages carry rows.
   let pages = 0;
   do {
-    const page = await store.list(scope, { ...(cursor !== undefined && { cursor }) });
+    const page = await list(scope, { ...(cursor !== undefined && { cursor }) });
     for (const meta of page.artifacts) {
       scanned += 1;
       if (meta.kind === kind) found.push(meta);
@@ -261,7 +261,7 @@ function liveRefsClause(kind: string, live: readonly ArtifactMeta[]): string {
  * whole correction rather than one argument per retry loop.
  */
 export async function resolveToolWants(
-  store: ArtifactStore,
+  store: Pick<ArtifactStore, 'get'> & Partial<Pick<ArtifactStore, 'list'>>,
   scope: ArtifactScope,
   toolName: string,
   wants: ToolWants,
@@ -274,6 +274,10 @@ export async function resolveToolWants(
   const resolvedList: Array<{ argName: string; meta: ArtifactMeta }> = [];
   const nextArgs: Record<string, unknown> = { ...args };
   const required = requiredArgNames(inputSchema);
+  const hint = async (kind: string): Promise<string> =>
+    store.list === undefined
+      ? ''
+      : ' ' + liveRefsClause(kind, await liveRefsOfKind(store.list.bind(store), scope, kind));
 
   for (const [argName, kind] of Object.entries(wants)) {
     if (!(argName in args) || args[argName] === undefined) {
@@ -285,7 +289,6 @@ export async function resolveToolWants(
       // handler an argument it believes the framework resolved and did not —
       // accepted-and-silently-wrong, in the one place this feature exists to
       // make impossible.
-      const live = await liveRefsOfKind(store, scope, kind);
       refusals.push({
         argName,
         kind,
@@ -293,14 +296,13 @@ export async function resolveToolWants(
         detail:
           `'${argName}' is required and no value was passed — this tool declares it wants a ` +
           `'${kind}' artifact there, and the framework resolves the ref BEFORE the tool runs, ` +
-          `so the tool is never executed without it. Pass the art_… ref as '${argName}'. ` +
-          `${liveRefsClause(kind, live)}`,
+          `so the tool is never executed without it. Pass the art_… ref as '${argName}'.` +
+          (await hint(kind)),
       });
       continue;
     }
     const spoken = args[argName];
     if (typeof spoken !== 'string' || spoken.trim().length === 0) {
-      const live = await liveRefsOfKind(store, scope, kind);
       refusals.push({
         argName,
         kind,
@@ -309,7 +311,8 @@ export async function resolveToolWants(
           `'${argName}' must be an artifact ref STRING (an art_… ticket), not ` +
           `${describeSpokenValue(spoken)} — this tool declares ` +
           `it wants '${kind}' there and the framework resolves the ref for you; never inline ` +
-          `the data. ${liveRefsClause(kind, live)}`,
+          `the data.` +
+          (await hint(kind)),
       });
       continue;
     }
@@ -333,7 +336,6 @@ export async function resolveToolWants(
       throw err;
     }
     if (record === null) {
-      const live = await liveRefsOfKind(store, scope, kind);
       refusals.push({
         argName,
         kind,
@@ -341,12 +343,12 @@ export async function resolveToolWants(
         ref: spoken,
         detail:
           `'${argName}' = ${spoken} does not resolve in this run's scope — expired, swept, ` +
-          `or never stored here. ${liveRefsClause(kind, live)}`,
+          `or never stored here.` +
+          (await hint(kind)),
       });
       continue;
     }
     if (record.meta.kind !== kind) {
-      const live = await liveRefsOfKind(store, scope, kind);
       refusals.push({
         argName,
         kind,
@@ -354,8 +356,8 @@ export async function resolveToolWants(
         ref: spoken,
         detail:
           `'${argName}' = ${spoken} resolves, but it is '${record.meta.kind}' and this ` +
-          `argument wants '${kind}' — the wrong parcel for this ticket window. ` +
-          `${liveRefsClause(kind, live)}`,
+          `argument wants '${kind}' — the wrong parcel for this ticket window.` +
+          (await hint(kind)),
       });
       continue;
     }

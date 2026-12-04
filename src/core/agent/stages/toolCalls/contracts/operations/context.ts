@@ -27,6 +27,10 @@ export interface ToolContextOperations {
       readonly toolName: string;
       readonly toolCallId: string;
       readonly iteration: number;
+      readonly trialInitial?: {
+        readonly proposal: { readonly callOccurrenceKey?: CallOccurrenceKey };
+        readonly tool: import('../../../../../../tools/tools.js').Tool;
+      };
       readonly callOccurrenceKey?: CallOccurrenceKey;
       /** The history the outer call's own gates were handed — its inner calls' gates get it too. */
       readonly history: () => LLMMessage[];

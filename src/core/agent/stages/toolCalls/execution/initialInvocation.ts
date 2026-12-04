@@ -218,6 +218,7 @@ export async function invokeInitialTool(
         frame.sessionContext(scope, frame.tc.name, frame.tc.id),
         {
           ...declarationCall,
+          trialInitial: { proposal: frame.tc, tool: frame.tool },
           history: frame.historyForCallbacks,
           binding,
         },

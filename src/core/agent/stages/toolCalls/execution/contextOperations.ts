@@ -29,6 +29,7 @@ import {
 } from '../../../../../artifacts/capability.js';
 import { observeRunbook, runbookFactsOf } from '../observation/runbookObserver.js';
 import { agentToolDispatch } from '../../../toolDispatch.js';
+import { bindTrialParent, trialHostFor } from '../../../innerArtifactTrial/authority.js';
 import { recordInnerToolCall } from '../../../innerToolCalls.js';
 import { prepareInnerCallRecord } from '../../../innerCallPolicyArgs.js';
 import { buildInnerCallGates } from '../access/innerCallGates.js';
@@ -72,6 +73,7 @@ export function buildToolContextOperations(
     | 'currentRun'
     | 'sourceConsultation'
     | 'isRunRetired'
+    | 'isOwnRun'
     | 'time'
     | 'artifactStore'
     | 'sourceEvidenceConfig'
@@ -329,6 +331,9 @@ export function buildToolContextOperations(
       readonly toolName: string;
       readonly toolCallId: string;
       readonly iteration: number;
+      readonly trialInitial?: Parameters<
+        ToolContextOperations['toolDispatchCtx']
+      >[2]['trialInitial'];
       readonly callOccurrenceKey?: CallOccurrenceKey;
       /** The history the outer call's own gates were handed. */
       readonly history: () => LLMMessage[];
@@ -337,6 +342,28 @@ export function buildToolContextOperations(
     signal?: AbortSignal,
     liveRole?: SkillRoleView,
   ) => {
+    const host = trialHostFor(deps.artifactStore);
+    const initial = call.trialInitial;
+    const runId = host === undefined ? undefined : links.runFactsOf(scope)?.runId;
+    const occurrence = initial?.proposal.callOccurrenceKey;
+    const parent =
+      host !== undefined &&
+      initial !== undefined &&
+      typeof runId === 'string' &&
+      runId.length > 0 &&
+      deps.isOwnRun?.(scope) === true &&
+      initial.tool === host.parent &&
+      deps.permissionChecker === host.checker &&
+      occurrence !== undefined &&
+      !governsSkillRole
+        ? {
+            runId,
+            callOccurrenceKey: occurrence,
+            host,
+            entered: () => call.binding.admitted().length,
+          }
+        : undefined;
+    if (parent !== undefined && initial !== undefined) bindTrialParent(initial.proposal, parent);
     const facts = runbookFactsOf(session);
     return {
       ...session,
@@ -352,6 +379,13 @@ export function buildToolContextOperations(
             () => !call.binding.ended && !signal?.aborted && !deps.isRunRetired(),
             policy,
           ),
+        ...(parent !== undefined && {
+          artifactTrial: {
+            parent,
+            scope: runScopeOf(scope),
+            isCurrentRun: () => !deps.isRunRetired() && deps.currentRun?.()?.runId === parent.runId,
+          },
+        }),
         lookup: (name) => lookupInnerTool(scope, name, liveRole),
         ...(governsSkillRole && {
           skillArgumentIssue: (tool, args) =>
@@ -374,7 +408,11 @@ export function buildToolContextOperations(
           liveRole,
         ),
         record: (facts) => {
-          recordInnerToolCall(scope, call, facts);
+          recordInnerToolCall(
+            scope,
+            parent === undefined ? call : { ...call, nativeParent: parent },
+            facts,
+          );
           if (facts.entered && facts.tool !== undefined && !deps.isRunRetired()) {
             deps.sourceConsultation?.innerAttempt(scope, facts.toolName, facts.tool);
           }
