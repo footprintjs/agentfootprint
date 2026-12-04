@@ -201,9 +201,7 @@ export interface ToolStartPayload
  * Absent entirely for every tool that never reports: a run whose tools call
  * nothing files no `tool_progress` events at all.
  */
-export interface ToolProgressPayload
-  extends Partial<InnerToolParent>,
-    Pick<ToolCallEventIdentity, 'callOccurrenceKey'> {
+export interface ToolProgressPayload extends Pick<ToolCallEventIdentity, 'callOccurrenceKey'> {
   /** The invocation this report belongs to — matches `stream.tool_start.toolCallId`. */
   readonly toolCallId: string;
   /** The tool that reported. */
@@ -218,6 +216,13 @@ export interface ToolProgressPayload
    */
   readonly payload: unknown;
 }
+
+export type InnerToolProgressPayload = ToolProgressPayload & InnerToolParent;
+
+/** Ordinary progress has no inner address. Enrolled progress carries the parent and sequence together. */
+export type ToolProgressEventPayload =
+  | (ToolProgressPayload & { readonly [K in keyof InnerToolParent]?: never })
+  | InnerToolProgressPayload;
 
 export interface ToolEndPayload
   extends Pick<ToolCallEventIdentity, 'toolCallId' | 'callOccurrenceKey'> {

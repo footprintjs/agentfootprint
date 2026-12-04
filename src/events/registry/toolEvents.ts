@@ -1,9 +1,9 @@
 /** Type-only tools-domain event vocabulary; the public registry inherits every key. */
 import type { AgentfootprintEventEnvelope } from '../types.js';
+import type { ToolProgressEventPayload } from '../payloads/stream.js';
 import type {
   InnerToolStartPayload,
   InnerToolEndPayload,
-  ToolProgressPayload,
   ToolAbsentPayload,
   ToolCoverageDeclaredPayload,
   ToolSemanticsDeclaredPayload,
@@ -32,7 +32,7 @@ import type {
 export interface ToolEventMap {
   'agentfootprint.stream.tool_progress': AgentfootprintEventEnvelope<
     'agentfootprint.stream.tool_progress',
-    ToolProgressPayload
+    ToolProgressEventPayload
   >;
   'agentfootprint.stream.inner_tool_start': AgentfootprintEventEnvelope<
     'agentfootprint.stream.inner_tool_start',

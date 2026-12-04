@@ -6,7 +6,7 @@ import { toSSE } from '../../../src/hosting/stream.js';
 import { recordRun } from '../../../src/observe.js';
 import { openRecording } from '../../../src/trace-toolpack/openRecording.js';
 import { servingAhead } from '../../../src/redaction/runRedaction.js';
-import type { ToolProgressPayload } from '../../../src/events/payloads/stream.js';
+import type { ToolProgressEventPayload } from '../../../src/events/payloads/stream.js';
 import { SERVED_PLACEHOLDER } from '../../../src/redaction/placeholder.js';
 
 const start = 'agentfootprint.stream.inner_tool_start';
@@ -132,7 +132,7 @@ it.each([false, true])(
     const rows = recording.events?.filter((e) => e.type === progress);
     expect(live).toHaveLength(1);
     expect(rows?.map((e) => e.payload)).toEqual(live);
-    const payload = rows?.[0]?.payload as ToolProgressPayload | undefined;
+    const payload = rows?.[0]?.payload as ToolProgressEventPayload | undefined;
     expect(payload?.payload).toEqual({
       value: SERVED_PLACEHOLDER,
       note: SERVED_PLACEHOLDER,

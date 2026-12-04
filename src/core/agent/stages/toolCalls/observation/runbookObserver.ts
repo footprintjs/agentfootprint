@@ -10,7 +10,7 @@ import type { AgentfootprintEventMap } from '../../../../../events/registry.js';
 import type { RunbookInvocationFacts } from '../../../../runbook/index.js';
 import type { RunbookDispatchObserver } from '../../../../runbookDispatch.js';
 import type { ToolProgressOperations } from '../contracts/operations/progress.js';
-import type { ToolProgressPayload } from '../../../../../events/payloads/stream.js';
+import type { InnerToolProgressPayload } from '../../../../../events/payloads/stream.js';
 import type { AgentState } from '../../../types.js';
 
 type LifecycleType =
@@ -82,11 +82,11 @@ export function observeRunbook(
         },
         context: progress(scope, address, (report) => {
           if (!open || !live() || signal?.aborted) return undefined;
-          return serving.payload('agentfootprint.stream.tool_progress', {
-            ...report,
-            ...owner,
-            innerSequence,
-          }) as ToolProgressPayload;
+          const data: InnerToolProgressPayload = { ...report, ...owner, innerSequence };
+          return serving.payload(
+            'agentfootprint.stream.tool_progress',
+            data,
+          ) as InnerToolProgressPayload;
         }),
         end(entered, outcome) {
           open = false;

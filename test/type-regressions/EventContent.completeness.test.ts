@@ -735,6 +735,10 @@ const CANARY_PAYLOAD: {
     toolName: 'orders_search',
     iteration: 1,
     payload: { done: 3, note: leaf(c, 'payload.note') },
+    runId: 'run-1',
+    outerToolCallId: 'outer-call-1',
+    parentCallOccurrenceKey: ORDERS_CALL_OCCURRENCE,
+    innerSequence: 1,
   }),
   'agentfootprint.tools.absent': (c) => ({
     toolName: 'orders_search',
