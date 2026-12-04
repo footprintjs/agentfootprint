@@ -321,6 +321,7 @@ export const SERVED_GAPS: Readonly<Record<ServedGapKind, Omit<ServedGap, 'gap'>>
       'cache.commandOverflow',
       'cache.acceptedCommand',
       'cache.strategy',
+      'cache.strategySource',
       'omittedForAttention',
       'requestMeasurement',
       'replayPreparations',

@@ -26,7 +26,7 @@ receipt?.params.temperature;    // the dial this turn went out on
 
 > `readonly` **basis**: `object`
 
-Defined in: [src/core/agent/receipt/receipt.ts:405](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L405)
+Defined in: [src/core/agent/receipt/receipt.ts:407](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L407)
 
 #### epoch
 
@@ -101,6 +101,12 @@ A receipt minted before 9.93.0 has no key here; a reader treats that as
 "cannot say", never as `null` — [StoredReceipt](/docs/api/type-aliases/StoredReceipt) is the shape that
 says so, and the one every reader is handed.
 
+#### strategySource?
+
+> `readonly` `optional` **strategySource?**: `"provider"` \| `"override"`
+
+Origin of the strategy used at call preparation. Older receipts omit it.
+
 #### transform
 
 > `readonly` **transform**: `"unchanged"` \| `"rewritten"` \| `"unknown"`
@@ -155,7 +161,7 @@ Defined in: [src/core/agent/receipt/receipt.ts:318](https://github.com/footprint
 
 > `readonly` `optional` **omittedForAttention?**: `ReceiptAttentionOmission`
 
-Defined in: [src/core/agent/receipt/receipt.ts:404](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L404)
+Defined in: [src/core/agent/receipt/receipt.ts:406](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L406)
 
 What left the window for budget at this iteration's head, before this
 request was composed — one hash per evicted turn, each the turn's own
@@ -176,7 +182,7 @@ meant only that nobody had recorded a drop.
 
 > `readonly` **params**: [`ReceiptParams`](/docs/api/interfaces/ReceiptParams)
 
-Defined in: [src/core/agent/receipt/receipt.ts:389](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L389)
+Defined in: [src/core/agent/receipt/receipt.ts:391](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L391)
 
 The sampling knobs the call went out with — see [ReceiptParams](/docs/api/interfaces/ReceiptParams).
 

@@ -113,7 +113,7 @@
  *
  *   no-fold-base                 7 of 11 named fields move
  *   no-conversation-on-record    3 of 3
- *   no-receipt-on-chart          3 of 16
+ *   no-receipt-on-chart          3 of 17
  *   no-run-log                   1 of 4
  *
  * `no-conversation-on-record` is the only row that reaches every field its gap
@@ -649,6 +649,7 @@ describe('the field list is derived, not written down', () => {
     expect(paths).toContain('cache.markersApplied.ttl');
     expect(paths).toContain('cache.commandPreparations.operation');
     expect(paths).toContain('cache.strategy');
+    expect(paths).toContain('cache.strategySource');
     expect(paths).toContain('params.maxTokens');
     expect(paths).toContain('omittedForAttention.hashes');
     expect(paths).toContain('basis.epoch');
@@ -1739,7 +1740,7 @@ describe('each gap names the fields its own damage actually moves', () => {
       expect(measured).toEqual({
         'no-fold-base': '7 of 11',
         'no-conversation-on-record': '3 of 3',
-        'no-receipt-on-chart': '3 of 16',
+        'no-receipt-on-chart': '3 of 17',
         'no-run-log': '1 of 4',
       });
     },
