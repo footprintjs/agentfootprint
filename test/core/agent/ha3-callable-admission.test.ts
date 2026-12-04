@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { Agent, defineTool, inMemoryArtifacts, PRESENT_TOOL_NAME } from '../../../src/index.js';
 import { enrollInnerArtifactStore } from '../../../src/doors/hosting.js';
+import { withInitialArgumentConstraint } from '../../../src/doors/security.js';
 import { mock } from '../../../src/llm-providers.js';
 import { callThen, checkerOf, rows } from './fixtures/innerCalls.js';
 
@@ -146,6 +147,128 @@ it.each([
       });
       expect({ issuedReads, bodyEntries }).toEqual({ issuedReads: reads, bodyEntries: entries });
       expect(rows(agent)).toMatchObject([{ toolName: 'read_fixture', entered: entries === 1 }]);
+    } finally {
+      await agent.shutdown();
+    }
+  },
+);
+
+it.each(['allow', 'deny'] as const)(
+  'preserves %s permission for a model-only constrained tool beside a scoped inner read',
+  async (decision) => {
+    const identity = { conversationId: 'ha3-ha5-fixture' };
+    const store = inMemoryArtifacts();
+    const { meta } = await store.put(identity, {
+      kind: 'fixture/data',
+      mediaType: 'text/plain',
+      data: 'sample',
+    });
+    const inputSchema = {
+      type: 'object',
+      properties: { item: { type: 'string' } },
+      required: ['item'],
+    };
+    const counts = {
+      constraintRead: 0,
+      constraintAdmit: 0,
+      constrained: 0,
+      scopedRead: 0,
+      scoped: 0,
+    };
+    const constrained = withInitialArgumentConstraint(
+      defineTool({
+        name: 'model_only',
+        description: 'Uses a model-call-only argument rule.',
+        inputSchema,
+        execute: () => {
+          counts.constrained++;
+          return 'constrained body';
+        },
+      }),
+      {
+        sourceId: 'fixture',
+        argument: 'item',
+        read() {
+          counts.constraintRead++;
+          return { revision: 'one', allowed: ['sample'] };
+        },
+        admit(_row, digest) {
+          counts.constraintAdmit++;
+          return digest;
+        },
+      },
+    );
+    const leaf = defineTool({
+      name: 'scoped_reader',
+      description: 'Reads one scoped ticket.',
+      inputSchema,
+      wants: { item: 'fixture/data' },
+      execute: () => {
+        counts.scoped++;
+        return 'scoped body';
+      },
+    });
+    const parent = defineTool({
+      name: 'compose',
+      description: 'Calls both registered tools.',
+      async execute(_args, ctx) {
+        try {
+          await ctx.tools!.call('model_only', { item: 'sample' });
+        } catch {
+          // The other call has its own admission.
+        }
+        return ctx.tools!.call('scoped_reader', { item: meta.ref }, { resolveWants: true });
+      },
+    });
+    const checker = checkerOf(({ target }) => ({
+      result: target === 'model_only' ? decision : 'allow',
+    }));
+    const grant = {};
+    enrollInnerArtifactStore(store, {
+      checker,
+      parent,
+      inner: leaf,
+      generation: () => grant,
+      read(scope, ref, _address, admitRead) {
+        admitRead();
+        counts.scopedRead++;
+        return store.get(scope, ref);
+      },
+    });
+    const agent = Agent.create({
+      model: 'mock',
+      provider: mock({ replies: callThen() }),
+      artifacts: store,
+      permissionChecker: checker,
+    })
+      .tools([parent, constrained, leaf])
+      .build();
+    try {
+      expect(await agent.run({ message: 'Run both local cases.', identity })).toBe('done');
+      expect(checker.requests.filter(({ target }) => target === 'model_only')).toMatchObject([
+        { capability: 'tool_call', context: { item: 'sample' } },
+      ]);
+      expect(counts).toEqual({
+        constraintRead: 0,
+        constraintAdmit: 0,
+        constrained: 0,
+        scopedRead: 1,
+        scoped: 1,
+      });
+      expect(rows(agent)).toMatchObject([
+        {
+          toolName: 'model_only',
+          entered: false,
+          ended: 'refused',
+          refusedBy: decision === 'deny' ? 'permission' : 'dispatch',
+        },
+        {
+          toolName: 'scoped_reader',
+          entered: true,
+          ended: 'returned',
+          artifactReads: { issued: 1, returned: 1, redeemed: 1 },
+        },
+      ]);
     } finally {
       await agent.shutdown();
     }
