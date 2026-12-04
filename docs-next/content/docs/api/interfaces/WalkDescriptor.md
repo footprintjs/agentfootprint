@@ -4,7 +4,7 @@ title: WalkDescriptor
 
 # Interface: WalkDescriptor
 
-Defined in: [src/core/runbook/types.ts:250](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L250)
+Defined in: [src/core/runbook/types.ts:265](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L265)
 
 The recorded-walk descriptor — ALWAYS on the spine. The walk itself ships
 as an artifact ticket (`ref`), never as bytes in the envelope; with no
@@ -18,7 +18,7 @@ never be mistaken for a short run.
 
 > `readonly` **complete**: `boolean`
 
-Defined in: [src/core/runbook/types.ts:267](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L267)
+Defined in: [src/core/runbook/types.ts:282](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L282)
 
 ***
 
@@ -26,7 +26,7 @@ Defined in: [src/core/runbook/types.ts:267](https://github.com/footprintjs/agent
 
 > `readonly` `optional` **kind?**: `string`
 
-Defined in: [src/core/runbook/types.ts:255](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L255)
+Defined in: [src/core/runbook/types.ts:270](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L270)
 
 The artifact kind (`'recording/chart-walk'`). Present with `ref`.
 
@@ -36,7 +36,7 @@ The artifact kind (`'recording/chart-walk'`). Present with `ref`.
 
 > `readonly` **note**: `string`
 
-Defined in: [src/core/runbook/types.ts:276](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L276)
+Defined in: [src/core/runbook/types.ts:291](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L291)
 
 The human sentence: what the walk is, and (when projected) what the
  control-flow projection kept and dropped, or why there is no ticket.
@@ -47,7 +47,7 @@ The human sentence: what the walk is, and (when projected) what the
 
 > `readonly` **projection**: `"full"` \| `"control-flow"`
 
-Defined in: [src/core/runbook/types.ts:264](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L264)
+Defined in: [src/core/runbook/types.ts:279](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L279)
 
 `'full'` — every narrative entry fit under the cap; `'control-flow'` —
  it did not, and the stages/forks/subflows/decisions survived while the
@@ -59,7 +59,7 @@ Defined in: [src/core/runbook/types.ts:264](https://github.com/footprintjs/agent
 
 > `readonly` `optional` **recording\_bytes?**: `number`
 
-Defined in: [src/core/runbook/types.ts:298](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L298)
+Defined in: [src/core/runbook/types.ts:313](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L313)
 
 The recording's size in bytes. Present on the SUCCESS path (the store's
 own measurement) AND on the over-size refusal (what it measured, beside
@@ -72,7 +72,7 @@ checkable instead of mysterious.
 
 > `readonly` `optional` **recording\_kind?**: `string`
 
-Defined in: [src/core/runbook/types.ts:291](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L291)
+Defined in: [src/core/runbook/types.ts:306](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L306)
 
 The recording's artifact kind (`'recording/run'`). Present with
  `recording_ref`.
@@ -83,7 +83,7 @@ The recording's artifact kind (`'recording/run'`). Present with
 
 > `readonly` `optional` **recording\_note?**: `string`
 
-Defined in: [src/core/runbook/types.ts:305](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L305)
+Defined in: [src/core/runbook/types.ts:320](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L320)
 
 The human sentence about the recording: what a filed one CONTAINS beyond
 the walk's row projection, or the named reason there is no
@@ -96,7 +96,7 @@ not an allowed answer to "why is the ref missing".
 
 > `readonly` `optional` **recording\_ref?**: `string`
 
-Defined in: [src/core/runbook/types.ts:288](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L288)
+Defined in: [src/core/runbook/types.ts:303](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L303)
 
 The claim-ticket ref of the inner chart's own `{ snapshot, events,
 structure }` recording — what the lens/explainable-UI flow components
@@ -109,7 +109,7 @@ refused or failed; `recording_note` says which, and never stays silent.
 
 > `readonly` `optional` **ref?**: `string`
 
-Defined in: [src/core/runbook/types.ts:253](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L253)
+Defined in: [src/core/runbook/types.ts:268](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L268)
 
 The claim-ticket ref of the minted walk artifact. Absent when no store
  is attached or the mint failed — `note` says which.
@@ -120,7 +120,7 @@ The claim-ticket ref of the minted walk artifact. Absent when no store
 
 > `readonly` **rows**: `number`
 
-Defined in: [src/core/runbook/types.ts:257](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L257)
+Defined in: [src/core/runbook/types.ts:272](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L272)
 
 Rows in the minted artifact.
 
@@ -130,7 +130,7 @@ Rows in the minted artifact.
 
 > `readonly` **shown**: `number`
 
-Defined in: [src/core/runbook/types.ts:265](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L265)
+Defined in: [src/core/runbook/types.ts:280](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L280)
 
 ***
 
@@ -138,7 +138,7 @@ Defined in: [src/core/runbook/types.ts:265](https://github.com/footprintjs/agent
 
 > `readonly` **steps\_executed**: `number`
 
-Defined in: [src/core/runbook/types.ts:260](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L260)
+Defined in: [src/core/runbook/types.ts:275](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L275)
 
 Total execution steps the narrative recorder counted — spans isolated
  subflow logs, which the root commit log cannot.
@@ -149,7 +149,7 @@ Total execution steps the narrative recorder counted — spans isolated
 
 > `readonly` **total**: `number`
 
-Defined in: [src/core/runbook/types.ts:266](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L266)
+Defined in: [src/core/runbook/types.ts:281](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L281)
 
 ***
 
@@ -157,7 +157,7 @@ Defined in: [src/core/runbook/types.ts:266](https://github.com/footprintjs/agent
 
 > `readonly` **walk\_segment**: `"full"` \| `"pre-pause"` \| `"post-resume"`
 
-Defined in: [src/core/runbook/types.ts:273](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L273)
+Defined in: [src/core/runbook/types.ts:288](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/types.ts#L288)
 
 Which segment this walk covers. `'full'` for an uninterrupted run.
 The recorders start empty on a fresh executor resumed through nested

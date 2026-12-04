@@ -27,6 +27,7 @@ import {
   type ToolArtifacts,
   bindArtifacts,
 } from '../../../../../artifacts/capability.js';
+import { observeRunbook, runbookFactsOf } from '../observation/runbookObserver.js';
 import { agentToolDispatch } from '../../../toolDispatch.js';
 import { bindTrialParent, trialHostFor } from '../../../innerArtifactTrial/authority.js';
 import { recordInnerToolCall } from '../../../innerToolCalls.js';
@@ -325,20 +326,22 @@ export function buildToolContextOperations(
    */
   const toolDispatchCtx = (
     scope: TypedScope<AgentState>,
+    session: ReturnType<ToolResourcesOperations['sessionContext']>,
     call: {
       readonly toolName: string;
       readonly toolCallId: string;
       readonly iteration: number;
       readonly trialInitial?: Parameters<
         ToolContextOperations['toolDispatchCtx']
-      >[1]['trialInitial'];
+      >[2]['trialInitial'];
+      readonly callOccurrenceKey?: CallOccurrenceKey;
       /** The history the outer call's own gates were handed. */
       readonly history: () => LLMMessage[];
       readonly binding: OuterCallBinding;
     },
     signal?: AbortSignal,
     liveRole?: SkillRoleView,
-  ): Pick<ToolExecutionContext, 'tools'> => {
+  ) => {
     const host = trialHostFor(deps.artifactStore);
     const initial = call.trialInitial;
     const runId = host === undefined ? undefined : links.runFactsOf(scope)?.runId;
@@ -361,10 +364,21 @@ export function buildToolContextOperations(
           }
         : undefined;
     if (parent !== undefined && initial !== undefined) bindTrialParent(initial.proposal, parent);
+    const facts = runbookFactsOf(session);
     return {
+      ...session,
       ...skillListingIn(scope, call.binding, false),
       tools: agentToolDispatch({
         outerToolCallId: call.toolCallId,
+        observeRunbook: (policy) =>
+          observeRunbook(
+            scope,
+            call,
+            facts,
+            links.toolProgress,
+            () => !call.binding.ended && !signal?.aborted && !deps.isRunRetired(),
+            policy,
+          ),
         ...(parent !== undefined && {
           artifactTrial: {
             parent,
