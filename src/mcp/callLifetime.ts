@@ -31,7 +31,7 @@
  *      `RequestReplay`) before it settles the series' wait.
  *   5. "MAY HAVE RUN" IS RAISED HERE — footprintjs's law, under the
  *      `'app-authorized'` policy (`replay.ts` · `RequestReplay`, its
- *      `uncertain`). A received refusal or error is preserved: a 429, a 503,
+ *      `unansweredAttempt`). A received refusal or error is preserved: a 429, a 503,
  *      a JSON-RPC or tool error — or a chain in which every attempt received
  *      one — keeps the server's error as it came, its effect still `unknown`.
  *      A call that genuinely lacked an answer somewhere — an attempt with no
@@ -130,11 +130,23 @@ export function openCall<P extends object>(
       // series did; the record still says what is known of its effect.
       if (verdict === 'completed' || signal?.aborted === true) return error;
       const replay = issued?.request?.replay;
-      if (replay === undefined || !replay.uncertain) return error;
+      if (replay === undefined) return error;
+      const attempt = replay.unansweredAttempt;
+      if (attempt === undefined) return error;
       mayHaveRun = true;
-      // The key, when one was sent, is an argument VALUE: it stays with the
-      // caller, who sent it, and never rides an error a run may record.
-      return new UnknownEffectError({ system: server, attempts: replay.sent, cause: error });
+      const failure = new UnknownEffectError({
+        system: server,
+        attempts: replay.sent,
+        cause: error,
+      });
+      // Keep opaque SDK identifiers and argument values out of the model-facing advice.
+      const request = Number.isSafeInteger(replay.id)
+        ? `MCP request ${replay.id}`
+        : 'this MCP request';
+      failure.message =
+        `"${server}": the effect of ${request}, attempt ${attempt}, is unknown. ` +
+        idempotencyAdvice(replay.idempotencyKeyCarried);
+      return failure;
     },
     close: (verdict) => {
       // The verdict first: settling the series' wait files its record.
@@ -148,6 +160,24 @@ export function openCall<P extends object>(
       }
     },
   };
+}
+
+function idempotencyAdvice(keyCarried: boolean | undefined): string {
+  if (keyCarried === true) {
+    return (
+      'This request carried an idempotency key. Reconcile with the system before trying again: ' +
+      'look up the operation by that key. A key protects retries only when the server honours it.'
+    );
+  }
+  const keyStatus =
+    keyCarried === false
+      ? 'This request carried no idempotency key in the declared argument.'
+      : 'No idempotency key was declared for this request.';
+  return (
+    keyStatus +
+    ' Check the system for the operation before trying again. ' +
+    'A key protects retries only when the server honours it, and adding one later does not deduplicate the earlier call.'
+  );
 }
 
 /** The call's own signal, when its context carries a real one. */

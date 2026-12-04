@@ -701,7 +701,7 @@ class Series {
     const ticket = claimed?.ticket;
     // A request no ledger claimed keeps its facts here, with no answer to watch.
     this.shared = claimed?.replay ?? new RequestReplay('', false);
-    if (declaration.policy === 'app-authorized') this.shared.appAuthorizedPolicy();
+    this.shared.setPolicy(declaration, this.target);
     this.cancel = eitherSignal(this.signal, ticket?.signal, claimed?.cancelled);
     this.cutsInFlight = this.deadline !== undefined || claimed !== undefined;
     this.evidence =
@@ -947,7 +947,7 @@ class Series {
     // An attempt that got no response at all — a lost connection, a timeout,
     // a cut — genuinely lacked an answer. A received refusal (a 429, a busy
     // reply) is an answer: its effect is unknown, but the server answered.
-    if (record.outcome !== 'ok' && seen?.refusal === undefined) this.shared.noAnswer();
+    this.shared.noteAttempt(record.attempt, record.outcome === 'ok' || seen?.refusal !== undefined);
     this.evidence?.attempt(record, seen, this.declined, facts);
     if (record.next !== 'retry') return;
     const waitMs = record.delayMs ?? 0;
