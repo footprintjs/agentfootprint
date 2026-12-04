@@ -1,3 +1,5 @@
+import { startInitialExecution } from './initialExecution.js';
+import type { PreparedInitialArgumentAdmission } from './initialArgumentAdmission.js';
 import type { buildCallStart } from './callStart.js';
 import type { buildDispatchContext } from '../batch/dispatchContext.js';
 import type { buildToolCatalogOperations } from './catalogOperations.js';
@@ -19,9 +21,6 @@ import type { InputsDispatch } from '../contracts/inputsDispatch.js';
 import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../../../types.js';
 import { checkInvocationPauseComponent, commitInvocationPause } from './invocationPause.js';
-import { markWantedResultsRead } from '../../../honesty/libraryResultLimits.js';
-import { noteExecutionEntry } from '../../../scripts/executionEvidence.js';
-import { recordToolEntry } from '../../../honesty/enteredToolCalls.js';
 import type { ToolCallsHandlerDeps } from '../contracts/handlerDeps.js';
 import { unknownToolResult } from '../helpers/dispatchRefusals.js';
 import type { ToolArgs } from '../../../../../tools/runChain.js';
@@ -57,14 +56,13 @@ import {
 } from '../../../../../tools/inputRequest.js';
 import type { DispatchCall } from '../contracts/batchCall.js';
 import { captureToolReturn, readExecutedResult } from './readExecutedResult.js';
-import { beginDeclaredToolDispatch } from '../../../honesty/declaredToolDispatch.js';
-
 type CallStartFacts = ReturnType<ReturnType<typeof buildCallStart>['beginDispatchCall']>;
 type DispatchContext = ReturnType<
   ReturnType<typeof buildDispatchContext>['prepareDispatchContext']
 >;
 
 interface InvokeInitialToolFrame {
+  readonly argumentAdmission: PreparedInitialArgumentAdmission | undefined;
   readonly tool: CallStartFacts['tool'];
   readonly resolved: CallStartFacts['resolved'];
   readonly tc: DispatchCall;
@@ -126,7 +124,7 @@ export async function invokeInitialTool(
     NestedToolAdmission,
   frame: InvokeInitialToolFrame,
 ) {
-  let toolInvoked = false;
+  const entry = { entered: false };
   const declarationCall = {
     toolName: frame.tc.name,
     toolCallId: frame.tc.id,
@@ -171,14 +169,11 @@ export async function invokeInitialTool(
         frame.callArguments.chainedArgs,
       ) as ToolArgs;
     }
-    // Set BEFORE the await: a tool that throws has still run, and a
-    // tool that does not exist has not. This flag is the entire
-    // precondition of the after-tool moment below.
-    // This dispatch's own slot for the runner's facts — see the
-    // resume path's twin in `resolveCredentialAndExecute`.
+    // Capture this invocation's runner facts independently of its provider call ID.
     const codeRunSlot: CodeRunSlot = {};
     // The outer call's hold on the inner calls its tool makes (`innerCallOuter.ts`).
     const binding = bindOuterCall(frame.execution);
+    const session = frame.sessionContext(scope, frame.tc.name, frame.tc.id);
     const executionContext = {
       [CODE_RUN_SLOT]: codeRunSlot,
       toolCallId: frame.tc.id,
@@ -202,6 +197,7 @@ export async function invokeInitialTool(
         frame.tc.callOccurrenceKey,
         binding,
         frame.execution,
+        session.registerPointerCleanup,
       ),
       ...(frame.wanted.wantedMeta !== undefined && { wanted: frame.wanted.wantedMeta }),
       ...frame.toolProgress(scope, {
@@ -215,13 +211,12 @@ export async function invokeInitialTool(
         iteration: frame.iteration,
       }),
       ...mcpClientUseFor(scope, { toolCallId: frame.tc.id }),
-      ...frame.sessionContext(scope, frame.tc.name, frame.tc.id),
       ...frame.toolDispatchCtx(
         scope,
+        session.context,
         {
-          toolName: frame.tc.name,
-          toolCallId: frame.tc.id,
-          iteration: frame.iteration,
+          ...declarationCall,
+          initialCall: { proposal: frame.tc, tool: frame.tool },
           history: frame.historyForCallbacks,
           binding,
         },
@@ -239,6 +234,14 @@ export async function invokeInitialTool(
       executionContext,
       frame.oneQuestionAsked,
     );
+    if (
+      (frame.wanted.permissionCurrent && !(await frame.wanted.permissionCurrent())) ||
+      (frame.wanted.ownerCurrent && !frame.wanted.ownerCurrent())
+    ) {
+      frame.outcome.error = true;
+      frame.outcome.result = 'This pointer could not be authorized for tool entry.';
+      return undefined;
+    }
     const searchDispatch = frame.searchFunnel.dispatch(scope, frame.tool, callTime);
     frame.execution.negativeDispatch =
       deps.negativeClaimsArmed === true
@@ -257,33 +260,35 @@ export async function invokeInitialTool(
       frame.callArguments.callArgs,
       frame.execution.negativeDispatch?.resultId ?? searchDispatch?.resultId,
     );
-    frame.execution.executed = true;
-    frame.execution.submittedProgram = frame.programOfCall(
-      frame.tool,
-      frame.callArguments.callArgs,
-    );
+    if (frame.argumentAdmission === undefined) frame.execution.executed = true;
+    const { callArgs } = frame.callArguments;
+    frame.execution.submittedProgram = frame.programOfCall(frame.tool, callArgs);
     let returned = false;
     let declaredFailure: ReturnType<typeof captureToolReturn>['declaredFailure'];
     try {
-      markWantedResultsRead(scope, frame.wanted.wantedMeta);
-      recordToolEntry(scope, frame.tc.callOccurrenceKey);
-      noteExecutionEntry(scope);
-      toolInvoked = true;
-      const dispatch = beginDeclaredToolDispatch(scope, frame.tc.name);
-      const startedAt = Date.now();
-      const startedMonotonic = performance.now();
-      const { callArgs } = frame.callArguments;
-      const { outcome } = frame;
-      outcome.result = await frame.tool.execute(callArgs, executionContext);
+      const { result, dispatch, startedAt, startedMonotonic } = startInitialExecution(
+        scope,
+        frame.tool,
+        frame,
+        executionContext,
+        entry,
+      );
+      frame.outcome.result = await result;
       returned = true;
-      const captured = captureToolReturn(outcome.result, startedAt, startedMonotonic, dispatch);
+      const captured = captureToolReturn(
+        frame.outcome.result,
+        startedAt,
+        startedMonotonic,
+        dispatch,
+      );
       frame.outcome.result = captured.result;
       declaredFailure = captured.declaredFailure;
       frame.execution.resultFinalizer?.captureReturned?.(frame.outcome.result);
     } finally {
       // Keep the verdict of an admission already in flight before landing a result or pause.
       await binding.close(frame.env.signal);
-      frame.execution.toolResultExecution = returned ? 'returned' : 'threw';
+      if (entry.entered || frame.argumentAdmission === undefined)
+        frame.execution.toolResultExecution = returned ? 'returned' : 'threw';
       if (binding.halt !== undefined) frame.execution.haltContext ??= { ...binding.halt };
     }
     throwIfAborted(frame.env.signal);
@@ -295,15 +300,8 @@ export async function invokeInitialTool(
         frame.outcome.result,
         frame.tool,
       );
-    // A code-runner tool leaves the SHAPE of what it just ran, keyed by
-    // this call. Taken and deleted here so the map cannot grow across
-    // a long run, and emitted from the dispatch loop rather than from
-    // the tool because this is the layer that holds `typedEmit`.
-    //
-    // The code itself is never on this channel — the same rule the
-    // session events follow with `keyHash`, never the key. Generated
-    // code quotes the data it was handed, so the program is the one
-    // part of a code run that must not reach an exporter.
+    // Consume the per-call shape to bound the map. Generated code can quote
+    // caller data, so only its shape can reach the typed export channel.
     frame.execution.ranCode = frame.takeCodeRun(scope, frame.tool, codeRunSlot, {
       toolName: frame.tc.name,
       toolCallId: frame.tc.id,
@@ -569,7 +567,7 @@ export async function invokeInitialTool(
     frame.outcome.toolStatus = undefined;
     frame.execution.executeThrew = frame.execution.executed;
     if (
-      toolInvoked &&
+      entry.entered &&
       frame.execution.toolResultExecution === 'threw' &&
       !paused &&
       halt === undefined

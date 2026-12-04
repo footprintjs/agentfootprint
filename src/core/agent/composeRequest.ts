@@ -211,6 +211,7 @@ function stripMessageFields(m: LLMMessage): LLMMessage {
     replyOrigin: _replyOrigin,
     answersAsk: _typedAnswer,
     calls: _inner,
+    innerOccurrenceReceipt: _innerOccurrence,
     outcome: _settledAs,
     reportedStatus: _reportedStatus,
     callOccurrenceKey: _occurrenceKey,
@@ -231,6 +232,7 @@ function stripMessageFields(m: LLMMessage): LLMMessage {
   void _replyOrigin;
   void _typedAnswer;
   void _inner;
+  void _innerOccurrence;
   void _settledAs;
   void _reportedStatus;
   void _occurrenceKey;
@@ -264,6 +266,7 @@ function carriesFrameworkFields(message: LLMMessage): boolean {
     'replyOrigin' in message ||
     message.answersAsk !== undefined ||
     message.calls !== undefined ||
+    'innerOccurrenceReceipt' in message ||
     message.outcome !== undefined ||
     message.reportedStatus !== undefined ||
     hasOccurrenceKey(message) ||

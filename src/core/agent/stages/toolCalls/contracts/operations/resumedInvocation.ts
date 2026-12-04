@@ -1,4 +1,5 @@
 import type { TypedScope } from 'footprintjs';
+import type { ToolCallsHandlerDeps } from '../handlerDeps.js';
 import type { AgentState } from '../../../../types.js';
 import type { Resolution, ResumedCallFacts } from '../callFacts.js';
 import type { ExecutedToolResultEnvelope } from '../callCells.js';
@@ -48,6 +49,27 @@ export interface ResumedCallResult {
 }
 
 /** The existing resumed invocation contract; no new execution path. */
+export type ResumedInvocationDeps = Pick<
+  ToolCallsHandlerDeps,
+  | 'inputsLayer'
+  | 'permissionChecker'
+  | 'toolMiddleware'
+  | 'clearConsentOutstanding'
+  | 'reportConsentOutstanding'
+  | 'time'
+  | 'negativeClaimsArmed'
+  | 'sourceEvidenceConfig'
+  | 'citationOptions'
+  | 'columnCheckMode'
+  | 'resultRowsetsFor'
+  | 'integrityLedger'
+  | 'answerLayer'
+  | 'currentRun'
+  | 'isRunRetired'
+  | 'toolClaimants'
+  | 'resolveHiddenSkillIds'
+>;
+
 export interface ResumedInvocation {
   readonly resolveCredentialAndExecute: (
     scope: TypedScope<AgentState>,

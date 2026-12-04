@@ -20,6 +20,14 @@
  */
 
 import {
+  bindPointerSession,
+  copyPointer,
+  snapshotPointerMeta,
+  matchesPointerMint,
+  type RegisterPointerCleanup,
+} from './pointers.js';
+import { isPointerRef } from './naming.js';
+import {
   ArtifactIntegrityError,
   InvalidArtifactError,
   UnknownParentRefError,
@@ -37,7 +45,9 @@ import {
 
 /** A tool's `put` — everything the caller owns EXCEPT `origin`, which the
  *  framework stamps from the run's own facts (never invented, never spoofed). */
-export type ToolArtifactPutInput = Omit<PutArtifactInput, 'origin'>;
+export type ToolArtifactPutInput = Omit<PutArtifactInput, 'origin'> & {
+  readonly bindToToolSession?: boolean;
+};
 
 /**
  * The capability on `ctx.artifacts` — the store's five verbs with the scope
@@ -74,7 +84,9 @@ export type ArtifactRefusalReason =
   | 'invalid-input'
   /** A `wants` ref resolved, but to the wrong kind — the wrong parcel for
    *  this ticket window (dispatch resolution only). */
-  | 'kind-mismatch';
+  | 'kind-mismatch'
+  | 'pointer-stale'
+  | 'pointer-unknown';
 
 /** One thing that happened at this door — meta only, never payloads. */
 export type ArtifactEventFact =
@@ -100,6 +112,8 @@ export type ArtifactEventSink = (fact: ArtifactEventFact) => void;
 
 /** What `bindArtifacts` needs beyond the store and the scope. */
 export interface BindArtifactsOptions {
+  /** Register owner-scoped cleanup before exposing a newly minted session pointer. */
+  readonly registerPointerCleanup?: RegisterPointerCleanup;
   /** Stamped onto every mint — the run's own facts, absent when unknown. A
    *  caller-supplied `origin` is dropped either way: with none here, a mint
    *  carries no origin at all. */
@@ -131,15 +145,65 @@ export function bindArtifacts(
         // nothing, when it has none to stamp. Keeping a caller's origin
         // whenever the binding had none would let an artifact join any run it
         // named, another person's included.
-        const { origin: _callersOrigin, ...owned } = input as PutArtifactInput;
+        const {
+          origin: _callersOrigin,
+          bindToToolSession,
+          ...owned
+        } = input as PutArtifactInput & ToolArtifactPutInput;
+        if (owned.pointer !== undefined && !store.supportsPointers)
+          throw new InvalidArtifactError('This store cannot preserve pointer tickets.');
+        if (owned.pointer?.sessionGeneration !== undefined)
+          throw new InvalidArtifactError('The tool session owns the generation.');
+        if (bindToToolSession && !owned.pointer)
+          throw new InvalidArtifactError('Session binding requires a pointer.');
+        const descriptor = owned.pointer && copyPointer(owned.pointer);
+        const session = bindToToolSession
+          ? bindPointerSession(store, scope, options.registerPointerCleanup)
+          : undefined;
         void _callersOrigin;
-        const result = await store.put(scope, {
-          ...owned,
-          ...(origin !== undefined ? { origin } : {}),
-        });
-        for (const swept of result.swept) report({ type: 'expired', swept });
-        report({ type: 'minted', meta: result.meta });
-        return result.meta;
+        const result = await store
+          .put(scope, {
+            ...owned,
+            ...(origin !== undefined ? { origin } : {}),
+            ...(descriptor && {
+              pointer: Object.freeze({
+                ...descriptor,
+                ...(session && { sessionGeneration: session.generation }),
+              }),
+            }),
+          })
+          .catch((err) => {
+            session?.forget();
+            throw err;
+          });
+        const meta = snapshotPointerMeta(result.meta);
+        if (!descriptor) {
+          for (const swept of result.swept) report({ type: 'expired', swept });
+          report({ type: 'minted', meta });
+          return meta;
+        }
+        const matches = (row: ArtifactMeta) =>
+          matchesPointerMint(meta.ref, row, descriptor, session?.generation);
+        if (!(await matches(meta))) {
+          session?.forget();
+          // The per-mint generation distinguishes this write from an older
+          // unbound ticket for the same resource in the same scope.
+          const row = session && isPointerRef(meta.ref) ? await store.head(scope, meta.ref) : null;
+          if (row && (await matches(snapshotPointerMeta(row)))) await store.delete(scope, meta.ref);
+          throw new InvalidArtifactError('The store failed to preserve the pointer ticket.');
+        }
+        session?.attach(meta.ref);
+        try {
+          for (const swept of result.swept) report({ type: 'expired', swept });
+          session?.assertCurrent();
+          report({ type: 'minted', meta });
+          session?.assertCurrent();
+          return meta;
+        } catch (err) {
+          // An unbound receipt cannot authorize deletion on a failed handoff.
+          await session?.discard();
+          throw err;
+        }
       } catch (err) {
         if (err instanceof UnknownParentRefError) {
           report({ type: 'refused', op: 'put', reason: 'unknown-parent', detail: err.message });

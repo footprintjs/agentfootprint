@@ -1,7 +1,13 @@
-import type { PermissionCapability, ToolCallEventIdentity } from './dependencyTypes.js';
+import type {
+  InnerOccurrenceAddress,
+  PermissionCapability,
+  ToolCallEventIdentity,
+} from './dependencyTypes.js';
 
 // permission.* (4)
 export interface PermissionCheckPayload extends Partial<ToolCallEventIdentity> {
+  /** Native address of an enrolled inner call. Provider IDs can repeat within one batch. */
+  readonly innerOccurrence?: InnerOccurrenceAddress;
   /** 9.11.0 — the shared vocabulary, so the event cannot drift from the
    *  request. `'skill_read'` joined it when skill activation became something
    *  a policy can refuse. */

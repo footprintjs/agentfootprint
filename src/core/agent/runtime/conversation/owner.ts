@@ -1,3 +1,4 @@
+import { needsSignedReplay } from '../../turnResourceCatalog/signed.js';
 import type { AgentRunOptions } from '../runOptions/options.js';
 import {
   evidenceRecoveryOf,
@@ -146,6 +147,7 @@ export function checkpointFor(
   return {
     version: AGENT_CHECKPOINT_VERSION,
     runId: selected!.context.runId,
+    ...(state?.turnCatalogCapture && { turnCatalogCapture: state.turnCatalogCapture }),
     history: stored,
     ...(completedCodeExecution !== undefined && { completedCodeExecution }),
     ...(innerCallPolicyArgs !== undefined && { innerCallPolicyArgs }),
@@ -257,7 +259,11 @@ export function turnNumberOf(
   this: Pick<AgentContext, 'configuration'>,
   state?: Partial<AgentState>,
 ): number | undefined {
-  if (state?.honestyLayers === undefined && this.configuration.negativeClaimsConfig === undefined)
+  if (
+    state?.honestyLayers === undefined &&
+    this.configuration.negativeClaimsConfig === undefined &&
+    this.configuration.turnResourceCatalog === undefined
+  )
     return undefined;
   const turn = state?.turnNumber;
   return typeof turn === 'number' && Number.isSafeInteger(turn) && turn >= 1 ? turn : undefined;
@@ -320,6 +326,16 @@ export function applyContinuation(
   appendsUserTurn: boolean,
 ): void {
   assertContinuable(cp, this.configuration.explicitId, door);
+  if (this.configuration.turnResourceCatalog) {
+    if (needsSignedReplay(cp.history, cp.requestReplay))
+      throw new TypeError('Turn resource catalog cannot continue immutable signed history');
+    if (!appendsUserTurn) {
+      values.turnCatalogRun = {
+        port: this.configuration.turnResourceCatalog,
+        retry: { previousLegId: cp.runId, capture: cp.turnCatalogCapture },
+      };
+    }
+  }
   const citations = citationCheckpointOnResume(
     cp,
     this.configuration.citationOptions !== undefined,

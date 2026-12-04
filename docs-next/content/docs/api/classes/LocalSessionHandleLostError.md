@@ -4,7 +4,7 @@ title: LocalSessionHandleLostError
 
 # Class: LocalSessionHandleLostError
 
-Defined in: [src/tools/toolSessions.ts:538](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/toolSessions.ts#L538)
+Defined in: [src/tools/toolSessions.ts:537](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/toolSessions.ts#L537)
 
 This process no longer holds the handle a conversation's session was reached
 by, so the call was not sent.
@@ -26,7 +26,7 @@ The message is one fixed sentence; `cause`, when present, is for the app.
 
 > **new LocalSessionHandleLostError**(`options?`): `LocalSessionHandleLostError`
 
-Defined in: [src/tools/toolSessions.ts:545](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/toolSessions.ts#L545)
+Defined in: [src/tools/toolSessions.ts:544](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/toolSessions.ts#L544)
 
 #### Parameters
 
@@ -62,7 +62,7 @@ Defined in: node\_modules/typescript/lib/lib.es2022.error.d.ts:24
 
 > `readonly` **code**: `"ERR_LOCAL_SESSION_HANDLE_LOST"`
 
-Defined in: [src/tools/toolSessions.ts:539](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/toolSessions.ts#L539)
+Defined in: [src/tools/toolSessions.ts:538](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/toolSessions.ts#L538)
 
 ***
 
@@ -70,7 +70,7 @@ Defined in: [src/tools/toolSessions.ts:539](https://github.com/footprintjs/agent
 
 > `readonly` **evidence**: `"transport-forgot-handle"`
 
-Defined in: [src/tools/toolSessions.ts:541](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/toolSessions.ts#L541)
+Defined in: [src/tools/toolSessions.ts:540](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/toolSessions.ts#L540)
 
 What proves the loss: the transport no longer holds the handle.
 
@@ -104,7 +104,7 @@ Defined in: node\_modules/typescript/lib/lib.es5.d.ts:1076
 
 > `readonly` **remote**: `"unknown"`
 
-Defined in: [src/tools/toolSessions.ts:543](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/toolSessions.ts#L543)
+Defined in: [src/tools/toolSessions.ts:542](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/toolSessions.ts#L542)
 
 What is known of the remote session: nothing.
 

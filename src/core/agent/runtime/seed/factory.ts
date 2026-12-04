@@ -45,6 +45,11 @@ export function seedFactory(environment: SeedEnvironment) {
       return l;
     };
     const seed = buildSeedStage({
+      ...(environment.configuration.turnResourceCatalog && {
+        catalog: (run.value.turnCatalogRun ??= {
+          port: environment.configuration.turnResourceCatalog,
+        }),
+      }),
       hostDecision: run.value.hostTurn !== undefined,
       observesCodeExecution:
         run.own && environment.observesCodeExecution && run.value.hostTurn === undefined,

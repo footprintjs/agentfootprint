@@ -237,6 +237,7 @@ export function fileArtifacts(options: FileArtifactsOptions): ArtifactStore {
   };
 
   return {
+    supportsPointers: true,
     ...scopeBudgetMember(retention),
     async put(scope, input): Promise<ArtifactPutResult> {
       const at = now();

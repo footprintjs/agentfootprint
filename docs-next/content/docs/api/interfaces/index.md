@@ -2,7 +2,7 @@
 title: Interfaces
 ---
 
-417 exported from `agentfootprint`.
+426 exported from `agentfootprint`.
 
 [Scope event payloads](/docs/api/interfaces/scope-events) · [Flow event payloads](/docs/api/interfaces/flow-events)
 
@@ -39,6 +39,7 @@ title: Interfaces
 - [`ArtifactMeta`](/docs/api/interfaces/ArtifactMeta)
 - [`ArtifactOrigin`](/docs/api/interfaces/ArtifactOrigin)
 - [`ArtifactPlacement`](/docs/api/interfaces/ArtifactPlacement)
+- [`ArtifactPointer`](/docs/api/interfaces/ArtifactPointer)
 - [`ArtifactPutResult`](/docs/api/interfaces/ArtifactPutResult)
 - [`ArtifactRecord`](/docs/api/interfaces/ArtifactRecord)
 - [`ArtifactRetention`](/docs/api/interfaces/ArtifactRetention)
@@ -68,6 +69,7 @@ title: Interfaces
 - [`BudgetPressureRecord`](/docs/api/interfaces/BudgetPressureRecord)
 - [`CallRow`](/docs/api/interfaces/CallRow)
 - [`CallWindowRow`](/docs/api/interfaces/CallWindowRow)
+- [`CatalogCapture`](/docs/api/interfaces/CatalogCapture)
 - [`CheckInAssemblerInput`](/docs/api/interfaces/CheckInAssemblerInput)
 - [`CheckInBuilderOptions`](/docs/api/interfaces/CheckInBuilderOptions)
 - [`CheckInContextFrame`](/docs/api/interfaces/CheckInContextFrame)
@@ -89,7 +91,9 @@ title: Interfaces
 - [`CodeCommandOptions`](/docs/api/interfaces/CodeCommandOptions)
 - [`CodeCommandResult`](/docs/api/interfaces/CodeCommandResult)
 - [`CodeFile`](/docs/api/interfaces/CodeFile)
+- [`CodeFileListing`](/docs/api/interfaces/CodeFileListing)
 - [`CodeInput`](/docs/api/interfaces/CodeInput)
+- [`CodeListFilesOptions`](/docs/api/interfaces/CodeListFilesOptions)
 - [`CodeReadOptions`](/docs/api/interfaces/CodeReadOptions)
 - [`CodeResult`](/docs/api/interfaces/CodeResult)
 - [`CodeRunFacts`](/docs/api/interfaces/CodeRunFacts)
@@ -401,8 +405,13 @@ title: Interfaces
 - [`TruncatedToolResult`](/docs/api/interfaces/TruncatedToolResult)
 - [`TryInsteadTool`](/docs/api/interfaces/TryInsteadTool)
 - [`Turn`](/docs/api/interfaces/Turn)
+- [`TurnCatalogAddress`](/docs/api/interfaces/TurnCatalogAddress)
+- [`TurnCatalogContext`](/docs/api/interfaces/TurnCatalogContext)
+- [`TurnCatalogSnapshot`](/docs/api/interfaces/TurnCatalogSnapshot)
 - [`TurnChanges`](/docs/api/interfaces/TurnChanges)
 - [`TurnEndScripts`](/docs/api/interfaces/TurnEndScripts)
+- [`TurnResource`](/docs/api/interfaces/TurnResource)
+- [`TurnResourceCatalog`](/docs/api/interfaces/TurnResourceCatalog)
 - [`TypedAnswerMark`](/docs/api/interfaces/TypedAnswerMark)
 - [`UnsettledByAbsenceRow`](/docs/api/interfaces/UnsettledByAbsenceRow)
 - [`UnsupportedValue`](/docs/api/interfaces/UnsupportedValue)

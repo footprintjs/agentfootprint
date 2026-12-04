@@ -38,6 +38,7 @@ export const fields0 = {
   any: true,
   appStatement: true,
   approved: true,
+  argName: true,
   args: true,
   argsFingerprint: true,
   argument: true,
@@ -57,6 +58,7 @@ export const fields0 = {
   attempt: true,
   attempts: true,
   authoritative: true,
+  autoPresent: true,
   availableIds: true,
   backoffMs: true,
   base: true,
@@ -298,6 +300,4 @@ export const fields0 = {
   key: true,
   keyHash: true,
   keyword: true,
-  kind: true,
-  label: true,
 } as const;

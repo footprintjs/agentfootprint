@@ -26,6 +26,7 @@ import type { FlowchartCheckpoint } from 'footprintjs';
 import { withCheckpointData } from '../redaction/privateCaller.js';
 import { markLegacySkillListings } from '../security/skillListingHistory.js';
 import { AGENT_CHECKPOINT_VERSION } from './runCheckpointTypes.js';
+import { withoutPriorInitialArgumentChecks } from './initialArgumentCheckpoint.js';
 
 /** Read only approved replay edits onto the history each checkpoint already owns. */
 export function checkpointReplayHistory(
@@ -37,7 +38,9 @@ export function checkpointReplayHistory(
 
 /** The Agent's catalog provenance floor is separate from the engine checkpoint version. */
 export function stampAgentPause(checkpoint: FlowchartCheckpoint): FlowchartCheckpoint {
-  return withCheckpointData(checkpoint, { agentCheckpointVersion: AGENT_CHECKPOINT_VERSION });
+  return withCheckpointData(withoutPriorInitialArgumentChecks(checkpoint), {
+    agentCheckpointVersion: AGENT_CHECKPOINT_VERSION,
+  });
 }
 
 /** Old Agent pauses have the same provenance limits as old conversation checkpoints. */

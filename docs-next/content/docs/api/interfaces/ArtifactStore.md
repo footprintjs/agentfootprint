@@ -4,7 +4,7 @@ title: ArtifactStore
 
 # Interface: ArtifactStore
 
-Defined in: [src/artifacts/types.ts:240](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L240)
+Defined in: [src/artifacts/types.ts:243](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L243)
 
 The port — five verbs, scope first, vendor-neutral, plus two optional
 streaming members. Adapters are the vendor layer; every backend
@@ -16,13 +16,23 @@ exactly this.
 - [`InMemoryArtifacts`](/docs/api/interfaces/InMemoryArtifacts)
 - [`SqliteArtifacts`](/docs/api/interfaces/SqliteArtifacts)
 
+## Properties
+
+### supportsPointers?
+
+> `readonly` `optional` **supportsPointers?**: `true`
+
+Defined in: [src/artifacts/types.ts:245](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L245)
+
+Supports distinct pointer tickets and preserves descriptors across all metadata reads.
+
 ## Methods
 
 ### delete()
 
 > **delete**(`scope`, `ref`): `Promise`\<`void`\>
 
-Defined in: [src/artifacts/types.ts:264](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L264)
+Defined in: [src/artifacts/types.ts:269](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L269)
 
 Remove one artifact. No-op when it does not exist — deleting an absence
  is not an error, it is agreement.
@@ -47,7 +57,7 @@ Remove one artifact. No-op when it does not exist — deleting an absence
 
 > **get**(`scope`, `ref`): `Promise`\<[`ArtifactRecord`](/docs/api/interfaces/ArtifactRecord) \| `null`\>
 
-Defined in: [src/artifacts/types.ts:260](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L260)
+Defined in: [src/artifacts/types.ts:265](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L265)
 
 The ticket and the payload. `null` for missing-or-expired. When the meta
 carries a `digest`, the payload is re-verified here — a mismatch throws
@@ -73,7 +83,7 @@ carries a `digest`, the payload is re-verified here — a mismatch throws
 
 > `optional` **getStream**(`scope`, `ref`): `Promise`\<[`ArtifactStreamRecord`](/docs/api/interfaces/ArtifactStreamRecord) \| `null`\>
 
-Defined in: [src/artifacts/types.ts:295](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L295)
+Defined in: [src/artifacts/types.ts:300](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L300)
 
 OPTIONAL — read a payload as a stream of its canonical bytes. `null` for
 missing-or-expired, exactly like `get`. Absent on stores that would have
@@ -105,7 +115,7 @@ silently traded.
 
 > **head**(`scope`, `ref`): `Promise`\<[`ArtifactMeta`](/docs/api/interfaces/ArtifactMeta) \| `null`\>
 
-Defined in: [src/artifacts/types.ts:253](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L253)
+Defined in: [src/artifacts/types.ts:258](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L258)
 
 The ticket without the payload — the render-by-ref decision. `null` for
 missing-or-expired (the deliberate ambiguity; both mean "no data").
@@ -130,7 +140,7 @@ missing-or-expired (the deliberate ambiguity; both mean "no data").
 
 > **list**(`scope`, `options?`): `Promise`\<[`ArtifactListResult`](/docs/api/interfaces/ArtifactListResult)\>
 
-Defined in: [src/artifacts/types.ts:267](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L267)
+Defined in: [src/artifacts/types.ts:272](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L272)
 
 Page through this scope's tickets, newest first.
 
@@ -154,7 +164,7 @@ Page through this scope's tickets, newest first.
 
 > **put**(`scope`, `input`): `Promise`\<[`ArtifactPutResult`](/docs/api/interfaces/ArtifactPutResult)\>
 
-Defined in: [src/artifacts/types.ts:247](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L247)
+Defined in: [src/artifacts/types.ts:252](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L252)
 
 Store a payload; mint and return the ticket. Validates the input (a
 malformed put is refused by name), validates `parentRefs` resolve in the
@@ -181,7 +191,7 @@ store's retention — and reports what retention swept to make room.
 
 > `optional` **putStream**(`scope`, `input`, `body`): `Promise`\<[`ArtifactPutResult`](/docs/api/interfaces/ArtifactPutResult)\>
 
-Defined in: [src/artifacts/types.ts:278](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L278)
+Defined in: [src/artifacts/types.ts:283](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L283)
 
 OPTIONAL — store a payload the caller streams, without either side
 holding it whole. Absent on stores that cannot honor that promise; detect
@@ -215,7 +225,7 @@ The stream is consumed exactly once. Everything else is `put`'s law:
 
 > `optional` **scopeBudget**(`scope`): `Promise`\<[`ArtifactScopeBudget`](/docs/api/interfaces/ArtifactScopeBudget) \| `null`\>
 
-Defined in: [src/artifacts/types.ts:303](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L303)
+Defined in: [src/artifacts/types.ts:308](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L308)
 
 OPTIONAL — the budget `put` enforces in `scope`: the most bytes and the
 most artifacts the scope may hold. `null` when neither binds. A statement

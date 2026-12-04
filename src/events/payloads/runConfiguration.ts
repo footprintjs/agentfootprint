@@ -90,6 +90,8 @@ export interface RunConfiguredArtifactsPayload {
   readonly placement?: true;
   /** True when each run is filed as a recording artifact. */
   readonly recordings?: true;
+  /** False when the host disabled automatic `present`. Omitted by default. */
+  readonly autoPresent?: false;
 }
 
 /**

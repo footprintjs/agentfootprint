@@ -756,6 +756,25 @@ Neither the command text nor a file's contents ever appears in an error. A
 modelled AgentCore error from a file or command call names the exception and
 leaves out the service's message, which can quote what was sent.
 
+### List files in a code session
+
+For a local session the host owns, pass `listFiles: true` to `localCodeRunner`.
+Each opted-in session gets a private working directory. Your configured `cwd`,
+if supplied, becomes its parent. List the root for generated files and
+`af-inputs` for staged operands. Code still opens the named operands through
+`AF_STAGED_INPUTS`. The existing tool menu and default session settings stay the
+same.
+
+<CodeFile path="examples/features/code-session-file-listing.ts" region="bounded-listing" title="List one directory of a code session" />
+
+Call `listCodeFiles` with `CodeListFilesOptions` to choose a directory and an
+entry limit from 1 to 128, plus one lookahead. A `CodeFileListing` contains
+immediate regular file names and a `truncated` flag for an incomplete view. The
+JSON name array is limited to 16 KiB. `CodeListFilesResult` distinguishes a
+listing from `{ status: 'unsupported' }` when the session has no listing
+capability. A stopped session or a directory outside its workspace refuses
+the request. The local runner is for trusted development hosts.
+
 ### Turn repeated code into a tool backlog
 
 Every completed run leaves a privacy-safe `CodeRunFacts` record keyed by its

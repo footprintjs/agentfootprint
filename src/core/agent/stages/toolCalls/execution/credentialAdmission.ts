@@ -14,11 +14,18 @@ import type { InputsDispatch } from '../contracts/inputsDispatch.js';
 import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../../../types.js';
 import { commitSettledToolHistory } from '../../../honesty/settledToolCalls.js';
+import { recordInitialArgumentCheck } from '../../../honesty/initialArgumentAdmissionRecord.js';
 import type { ToolCallsHandlerDeps } from '../contracts/handlerDeps.js';
 import { errorClassOf } from '../decorators/reportingCredentials.js';
 import type { DispatchCall } from '../contracts/batchCall.js';
 import { pauseGatePolicy } from '../access/resumePolicyRecord.js';
 import { takeArguments } from '../../../innerCallArguments.js';
+import type { ToolResourcesOperations } from '../contracts/operations/resources.js';
+import {
+  ARGUMENT_ADMISSION_UNAVAILABLE,
+  type InitialArgumentAdmission,
+} from '../../../../../tools/initialArgumentConstraint.js';
+import { matchesInitialArgumentIdentity } from './initialArgumentAdmission.js';
 
 type CallStartFacts = ReturnType<ReturnType<typeof buildCallStart>['beginDispatchCall']>;
 type DispatchContext = ReturnType<
@@ -30,6 +37,10 @@ interface AdmitToolCredentialFrame {
   readonly need: NonNullable<NonNullable<CallStartFacts['tool']>['needs']>;
   readonly credentialsIn: ReturnType<typeof buildToolCredentialsOperations>['credentialsIn'];
   readonly runIdentity: DispatchContext['runIdentity'];
+  readonly initialAdmission:
+    | Pick<InitialArgumentAdmission, 'runId' | 'identity' | 'sourceId' | 'revision'>
+    | undefined;
+  readonly runFactsOf: ToolResourcesOperations['runFactsOf'];
   readonly authorization: CallCredentialInput;
   readonly onAuthorizationRequired: AuthorizationRequiredMode;
   readonly oneQuestionAsked: boolean;
@@ -48,7 +59,41 @@ interface AdmitToolCredentialFrame {
   readonly resolution: ReturnType<ReturnType<InputsDispatch['resolutionsFor']>['get']>;
 }
 
-/** Existing credentialAdmission body; original guard and native pause return stay with the handler. */
+const staleCredentialIdentity = Symbol();
+
+function refuseStaleIdentity(scope: TypedScope<AgentState>, frame: AdmitToolCredentialFrame) {
+  const admitted = frame.initialAdmission;
+  if (admitted === undefined) return false;
+  const current = frame.runFactsOf(scope);
+  if (
+    admitted.runId === current?.runId &&
+    matchesInitialArgumentIdentity(admitted.identity, current.identity)
+  )
+    return false;
+  frame.authorization.credentialBlocked = true;
+  frame.outcome.error = true;
+  frame.outcome.result = ARGUMENT_ADMISSION_UNAVAILABLE;
+  recordInitialArgumentCheck(
+    scope,
+    current?.runId === admitted.runId ? admitted.runId : undefined,
+    frame.tc.callOccurrenceKey,
+    {
+      status: 'refused',
+      reason: 'identity-changed',
+      sourceId: admitted.sourceId,
+      revision: admitted.revision,
+    },
+  );
+  return true;
+}
+
+/**
+ * Declare-and-push: resolve the tool's declared credential BEFORE
+ * invoking, and inject it as ctx.credential. On consent-required or
+ * failure, surface the reason to the LLM (tool result) + emit; the
+ * tool does NOT run (fail-closed — never half-authed; a denial that
+ * throws is surfaced, not retried).
+ */
 export async function admitToolCredential(
   scope: TypedScope<AgentState>,
   deps: Pick<
@@ -57,19 +102,28 @@ export async function admitToolCredential(
   >,
   frame: AdmitToolCredentialFrame,
 ) {
+  if (refuseStaleIdentity(scope, frame)) return undefined;
   frame.emitSecurity('agentfootprint.credential.requested', {
     service: frame.need.credential,
     ...(frame.need.mode && { mode: frame.need.mode }),
   });
   try {
-    const cred = await frame.credentialsIn(scope, frame.need.credential).getCredential({
+    const checkBeforeSend =
+      frame.initialAdmission === undefined
+        ? undefined
+        : () => {
+            if (refuseStaleIdentity(scope, frame)) throw staleCredentialIdentity;
+          };
+    const credentials = frame.credentialsIn(scope, frame.need.credential, checkBeforeSend);
+    const identity = frame.initialAdmission?.identity ?? frame.runIdentity;
+    const cred = await credentials.getCredential({
       service: frame.need.credential,
       ...(frame.need.scopes && { scopes: frame.need.scopes }),
       ...(frame.need.mode && { mode: frame.need.mode }),
-      ...(frame.runIdentity && {
+      ...(identity && {
         identity: {
-          ...(frame.runIdentity.principal && { principal: frame.runIdentity.principal }),
-          ...(frame.runIdentity.tenant && { tenant: frame.runIdentity.tenant }),
+          ...(identity.principal && { principal: identity.principal }),
+          ...(identity.tenant && { tenant: identity.tenant }),
         },
       }),
     });
@@ -177,6 +231,7 @@ export async function admitToolCredential(
       });
     }
   } catch (credErr) {
+    if (credErr === staleCredentialIdentity) return undefined;
     frame.authorization.credentialBlocked = true;
     frame.outcome.error = true;
     const reason = credErr instanceof Error ? credErr.message : String(credErr);

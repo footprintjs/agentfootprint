@@ -2,7 +2,7 @@
 title: Type Aliases
 ---
 
-163 exported from `agentfootprint`.
+167 exported from `agentfootprint`.
 
 - [`ActKey`](/docs/api/type-aliases/ActKey)
 - [`AgentCheckName`](/docs/api/type-aliases/AgentCheckName)
@@ -34,6 +34,7 @@ title: Type Aliases
 - [`CheckInAssembler`](/docs/api/type-aliases/CheckInAssembler)
 - [`CheckInDemand`](/docs/api/type-aliases/CheckInDemand)
 - [`CheckInScorer`](/docs/api/type-aliases/CheckInScorer)
+- [`CodeListFilesResult`](/docs/api/type-aliases/CodeListFilesResult)
 - [`CodeRunnerToolScope`](/docs/api/type-aliases/CodeRunnerToolScope)
 - [`CodeSandboxRefusal`](/docs/api/type-aliases/CodeSandboxRefusal)
 - [`ColumnCheckMode`](/docs/api/type-aliases/ColumnCheckMode)
@@ -95,6 +96,8 @@ title: Type Aliases
 - [`PeriodForm`](/docs/api/type-aliases/PeriodForm)
 - [`PeriodSpelling`](/docs/api/type-aliases/PeriodSpelling)
 - [`PermissionCapability`](/docs/api/type-aliases/PermissionCapability)
+- [`PointerLiveness`](/docs/api/type-aliases/PointerLiveness)
+- [`PointerObservation`](/docs/api/type-aliases/PointerObservation)
 - [`Predicate`](/docs/api/type-aliases/Predicate)
 - [`ProceedWithTurn`](/docs/api/type-aliases/ProceedWithTurn)
 - [`ProposedEffect`](/docs/api/type-aliases/ProposedEffect)
@@ -108,6 +111,7 @@ title: Type Aliases
 - [`ResumeDecisionRefusal`](/docs/api/type-aliases/ResumeDecisionRefusal)
 - [`ResumeRedactionReason`](/docs/api/type-aliases/ResumeRedactionReason)
 - [`RetrievalRejectReason`](/docs/api/type-aliases/RetrievalRejectReason)
+- [`RunbookInvocationFacts`](/docs/api/type-aliases/RunbookInvocationFacts)
 - [`RunbookPresentation`](/docs/api/type-aliases/RunbookPresentation)
 - [`RunbookProcedure`](/docs/api/type-aliases/RunbookProcedure)
 - [`RunConfigFn`](/docs/api/type-aliases/RunConfigFn)

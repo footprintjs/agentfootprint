@@ -47,6 +47,7 @@ import type { ResolvedProseCitations } from '../../citations/config.js';
 /** Static run-policy and service declarations, resolved once at construction. */
 export interface AgentConfiguration extends ModelConfiguration {
   readonly hostEndedTurns: boolean;
+  readonly turnResourceCatalog?: AgentOptions['turnResourceCatalog'];
   readonly sourceEvidenceConfig?: ResolvedSourceEvidenceOptions;
   readonly citationOptions?: ResolvedProseCitations;
   /** Side channel for the conversation's inherited skill cursor (SG-C) —
@@ -207,6 +208,10 @@ export interface AgentConfiguration extends ModelConfiguration {
   /** The claim-check store (9.21.0). When set, every tool's `ctx.artifacts`
    *  is this store bound to the run's scope. See AgentOptions.artifacts. */
   readonly artifactStore?: ArtifactStore;
+  readonly pointerLiveness?: import('../../../../artifacts/pointers.js').PointerLiveness;
+
+  /** False only when the host opts out of automatic `present`. */
+  readonly artifactAutoPresent?: false;
 
   /** The placement threshold (9.22.0) — the operator's ref-ing dial from the
    *  object form of AgentOptions.artifacts. Only ever set beside a store. */
