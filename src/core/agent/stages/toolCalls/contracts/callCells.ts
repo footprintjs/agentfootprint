@@ -1,3 +1,4 @@
+import type { HostScriptOutcome } from '../../../../../lib/scriptRecord.js';
 import type { DeclaredDispatch } from 'footprintjs/declared-attempts';
 import type { PendingDatasetLimits } from '../../../honesty/libraryResultLimits.js';
 import type { LLMMessage } from '../../../../../provider-contract/types.js';
@@ -52,6 +53,7 @@ export interface CallExecution extends PendingDatasetLimits, ListingCapture {
   submittedProgram: unknown;
   executeThrew: boolean;
   ranCode: CodeRunFacts | undefined;
+  hostReport?: HostScriptOutcome;
   withheldOverCeiling: boolean;
   negativeDispatch: NegativeDispatch | undefined;
   ceilingRefused: boolean;

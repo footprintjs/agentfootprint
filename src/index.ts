@@ -615,10 +615,10 @@ export type {
   ScriptShownRow,
   StepsUnfinishedRow,
 } from './core/agent/assessment/witness.js';
-// Code in an answer (`core/agent/scripts/`): the row a call of a code-running
-// tool files — a member of `FindingsRow` — its label, the match's verdict on a
-// shown block, and what `.scriptTravelsWithTheAnswer()` attaches.
+// Declared script rows, their attachment, and the host runner’s own report.
+export { reportScriptOutcome } from './core/agent/scripts/hostReport.js';
 export type {
+  HostScriptOutcome,
   ScriptBlockVerdict,
   ScriptLabel,
   ScriptRow,

@@ -24,6 +24,10 @@ export const boundShownScript = shapeOf<ShownScript>({
   language: str,
   label: oneOf(...SCRIPT_LABELS),
   exitCode: num,
+  hostReport: shapeOf<NonNullable<ShownScript['hostReport']>>({
+    status: oneOf('completed', 'failed', 'service-error'),
+    exitCode: num,
+  }),
   resultWithheld: oneOf('over-ceiling'),
   rewritten: oneOf(true),
   bytes: num,
@@ -35,6 +39,7 @@ export const boundShownScript = shapeOf<ShownScript>({
 /** Attachment summary: preserve every declared field, check every runtime child. */
 export const boundScripts = shapeOf<TurnEndScripts>({
   shown: listOf(boundShownScript),
+  heading: charsMarker,
   omitted: num,
   closedFence: shapeOf<NonNullable<TurnEndScripts['closedFence']>>({
     char: oneOf('backtick', 'tilde'),

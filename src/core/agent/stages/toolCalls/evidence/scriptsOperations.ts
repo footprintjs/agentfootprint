@@ -1,8 +1,10 @@
+import type { HostScriptOutcome } from '../../../../../lib/scriptRecord.js';
 import type { buildToolResolver } from '../../toolResolver.js';
 import type { ToolCallsHandlerDeps } from '../contracts/handlerDeps.js';
 import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../../../types.js';
 import type { Tool } from '../../../../../tools/tools.js';
+import { retainedPausedReport } from '../../../scripts/pausedScriptPrograms.js';
 import { noteExecutionExit } from '../../../scripts/executionEvidence.js';
 import type { CallSettlement } from '../../../scripts/label.js';
 import { type CodeRunFacts, type CodeRunSlot, codeRunsOf } from '../../../../codeRunnerTool.js';
@@ -50,6 +52,7 @@ export function buildToolScriptsOperations(
       readonly submitted?: unknown;
       readonly settlement: CallSettlement;
       readonly facts?: CodeRunFacts;
+      readonly hostReport?: HostScriptOutcome;
       readonly withheld?: boolean;
       readonly paused?: boolean;
       /** The dispatch a settling paused call already has (`pausedScriptDispatch`). */
@@ -69,6 +72,7 @@ export function buildToolScriptsOperations(
       ...(call.submitted !== undefined && { submitted: call.submitted }),
       settlement: call.settlement,
       ...(call.facts !== undefined && { facts: call.facts }),
+      ...(call.hostReport !== undefined && { hostReport: call.hostReport }),
       ...(call.withheld === true && { withheld: true }),
       ...(call.paused === true && { paused: true }),
     });
@@ -159,9 +163,7 @@ export function buildToolScriptsOperations(
     if (held !== undefined) scope.pausedScriptDispatch = undefined;
     // A call that paused from inside `execute` carried the values read before
     // it ran (`pausedScriptPrograms`) — this call's, when the dispatch is.
-    const carried = scope.pausedScriptPrograms as
-      | { readonly proposed?: string; readonly submitted?: string }
-      | undefined;
+    const carried = scope.pausedScriptPrograms as AgentState['pausedScriptPrograms'];
     if (carried !== undefined) scope.pausedScriptPrograms = undefined;
     const own = dispatch !== undefined ? carried : undefined;
     // Read before `execute` ran (`seen`), or carried from before it ran; a
@@ -178,6 +180,12 @@ export function buildToolScriptsOperations(
       call.seen.entered === true
         ? call.seen.submitted
         : own?.submitted ?? programOfCall(tool, call.carried);
+    const hostReport =
+      call.seen.entered === true
+        ? call.seen.hostReport
+        : call.entered
+        ? retainedPausedReport(scope, own, dispatch, call.seen.callOccurrenceKey)
+        : undefined;
     fileScript(scope, {
       tool,
       toolName: call.toolName,
@@ -187,6 +195,7 @@ export function buildToolScriptsOperations(
       ...(submitted !== undefined && { submitted }),
       settlement: !call.entered ? 'not-entered' : call.seen.threw === true ? 'threw' : 'returned',
       ...(call.seen.codeRun !== undefined && { facts: call.seen.codeRun }),
+      ...(hostReport !== undefined && { hostReport }),
       withheld: call.seen.overCeiling === true,
       ...(dispatch !== undefined && { dispatch }),
     });

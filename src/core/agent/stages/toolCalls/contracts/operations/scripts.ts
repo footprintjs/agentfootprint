@@ -1,3 +1,4 @@
+import type { HostScriptOutcome } from '../../../../../../lib/scriptRecord.js';
 import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../../../../types.js';
 import type { Tool } from '../../../../../../tools/tools.js';
@@ -21,6 +22,7 @@ export interface ToolScriptsOperations {
       readonly submitted?: unknown;
       readonly settlement: CallSettlement;
       readonly facts?: CodeRunFacts;
+      readonly hostReport?: HostScriptOutcome;
       readonly withheld?: boolean;
       readonly paused?: boolean;
       /** The dispatch a settling paused call already has (`pausedScriptDispatch`). */

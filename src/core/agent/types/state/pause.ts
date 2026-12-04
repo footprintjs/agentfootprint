@@ -134,5 +134,10 @@ export interface PauseState {
   pausedScriptPrograms?: {
     readonly proposed?: string;
     readonly submitted?: string;
+    readonly hostReport?: {
+      readonly dispatch: number;
+      readonly callOccurrenceKey: import('../../../../lib/callOccurrence.js').CallOccurrenceKey;
+      readonly outcome: import('../../../../lib/scriptRecord.js').HostScriptOutcome;
+    };
   };
 }
