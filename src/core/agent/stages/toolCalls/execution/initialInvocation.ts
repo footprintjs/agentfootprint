@@ -219,10 +219,7 @@ export async function invokeInitialTool(
         scope,
         frame.sessionContext(scope, frame.tc.name, frame.tc.id),
         {
-          toolName: frame.tc.name,
-          toolCallId: frame.tc.id,
-          iteration: frame.iteration,
-          callOccurrenceKey: frame.tc.callOccurrenceKey,
+          ...declarationCall,
           history: frame.historyForCallbacks,
           binding,
         },
