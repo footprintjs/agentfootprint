@@ -1,0 +1,1 @@
+| Guard Bedrock catalog replies and tool proposals through retry, fallback, or circuit breaking while checking the current grant and SDK recipient on every send | `withTurnCatalogCompletionPolicy` | `src/provider-contract/catalogCompletionPolicy.ts` | unreleased |
