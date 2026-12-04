@@ -51,6 +51,7 @@ beforeAll(() => {
         module: 'commonjs',
         moduleResolution: 'node',
         skipLibCheck: true,
+        types: [], // The fixture imports its engine types explicitly.
       },
       include: ['src/**/*.ts'],
     }),
