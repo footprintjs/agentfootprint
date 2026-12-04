@@ -220,6 +220,22 @@ describe('same-key legacy metadata', () => {
 });
 
 describe('episodic facts admission', () => {
+  it('keeps a nested fact when only a state-key pattern matches its name', async () => {
+    const store = new InMemoryStore();
+    const facts = { internalLabel: 'captured-label', selection: visible };
+    const { agent } = build(store, () => facts);
+    const recording = recordRun(agent);
+
+    await agent.run(
+      { message: 'capture selection', identity },
+      { redact: { patterns: [/^internalLabel$/] } },
+    );
+
+    const entry = assistant((await store.list(identity)).entries, 1);
+    expect(readEpisodicTurnFacts(entry)).toEqual({ status: 'available', facts });
+    expect(JSON.stringify(recording.toRecording())).toContain(facts.internalLabel);
+  });
+
   it('keeps the ordinary request and message entry shape without a source', async () => {
     const store = new InMemoryStore();
     const { agent, prompts } = build(store);

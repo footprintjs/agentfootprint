@@ -78,6 +78,13 @@ identity. The existing writer attaches the facts to the settled assistant
 entry. The active Agent redaction policy applies before the facts reach
 storage or the run record. For a pause, the policy at completion applies.
 
+Use `redact: { fields: { turnFacts: ['internalLabel'] } }` to redact one
+fact, or `redact: { keys: ['turnFacts'] }` to hide the whole record, which
+the reader reports as `unavailable`. Keys and patterns that match only a
+nested fact name, such as `keys: ['internalLabel']` or
+`patterns: [/^internalLabel$/]`, leave that fact visible to the store and
+run record because the state key is `turnFacts`.
+
 <CodeFile path="examples/memory/15-episodic-turn-facts.ts" region="facts" title="Store and read a selection observed during a turn" />
 
 Use a flat record of strings, finite numbers, booleans or null, with up to
