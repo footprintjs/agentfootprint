@@ -2900,7 +2900,8 @@
       "staticTokens",
       "unconfiguredCredentialProvider",
       "vaultCredentials",
-      "withCredentialRetry"
+      "withCredentialRetry",
+      "withInitialArgumentConstraint"
     ],
     "types": [
       "AccessTokenLike",
@@ -2942,6 +2943,9 @@
       "IdentityConfig",
       "IdentityMode",
       "IdentityStrategyName",
+      "InitialArgumentAdmission",
+      "InitialArgumentConstraint",
+      "InitialArgumentConstraintInput",
       "JoseBackend",
       "JwksIdentityOptions",
       "LdapDirectoryOptions",

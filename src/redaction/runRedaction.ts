@@ -559,6 +559,11 @@ export function runKeepsOut(scope: object, name: string): boolean {
   return scopeRuns.get(scope)?.serving?.run.keepsOut(name) ?? true;
 }
 
+/** The original native stage attached to this scope by the runner. */
+export function nativeRuntimeStageId(scope: object): string | undefined {
+  return scopeRuns.get(scope)?.serving?.stageId || undefined;
+}
+
 /** The native rule’s retained form of a state key on this exact scope. */
 export function retainedStateValue(scope: object, name: string, value: unknown): unknown {
   return scopeRuns.get(scope)?.serving?.run.retainStateValue(name, value);
