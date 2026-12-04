@@ -1,3 +1,7 @@
+import {
+  ARGUMENT_ADMISSION_UNAVAILABLE,
+  initialArgumentConstraintOf,
+} from '../../tools/initialArgumentConstraint.js';
 /**
  * toolDispatch — the run's own tool dispatch, delivered as `ctx.tools`.
  *
@@ -336,6 +340,8 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
           }
           if (taken.kind === 'not-copyable') throw new Error(notCopyableRefusal(name));
           await pass('permission');
+          if (tool !== undefined && initialArgumentConstraintOf(tool) !== undefined)
+            throw new GateRefusal(ARGUMENT_ADMISSION_UNAVAILABLE, 'dispatch', false);
           if (tool !== undefined) refuseUnaccountedRuledArguments(name, tool, ran);
           await pass('middleware');
           if (tool === undefined) throw new Error(unknownNameRefusal(name));

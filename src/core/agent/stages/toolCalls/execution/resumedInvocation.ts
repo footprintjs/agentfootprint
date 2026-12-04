@@ -1,3 +1,7 @@
+import {
+  ARGUMENT_ADMISSION_UNAVAILABLE,
+  initialArgumentConstraintOf,
+} from '../../../../../tools/initialArgumentConstraint.js';
 import { callOccurrenceField } from '../../../../../lib/callOccurrence.js';
 import { batchAddress } from '../../../arguments/batchAddress.js';
 import type { ToolCallsHandlerDeps } from '../contracts/handlerDeps.js';
@@ -50,7 +54,6 @@ import { nativeResultFinalizer } from '../../../resultRowsets/finalization.js';
 import { bindOuterCall, type OuterCallBinding } from '../../../innerCallOuter.js';
 import { captureToolReturn, readExecutedResult } from './readExecutedResult.js';
 import { beginDeclaredToolDispatch } from '../../../honesty/declaredToolDispatch.js';
-
 /** Compose the existing resumed invocation without changing its catch/cleanup boundary. */
 export function buildResumedInvocation(
   deps: Pick<
@@ -128,6 +131,8 @@ export function buildResumedInvocation(
       };
     }
     env.signal?.throwIfAborted();
+    if (initialArgumentConstraintOf(tool) !== undefined)
+      return { result: ARGUMENT_ADMISSION_UNAVAILABLE, error: true };
     if (
       heldTo === 'credential' &&
       (tool.needs === undefined || tool.needs.credential !== scope.pausedCredentialService)
