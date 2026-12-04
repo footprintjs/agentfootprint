@@ -4,7 +4,6 @@ import {
 } from '../../../../../tools/initialArgumentConstraint.js';
 import { callOccurrenceField } from '../../../../../lib/callOccurrence.js';
 import { batchAddress } from '../../../arguments/batchAddress.js';
-import type { ToolCallsHandlerDeps } from '../contracts/handlerDeps.js';
 import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../../../types.js';
 import { markWantedResultsRead } from '../../../honesty/libraryResultLimits.js';
@@ -48,6 +47,7 @@ import type { InputsDispatch } from '../contracts/inputsDispatch.js';
 import type {
   ResumedCallResult,
   ResumedInvocation,
+  ResumedInvocationDeps,
   ResumedInvocationLinks,
 } from '../contracts/operations/resumedInvocation.js';
 import { nativeResultFinalizer } from '../../../resultRowsets/finalization.js';
@@ -56,26 +56,7 @@ import { captureToolReturn, readExecutedResult } from './readExecutedResult.js';
 import { beginDeclaredToolDispatch } from '../../../honesty/declaredToolDispatch.js';
 /** Compose the existing resumed invocation without changing its catch/cleanup boundary. */
 export function buildResumedInvocation(
-  deps: Pick<
-    ToolCallsHandlerDeps,
-    | 'inputsLayer'
-    | 'permissionChecker'
-    | 'toolMiddleware'
-    | 'clearConsentOutstanding'
-    | 'reportConsentOutstanding'
-    | 'time'
-    | 'negativeClaimsArmed'
-    | 'sourceEvidenceConfig'
-    | 'citationOptions'
-    | 'columnCheckMode'
-    | 'resultRowsetsFor'
-    | 'integrityLedger'
-    | 'answerLayer'
-    | 'currentRun'
-    | 'isRunRetired'
-    | 'toolClaimants'
-    | 'resolveHiddenSkillIds'
-  >,
+  deps: ResumedInvocationDeps,
   links: ResumedInvocationLinks,
 ): ResumedInvocation {
   const resolveSkillAdmission = buildResumedSkillAdmission(deps);

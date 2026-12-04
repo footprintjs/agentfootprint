@@ -87,37 +87,33 @@ export function buildCallDispatch(
       resolved.party,
     );
     const permissionChecker = operations.permissionChecker;
+    const permissionContext = {
+      historyForCallbacks,
+      iteration: batch.iteration,
+      tc,
+      viewOf,
+      env: batch.env,
+      emitSecurity,
+      execution,
+      outcome,
+    };
     const checkPermission = (runArgs: ToolArgs, runIdentity = batch.runIdentity) =>
       permissionChecker === undefined
         ? undefined
         : checkToolPermission({
-            historyForCallbacks,
+            ...permissionContext,
             innerArgsOf: (inner) => policyArgsOf(scope, inner),
-            iteration: batch.iteration,
             permissionChecker,
-            tc,
-            viewOf,
             runArgs,
             runIdentity,
-            env: batch.env,
-            emitSecurity,
-            execution,
-            outcome,
           });
     let argumentAdmission: PreparedInitialArgumentAdmission | undefined;
     try {
       const askCapability = buildCapabilityQuestion({
-        permissionChecker: operations.permissionChecker,
-        viewOf,
-        historyForCallbacks,
-        iteration: batch.iteration,
+        ...permissionContext,
+        permissionChecker,
         runIdentity: batch.runIdentity,
-        env: batch.env,
-        emitSecurity,
-        tc,
         callArguments,
-        execution,
-        outcome,
       });
       const permissionCurrent = async (permissionArgs = runArgs) => {
         if (!execution.denied && permissionChecker !== undefined)
