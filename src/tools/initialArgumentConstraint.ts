@@ -45,6 +45,7 @@ export interface InitialArgumentConstraint {
 interface Registration {
   readonly constraint: InitialArgumentConstraint;
   readonly execute: Tool['execute'];
+  readonly receiver: object;
   readonly schema: Tool['schema'];
 }
 
@@ -60,7 +61,8 @@ export function withInitialArgumentConstraint<TArgs, TResult>(
   const { sourceId, argument, read, admit } = constraint;
   const selectors = Object.freeze([...(constraint.selectors ?? [])]);
   const names = [argument, ...selectors];
-  const properties = ownData(ownData(tool.schema.inputSchema).properties);
+  const { schema: originalSchema, execute, capabilities, ...fields } = tool;
+  const properties = ownData(ownData(originalSchema.inputSchema).properties);
   if (
     typeof argument !== 'string' ||
     !nameRule.test(argument) ||
@@ -71,6 +73,7 @@ export function withInitialArgumentConstraint<TArgs, TResult>(
     new Set(names).size !== names.length ||
     !names.every((name) => nameRule.test(name) && Object.hasOwn(properties, name)) ||
     ownData(properties[argument]).type !== 'string' ||
+    typeof execute !== 'function' ||
     typeof read !== 'function' ||
     typeof admit !== 'function' ||
     tool.wants !== undefined ||
@@ -80,17 +83,19 @@ export function withInitialArgumentConstraint<TArgs, TResult>(
   )
     throw new TypeError('Expected a static flat tool and one declared string argument constraint.');
 
-  const schema = copyJson(tool.schema, 32_768, true) as Tool['schema'];
+  const schema = copyJson(originalSchema, 32_768, true) as Tool['schema'];
   const guarded = Object.freeze({
-    ...tool,
+    ...fields,
     schema,
+    ...(capabilities !== undefined && { capabilities: Object.freeze([...capabilities]) }),
     execute(): never {
       throw new Error(ARGUMENT_ADMISSION_UNAVAILABLE);
     },
   });
   registrations.set(guarded, {
     constraint: Object.freeze({ sourceId, argument, selectors, read, admit }),
-    execute: tool.execute as Tool['execute'],
+    execute: execute as Tool['execute'],
+    receiver: tool,
     schema,
   });
   return guarded;

@@ -1,10 +1,19 @@
+import { flowChart } from 'footprintjs';
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { Agent, allow, ask, checkInApproved, defineTool, isAskPause } from '../src/index.js';
+import {
+  Agent,
+  allow,
+  ask,
+  checkInApproved,
+  defineTool,
+  flowchartAsTool,
+  isAskPause,
+} from '../src/index.js';
 import { bearer } from '../src/identity.js';
 import { mock } from '../src/providers.js';
 import {
@@ -33,6 +42,13 @@ type Fault =
   | 'denied'
   | 'shape'
   | 'permission'
+  | 'governed-denied'
+  | 'identity-before-ack'
+  | 'identity-during-policy'
+  | 'identity-during-ack'
+  | 'chart-visible'
+  | 'chart-hidden'
+  | 'chart-hidden-late'
   | 'redacted'
   | 'sync'
   | 'promise'
@@ -109,10 +125,16 @@ async function run(
   fault?: Fault,
   armed = true,
   reactMode: 'classic' | 'dynamic-grouped' = 'classic',
+  profile: 'plain' | 'class' | 'governed' = 'plain',
 ) {
   const owner = host(fault);
+  const suppliedIdentity = { ...identity };
+  const seenIdentities: Array<{ principal?: string; frozen: boolean }> = [];
+  const chartRedaction = { keys: [fault === 'chart-hidden' ? 'table' : 'unrelated'] };
   const entries: unknown[] = [];
   const checked: unknown[] = [];
+  const policyChecks: unknown[] = [];
+  const policyPrincipals: Array<string | undefined> = [];
   const reads: unknown[] = [];
   const offered: unknown[] = [];
   const served: string[] = [];
@@ -120,7 +142,10 @@ async function run(
   let credentials = 0;
   let admissionCalls = 0;
   let submitted: InitialArgumentAdmission | undefined;
-  const target = defineTool<{ field: string; table: string }, string>({
+  const originalField = profile === 'plain' ? 'before-rewrite' : 'north';
+  const effectiveField =
+    profile === 'governed' ? 'south' : profile === 'class' ? 'north' : 'display';
+  const plain = defineTool<{ field: string; table: string }, string>({
     name: 'lookup_table',
     description: 'Look up an inert table',
     inputSchema: {
@@ -129,8 +154,13 @@ async function run(
       required: ['field', 'table'],
     },
     needs: { credential: 'lookup' },
+    ...(profile === 'governed' && { capabilities: ['user_data'] as const }),
     execute(args, context) {
       entries.push({ ...args });
+      seenIdentities.push({
+        principal: context.identity?.principal,
+        frozen: Object.isFrozen(context.identity),
+      });
       if (armed) {
         expect(Object.isFrozen(args)).toBe(true);
         expect(context.runId).toBe(submitted?.runId);
@@ -141,9 +171,47 @@ async function run(
       }
       if (fault === 'sync') throw new Error('ordinary tool failure');
       if (fault === 'promise') return Promise.reject(new Error('ordinary tool failure'));
-      return 'lookup succeeded';
+      return profile === 'governed' ? 'observed:' + args.field : 'lookup succeeded';
     },
   });
+  class Lookup {
+    readonly schema = plain.schema;
+    readonly needs = plain.needs;
+    readonly #prefix = 'observed:';
+
+    get capabilities() {
+      return ['user_data'] as const;
+    }
+
+    execute(...[args, context]: Parameters<typeof plain.execute>) {
+      const result = this.#prefix + args.field;
+      plain.execute(args, context);
+      return result;
+    }
+  }
+  const chart =
+    fault === 'chart-visible' || fault === 'chart-hidden' || fault === 'chart-hidden-late'
+      ? flowchartAsTool({
+          name: plain.schema.name,
+          description: plain.schema.description,
+          inputSchema: plain.schema.inputSchema,
+          redact: chartRedaction,
+          flowchart: flowChart<{ result: string }>(
+            'Fixture lookup',
+            (scope) => {
+              entries.push('chart entered');
+              scope.result = 'chart complete';
+            },
+            'lookup',
+          ).build(),
+          resultMapper: () => 'chart complete',
+        })
+      : undefined;
+  const target = chart
+    ? { ...chart, needs: plain.needs }
+    : profile === 'class'
+    ? new Lookup()
+    : plain;
   const constraint = withInitialArgumentConstraint(target, {
     sourceId: 'table-lookup',
     argument: 'field',
@@ -156,19 +224,21 @@ async function run(
         allowed:
           fault === 'oversized'
             ? Array.from({ length: 65 }, (_, i) => 'value' + i)
-            : ['display', privateValue],
+            : [effectiveField, privateValue],
       };
     },
     admit(row, digest) {
       submitted = row;
       admissionCalls++;
-      return owner.admit(row, digest);
+      const acknowledgement = owner.admit(row, digest);
+      if (fault === 'identity-during-ack') suppliedIdentity.principal = 'replacement';
+      return acknowledgement;
     },
   });
   const proposedCall = {
     id: 'fixture-lookup',
     name: fault === 'inner' ? 'compose_lookup' : 'lookup_table',
-    args: { field: 'before-rewrite', table: 'current' },
+    args: { field: originalField, table: 'current' },
   };
   const compose = defineTool({
     ...{ name: 'compose_lookup', description: 'Invoke an inert child' },
@@ -201,10 +271,27 @@ async function run(
     }),
     permissionChecker: {
       name: 'host-permission',
+      ...(profile !== 'plain' && { governs: ['user_data'] as const }),
       check(request) {
         if (request.target !== 'lookup_table') return { result: 'allow' };
-        checked.push(request.context?.field);
-        return fault === 'permission' && request.context?.field === 'display'
+        const field = request.context?.field;
+        checked.push(field);
+        policyPrincipals.push(request.identity?.principal);
+        if (
+          fault === 'identity-during-policy' &&
+          request.capability === 'tool_call' &&
+          field === 'south'
+        )
+          suppliedIdentity.principal = 'replacement';
+        policyChecks.push([request.capability, field, Object.isFrozen(request.context)]);
+        if (
+          request.capability === 'user_data' &&
+          field === 'south' &&
+          fault === 'governed-denied'
+        ) {
+          return { result: 'deny', rationale: 'effective field withheld' };
+        }
+        return fault === 'permission' && field === 'display'
           ? { result: 'deny' }
           : { result: 'allow' };
       },
@@ -213,6 +300,8 @@ async function run(
       id: 'lookup',
       async getCredential() {
         credentials++;
+        if (fault === 'identity-before-ack') suppliedIdentity.principal = 'replacement';
+        if (fault === 'chart-hidden-late') chartRedaction.keys.push('table');
         if (fault === 'retired' || fault === 'rotated') owner.change();
         return { status: 'issued', credential: bearer('inert-token') };
       },
@@ -224,7 +313,7 @@ async function run(
       onToolCall(call) {
         if (call.toolName !== 'lookup_table') return allow();
         if (fault === 'resume') return ask({ question: 'Approve fixture lookup?' });
-        const field = fault === 'denied' ? 'unlisted' : 'display';
+        const field = fault === 'denied' ? 'unlisted' : effectiveField;
         return allow(
           { field, table: fault === 'shape' ? { crossed: true } : 'current' },
           'fixture',
@@ -238,7 +327,10 @@ async function run(
     if (typeof occurrence === 'string')
       stageByOccurrence.set(occurrence, event.meta.runtimeStageId);
   });
-  const first = await agent.run({ message: 'Perform a fixture lookup.', identity });
+  const first = await agent.run({
+    message: 'Perform a fixture lookup.',
+    identity: suppliedIdentity,
+  });
   if (fault === 'resume') {
     if (!isAskPause(first)) throw new Error('Expected an ordinary middleware pause');
     expect(
@@ -250,6 +342,10 @@ async function run(
   return {
     owner,
     checked,
+    policyChecks,
+    policyPrincipals,
+    seenIdentities,
+    suppliedIdentity,
     reads,
     offered,
     served,
@@ -294,6 +390,129 @@ it.each(['classic', 'dynamic-grouped'] as const)(
     });
     positive.owner.change(true);
     expect(read(positive.owner.path, row, identity.principal)).toEqual({ status: 'unavailable' });
+  },
+);
+
+it.each(['classic', 'dynamic-grouped'] as const)(
+  'invokes the original registered class receiver in %s mode',
+  async (mode) => {
+    const ordinary = await run(undefined, false, mode, 'class');
+    const enrolled = await run(undefined, true, mode, 'class');
+    expect(ordinary.served).toEqual(['observed:north']);
+    expect(ordinary.nativeMarks).toHaveLength(1);
+    expect(ordinary.owner.count()).toBe(0);
+    expect(ordinary.policyChecks).toEqual([
+      ['tool_call', 'north', true],
+      ['user_data', 'north', true],
+    ]);
+    expect(enrolled.served).toEqual(ordinary.served);
+    expect(enrolled.policyChecks).toEqual([...ordinary.policyChecks, ...ordinary.policyChecks]);
+    expect(enrolled.entries).toEqual([{ field: 'north', table: 'current' }]);
+    expect(enrolled.entries).toEqual(ordinary.entries);
+    expect(enrolled.offered).toEqual(ordinary.offered);
+    expect(enrolled.owner.count()).toBe(1);
+    expect(enrolled.nativeMarks).toEqual([enrolled.submitted!.callOccurrenceKey.join('.')]);
+  },
+);
+
+it.each(['classic', 'dynamic-grouped'] as const)(
+  'checks governed permission on the frozen rewrite before reading private values in %s mode',
+  async (mode) => {
+    const ordinary = await run('governed-denied', false, mode, 'governed');
+    const allowed = await run(undefined, true, mode, 'governed');
+    const denied = await run('governed-denied', true, mode, 'governed');
+    const proposedChecks = [
+      ['tool_call', 'north', true],
+      ['user_data', 'north', true],
+    ];
+    const effectiveChecks = [
+      ...proposedChecks,
+      ['tool_call', 'south', true],
+      ['user_data', 'south', true],
+    ];
+    expect(ordinary.policyChecks).toEqual(proposedChecks);
+    expect(ordinary.served).toEqual(['observed:south']);
+    expect(ordinary.owner.count()).toBe(0);
+    expect(ordinary.nativeMarks).toHaveLength(1);
+    expect(denied.reads).toEqual([]);
+    expect(denied.admissionCalls).toBe(0);
+    expect(denied.owner.count()).toBe(0);
+    expect(denied.credentials).toBe(0);
+    expect(denied.entries).toEqual([]);
+    expect(denied.nativeMarks).toEqual([]);
+    expect(allowed.policyChecks).toEqual(effectiveChecks);
+    expect(allowed.served).toEqual(ordinary.served);
+    expect(allowed.reads).toHaveLength(1);
+    expect(allowed.owner.count()).toBe(1);
+    expect(allowed.submitted?.value).toBe('south');
+    expect(allowed.nativeMarks).toHaveLength(1);
+    expect(denied.policyChecks).toEqual(effectiveChecks);
+    expect(denied.served).toEqual(['[permission denied: effective field withheld]']);
+  },
+);
+
+it.each(['classic', 'dynamic-grouped'] as const)(
+  'hands the exact admitted identity to the handler after acknowledgement in %s mode',
+  async (mode) => {
+    const stable = await run(undefined, true, mode);
+    const before = await run('identity-before-ack', true, mode);
+    const during = await run('identity-during-ack', true, mode);
+    const ordinary = await run('identity-before-ack', false, mode);
+    const duringPolicy = await run('identity-during-policy', true, mode, 'governed');
+
+    expect(before.suppliedIdentity.principal).toBe('replacement');
+    expect(before.admissionCalls).toBe(0);
+    expect(before.owner.count()).toBe(0);
+    expect(before.seenIdentities).toEqual([]);
+    expect(before.nativeMarks).toEqual([]);
+    expect(before.served).toEqual([refusal]);
+    expect(during.suppliedIdentity.principal).toBe('replacement');
+    expect(during.submitted?.identity.principal).toBe('owner');
+    expect(during.owner.count()).toBe(1);
+    expect(during.seenIdentities).toEqual([{ principal: 'owner', frozen: true }]);
+    expect(stable.seenIdentities).toEqual([{ principal: 'owner', frozen: true }]);
+    expect(during.nativeMarks).toHaveLength(1);
+    expect(during.served).toEqual(['lookup succeeded']);
+    expect(ordinary.owner.count()).toBe(0);
+    expect(duringPolicy.suppliedIdentity.principal).toBe('replacement');
+    expect(duringPolicy.policyPrincipals).toEqual(['owner', 'owner', 'owner', 'owner']);
+    expect(duringPolicy.reads).toEqual([{ identity, selectors: { table: 'current' } }]);
+    expect(duringPolicy.admissionCalls).toBe(0);
+    expect(duringPolicy.owner.count()).toBe(0);
+    expect(duringPolicy.nativeMarks).toEqual([]);
+    expect(duringPolicy.served).toEqual([refusal]);
+    expect(ordinary.seenIdentities).toEqual([{ principal: 'replacement', frozen: false }]);
+    expect(ordinary.served).toEqual(['lookup succeeded']);
+  },
+);
+
+it.each(['classic', 'dynamic-grouped'] as const)(
+  'uses the actual chart argument view before source and again before entry in %s mode',
+  async (mode) => {
+    const ordinary = await run('chart-hidden', false, mode);
+    const visible = await run('chart-visible', true, mode);
+    const hidden = await run('chart-hidden', true, mode);
+    const later = await run('chart-hidden-late', true, mode);
+
+    expect(ordinary.entries).toEqual(['chart entered']);
+    expect(ordinary.served).toEqual(['chart complete']);
+    expect(ordinary.owner.count()).toBe(0);
+    expect(visible.reads).toEqual([{ identity, selectors: { table: 'current' } }]);
+    expect(visible.owner.count()).toBe(1);
+    expect(visible.entries).toEqual(ordinary.entries);
+    expect(visible.served).toEqual(ordinary.served);
+    expect(visible.offered).toEqual(ordinary.offered);
+    expect(hidden.reads).toEqual([]);
+    expect(hidden.credentials).toBe(0);
+    expect(later.reads).toEqual(visible.reads);
+    expect(later.credentials).toBe(1);
+    for (const result of [hidden, later]) {
+      expect(result.admissionCalls).toBe(0);
+      expect(result.owner.count()).toBe(0);
+      expect(result.entries).toEqual([]);
+      expect(result.nativeMarks).toEqual([]);
+      expect(result.served).toEqual([refusal]);
+    }
   },
 );
 

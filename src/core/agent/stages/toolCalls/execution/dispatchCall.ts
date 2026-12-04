@@ -87,7 +87,7 @@ export function buildCallDispatch(
       resolved.party,
     );
     const permissionChecker = operations.permissionChecker;
-    const checkPermission = (runArgs: ToolArgs) =>
+    const checkPermission = (runArgs: ToolArgs, runIdentity = batch.runIdentity) =>
       permissionChecker === undefined
         ? undefined
         : checkToolPermission({
@@ -98,7 +98,7 @@ export function buildCallDispatch(
             tc,
             viewOf,
             runArgs,
-            runIdentity: batch.runIdentity,
+            runIdentity,
             env: batch.env,
             emitSecurity,
             execution,
@@ -243,7 +243,7 @@ export function buildCallDispatch(
           execution,
           outcome,
           argumentGate,
-          checkPermission,
+          permissions: { checkPermission, askCapability, permissionChecker },
           runFactsOf: operations.runFactsOf,
         });
       }

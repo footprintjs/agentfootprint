@@ -23,8 +23,15 @@ import {
 } from '../../../../../tools/initialArgumentConstraint.js';
 import type { ToolArgs } from '../../../../../tools/runChain.js';
 import type { Tool } from '../../../../../tools/tools.js';
+import type { PermissionChecker } from '../../../../../provider-contract/types.js';
+import { argumentViewOf, carriesArgumentView } from '../../../../toolShownArgs.js';
+import {
+  askDeclaredCapabilities,
+  type buildCapabilityQuestion,
+} from '../access/capabilityQuestion.js';
 
 type Registration = NonNullable<ReturnType<typeof initialArgumentConstraintOf>>;
+type Identity = InitialArgumentConstraintInput['identity'];
 
 export interface PreparedInitialArgumentAdmission {
   readonly args: ToolArgs;
@@ -48,15 +55,33 @@ export function flatArgumentSnapshot(args: ToolArgs): ToolArgs {
   return copyJson(values, 8_192, true, 1) as ToolArgs;
 }
 
+/** A view-bearing tool must prove it shows every argument in this flat binding. */
+export function canShowInitialArguments(tool: object, args: ToolArgs): boolean {
+  if (!carriesArgumentView(tool)) return true;
+  // The native view can probe an unchanged string to distinguish it from a
+  // coincidentally equal placeholder. It cannot make that proof for other scalars.
+  if (Object.values(args).some((value) => typeof value !== 'string')) return false;
+  const view = argumentViewOf(tool, args, args);
+  return view !== undefined && !view.uncertain && view.hiddenArgs.length === 0;
+}
+
+export function matchesInitialArgumentIdentity(expected: Identity, current?: Identity): boolean {
+  return (
+    expected.conversationId === current?.conversationId &&
+    expected.tenant === current?.tenant &&
+    expected.principal === current?.principal
+  );
+}
+
 async function prepareInitialArgumentAdmission(input: {
   scope: object;
   registration: Registration;
   tool: Tool;
   registered: boolean;
   args: ToolArgs;
-  authorize: (args: ToolArgs) => boolean | Promise<boolean>;
+  authorize: (args: ToolArgs, identity: Identity) => Promise<boolean>;
   runId: string | undefined;
-  identity: InitialArgumentConstraintInput['identity'] | undefined;
+  identity: Identity | undefined;
   key: CallOccurrenceKey | undefined;
   signal: AbortSignal | undefined;
 }): Promise<PreparedInitialArgumentAdmission | undefined> {
@@ -77,20 +102,16 @@ async function prepareInitialArgumentAdmission(input: {
   try {
     const args = flatArgumentSnapshot(input.args);
     const value = args[argument];
+    const identity = copyJson(input.identity, 4_096, true, 1) as Identity;
     if (
       typeof value !== 'string' ||
       Object.keys(args).length !== names.length + 1 ||
       names.some((name) => !Object.hasOwn(args, name)) ||
-      !(await input.authorize(args))
+      !(await input.authorize(args, identity)) ||
+      !canShowInitialArguments(registration.receiver, args)
     )
       return undefined;
 
-    const identity = copyJson(
-      input.identity,
-      4_096,
-      true,
-      1,
-    ) as InitialArgumentConstraintInput['identity'];
     const selectors = Object.freeze(
       Object.fromEntries(names.map((name) => [name, args[name]])),
     ) as InitialArgumentConstraintInput['selectors'];
@@ -139,10 +160,15 @@ export async function admitConstraint(input: {
   execution: CallExecution;
   outcome: CallResultCell;
   argumentGate: CallArgumentGate;
-  checkPermission: (args: ToolArgs) => Promise<void> | undefined;
+  permissions: {
+    checkPermission: (args: ToolArgs, identity: Identity) => Promise<void> | undefined;
+    askCapability: ReturnType<typeof buildCapabilityQuestion>;
+    permissionChecker: PermissionChecker | undefined;
+  };
   runFactsOf: ToolCallOperations['runFactsOf'];
 }): Promise<PreparedInitialArgumentAdmission | undefined> {
   const { scope, registration, tool, tc, batch, resolved, execution } = input;
+  const { checkPermission, askCapability, permissionChecker } = input.permissions;
   const admission = await prepareInitialArgumentAdmission({
     scope,
     registration,
@@ -153,8 +179,18 @@ export async function admitConstraint(input: {
     runId: input.runFactsOf(scope)?.runId,
     identity: batch.runIdentity,
     signal: batch.env.signal,
-    authorize: async (effective) => {
-      await input.checkPermission(effective);
+    authorize: async (args, identity) => {
+      await checkPermission(args, identity);
+      if (permissionChecker !== undefined && tool.capabilities !== undefined) {
+        await askDeclaredCapabilities(
+          askCapability,
+          permissionChecker,
+          tool.capabilities,
+          tc.name,
+          execution,
+          { args, identity },
+        );
+      }
       return !execution.denied;
     },
   });

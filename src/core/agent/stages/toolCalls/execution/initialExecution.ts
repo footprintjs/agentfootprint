@@ -13,7 +13,9 @@ import type { CallExecution } from '../contracts/callCells.js';
 import type { DispatchCall } from '../contracts/batchCall.js';
 import type { CallArtifactInputs } from '../contracts/invocationInputs.js';
 import {
+  canShowInitialArguments,
   flatArgumentSnapshot,
+  matchesInitialArgumentIdentity,
   type PreparedInitialArgumentAdmission,
 } from './initialArgumentAdmission.js';
 
@@ -31,17 +33,18 @@ function accept(
 ): void {
   const { registration, receipt, digest } = plan;
   try {
+    const visible =
+      canShowInitialArguments(registration.receiver, plan.args) &&
+      JSON.stringify(retainedStateValue(scope, 'initialArgumentAdmission', receipt)) ===
+        JSON.stringify(receipt);
     const { identity, signal } = context;
-    const wire = JSON.stringify(receipt);
     if (
+      visible &&
       registration.schema === tool.schema &&
       receipt.runId === context.runId &&
-      receipt.identity.conversationId === identity?.conversationId &&
-      receipt.identity.tenant === identity?.tenant &&
-      receipt.identity.principal === identity?.principal &&
+      matchesInitialArgumentIdentity(receipt.identity, identity) &&
       receipt.runtimeStageId === nativeRuntimeStageId(scope) &&
-      JSON.stringify(flatArgumentSnapshot(args)) === JSON.stringify(plan.args) &&
-      JSON.stringify(retainedStateValue(scope, 'initialArgumentAdmission', receipt)) === wire
+      JSON.stringify(flatArgumentSnapshot(args)) === JSON.stringify(plan.args)
     ) {
       throwIfAborted(signal);
       const acknowledged: unknown = registration.constraint.admit(receipt, digest);
@@ -85,13 +88,16 @@ export function startInitialExecution(
     return { result: tool.execute(args, context), dispatch, startedAt, startedMonotonic };
 
   const invoke = Reflect.apply;
-  const execute = admission.registration.execute;
-  const parameters = [admission.args, context] as const;
+  const { execute, receiver } = admission.registration;
+  const parameters = [
+    admission.args,
+    { ...context, identity: admission.receipt.identity },
+  ] as const;
   accept(admission, scope, tool, args, context);
   execution.executed = true;
   mark.entered = true;
   try {
-    return { result: invoke(execute, tool, parameters), dispatch, startedAt, startedMonotonic };
+    return { result: invoke(execute, receiver, parameters), dispatch, startedAt, startedMonotonic };
   } finally {
     recordEntry(scope, call);
   }
