@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [20.15.4] - 2026-12-04
+
+### Fixed
+
+- **Describe the MapReduce Unpack stage.** Each shard’s chart and generated guide now explain how the stage selects its input and adopts the parent run.
+
 ## [20.15.3] - 2026-12-04
 
 _Internal changes only — nothing a user of the library can see._
