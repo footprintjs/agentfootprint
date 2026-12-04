@@ -37,7 +37,14 @@ type Refused = {
   readonly revision?: string;
 };
 
-type Row = (Admitted | Refused) & {
+type Membership = Pick<InitialArgumentAdmission, 'sourceId' | 'argument' | 'value' | 'revision'> & {
+  readonly digest: string;
+} & (
+    | { readonly status: 'admitted'; readonly member: true }
+    | { readonly status: 'refused'; readonly reason: 'not-in-set'; readonly member: false }
+  );
+
+type Row = (Admitted | Refused | Membership) & {
   readonly runId: string;
   readonly runtimeStageId: string;
   readonly callOccurrenceKey: CallOccurrenceKey;
@@ -51,7 +58,8 @@ export interface InitialArgumentAdmissionRecord {
 function retainRow(scope: object, row: Row): Row | undefined {
   const served = retainedStateValue(scope, KEY, row);
   if (JSON.stringify(served) === JSON.stringify(row)) return row;
-  if (row.status === 'admitted' || served === null || typeof served !== 'object') return undefined;
+  if (row.status === 'admitted' || 'member' in row || served === null || typeof served !== 'object')
+    return undefined;
   const { sourceId, revision, ...addressedReason } = row;
   const fields = ownData(served);
   const projected = {
@@ -68,7 +76,7 @@ export function recordInitialArgumentCheck(
   scope: TypedScope<AgentState>,
   runId: string | undefined,
   occurrence: CallOccurrenceKey | undefined,
-  check: Admitted | Refused,
+  check: Admitted | Refused | Membership,
 ): void {
   const runtimeStageId = nativeRuntimeStageId(scope);
   const { callOccurrenceKey } = callOccurrenceField(occurrence);
