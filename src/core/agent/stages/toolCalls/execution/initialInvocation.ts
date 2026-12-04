@@ -215,9 +215,8 @@ export async function invokeInitialTool(
       ...frame.toolDispatchCtx(
         scope,
         {
-          toolName: frame.tc.name,
-          toolCallId: frame.tc.id,
-          iteration: frame.iteration,
+          ...declarationCall,
+          trialInitial: { proposal: frame.tc, tool: frame.tool },
           history: frame.historyForCallbacks,
           binding,
         },

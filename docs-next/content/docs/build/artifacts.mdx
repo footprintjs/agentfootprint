@@ -303,6 +303,28 @@ The declaration's shape is the exported `ToolWants` type — `Readonly<Record<ar
 - **A declared ref the tool's own schema marks `required` is refused by name when the model omits it** (9.38.0) — at both dispatch doors, including the resume door a human approval comes back through, and independently of the agent-wide `toolArgValidation` dial. An *optional* declared argument the model omits is a legitimate choice: the call runs and `ctx.wanted` simply has no entry for it. The full before/after — and why the dial used to decide this — is in [Artifact architecture](doc:artifacts-architecture#a-required-ref-omitted-is-now-refused-by-name-9380).
 - **Zero-cost:** a tool without `wants` takes the exact path it always took, and `ctx.wanted` is absent (absent ≠ empty).
 
+### Admit a scoped read from an inner tool
+
+For a fresh Agent run, a trusted host can enroll its artifact store with
+`enrollInnerArtifactStore` from `agentfootprint/hosting`. Provide an
+`InnerArtifactHostAuthority` with the exact store's checker and the exact
+parent and inner tools registered on the Agent. The parent opts in on the
+selected call with `{ resolveWants: true }`.
+
+The authority receives an `InnerOccurrenceAddress` for the native parent
+occurrence and the inner call's ordinal. Supply a current generation for that
+occurrence, scope and inner tool. Retire it before any relevant grant or
+registration changes and use a fresh token for a later grant. The read handler
+calls `admitRead()` after preparation and immediately before the actual store
+operation. If it throws, stop the operation. The offline sample uses a fixed
+grant for one scope and ref.
+
+<CodeFile path="examples/artifacts/scoped-inner-reads.ts" region="scoped-enrollment" />
+
+Without eligible enrollment, an inner call with `wants` refuses before any
+artifact read. The built-in `present` requires model-facing dispatch, where
+the Agent has the presentation context.
+
 ### The placement threshold — oversized results become tickets automatically
 
 The object form of the option (the exported `AgentArtifactsOptions` — `{ store, placement? }`) carries the operator's dial, an `ArtifactPlacement`: `artifacts: { store, placement: { maxInlineChars: N } }`. Any tool result whose finalized text exceeds N is checked into the store as kind `tool-result/<toolName>` — the exported `placedResultKind(toolName)` composes that vocabulary, so a `wants` declaration can name it without spelling the prefix, and a tool that declares its own `resultKind` ([below](#resultkind--a-placed-result-the-wants-rail-can-spend-9700)) is minted under that instead — with label `<toolName> result` (the payload is the **exact text the model would have read**), and every channel — history, `stream.tool_end`, recorders — carries the one-shape `PlacedToolResult` substitute instead:

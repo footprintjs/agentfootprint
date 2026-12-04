@@ -512,6 +512,13 @@ export function decisionsShapes() {
 
     // A policy's `reason` is its telemetry tag; its `rationale` is prose per decision.
     'agentfootprint.permission.check': eventShape<'agentfootprint.permission.check'>({
+      innerOccurrence: shapeOf<
+        NonNullable<PayloadOf<'agentfootprint.permission.check'>['innerOccurrence']>
+      >({
+        runId: str,
+        callOccurrenceKey: listOf(num),
+        ordinal: num,
+      }),
       capability: oneOf(
         'external_net',
         'memory_read',

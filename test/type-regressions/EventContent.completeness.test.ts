@@ -607,6 +607,11 @@ const CANARY_PAYLOAD: {
     questionPayload: { question: leaf(c, 'questionPayload.question') },
   }),
   'agentfootprint.permission.check': (c) => ({
+    innerOccurrence: {
+      runId: 'run-events-1',
+      callOccurrenceKey: REFUND_CALL_OCCURRENCE,
+      ordinal: 1,
+    },
     capability: 'tool_call',
     actor: 'agent',
     target: 'refund_order',

@@ -249,7 +249,7 @@ function liveRefsClause(kind: string, live: readonly ArtifactMeta[]): string {
  * whole correction rather than one argument per retry loop.
  */
 export async function resolveToolWants(
-  store: ArtifactStore,
+  store: ArtifactStore | Pick<ArtifactStore, 'get'>,
   scope: ArtifactScope,
   toolName: string,
   wants: ToolWants,
@@ -269,6 +269,7 @@ export async function resolveToolWants(
   const sessionCandidates: ArtifactMeta[] = [];
   const refused = new Map<string, 'stale' | 'unknown'>();
   const correction = async (kind: string, arg: string) => {
+    if (!('list' in store)) return '';
     const cached = lists.get(kind);
     if (cached !== undefined) return cached;
     const text = await pointerAwareSuggestions(

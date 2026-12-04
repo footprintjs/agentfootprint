@@ -37,6 +37,9 @@
  * come from the very same result used for the outer call.
  */
 
+import { readCallOccurrenceKey } from '../lib/callOccurrence.js';
+import { InnerCallPolicyUnavailableError } from '../redaction/innerCallPolicyCarrier.js';
+import { ambiguousProposalKeys, checkedInnerCalls } from './innerOccurrenceSequence.js';
 import type { InnerCallRan } from '../provider-contract/innerCalls.js';
 import type { LLMMessage, ToolCallEntry } from '../provider-contract/types.js';
 
@@ -70,7 +73,7 @@ export function extractSequence(
   iteration: number,
   options: ExtractSequenceOptions = {},
 ): ToolCallEntry[] {
-  return deriveSequence(history, iteration, options.resolveProviderId, (call) => call.args);
+  return deriveSequence(history, iteration, options.resolveProviderId, (call) => call.args, false);
 }
 
 /** The gate's sequence uses the working values. Its public counterparts use the shown view. */
@@ -79,7 +82,7 @@ export function extractSequenceForPolicy(
   iteration: number,
   innerArgsOf: (call: InnerCallRan) => InnerCallRan['args'],
 ): ToolCallEntry[] {
-  return deriveSequence(history, iteration, undefined, innerArgsOf);
+  return deriveSequence(history, iteration, undefined, innerArgsOf, true);
 }
 
 function deriveSequence(
@@ -87,9 +90,10 @@ function deriveSequence(
   iteration: number,
   resolveProviderId: ExtractSequenceOptions['resolveProviderId'],
   innerArgsOf: (call: InnerCallRan) => InnerCallRan['args'],
+  forPolicy: boolean,
 ): ToolCallEntry[] {
   const sequence: ToolCallEntry[] = [];
-  const results = pairedResults(history);
+  const results = pairedResults(history, forPolicy);
 
   // Track iteration as we walk: each assistant turn with toolCalls
   // increments the iteration counter for the entries it produces. The
@@ -120,7 +124,7 @@ function deriveSequence(
         }),
       };
       sequence.push(entry);
-      for (const inner of answer.calls ?? []) {
+      for (const inner of checkedInnerCalls(tc, answer, forPolicy)) {
         sequence.push({
           name: inner.toolName,
           args: innerArgsOf(inner),
@@ -168,23 +172,48 @@ function proposalKey(turnAt: number, callAt: number): string {
  * answers nothing, and a turn that proposes the id again opens a new
  * proposal — which is how a reused id keeps its two calls apart.
  */
-function pairedResults(history: readonly LLMMessage[]): Map<string, LLMMessage> {
+function pairedResults(
+  history: readonly LLMMessage[],
+  forPolicy: boolean,
+): Map<string, LLMMessage> {
   const results = new Map<string, LLMMessage>();
+  let ambiguous: Set<string> | undefined;
   /** id → the still-unanswered proposals of it on the latest turn that proposed it, in call order. */
-  const open = new Map<string, string[]>();
+  const open = new Map<string, { key: string; occurrence: string | null | undefined }[]>();
   for (const [turnAt, msg] of history.entries()) {
     if (msg.role === 'assistant') {
-      const proposed = new Map<string, string[]>();
+      const proposed = new Map<string, NonNullable<ReturnType<typeof open.get>>>();
       for (const [callAt, call] of (msg.toolCalls ?? []).entries()) {
         if (!call.id) continue;
-        proposed.set(call.id, [...(proposed.get(call.id) ?? []), proposalKey(turnAt, callAt)]);
+        proposed.set(call.id, [
+          ...(proposed.get(call.id) ?? []),
+          { key: proposalKey(turnAt, callAt), occurrence: readCallOccurrenceKey(call) },
+        ]);
       }
       for (const [id, keys] of proposed) open.set(id, keys);
       continue;
     }
     if (msg.role !== 'tool' || !msg.toolCallId) continue;
-    const answered = open.get(msg.toolCallId)?.shift();
-    if (answered !== undefined) results.set(answered, msg);
+    const pending = open.get(msg.toolCallId);
+    if ('innerOccurrenceReceipt' in msg || msg.calls?.some((row) => 'innerOccurrence' in row)) {
+      const recorded = readCallOccurrenceKey(msg);
+      const index = pending?.findIndex((proposal) => proposal.occurrence === recorded) ?? -1;
+      ambiguous ??= ambiguousProposalKeys(history);
+      if (
+        typeof recorded !== 'string' ||
+        ambiguous.has(recorded) ||
+        pending === undefined ||
+        index < 0
+      ) {
+        if (forPolicy) throw new InnerCallPolicyUnavailableError();
+        continue;
+      }
+      const [answered] = pending.splice(index, 1);
+      if (answered !== undefined) results.set(answered.key, msg);
+      continue;
+    }
+    const answered = pending?.shift();
+    if (answered !== undefined) results.set(answered.key, msg);
   }
   return results;
 }
