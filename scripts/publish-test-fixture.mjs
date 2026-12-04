@@ -49,6 +49,14 @@ export function stagedPublish(
   t.after(() => rmSync(root, { recursive: true, force: true }));
   for (const folder of [bin, incoming, publish, trusted]) mkdirSync(folder);
   const coverage = exactCoverageFixture(root, bin, '1'.repeat(40), '2'.repeat(40));
+  writeFileSync(
+    path.join(bin, 'git'),
+    `#!/bin/sh
+[ "$*" = "-C $GITHUB_WORKSPACE ls-remote --exit-code origin refs/tags/v$PLANNED_VERSION refs/tags/v$PLANNED_VERSION^{}" ] || exit 95
+printf '%s\trefs/tags/v%s\n' "$REMOTE_TAG" "$PLANNED_VERSION"
+`,
+    { mode: 0o700 },
+  );
   for (const name of ['archive.cjs', 'verify.cjs', 'archivePolicy.cjs', 'tarReader.cjs'])
     copyFileSync(path.join(ROOT, 'scripts/publish-archive', name), path.join(trusted, name));
   const bytes =
@@ -103,6 +111,7 @@ export function stagedPublish(
         NPM_DIGEST: digest,
         NPM_VERSION: options.npmVersion ?? '11.19.0',
         PLANNED_VERSION: planned,
+        REMOTE_TAG: options.remoteTag ?? coverage.SHA,
         SOURCE_MANIFEST: JSON.stringify(
           sourceManifest ?? {
             name: 'agentfootprint',

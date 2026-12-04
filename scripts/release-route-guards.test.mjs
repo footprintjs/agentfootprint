@@ -69,10 +69,14 @@ function fixture(t) {
     path.join(repo, 'scripts/changes.mjs'),
     readFileSync(path.join(ROOT, 'scripts/changes.mjs')),
   );
+  writeFileSync(
+    path.join(repo, 'scripts/release-publish-source.sh'),
+    readFileSync(path.join(ROOT, 'scripts/release-publish-source.sh')),
+  );
   git(['add', '.']);
   git(['commit', '-m', 'source']);
   const sha = git(['rev-parse', 'HEAD']);
-  const coverage = exactCoverageFixture(root, bin, sha, git(['rev-parse', 'HEAD^{tree}']));
+  const coverage = exactCoverageFixture(root, bin, sha, git(['rev-parse', 'HEAD^{tree}']), repo);
   git(['push', 'origin', 'main']);
   return {
     root,
@@ -168,6 +172,11 @@ test('release guards: stable and RC GitHub releases require an already-pushed ex
   const f = fixture(t),
     calls = path.join(f.temp, 'calls');
   writeFileSync(path.join(f.repo, 'CHANGELOG.md'), '# Changelog\n');
+  const absent = f.bash(shell('      - name: GitHub release\n', '  publish:\n'), { CALLS: calls });
+  assert.notEqual(absent.status, 0);
+  assert.match(absent.stderr, /exact tag is missing/);
+  f.git(['tag', '-a', 'v13.0.1', '-m', 'annotated stable']);
+  f.git(['push', 'origin', 'refs/tags/v13.0.1']);
   for (const mode of ['publish', 'rc']) {
     writeFileSync(calls, '');
     const r = f.bash(shell('      - name: GitHub release\n', '  publish:\n'), {

@@ -15,6 +15,7 @@ import {
 const publish = readWorkflow('publish.yml');
 const gate = jobBlock(publish, 'main-coverage');
 const policy = 'scripts/release-main-coverage.sh';
+const tagCheck = 'scripts/release-tag-source.sh';
 const script = readFileSync(new URL('../../' + policy, import.meta.url), 'utf8');
 const check = 'bash "$GITHUB_WORKSPACE/.release-policy/' + policy + '"';
 const repo = 'footprintjs/agentfootprint';
@@ -23,10 +24,17 @@ const tree = '2'.repeat(40);
 const wrongRevision = '3'.repeat(40);
 const older = 701;
 const latest = 702;
+const githubTree = '4'.repeat(40);
+const workflowsTree = '5'.repeat(40);
+const auditedWorkflow = '5b7aa43b4e33173bd133b6a5910f6665918b6de5';
+const unresolvedTree = 'tested tree ${{ steps.tree.outputs.hash }}';
 
 function ciRun(id: number) {
   return {
     id,
+    path: '.github/workflows/ci.yml',
+    workflow_id: 247073236,
+    repository: { full_name: repo },
     run_attempt: 1,
     head_branch: 'main',
     head_sha: commit,
@@ -52,6 +60,8 @@ function ciJob(name: string, steps: Array<{ name: string; conclusion: string }> 
 function covered() {
   return {
     runs: [ciRun(latest)],
+    workflow: { sha: auditedWorkflow, mode: '100644', type: 'blob' },
+    truncatedTree: false,
     jobs: [
       ciJob('coverage'),
       ciJob('tested-tree', [{ name: 'tested tree ' + tree, conclusion: 'success' }]),
@@ -59,7 +69,8 @@ function covered() {
   };
 }
 
-type World = ReturnType<typeof covered>;
+type World = Pick<ReturnType<typeof covered>, 'runs' | 'jobs'> &
+  Partial<Pick<ReturnType<typeof covered>, 'workflow' | 'truncatedTree'>>;
 
 // The only reads are the exact CI queries and an absent GitHub release.
 // Writes are captured locally and no fixture has access to a real token.
@@ -73,12 +84,21 @@ fi
 shift 2
 printf '%s\\n' "$2" >> "$CALLS"
 case "$2" in
+  "repos/$REPO/git/trees/$TREE")
+    jq --arg sha "$TREE" --arg entry "$GITHUB_TREE" '{sha:$sha,truncated:.truncatedTree,tree:[
+      {path:".github",mode:"040000",type:"tree",sha:$entry}]}' "$WORLD" ;;
+  "repos/$REPO/git/trees/$GITHUB_TREE")
+    jq -n --arg sha "$GITHUB_TREE" --arg entry "$WORKFLOWS_TREE" '{sha:$sha,truncated:false,tree:[
+      {path:"workflows",mode:"040000",type:"tree",sha:$entry}]}' ;;
+  "repos/$REPO/git/trees/$WORKFLOWS_TREE")
+    jq --arg sha "$WORKFLOWS_TREE" '{sha:$sha,truncated:false,tree:[.workflow + {path:"ci.yml"}]}' "$WORLD" ;;
   "repos/$REPO/git/commits/$SHA") printf '%s\\n' "$TREE" ;;
   "repos/$REPO/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=$SHA&per_page=100")
     jq '{ workflow_runs: .runs, total_count: (.runs | length) }' "$WORLD" ;;
   "repos/$REPO/actions/runs/702/attempts/"[12]"/jobs?per_page=100")
     jq '{ jobs: .jobs, total_count: (.jobs | length) }' "$WORLD" || exit 1
-    if [ -f "$DURING_READ" ]; then mv "$DURING_READ" "$WORLD"; fi ;;
+    if [ -f "$DURING_READ" ]; then mv "$DURING_READ" "$WORLD"; fi
+    if [ -f "$TAG_DURING_READ" ]; then mv "$TAG_DURING_READ" "$REMOTE_TAG"; fi ;;
   "repos/$REPO/actions/runs/701/attempts/1/jobs?per_page=100")
     jq --argjson run 701 '{ jobs: [.jobs[] | .run_id = $run], total_count: (.jobs | length) }' "$OLDER" ;;
   *) exit 1 ;;
@@ -86,8 +106,15 @@ esac
 `;
 
 const fakeGit = `#!/usr/bin/env bash
+if [ "$1" = -C ]; then
+  [ "$2" = "$GITHUB_WORKSPACE" ] || exit 95
+  shift 2
+fi
 case "$1" in
-  ls-remote) exit 2 ;;
+  ls-remote)
+    [ -s "$REMOTE_TAG" ] || exit 2
+    printf '%s\trefs/tags/v%s\n' "$(cat "$REMOTE_TAG")" "$VERSION" ;;
+
   tag|push) printf '%s\\n' "git $*" >> "$WRITES" ;;
   rev-parse) [ "$2" = HEAD ] && echo "$SHA" ;;
   diff) [ "$*" = 'diff --quiet HEAD --' ] ;;
@@ -127,6 +154,9 @@ type Changes = {
   duringRead?: World;
   retry?: { mutation: Mutation; world: World };
   runLocalCoverage?: boolean;
+  remoteTag?: string;
+  tagDuringWrite?: string;
+  duringWriteRead?: World;
 };
 
 function checkCoverage(world: World, updates: Changes = {}) {
@@ -144,6 +174,14 @@ function checkCoverage(world: World, updates: Changes = {}) {
     if (updates.duringRead) writeFileSync(file('rerun.json'), JSON.stringify(updates.duringRead));
     mkdirSync(file('.release-policy/scripts'), { recursive: true });
     writeFileSync(file('.release-policy/' + policy), script);
+    writeFileSync(
+      file('.release-policy/' + tagCheck),
+      readFileSync(new URL('../../' + tagCheck, import.meta.url)),
+    );
+    writeFileSync(
+      file('remote-tag'),
+      updates.remoteTag ?? (updates.retry?.mutation.step === 'Tag' ? '' : commit),
+    );
     writeFileSync(file('sleep'), '#!/usr/bin/env bash\ncp "$AFTER_WAIT" "$WORLD"\n', {
       mode: 0o755,
     });
@@ -158,6 +196,8 @@ function checkCoverage(world: World, updates: Changes = {}) {
           REPO: repo,
           SHA: commit,
           TREE: tree,
+          GITHUB_TREE: githubTree,
+          WORKFLOWS_TREE: workflowsTree,
           GH_TOKEN: 'fixture-token',
           EVENT_NAME: updates.retry?.mutation.mode === 'legacy' ? 'release' : 'push',
           GITHUB_WORKSPACE: dir,
@@ -167,6 +207,9 @@ function checkCoverage(world: World, updates: Changes = {}) {
           VERIFY_DIR: dir,
           INCOMING_DIR: dir,
           VERSION: '20.0.0',
+          PLANNED_VERSION: '20.0.0',
+          REMOTE_TAG: file('remote-tag'),
+          TAG_DURING_READ: file('new-tag'),
           MODE: updates.retry?.mutation.mode === 'rc' ? 'rc' : 'publish',
           FIXTURE_NPM_TAG: updates.retry?.mutation.mode === 'rc' ? 'next' : 'latest',
           CALLS: file('calls'),
@@ -195,6 +238,9 @@ function checkCoverage(world: World, updates: Changes = {}) {
     if (updates.retry && result.status === 0) {
       const { mutation, world } = updates.retry;
       writeFileSync(file('world.json'), JSON.stringify(world));
+      if (updates.duringWriteRead)
+        writeFileSync(file('rerun.json'), JSON.stringify(updates.duringWriteRead));
+      if (updates.tagDuringWrite) writeFileSync(file('new-tag'), updates.tagDuringWrite);
       const step = stepsOf(jobBlock(publish, mutation.job)).find(
         (step) => stepKey(step, 'name') === mutation.step,
       );
@@ -350,6 +396,166 @@ describe.runIf(canRun)('Release main coverage check, run as written', () => {
   });
 });
 
+describe.runIf(canRun)('Git tree proof when GitHub has not rendered the display name', () => {
+  function unrendered(missing = false) {
+    const world = covered();
+    world.jobs[1].steps = missing ? [] : [{ name: unresolvedTree, conclusion: 'success' }];
+    return world;
+  }
+
+  it.each([false, true])(
+    'accepts the audited workflow when the step name is missing=%s',
+    (missing) => {
+      const result = checkCoverage(unrendered(missing));
+      expect(result.status, result.log).toBe(0);
+      expect(result.summary).toContain('pinned CI workflow and Git tree');
+      expect(result.calls.filter((call) => call.includes('/git/trees/'))).toHaveLength(3);
+    },
+  );
+
+  it('accepts a matching rendered refresh after the Git tree reads', () => {
+    const result = checkCoverage(unrendered(true), { duringRead: covered() });
+    expect(result.status, result.log).toBe(0);
+    expect(result.summary).toContain('rendered CI tree step');
+    expect(result.calls.filter((call) => call.includes('/jobs?'))).toHaveLength(2);
+  });
+
+  it.each(mutations)(
+    '$mode $step refuses contradictory proof in the same attempt refresh',
+    (mutation) => {
+      const wrong = covered();
+      wrong.jobs[1].steps[0].name = 'tested tree ' + wrongRevision;
+      const result = checkCoverage(covered(), {
+        retry: { mutation, world: unrendered(true) },
+        duringWriteRead: wrong,
+      });
+      expect(result.stagedStatus).toBe(0);
+      expect(result.status, result.log).toBe(1);
+      expect(result.writes).toEqual([]);
+    },
+  );
+
+  it('preflight refuses contradictory proof in the same attempt refresh', () => {
+    const wrong = covered();
+    wrong.jobs[1].steps[0].name = 'tested tree ' + wrongRevision;
+    const result = checkCoverage(unrendered(true), { duringRead: wrong });
+    expect(result.status, result.log).toBe(1);
+    expect(result.summary).toBe('');
+  });
+
+  const refusals: Array<[string, (world: ReturnType<typeof covered>) => void]> = [
+    [
+      'workflow blob differs',
+      (world) => {
+        world.workflow.sha = wrongRevision;
+      },
+    ],
+    [
+      'the workflow entry is a symlink',
+      (world) => {
+        world.workflow.mode = '120000';
+      },
+    ],
+    [
+      'the commit tree response is truncated',
+      (world) => {
+        world.truncatedTree = true;
+      },
+    ],
+    [
+      'the workflow ID differs',
+      (world) => {
+        world.runs[0].workflow_id = 123;
+      },
+    ],
+    [
+      'the workflow path differs',
+      (world) => {
+        world.runs[0].path = '.github/workflows/ci-other.yml';
+      },
+    ],
+    [
+      'the run repository differs',
+      (world) => {
+        world.runs[0].repository.full_name = 'other/agentfootprint';
+      },
+    ],
+    [
+      'the overall attempt did not succeed',
+      (world) => {
+        world.runs[0].conclusion = 'cancelled';
+      },
+    ],
+    [
+      'coverage failed',
+      (world) => {
+        world.jobs[0].conclusion = 'failure';
+      },
+    ],
+    [
+      'the tree job failed',
+      (world) => {
+        world.jobs[1].conclusion = 'failure';
+      },
+    ],
+    [
+      'the unrendered step failed',
+      (world) => {
+        world.jobs[1].steps[0].conclusion = 'failure';
+      },
+    ],
+    [
+      'the step names the wrong tree',
+      (world) => {
+        world.jobs[1].steps[0].name = 'tested tree ' + wrongRevision;
+      },
+    ],
+    [
+      'there are contradictory tree steps',
+      (world) => {
+        world.jobs[1].steps.push({ name: 'tested tree ' + tree, conclusion: 'success' });
+      },
+    ],
+    [
+      'the attempt identity is crossed',
+      (world) => {
+        world.jobs[1].run_attempt = 2;
+      },
+    ],
+    [
+      'the SHA is crossed',
+      (world) => {
+        world.jobs[1].head_sha = wrongRevision;
+      },
+    ],
+  ];
+
+  it.each(refusals)('refuses when %s', (_reason, update) => {
+    const world = unrendered();
+    update(world);
+    const result = checkCoverage(world);
+    expect(result.status, result.log).toBe(1);
+    expect(result.summary).toBe('');
+  });
+
+  it.each(mutations)(
+    '$mode $step rechecks the workflow proof immediately before writing',
+    (mutation) => {
+      const qualified = checkCoverage(covered(), { retry: { mutation, world: unrendered() } });
+      expect(qualified.status, qualified.log).toBe(0);
+      expect(qualified.writes).toHaveLength(mutation.writes.length);
+      expect(qualified.summary).toContain('pinned CI workflow and Git tree');
+
+      const wrong = unrendered();
+      wrong.workflow.sha = wrongRevision;
+      const refused = checkCoverage(covered(), { retry: { mutation, world: wrong } });
+      expect(refused.stagedStatus, refused.log).toBe(0);
+      expect(refused.status, refused.log).toBe(1);
+      expect(refused.writes).toEqual([]);
+    },
+  );
+});
+
 describe.runIf(canRun)('coverage is checked again inside each actual write step', () => {
   it.each(mutations)(
     '$mode $step: a red or running rerun stops a previously staged release',
@@ -386,6 +592,44 @@ describe.runIf(canRun)('coverage is checked again inside each actual write step'
       expect(result.writes[0].includes('--tag next')).toBe(mutation.mode === 'rc');
     }
   });
+});
+
+describe.runIf(canRun)('each publishing boundary verifies the current version tag target', () => {
+  it.each(mutations)('$mode $step refuses an existing crossed tag', (mutation) => {
+    const result = checkCoverage(covered(), {
+      retry: { mutation, world: covered() },
+      remoteTag: wrongRevision,
+    });
+    expect(result.stagedStatus).toBe(0);
+    expect(result.status, result.log).toBe(1);
+    expect(result.writes).toEqual([]);
+    expect(result.log).toContain('tag does not point to the planned commit');
+  });
+
+  it.each(mutations)(
+    '$mode $step refuses a crossed tag that appears during the CI recheck',
+    (mutation) => {
+      const result = checkCoverage(covered(), {
+        retry: { mutation, world: covered() },
+        tagDuringWrite: wrongRevision,
+      });
+      expect(result.stagedStatus).toBe(0);
+      expect(result.status, result.log).toBe(1);
+      expect(result.writes).toEqual([]);
+    },
+  );
+
+  it.each(mutations.filter(({ step }) => step === 'Tag'))(
+    '$mode tag remains idempotent for the plan source',
+    (mutation) => {
+      const result = checkCoverage(covered(), {
+        retry: { mutation, world: covered() },
+        remoteTag: commit,
+      });
+      expect(result.status, result.log).toBe(0);
+      expect(result.writes).toEqual([]);
+    },
+  );
 });
 
 describe.runIf(canRun)('exact-source fallback when the normal run never provided coverage', () => {
@@ -444,6 +688,22 @@ describe.runIf(canRun)('exact-source fallback when the normal run never provided
     expect(result.coverageSha).toBe(commit);
   });
 
+  it('preserves exact local coverage on an admitted older tag with absent rendered metadata', () => {
+    const world = covered();
+    world.jobs[1].steps = [];
+    world.workflow.sha = wrongRevision;
+    const result = checkCoverage(world, {
+      retry: { mutation: legacy, world },
+      runLocalCoverage: true,
+    });
+    expect(result.status, result.log).toBe(0);
+    expect(result.coverageSha).toBe(commit);
+    expect(result.writes).toEqual([
+      'local coverage ' + commit,
+      expect.stringMatching(/^npm publish /),
+    ]);
+  });
+
   it('a new exact coverage failure blocks a previously covered legacy fallback', () => {
     const absent = { runs: [], jobs: [] };
     const world = covered();
@@ -477,7 +737,8 @@ it('binds the independent read-only gate to the plan in both publishing modes', 
   expect(gate).not.toMatch(/: write\b|continue-on-error/);
   for (const id of ['main-coverage', 'release', 'publish']) {
     const job = jobBlock(publish, id);
-    const checkout = stepsOf(job).find((step) => step.includes('sparse-checkout: /' + policy));
+    const checkout = stepsOf(job).find((step) => step.includes('/' + policy));
+    if (id !== 'main-coverage') expect(checkout).toContain('/' + tagCheck);
     expect(checkout).toContain('ref: ${{ github.workflow_sha }}');
     expect(checkout).toContain('path: .release-policy');
     expect(checkout).toContain('persist-credentials: false');

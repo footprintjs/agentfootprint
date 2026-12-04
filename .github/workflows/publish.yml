@@ -115,7 +115,7 @@ on:
 permissions:
   contents: read
 
-# Main proposals/publications share one queue and work from its current tip.
+# Main proposals and publications share one queue and plan from current main.
 # RCs use their own queue: a candidate click must not replace a pending stable
 # publication/proposal, and main/docs runs must not replace a pending candidate.
 # Legacy releases keep a separate group per tag.
@@ -166,6 +166,9 @@ jobs:
   plan:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       mode: ${{ steps.plan.outputs.mode }}
       sha: ${{ steps.plan.outputs.sha }}
@@ -179,11 +182,13 @@ jobs:
           echo "::error::Run the Release workflow on main (got $REF)."
           exit 1
 
-      # The TIP of main, not the commit that triggered this run: runs queue
-      # behind each other, and the tip is what the next step must describe.
+      # Read the version at current main. An untagged stable release can
+      # select its own earlier commit from the first-parent history.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event_name == 'release' && github.ref || 'main' }}
+          fetch-depth: 0
+          persist-credentials: false
 
       - id: plan
         env:
@@ -197,12 +202,12 @@ jobs:
         run: |
           VERSION="$(node -p "require('./package.json').version")"
           SHA="$(git rev-parse HEAD)"
-          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           if [ -n "$APPROVED_PROPOSAL" ]; then
             if [ "$EVENT_NAME" != workflow_dispatch ] || [ "$RC" = true ]; then
               echo "::error::An approved proposal is a standalone Release dispatch."
               exit 1
             fi
+            echo "sha=$SHA" >> "$GITHUB_OUTPUT"
             echo "mode=propose" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -215,6 +220,7 @@ jobs:
               echo "::error::Tag $TAG points at $SHA, which main does not contain (compare: $STATUS). Nothing was published."
               exit 1
             fi
+            echo "sha=$SHA" >> "$GITHUB_OUTPUT"
             echo "version=$VERSION" >> "$GITHUB_OUTPUT"
             echo "mode=publish" >> "$GITHUB_OUTPUT"
             exit 0
@@ -237,16 +243,23 @@ jobs:
             [ "$TAGGED" = true ] || { echo "::error::A stable release is in flight; an RC cannot start."; exit 1; }
             git ls-remote --refs --tags origin 'refs/tags/v*-rc.*' > "$RUNNER_TEMP/rc-tags"
             VERSION="$(node scripts/changes.mjs candidate --tags-file "$RUNNER_TEMP/rc-tags" --bump "$BUMP")"
+            echo "sha=$SHA" >> "$GITHUB_OUTPUT"
             echo "version=$VERSION" >> "$GITHUB_OUTPUT"
             echo "mode=rc" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           if [ "$TAGGED" = false ]; then
+            if ! SOURCE="$(bash scripts/release-publish-source.sh "$VERSION")"; then
+              echo "::error::Could not bind the untagged version to an approved main release source."
+              exit 1
+            fi
+            echo "sha=$SOURCE" >> "$GITHUB_OUTPUT"
             echo "mode=publish" >> "$GITHUB_OUTPUT"
-            echo "main names v$VERSION, which has no tag — publishing it." >> "$GITHUB_STEP_SUMMARY"
+            echo "Publishing untagged v$VERSION from $SOURCE, with main at $SHA." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           count=$(find .changes -maxdepth 1 -name '*.md' ! -name README.md | wc -l)
           if [ "$count" -gt 0 ] || [ "$BUMP" != auto ]; then
             echo "mode=propose" >> "$GITHUB_OUTPUT"
@@ -616,7 +629,9 @@ jobs:
           ref: ${{ github.workflow_sha }}
           path: .release-policy
           persist-credentials: false
-          sparse-checkout: /scripts/release-main-coverage.sh
+          sparse-checkout: |
+            /scripts/release-main-coverage.sh
+            /scripts/release-tag-source.sh
           sparse-checkout-cone-mode: false
 
       # The hold check, directly before the first write of this job (the tag).
@@ -640,26 +655,17 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           LOCAL_COVERAGE_SHA: ${{ needs.build.outputs.local-coverage-sha }}
         run: |
-          EXISTING=""
-          if TAG_ROWS="$(git ls-remote --exit-code --refs --tags origin "refs/tags/v$VERSION")"; then
-            EXISTING="$(awk -v ref="refs/tags/v$VERSION" '$2 == ref { print $1 }' <<< "$TAG_ROWS")"
-          else
-            status=$?
-            if [ "$status" != 2 ]; then
-              echo "::error::Could not read the exact version tag. Nothing was pushed."
-              exit 1
-            fi
-          fi
-          if [ -n "$EXISTING" ]; then
-            if [ "$MODE" = rc ] && [ "$EXISTING" != "$SHA" ]; then
-              echo "::error::The RC tag does not point at the planned source."
-              exit 1
-            fi
-            echo "Tag v$VERSION already on origin — not pushed again."
-          else
+          TAG_CHECK="$GITHUB_WORKSPACE/.release-policy/scripts/release-tag-source.sh"
+          TAG_STATE="$(bash "$TAG_CHECK" allow-absent "$VERSION" "$SHA")"
+          if [ "$TAG_STATE" = absent ]; then
             bash "$GITHUB_WORKSPACE/.release-policy/scripts/release-main-coverage.sh" write
+            TAG_STATE="$(bash "$TAG_CHECK" allow-absent "$VERSION" "$SHA")"
+          fi
+          if [ "$TAG_STATE" = absent ]; then
             git tag "v$VERSION" "$SHA"
             git push origin "refs/tags/v$VERSION"
+          else
+            echo "Tag v$VERSION already points to $SHA."
           fi
 
       # The notes are the CHANGELOG section the release PR wrote. A release
@@ -675,6 +681,8 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           LOCAL_COVERAGE_SHA: ${{ needs.build.outputs.local-coverage-sha }}
         run: |
+          TAG_CHECK="$GITHUB_WORKSPACE/.release-policy/scripts/release-tag-source.sh"
+          bash "$TAG_CHECK" require "$VERSION" "$SHA" >/dev/null
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             echo "GitHub release v$VERSION already exists — not created again."
             exit 0
@@ -688,6 +696,7 @@ jobs:
             echo "See CHANGELOG.md." > "$RUNNER_TEMP/notes.md"
           fi
           bash "$GITHUB_WORKSPACE/.release-policy/scripts/release-main-coverage.sh" write
+          bash "$TAG_CHECK" require "$VERSION" "$SHA" >/dev/null
           if [ "$MODE" = rc ]; then
             printf 'Release candidate from commit %s. Final promotion waits for downstream checks.\n' "$SHA" > "$RUNNER_TEMP/notes.md"
             gh release create "v$VERSION" --verify-tag --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md" --prerelease --latest=false
@@ -740,7 +749,9 @@ jobs:
           ref: ${{ github.workflow_sha }}
           path: .release-policy
           persist-credentials: false
-          sparse-checkout: /scripts/release-main-coverage.sh
+          sparse-checkout: |
+            /scripts/release-main-coverage.sh
+            /scripts/release-tag-source.sh
           sparse-checkout-cone-mode: false
 
       # Capture only pinned trusted helpers, before the artifact arrives.
@@ -829,6 +840,7 @@ jobs:
           GH_TOKEN="$coverage_read_token" \
             bash "$GITHUB_WORKSPACE/.release-policy/scripts/release-main-coverage.sh" write
           unset coverage_read_token
+          bash "$GITHUB_WORKSPACE/.release-policy/scripts/release-tag-source.sh" require "$PLANNED_VERSION" "$SHA" >/dev/null
           npm publish ./package.tgz --ignore-scripts --provenance --access public --registry=https://registry.npmjs.org "${publish_tag[@]}"
 
   # The site documents what npm serves, so it deploys only once npm has the
