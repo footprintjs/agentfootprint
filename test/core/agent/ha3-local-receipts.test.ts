@@ -1,5 +1,7 @@
-import { readFileSync, writeFileSync } from 'node:fs';
-import { afterAll, describe, expect, it } from 'vitest';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
 import { Agent, allow, defineTool, inMemoryArtifacts } from '../../../src/index.js';
 import { mock } from '../../../src/llm-providers.js';
 import { recordRun } from '../../../src/observe.js';
@@ -26,18 +28,10 @@ type Mode =
   | 'throw'
   | 'unknown'
   | 'no-option'
+  | 'ordinary'
   | 'miss'
   | 'rewrite'
   | 'same-id';
-const savedEvidence: Record<string, unknown> = {};
-const evidenceRun = process.env.HO_HA3_RECEIPTS ?? 'candidate';
-
-afterAll(() => {
-  writeFileSync(
-    `../evidence/ha3-${evidenceRun}-receipts.json`,
-    JSON.stringify(savedEvidence, null, 2),
-  );
-});
 
 async function run(mode: Mode) {
   const raw = inMemoryArtifacts();
@@ -149,6 +143,7 @@ async function run(mode: Mode) {
     name: 'compose_artifact',
     description: 'Composes a declared fixture artifact.',
     execute: async ({ payload }, ctx) => {
+      if (mode === 'ordinary') return ctx.tools!.call('plain_leaf', {});
       try {
         const args =
           mode === 'miss'
@@ -169,7 +164,7 @@ async function run(mode: Mode) {
       return 'outer completed';
     },
   });
-  if (mode !== 'unknown' && mode !== 'no-option') {
+  if (mode !== 'unknown' && mode !== 'no-option' && mode !== 'ordinary') {
     enrollInnerArtifactStore(store, {
       checker,
       parent: shell,
@@ -258,7 +253,6 @@ async function run(mode: Mode) {
         .flatMap((r) => (r.context ? [r.context] : [])),
     };
     expect(JSON.stringify(evidence)).not.toContain('private-payload-');
-    savedEvidence[mode] = evidence;
     return { ...evidence, entries, state, first, second };
   } finally {
     recorder.stop();
@@ -313,6 +307,19 @@ describe('private qualified inner artifact redemption through the native Agent',
       expect(result.told[0]).toMatch(/not resolve refs|authority|unavailable|gate gave no answer/i);
     },
   );
+
+  it('records an ordinary inner permission decision without a native inner address', async () => {
+    const { decisions, recorded } = await run('ordinary');
+    const checks = decisions.filter(({ target }) => target === 'plain_leaf');
+    expect(checks).toHaveLength(1);
+    expect(checks[0]).toMatchObject({
+      capability: 'tool_call',
+      result: 'allow',
+      toolCallId: 'repeat#inner-1',
+    });
+    expect(checks[0]).not.toHaveProperty('innerOccurrence');
+    expect(recorded).toMatchObject([{ toolName: 'plain_leaf', entered: true }]);
+  });
 
   it('joins each recorded permission and capability decision to one native inner row', async () => {
     const { decisions, recorded, admissionAddresses } = await run('same-id');
@@ -420,9 +427,15 @@ describe('private qualified inner artifact redemption through the native Agent',
       JSON.stringify(right?.callOccurrenceKey),
     );
 
-    const file = `../evidence/ha3-${evidenceRun}-recorded-history.json`;
-    writeFileSync(file, JSON.stringify(state.history, null, 2));
-    const reopened = JSON.parse(readFileSync(file, 'utf8')) as LLMMessage[];
+    const scratch = mkdtempSync(join(tmpdir(), 'agentfootprint-ha3-'));
+    let reopened: LLMMessage[];
+    try {
+      const file = join(scratch, 'recorded-history.json');
+      writeFileSync(file, JSON.stringify(state.history));
+      reopened = JSON.parse(readFileSync(file, 'utf8')) as LLMMessage[];
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
     const policy = (history: LLMMessage[]) =>
       extractSequenceForPolicy(history, 1, (call) => call.args);
     expect(
