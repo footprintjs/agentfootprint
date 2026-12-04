@@ -15,10 +15,18 @@ export interface ToolArtifactsOperations {
     args: ToolArgs,
     inputSchema: Readonly<Record<string, unknown>> | undefined,
     recordRedeemedRef?: (argName: string, ref: string) => void,
+    pointerCall?: {
+      readonly toolCallId: string;
+      readonly callOccurrenceKey?: import('../../../../../../lib/callOccurrence.js').CallOccurrenceKey;
+      readonly beforeObserve?: (args: ToolArgs) => Promise<boolean>;
+      readonly canDisclose?: (effectiveArgs: ToolArgs) => boolean | Promise<boolean>;
+    },
   ) => Promise<
     | {
         readonly ok: true;
         readonly args: ToolArgs;
+        readonly permissionCurrent?: () => Promise<boolean>;
+        readonly ownerCurrent?: () => boolean;
         readonly wanted?: Readonly<Record<string, ArtifactMeta>>;
       }
     | { readonly ok: false; readonly refusal: string }
@@ -29,6 +37,7 @@ export interface ToolArtifactsOperations {
     component: unknown,
     door: string,
   ) => Promise<AskComponent>;
+  readonly hasAutomaticPresent: boolean;
   readonly applyPresent: (
     scope: TypedScope<AgentState>,
     call: ToolCallEventIdentity & {

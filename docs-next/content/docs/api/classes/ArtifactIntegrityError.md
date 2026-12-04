@@ -4,7 +4,7 @@ title: ArtifactIntegrityError
 
 # Class: ArtifactIntegrityError
 
-Defined in: [src/artifacts/types.ts:345](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L345)
+Defined in: [src/artifacts/types.ts:350](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L350)
 
 A stored payload no longer matches the digest minted with it. Thrown by
 `get` instead of returning the bytes — corrupt data delivered as whole data
@@ -21,7 +21,7 @@ must never do is honor a ticket with someone else's parcel.
 
 > **new ArtifactIntegrityError**(`ref`, `expected`, `actual`): `ArtifactIntegrityError`
 
-Defined in: [src/artifacts/types.ts:353](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L353)
+Defined in: [src/artifacts/types.ts:358](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L358)
 
 #### Parameters
 
@@ -51,7 +51,7 @@ Defined in: [src/artifacts/types.ts:353](https://github.com/footprintjs/agentfoo
 
 > `readonly` **actual**: `string`
 
-Defined in: [src/artifacts/types.ts:351](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L351)
+Defined in: [src/artifacts/types.ts:356](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L356)
 
 The digest of what the store actually holds now.
 
@@ -73,7 +73,7 @@ Defined in: node\_modules/typescript/lib/lib.es2022.error.d.ts:24
 
 > `readonly` **code**: `"ERR_ARTIFACT_INTEGRITY"`
 
-Defined in: [src/artifacts/types.ts:346](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L346)
+Defined in: [src/artifacts/types.ts:351](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L351)
 
 ***
 
@@ -81,7 +81,7 @@ Defined in: [src/artifacts/types.ts:346](https://github.com/footprintjs/agentfoo
 
 > `readonly` **expected**: `string`
 
-Defined in: [src/artifacts/types.ts:349](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L349)
+Defined in: [src/artifacts/types.ts:354](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L354)
 
 The digest minted at put.
 
@@ -115,7 +115,7 @@ Defined in: node\_modules/typescript/lib/lib.es5.d.ts:1076
 
 > `readonly` **ref**: `string`
 
-Defined in: [src/artifacts/types.ts:347](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L347)
+Defined in: [src/artifacts/types.ts:352](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L352)
 
 ***
 

@@ -1,3 +1,9 @@
+import { initialArgumentConstraintOf } from '../../../../../tools/initialArgumentConstraint.js';
+import {
+  admitConstraint,
+  type PreparedInitialArgumentAdmission,
+} from './initialArgumentAdmission.js';
+import type { ToolArgs } from '../../../../../tools/runChain.js';
 import { isLibrarySkillReader } from '../../../../../injection-engine/skillTools.js';
 import { recordServedLimits } from '../../../honesty/libraryResultLimits.js';
 import { callOccurrenceField } from '../../../../../lib/callOccurrence.js';
@@ -80,46 +86,52 @@ export function buildCallDispatch(
       operations.runFactsOf(scope)?.runId,
       resolved.party,
     );
+    const permissionChecker = operations.permissionChecker;
+    const permissionContext = {
+      historyForCallbacks,
+      iteration: batch.iteration,
+      tc,
+      viewOf,
+      env: batch.env,
+      emitSecurity,
+      execution,
+      outcome,
+    };
+    const checkPermission = (runArgs: ToolArgs, runIdentity = batch.runIdentity) =>
+      permissionChecker === undefined
+        ? undefined
+        : checkToolPermission({
+            ...permissionContext,
+            innerArgsOf: (inner) => policyArgsOf(scope, inner),
+            permissionChecker,
+            runArgs,
+            runIdentity,
+          });
+    let argumentAdmission: PreparedInitialArgumentAdmission | undefined;
     try {
-      if (!execution.denied && operations.permissionChecker) {
-        await checkToolPermission({
-          historyForCallbacks,
-          innerArgsOf: (inner) => policyArgsOf(scope, inner),
-          iteration: batch.iteration,
-          permissionChecker: operations.permissionChecker,
-          tc,
-          viewOf,
-          runArgs,
-          runIdentity: batch.runIdentity,
-          env: batch.env,
-          emitSecurity,
-          execution,
-          outcome,
-        });
-      }
       const askCapability = buildCapabilityQuestion({
-        permissionChecker: operations.permissionChecker,
-        viewOf,
-        historyForCallbacks,
-        iteration: batch.iteration,
+        ...permissionContext,
+        permissionChecker,
         runIdentity: batch.runIdentity,
-        env: batch.env,
-        emitSecurity,
-        tc,
         callArguments,
-        execution,
-        outcome,
       });
-      // ── Declared tool capabilities (9.11.0) — `askDeclaredCapabilities` ──
-      if (!execution.denied && operations.permissionChecker && tool?.capabilities) {
-        await askDeclaredCapabilities(
-          askCapability,
-          operations.permissionChecker,
-          tool.capabilities,
-          tc.name,
-          execution,
-        );
-      }
+      const permissionCurrent = async (permissionArgs = runArgs) => {
+        if (!execution.denied && permissionChecker !== undefined)
+          await checkPermission(permissionArgs);
+        // ── Declared tool capabilities (9.11.0) — `askDeclaredCapabilities` ──
+        if (!execution.denied && permissionChecker && tool?.capabilities) {
+          await askDeclaredCapabilities(
+            askCapability,
+            permissionChecker,
+            tool.capabilities,
+            tc.name,
+            execution,
+            { args: permissionArgs },
+          );
+        }
+        return !execution.denied;
+      };
+      if (permissionChecker) await permissionCurrent();
       const { argumentGate, consentGate, unmounted } = prepareArgumentGate(
         scope,
         { tc, tool, iteration: batch.iteration, execution, outcome },
@@ -220,6 +232,23 @@ export function buildCallDispatch(
           }
         }
       }
+      const registration = tool && initialArgumentConstraintOf(tool);
+      if (tool && registration) {
+        argumentAdmission = await admitConstraint({
+          scope,
+          registration,
+          tool,
+          tc,
+          batch,
+          resolved,
+          callArguments,
+          execution,
+          outcome,
+          argumentGate,
+          permissions: { checkPermission, askCapability, permissionChecker },
+          runFactsOf: operations.runFactsOf,
+        });
+      }
       // ── Skill-activation gate (9.11.0) — `access/skillReadQuestion.ts` ──
       // After arg validation (the id judged is the one that will run) and
       // before check-in, credentials and execute; the inner call asks it too.
@@ -287,6 +316,7 @@ export function buildCallDispatch(
         };
         if (tool?.wants !== undefined) {
           await admitWantedArguments(scope, {
+            canDisclose: operations.permissionChecker ? permissionCurrent : undefined,
             resolveWantsAtDispatch: operations.resolveWantsAtDispatch,
             runId: operations.runFactsOf(scope)?.runId,
             callIndex,
@@ -300,11 +330,6 @@ export function buildCallDispatch(
           });
         }
         const authorization: CallCredentialInput = {
-          // Declare-and-push: resolve the tool's declared credential BEFORE
-          // invoking, and inject it as ctx.credential. On consent-required or
-          // failure, surface the reason to the LLM (tool result) + emit; the
-          // tool does NOT run (fail-closed — never half-authed; a denial that
-          // throws is surfaced, not retried).
           resolvedCredential: undefined,
           credentialBlocked: false,
         };
@@ -315,6 +340,8 @@ export function buildCallDispatch(
             need,
             credentialsIn: operations.credentialsIn,
             runIdentity: batch.runIdentity,
+            initialAdmission: argumentAdmission?.receipt,
+            runFactsOf: operations.runFactsOf,
             authorization,
             onAuthorizationRequired: operations.onAuthorizationRequired,
             oneQuestionAsked: batch.oneQuestionAsked,
@@ -336,6 +363,7 @@ export function buildCallDispatch(
         }
         if (!authorization.credentialBlocked && !wanted.wantsBlocked) {
           const pause = await invokeInitialTool(scope, deps, {
+            argumentAdmission,
             tool,
             resolved,
             tc,
@@ -446,7 +474,7 @@ export function buildCallDispatch(
       // miss is an errored call: the model holds no presentation, and a
       // procedure step whose tool presented nothing must not advance.
       if (
-        deps.artifactStore &&
+        operations.hasAutomaticPresent &&
         tc.name === PRESENT_TOOL_NAME &&
         execution.executed &&
         !outcome.error &&

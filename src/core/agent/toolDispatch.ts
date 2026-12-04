@@ -1,3 +1,7 @@
+import {
+  ARGUMENT_ADMISSION_UNAVAILABLE,
+  initialArgumentConstraintOf,
+} from '../../tools/initialArgumentConstraint.js';
 /**
  * toolDispatch — the run's own tool dispatch, delivered as `ctx.tools`.
  *
@@ -38,8 +42,8 @@
  *     itself RAISES, `requestInput` or `pauseHere`, is not refused: it
  *     passes up as the OUTER call's pause, and an `absence` it declares is
  *     filed under the outer call — `semantics/coverage/README.md` § 4);
- *   - it cannot redeem artifact refs — a `wants` tool refuses by name
- *     (dispatch-time resolution belongs to the model-facing loop);
+ *   - artifact redemption requires an explicit host enrollment and
+ *     `resolveWants: true`. Automatic `present` requires model-facing dispatch;
  *   - it does not see ToolProvider-delivered tools — there is no build-time
  *     list of those (the 9.72.0 caveat, carried forward honestly);
  *   - it does not carry `ctx.tools` itself — composition depth stops at one,
@@ -57,9 +61,10 @@
  *     for the other forms' arguments.
  */
 
+import type { RedactionPolicy } from 'footprintjs';
+import { bindRunbookDispatch, type RunbookDispatchObserver } from '../runbookDispatch.js';
 import { isDevMode } from 'footprintjs';
 import { linkedController } from '../../lib/abort.js';
-import type { Credential } from '../../identity/types.js';
 import {
   formatToolArgIssues,
   validateToolArgs,
@@ -74,7 +79,9 @@ import {
   untakenBesides,
 } from '../../tools/declare.js';
 import { formArguments, type PeriodForm } from '../../time/periodForm.js';
-import type { InnerCallRan } from '../../provider-contract/innerCalls.js';
+import type { InnerOccurrenceAddress, InnerOccurrenceOwner } from '../../lib/callOccurrence.js';
+import { innerAddressOf } from '../../lib/innerOccurrence.js';
+import type { InnerArtifactReads, InnerCallRan } from '../../provider-contract/innerCalls.js';
 import type { ToolArgs } from '../../tools/runChain.js';
 import type {
   Tool,
@@ -84,7 +91,10 @@ import type {
 } from '../../tools/tools.js';
 import { isPauseRequest } from '../pause.js';
 import { notCopyableRefusal, notObjectRefusal, takeArguments } from './innerCallArguments.js';
+import { prepareTrialAdmission, type ArtifactTrial } from './innerArtifactTrial/admission.js';
+import { resolveInnerCredential } from './innerCallCredential.js';
 import { bindOuterCall, type OuterCallBinding } from './innerCallOuter.js';
+import { isAutomaticPresentTool } from './presentTool.js';
 
 /** The one spelling of an inner call's id: the outer call's id, `#inner-`, its number. */
 export function innerToolCallId(outerToolCallId: string, seq: number): string {
@@ -98,12 +108,14 @@ export function innerCallNumberOf(toolCallId: string): number {
 
 /** One inner call as a gate is asked about it — its own id, tool and arguments. */
 export interface InnerCallAsked {
+  readonly innerOccurrence?: InnerOccurrenceAddress;
   readonly toolCallId: string;
   readonly toolName: string;
   /** The tool the name resolved to — absent for a name the map does not hold, as on a model call. */
   readonly tool?: Tool;
   readonly args: ToolArgs;
   readonly signal?: AbortSignal;
+  readonly assertCurrent?: () => void;
 }
 
 /**
@@ -137,6 +149,8 @@ export type InnerCallRefuser = 'permission' | 'middleware' | 'dispatch' | 'ended
 
 /** The facts of one finished inner call, handed to `deps.record`. */
 export interface InnerCallFacts {
+  readonly innerOccurrence?: InnerOccurrenceAddress;
+  readonly artifactReads?: InnerArtifactReads;
   readonly toolCallId: string;
   readonly toolName: string;
   /** The tool the name resolved to — absent for a name the map does not hold. */
@@ -153,12 +167,16 @@ export interface InnerCallFacts {
   readonly entered: boolean;
   readonly ended: InnerCallEnd;
   readonly refusedBy?: InnerCallRefuser;
+  readonly argumentAdmissionRefusal?: 'inner-call';
   /** The refusal was a checker's `'halt'`: the run ends after the outer call settles. */
   readonly halted?: true;
 }
 
 /** What the handler wires in — everything the dispatch cannot know itself. */
 export interface AgentToolDispatchDeps {
+  readonly nativeParent?: InnerOccurrenceOwner;
+  readonly artifactTrial?: ArtifactTrial;
+  readonly observeRunbook?: (policy?: RedactionPolicy) => RunbookDispatchObserver;
   /** The model's call whose tool holds this dispatch — every inner id derives from it. */
   readonly outerToolCallId: string;
   /** Name → Tool over the agent's dispatch map (static + skill-carried).
@@ -243,22 +261,28 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
       }
     }
   };
-  return {
+  const view = (observer?: RunbookDispatchObserver): ToolDispatch => ({
     has(name: string): boolean {
       return deps.lookup(name) !== undefined;
     },
     async call(name: string, args: unknown, opts?: ToolDispatchCallOptions): Promise<unknown> {
       seq += 1;
-      const toolCallId = innerToolCallId(deps.outerToolCallId, seq);
+      const ordinal = seq;
+      const nativeParent = deps.nativeParent ?? deps.artifactTrial?.parent;
+      const innerOccurrence = nativeParent && innerAddressOf(nativeParent, ordinal);
+      const wantsRequested = opts?.resolveWants === true;
+      const toolCallId = innerToolCallId(deps.outerToolCallId, ordinal);
       let tool: Tool | undefined;
       let ran: ToolArgs = {};
       let entered = false;
       let recorded: InnerCallFacts['recorded'];
+      let trial: ReturnType<typeof prepareTrialAdmission> | undefined;
       const signals = [...new Set([deps.signal, opts?.signal, deps.outer?.haltSignal])].filter(
         (source) => source !== undefined,
       );
       const linked = signals.length > 1 ? linkedController(...signals) : undefined;
       const signal = linked?.controller.signal ?? signals[0];
+      const observed = observer?.child(name, toolCallId, ordinal, signal);
       const assertOpen = (): void => {
         if (outer.ended)
           throw new GateRefusal(endedRefusal(name, deps.outerToolCallId), 'ended', false);
@@ -272,21 +296,27 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
         signal?.throwIfAborted();
       };
       let refusedBy: InnerCallRefuser = 'dispatch';
+      let argumentAdmissionRefusal: 'inner-call' | undefined;
       let halted = false;
       const end = (ended: InnerCallEnd): void =>
         keepRow({
           toolCallId,
           toolName: name,
+          ...(innerOccurrence !== undefined && { innerOccurrence }),
+          ...(trial !== undefined && { artifactReads: trial.readCounts() }),
           ...(tool !== undefined && { tool }),
           args: ran,
           ...(recorded !== undefined && { recorded }),
           entered,
           ended,
           ...(ended === 'refused' && { refusedBy }),
+          ...(innerOccurrence !== undefined &&
+            argumentAdmissionRefusal !== undefined && { argumentAdmissionRefusal }),
           ...(ended === 'refused' && halted && { halted: true as const }),
         });
       const pass = async (gate: keyof InnerCallGates, auditOnly?: true): Promise<void> => {
         assertOpen();
+        trial?.assertCurrent();
         const ask = deps.gates?.[gate];
         if (ask === undefined) return;
         const answer = await askGate((call) => ask(call, auditOnly), {
@@ -295,8 +325,11 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
           ...(tool !== undefined && { tool }),
           args: ran,
           ...(signal !== undefined && { signal }),
+          ...(innerOccurrence !== undefined && { innerOccurrence }),
+          ...(trial !== undefined && { assertCurrent: trial.assertCurrent }),
         });
         if (answer.kind === 'allow') {
+          trial?.assertCurrent();
           // Only a rewrite replaces what runs; an allow hands nothing back.
           assertOpen();
           if (answer.args !== undefined) {
@@ -331,9 +364,17 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
             );
           }
           if (taken.kind === 'not-copyable') throw new Error(notCopyableRefusal(name));
+          if (wantsRequested)
+            trial = prepareTrialAdmission(deps.artifactTrial, tool, innerOccurrence, assertOpen);
           await pass('permission');
+          if (tool !== undefined && initialArgumentConstraintOf(tool) !== undefined) {
+            argumentAdmissionRefusal = 'inner-call';
+            throw new GateRefusal(ARGUMENT_ADMISSION_UNAVAILABLE, 'dispatch', false);
+          }
           if (tool !== undefined) refuseUnaccountedRuledArguments(name, tool, ran);
+          const originallyAllowed = ran;
           await pass('middleware');
+          if (trial !== undefined && ran !== originallyAllowed) await pass('permission');
           if (tool === undefined) throw new Error(unknownNameRefusal(name));
           const roleIssue = deps.skillArgumentIssue?.(tool, ran);
           if (roleIssue !== undefined) {
@@ -344,10 +385,16 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
           if (!validation.ok) throw new Error(formatToolArgIssues(name, validation.issues));
           await pass('skillRead');
           assertOpen();
-          refuseWhatAnInnerCallCannotHonor(name, tool);
+          refuseWhatAnInnerCallCannotHonor(name, tool, trial !== undefined);
+          const redeemed =
+            trial === undefined ? undefined : await trial.redeem(ran, () => pass('permission'));
+          trial?.assertCurrent();
           const base = deps.innerContext(name, toolCallId);
           const ctx: ToolExecutionContext = {
             ...base,
+            ...observer?.facts,
+            ...observed?.context,
+            ...(redeemed !== undefined && { wanted: redeemed.wanted }),
             ...(signal !== undefined && { signal }),
             ...(tool.needs !== undefined && {
               credential: await resolveInnerCredential(name, tool, {
@@ -359,18 +406,35 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
           assertOpen();
           const submitted = structuredClone(ran);
           recorded = deps.prepareRecord?.(tool, submitted);
+          if (trial !== undefined) {
+            trial.assertCurrent();
+            await pass('permission');
+            trial.assertCurrent();
+          }
+          if (observed) {
+            observed.start();
+            // Inline listeners can cancel or retire the enrolled authority.
+            assertOpen();
+            trial?.assertCurrent();
+          }
           outer.admit({ toolCallId, toolName: name, args: submitted });
-          const executionArgs = ran;
+          const executionArgs = redeemed?.args ?? ran;
           // The row and policy keep the bound input even if the tool writes to its copy.
           ran = submitted;
           entered = true;
-          end('unsettled');
+          if (trial === undefined) end('unsettled');
           // Keep the result inside a cell so admission finishes without awaiting the tool.
-          const result = Promise.resolve(tool.execute(executionArgs, ctx));
+          const result = Promise.resolve(
+            trial === undefined
+              ? tool.execute(executionArgs, ctx)
+              : Reflect.apply(trial.execute, tool, [executionArgs, ctx]),
+          );
+          if (trial !== undefined) end('unsettled');
           void result.catch(() => undefined);
           return { result };
         });
         const value = await result;
+        observed?.end(true, 'returned');
         end('returned');
         return value;
       } catch (err) {
@@ -378,13 +442,28 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
           refusedBy = err.refusedBy;
           halted = err.halted;
         }
-        end(!entered ? 'refused' : isPauseRequest(err) ? 'paused' : 'threw');
+        const outcome = !entered ? 'refused' : isPauseRequest(err) ? 'paused' : 'threw';
+        observed?.end(entered, outcome);
+        end(outcome);
         throw err;
       } finally {
         linked?.unlink();
       }
     },
-  };
+  });
+  const ordinary = view();
+  const enroll = deps.observeRunbook;
+  return enroll === undefined
+    ? ordinary
+    : bindRunbookDispatch(ordinary, (policy) => {
+        const observer = enroll(policy);
+        return {
+          outerToolCallId: deps.outerToolCallId,
+          tools: view(observer),
+          facts: observer.facts,
+          callerPolicy: observer.callerPolicy,
+        };
+      });
 }
 
 /**
@@ -429,7 +508,10 @@ function endedRefusal(name: string, outerToolCallId: string): string {
 }
 
 /** The shapes an inner call cannot honour — after the schema and the skill-read question, as on a model call. */
-function refuseWhatAnInnerCallCannotHonor(name: string, tool: Tool): void {
+function refuseWhatAnInnerCallCannotHonor(name: string, tool: Tool, wantsQualified: boolean): void {
+  if (isAutomaticPresentTool(tool)) {
+    throw new Error("The automatic 'present' tool requires model-facing dispatch.");
+  }
   if (tool.checkIn !== undefined) {
     throw new Error(
       `ctx.tools.call('${name}'): that tool declares a human check-in, and an inner ` +
@@ -438,7 +520,7 @@ function refuseWhatAnInnerCallCannotHonor(name: string, tool: Tool): void {
         `holds.`,
     );
   }
-  if (tool.wants !== undefined) {
+  if (tool.wants !== undefined && !wantsQualified) {
     throw new Error(
       `ctx.tools.call('${name}'): that tool declares artifact arguments (wants), and ` +
         `inner dispatch does not resolve refs — the tool would run believing the ` +
@@ -513,31 +595,4 @@ function formsSpelled(forms: readonly PeriodForm[]): string {
         .join(' and '),
     )
     .join(', or ');
-}
-
-/**
- * Resolve a declared `needs` for an inner call — the simple, non-interactive
- * path only. Fail-closed: anything short of an issued credential refuses by
- * name, because the consent flow the outer loop would ride (pause, URL,
- * resume) has no seat inside a dispatch call.
- */
-async function resolveInnerCredential(
-  name: string,
-  tool: Tool,
-  ctx: ToolExecutionContext,
-): Promise<Credential> {
-  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-  const need = tool.needs!;
-  const result = await ctx.credentials.getCredential({
-    service: need.credential,
-    ...(need.scopes && { scopes: need.scopes }),
-    ...(need.mode && { mode: need.mode }),
-  });
-  if (result.status === 'issued') return result.credential;
-  throw new Error(
-    `ctx.tools.call('${name}'): the tool's declared credential '${need.credential}' did not ` +
-      `resolve to an issued credential (status '${result.status}'). An inner dispatch call ` +
-      `cannot pause for consent — complete the authorization first, or call the tool at the ` +
-      `top level where the consent rail can hold the run.`,
-  );
 }

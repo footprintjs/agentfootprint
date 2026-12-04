@@ -122,7 +122,7 @@ const { checker, payloads, meta, decideEvidence, decideThreshold } = payloadType
 
 const parts = (t: ts.Type): ts.Type[] =>
   (t.isUnion() ? t.types : [t]).filter(
-    (p) => !(p.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Void)),
+    (p) => !(p.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Void | ts.TypeFlags.Never)),
   );
 const isOpen = (t: ts.Type) => (t.flags & (ts.TypeFlags.Unknown | ts.TypeFlags.Any)) !== 0;
 const isText = (t: ts.Type) =>
@@ -353,8 +353,12 @@ function sampleOf(t: ts.Type, next: () => number, depth = 0): unknown {
   for (const member of ps.filter((p) => !isLeaf(p) && !isOpen(p) && !isList(p))) {
     const index = checker.getIndexInfosOfType(member)[0];
     if (index && !('k1' in out)) out.k1 = sampleOf(index.type, next, depth + 1);
-    for (const s of checker.getPropertiesOfType(member))
-      if (!(s.name in out)) out[s.name] = sampleOf(typeOf(checker, s), next, depth + 1);
+    for (const s of checker.getPropertiesOfType(member)) {
+      const field = typeOf(checker, s);
+      // An optional never field rules out a value in this variant.
+      if (!(s.name in out) && parts(field).length > 0)
+        out[s.name] = sampleOf(field, next, depth + 1);
+    }
   }
   return out;
 }

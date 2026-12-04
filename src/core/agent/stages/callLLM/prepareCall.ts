@@ -1,3 +1,4 @@
+import { needsSignedReplay } from '../../turnResourceCatalog/signed.js';
 import { projectSourceInstructions } from '../../sourceContract.js';
 import { recordModelContext } from '../../../../recorders/core/recordModelContext.js';
 import type { CallLLMStageDeps } from './types.js';
@@ -64,6 +65,7 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
     : undefined;
   const firstReliabilityProvider = deps.reliability?.providers?.[0];
   const provider = firstReliabilityProvider?.provider ?? brain?.provider ?? deps.provider;
+  let catalogModel: string | undefined;
 
   // The model for this run. `.configure()` resolved it at seed and
   // COMMITTED it to scope, so what gets called, what the `llm_start`
@@ -79,6 +81,18 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
   // A configured/skill model can differ from the build default. Resolve the
   // adapter's same capability for the model actually being sent, while a
   // host's explicit strategy remains authoritative.
+  if (deps.catalog) {
+    const { catalogLeafModel } = await import('../../../../provider-contract/turnCatalog.js');
+    catalogModel = catalogLeafModel(provider, model);
+    if (
+      catalogModel === undefined ||
+      deps.cacheStrategyIsOverride ||
+      deps.reliability?.providers?.some((candidate) => candidate.provider !== provider)
+    )
+      throw new Error('Turn resource catalog requires a qualified provider and cache strategy');
+    if (needsSignedReplay(scope.history ?? [], scope.$getValue('requestReplay')))
+      throw new Error('Turn resource catalog cannot continue immutable signed history');
+  }
   const cacheStrategy =
     deps.cacheStrategyIsOverride === true && provider === deps.provider
       ? deps.cacheStrategy
@@ -322,7 +336,7 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
   const startMs = Date.now();
   // Auto follows the actual provider/model, including cache-selected models
   // and each reliability fallback. Explicit strategies retain their refusals.
-  const baseRequest = selectOutputFormat(
+  let baseRequest = selectOutputFormat(
     {
       ...(systemPrompt.length > 0 && { systemPrompt }),
       messages: wireMessages,
@@ -342,6 +356,18 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
     deps.nativeOutputAuto === true,
     deps.outputFormat,
   );
+  const catalogPolicy =
+    catalogModel === undefined
+      ? undefined
+      : (
+          await import('../../../../provider-contract/catalogCompletionPolicy.js')
+        ).prepareCatalogPolicy(provider, baseRequest, iteration);
+  if (catalogPolicy?.reminder) {
+    baseRequest = {
+      ...baseRequest,
+      systemPrompt: [baseRequest.systemPrompt, catalogPolicy.reminder].filter(Boolean).join('\n'),
+    };
+  }
   // v2.6+ — call cache strategy to attach provider-specific cache
   // hints. CacheGate has already routed (apply-markers / no-markers)
   // and populated scope.cacheMarkers accordingly. Strategy.prepareRequest
@@ -533,6 +559,8 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
   }
 
   return {
+    ...(catalogModel !== undefined && { catalogModel }),
+    ...(catalogPolicy && { catalogPolicy }),
     citations,
     baseRequest,
     peel,

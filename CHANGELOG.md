@@ -5,6 +5,54 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [20.15.2] - 2026-12-04
+
+### Fixed
+
+- **Record checks on host-owned argument values.** Enroll a statically registered tool with `withInitialArgumentConstraint` from `agentfootprint/security`. Initial model calls record the allowed-values check under the run's redaction policy, or record a stable reason when admission is refused. Inner `ctx.tools.call` calls, approval-resumed calls, tools supplied only by `.toolProvider()`, and direct calls to the enrolled wrapper's `execute` still refuse entry. The tool schema stays fixed, and host acknowledgement still governs entry.
+
+## [20.15.1] - 2026-12-04
+
+### Fixed
+
+- **Bound code-session file listings from every provider.** `listCodeFiles(session, { maxEntries })` accepts 1–128 entries and limits the returned JSON array to 16 KiB of UTF-8. It marks a shortened or uncertain listing as truncated and reports unsupported when the session omits the capability. Opting in with `localCodeRunner({ listFiles: true })` gives each session a fresh working folder under the configured `cwd`. The session's initial listing excludes files already in `cwd`.
+
+## [20.15.0] - 2026-12-04
+
+### Added
+
+- **Host-owned allowed argument values.** Enroll a static tool to check one string argument against current host values during an initial model call. Execution requires the host to acknowledge the exact admission after checking permission and revision. The tool schema remains fixed.
+
+- **Resolve artifact arguments in enrolled inner tool calls.** A trusted host can
+  use `enrollInnerArtifactStore` from `agentfootprint/hosting` to bind the store and
+  exact registrations. Pass `{ resolveWants: true }` to `ctx.tools.call` in a fresh
+  Agent call. Inner calls still pass the normal permission checks. An inner call
+  to the automatic `present` tool now reports that it needs model-facing dispatch.
+
+- **Check a pointer artifact before a tool uses it.** Hosts can attest to an external resource generation when a tool resolves a `wants` argument or recommends a ticket after a refusal. An unverifiable pointer is reported as “may be stale.” A tool can also bind the ticket to its session so closing that session retires the ticket.
+
+- **See which inner tool a runbook is waiting for.** Set `forwardInnerToolEvents: true` on `runbookAsTool` to observe each ingredient’s admission, progress and settlement under its parent call. The procedure and its ingredients receive the current run’s supplied identity. Child events belong to the outer run recording and preserve the model’s original tool-call history.
+
+- **Show an authorized resource directory as of the start of an Agent turn.** A host can supply a bounded resource catalog for native Bedrock Converse calls on supported models. Newly restored conversations read the current directory, and an authorized reader can reopen the exact retained snapshot.
+
+## [20.14.0] - 2026-12-04
+
+### Added
+
+- Add optional bounded file listing to code sessions. An opted-in local runner lists staged and generated file names within its own session workspace, with an explicit indication when the listing is incomplete. The public helper reports unsupported for sessions without the capability.
+
+## [20.13.0] - 2026-12-04
+
+### Added
+
+- **Host facts on episodic memory turns.** Supply a small set of typed facts to a writable episodic memory. The Agent applies its active redaction policy before storing facts on the completed assistant entry. Read those facts through the typed reader after an authorized store lookup. Ordinary conversation recall still uses the stored messages.
+
+## [20.12.0] - 2026-12-03
+
+### Added
+
+- **Keep automatic artifact presentation out of a host's tool menu.** Set `artifacts: { store, autoPresent: false }` to keep artifact access, placement and run recording while omitting the built-in `present` tool. Existing store-backed agents keep automatic presentation by default.
+
 ## [20.11.5] - 2026-12-03
 
 ### Fixed

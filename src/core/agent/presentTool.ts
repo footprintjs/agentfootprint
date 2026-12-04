@@ -10,9 +10,9 @@
  * stage owns the scope, the store, and the typed emit channel; a tool's
  * execute owns none of them.
  *
- * Attached by `buildToolRegistry` ONLY when a store is attached (the
- * `read_skill` seam): a storeless agent never sees the tool, never reserves
- * the name, and is byte-identical.
+ * `buildToolRegistry` attaches this when a store is attached and automatic
+ * presentation is enabled. A storeless agent never sees the built-in tool
+ * or reserves its name.
  *
  * The pure half — `PRESENT_TOOL_NAME`, `presentArtifact`, the snapshot
  * shapes — lives in `src/artifacts/present.ts`, which cannot import core.
@@ -21,12 +21,14 @@
 import { PRESENT_TOOL_NAME } from '../../artifacts/present.js';
 import { defineTool, type Tool } from '../../tools/tools.js';
 
+const automaticPresentTools = new WeakSet<Tool>();
+
 // LENS · tool-description · request-ephemeral
 // reads: the declared shell only; the artifact facts are read at dispatch by src/artifacts/present.ts
 // law: may omit, never deny; every clause anchored to the call it was composed on.
 /** Build the placeholder `present` tool. See the module header. */
 export function buildPresentTool(): Tool {
-  return defineTool<{ ref: string; as: string; label?: string }, string>({
+  const tool = defineTool<{ ref: string; as: string; label?: string }, string>({
     name: PRESENT_TOOL_NAME,
     description:
       'Hand a stored artifact to the screen instead of writing its contents out. Pass the ' +
@@ -59,4 +61,11 @@ export function buildPresentTool(): Tool {
       'description snapshot; reading it verbatim means the runner that dispatched present ' +
       'has no artifact store behind it.)',
   }) as unknown as Tool;
+  automaticPresentTools.add(tool);
+  return tool;
+}
+
+/** The native registry retains this object. Membership never reads the supplied tool. */
+export function isAutomaticPresentTool(tool: Tool): boolean {
+  return automaticPresentTools.has(tool);
 }

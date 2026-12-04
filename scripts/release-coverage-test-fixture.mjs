@@ -3,12 +3,16 @@ import path from 'node:path';
 
 // Supply the actual release guard with a green, attempt-qualified CI response.
 // Archive and tag fixtures still exercise their real shell steps and writes.
-export function exactCoverageFixture(root, bin, sha, tree) {
-  const policy = path.join(root, '.release-policy/scripts');
+export function exactCoverageFixture(root, bin, sha, tree, workspace = root) {
+  const policy = path.join(workspace, '.release-policy/scripts');
   mkdirSync(policy, { recursive: true });
   copyFileSync(
     new URL('./release-main-coverage.sh', import.meta.url),
     path.join(policy, 'release-main-coverage.sh'),
+  );
+  copyFileSync(
+    new URL('./release-tag-source.sh', import.meta.url),
+    path.join(policy, 'release-tag-source.sh'),
   );
   const repo = 'footprintjs/agentfootprint';
   const run = 702;
@@ -76,7 +80,7 @@ esac
     COVERAGE_API_TOKEN: 'fixture-token',
     EVENT_NAME: 'push',
     GITHUB_STEP_SUMMARY: path.join(root, 'coverage-summary'),
-    GITHUB_WORKSPACE: root,
+    GITHUB_WORKSPACE: workspace,
     REPO: repo,
     SHA: sha,
   };

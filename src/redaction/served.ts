@@ -124,7 +124,7 @@ export function eventServing(
         const byEvent = rule.retainEmit(type, payload);
         if (byEvent !== payload) return byEvent;
         const named = rule.retainBoundary(payload);
-        return restricted() ? keepKnownValues(named) : named;
+        return restricted() ? keepKnownValues(named, type) : named;
       } catch {
         return SERVED_PLACEHOLDER;
       }

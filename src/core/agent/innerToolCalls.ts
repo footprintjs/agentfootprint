@@ -41,16 +41,24 @@ import type { TypedScope } from 'footprintjs';
 
 import { frozenProjectionOf, frozenView } from '../../lib/frozenCopy.js';
 import { shownInnerArgs } from './innerCallPolicyArgs.js';
-import type { InnerCallRan } from '../../provider-contract/innerCalls.js';
+import type { InnerArtifactReads, InnerCallRan } from '../../provider-contract/innerCalls.js';
 import {
   innerCallNumberOf,
   type InnerCallEnd,
   type InnerCallFacts,
   type InnerCallRefuser,
 } from './toolDispatch.js';
+import type {
+  InnerOccurrenceAddress,
+  InnerOccurrenceOwner,
+  InnerOccurrenceReceipt,
+} from '../../lib/callOccurrence.js';
+import { innerOrdinal, innerOwnerKey } from '../../lib/innerOccurrence.js';
 
 /** One inner call, as the record keeps it on `innerToolCalls`. */
 export interface InnerToolCallRow {
+  readonly innerOccurrence?: InnerOccurrenceAddress;
+  readonly artifactReads?: InnerArtifactReads;
   /** The inner call's own id: `<outerToolCallId>#inner-<n>`. Its gates' events carry it. */
   readonly toolCallId: string;
   /** The call the model made whose tool asked for this one. */
@@ -72,12 +80,15 @@ export interface InnerToolCallRow {
   readonly ended: InnerCallEnd;
   /** Who refused it — present exactly when `ended` is `'refused'`. */
   readonly refusedBy?: InnerCallRefuser;
+  /** The initial argument constraint blocked entry through this inner route. */
+  readonly argumentAdmissionRefusal?: InnerCallFacts['argumentAdmissionRefusal'];
   /** The refusal was a checker's `'halt'`: the run ended after the outer call settled. */
   readonly halted?: true;
 }
 
 /** The outer call every row of one `ctx.tools` names. */
 export interface InnerCallOwner {
+  readonly nativeParent?: InnerOccurrenceOwner;
   readonly toolCallId: string;
   readonly iteration: number;
 }
@@ -96,6 +107,8 @@ export function recordInnerToolCall(
   const row: InnerToolCallRow = {
     toolCallId: facts.toolCallId,
     outerToolCallId: owner.toolCallId,
+    ...(facts.innerOccurrence !== undefined && { innerOccurrence: facts.innerOccurrence }),
+    ...(facts.artifactReads !== undefined && { artifactReads: facts.artifactReads }),
     toolName: facts.toolName,
     iteration: owner.iteration,
     args: frozenView(shown) ?? frozenProjectionOf(shown),
@@ -105,13 +118,25 @@ export function recordInnerToolCall(
     entered: facts.entered,
     ended: facts.ended,
     ...(facts.refusedBy !== undefined && { refusedBy: facts.refusedBy }),
+    ...(facts.argumentAdmissionRefusal !== undefined && {
+      argumentAdmissionRefusal: facts.argumentAdmissionRefusal,
+    }),
     ...(facts.halted === true && { halted: true as const }),
   };
-  const prior = (scope.innerToolCalls as readonly InnerToolCallRow[] | undefined) ?? [];
+  const prior =
+    owner.nativeParent === undefined
+      ? (scope.innerToolCalls as readonly InnerToolCallRow[] | undefined) ?? []
+      : liveInnerToolCallRowsOf(scope);
   // A plain local array first: a TypedScope array read is a live proxy view.
   const rows = [...prior];
-  const existing = rows.findIndex(
-    (entry) => entry.toolCallId === row.toolCallId && entry.iteration === row.iteration,
+  const ownerKey = innerOwnerKey(row.innerOccurrence);
+  const existing = rows.findIndex((entry) =>
+    ownerKey === undefined
+      ? Object.getOwnPropertyDescriptor(entry, 'innerOccurrence') === undefined &&
+        entry.toolCallId === row.toolCallId &&
+        entry.iteration === row.iteration
+      : innerOwnerKey(entry.innerOccurrence) === ownerKey &&
+        innerOrdinal(entry.innerOccurrence) === innerOrdinal(row.innerOccurrence),
   );
   if (existing === -1) rows.push(row);
   else rows[existing] = row;
@@ -154,7 +179,13 @@ export function innerCallsRanOf(
   iteration: number,
 ): readonly InnerCallRan[] {
   return rows
-    .filter((r) => r.outerToolCallId === outerToolCallId && r.iteration === iteration && r.entered)
+    .filter(
+      (r) =>
+        r.innerOccurrence === undefined &&
+        r.outerToolCallId === outerToolCallId &&
+        r.iteration === iteration &&
+        r.entered,
+    )
     .sort((a, b) => innerCallNumberOf(a.toolCallId) - innerCallNumberOf(b.toolCallId))
     .map((r) => ({
       toolCallId: r.toolCallId,
@@ -174,7 +205,38 @@ export function innerCallsFieldOf(
   scope: RawStateReader,
   outerToolCallId: string,
   iteration: number,
-): { readonly calls?: readonly InnerCallRan[] } {
-  const ran = innerCallsRanOf(liveInnerToolCallRowsOf(scope), outerToolCallId, iteration);
-  return ran.length > 0 ? { calls: ran } : {};
+  parent?: InnerOccurrenceOwner & { readonly entered: () => number },
+): {
+  readonly calls?: readonly InnerCallRan[];
+  readonly innerOccurrenceReceipt?: InnerOccurrenceReceipt;
+} {
+  const rows = liveInnerToolCallRowsOf(scope);
+  if (parent === undefined) {
+    const ran = innerCallsRanOf(rows, outerToolCallId, iteration);
+    return ran.length > 0 ? { calls: ran } : {};
+  }
+  const ownerKey = innerOwnerKey(parent);
+  const calls = rows
+    .filter(
+      (row) =>
+        ownerKey !== undefined && row.entered && innerOwnerKey(row.innerOccurrence) === ownerKey,
+    )
+    .sort((a, b) => (innerOrdinal(a.innerOccurrence) ?? 0) - (innerOrdinal(b.innerOccurrence) ?? 0))
+    .map(({ toolCallId, toolName, args, policyArgsRef, innerOccurrence, artifactReads }) => ({
+      toolCallId,
+      toolName,
+      args,
+      ...(policyArgsRef !== undefined && { policyArgsRef }),
+      ...(innerOccurrence !== undefined && { innerOccurrence }),
+      ...(artifactReads !== undefined && { artifactReads }),
+    }));
+  const entered = parent.entered();
+  return {
+    ...(calls.length === entered && { calls }),
+    innerOccurrenceReceipt: {
+      runId: parent.runId,
+      callOccurrenceKey: parent.callOccurrenceKey,
+      entered,
+    },
+  };
 }

@@ -199,6 +199,8 @@ export const EVENT_CONTENT = {
   'agentfootprint.stream.thinking_end': 'fields',
   'agentfootprint.stream.token': 'fields',
   'agentfootprint.stream.tool_end': 'fields',
+  'agentfootprint.stream.inner_tool_start': 'structure',
+  'agentfootprint.stream.inner_tool_end': 'structure',
   'agentfootprint.stream.tool_progress': 'shape',
   'agentfootprint.stream.tool_start': 'fields',
   // tool_choice.*
@@ -404,6 +406,21 @@ const CANARY_PAYLOAD: {
     ref: 'artifact:rows-9',
     detail: leaf(c, 'detail'),
     tool: 'chart_rows',
+    toolCallId: 'call-1',
+    callOccurrenceKey: ORDERS_CALL_OCCURRENCE,
+    pointerScans: [{ kind: leaf(c, 'pointerScans.kind'), scanned: 1, partial: false }],
+    pointerChecks: [
+      {
+        argName: 'rows',
+        ref: 'artifact:rows-9',
+        purpose: 'redeem',
+        result: {
+          state: 'stale',
+          expected: leaf(c, 'pointerChecks.result.expected'),
+          observed: leaf(c, 'pointerChecks.result.observed'),
+        },
+      },
+    ],
   }),
   'agentfootprint.checkin.decision': (c) => ({
     toolName: 'refund_order',
@@ -592,6 +609,11 @@ const CANARY_PAYLOAD: {
     questionPayload: { question: leaf(c, 'questionPayload.question') },
   }),
   'agentfootprint.permission.check': (c) => ({
+    innerOccurrence: {
+      runId: 'run-events-1',
+      callOccurrenceKey: REFUND_CALL_OCCURRENCE,
+      ordinal: 1,
+    },
     capability: 'tool_call',
     actor: 'agent',
     target: 'refund_order',
@@ -733,6 +755,10 @@ const CANARY_PAYLOAD: {
     toolName: 'orders_search',
     iteration: 1,
     payload: { done: 3, note: leaf(c, 'payload.note') },
+    runId: 'run-1',
+    outerToolCallId: 'outer-call-1',
+    parentCallOccurrenceKey: ORDERS_CALL_OCCURRENCE,
+    innerSequence: 1,
   }),
   'agentfootprint.tools.absent': (c) => ({
     toolName: 'orders_search',
@@ -940,6 +966,13 @@ function expectedBounded(type: ShapeEvent, payload: Record<string, unknown>): un
   if (type === 'agentfootprint.context.recorded') {
     const pieces = bounded.pieces as Record<string, unknown>[];
     return { ...bounded, pieces: pieces.map((piece) => ({ ...piece, schema: '[type: object]' })) };
+  }
+  if (type === 'agentfootprint.artifacts.refused') {
+    return {
+      ...bounded,
+      pointerScans: ['[keys: kind, scanned, partial]'],
+      pointerChecks: ['[keys: argName, ref, purpose, result]'],
+    };
   }
   return bounded;
 }

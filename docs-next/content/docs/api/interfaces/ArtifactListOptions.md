@@ -4,7 +4,7 @@ title: ArtifactListOptions
 
 # Interface: ArtifactListOptions
 
-Defined in: [src/artifacts/types.ts:177](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L177)
+Defined in: [src/artifacts/types.ts:180](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L180)
 
 Options for `list` — the cursor convention `MemoryStore.list` set.
 
@@ -14,7 +14,7 @@ Options for `list` — the cursor convention `MemoryStore.list` set.
 
 > `readonly` `optional` **cursor?**: `string`
 
-Defined in: [src/artifacts/types.ts:179](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L179)
+Defined in: [src/artifacts/types.ts:182](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L182)
 
 Continuation token from a previous page. Omit for the first page.
 
@@ -24,6 +24,6 @@ Continuation token from a previous page. Omit for the first page.
 
 > `readonly` `optional` **limit?**: `number`
 
-Defined in: [src/artifacts/types.ts:181](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L181)
+Defined in: [src/artifacts/types.ts:184](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L184)
 
 Maximum rows this page. Adapters may cap it lower.

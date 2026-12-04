@@ -140,7 +140,7 @@ interface Registration {
 /** The existing local registration tier; borrows do not confer remote authority. */
 export class ToolSessionTier {
   private readonly registrations = new Map<string, Registration>();
-  private readonly borrows = new Map<string, object>();
+  private readonly borrows = new Map<string, { sessionId?: string; sessionClosed: boolean }>();
   private readonly timeoutMs: number;
   private readonly idleMs: number;
   private readonly maxLive: number;
@@ -173,7 +173,7 @@ export class ToolSessionTier {
     const partition = ownerPartition(admitted.birth, facts);
     const conversation = sessionPartition(facts);
     if (this.borrows.has(partition)) throw new ToolResourceBorrowedError();
-    const token = {};
+    const token = { sessionId: facts.sessionId, sessionClosed: false };
     this.borrows.set(partition, token);
     let active = true;
     let closedOrdinal =
@@ -190,6 +190,7 @@ export class ToolSessionTier {
     };
     return {
       assertActive,
+      sessionCurrent: () => current() && !token.sessionClosed,
       register: (call, origin, cleanup, options = {}) => {
         if (!current()) {
           // Never retain a late handle in an unreachable/successor row.
@@ -402,14 +403,11 @@ export class ToolSessionTier {
     return this.fire((r) => r.scope === 'run' && r.origin.sessionId === sessionId, 'run-end');
   }
 
-  /**
-   * Fire the `'session'` registrations for one hosting session — or, with no
-   * `sessionId`, every `'session'` registration there is.
-   *
-   * Answers how many it closed, so a composition root can log a number instead
-   * of hoping.
-   */
+  /** Retire current borrows for this session and drain only its session rows. */
   fireSession(sessionId?: string, reason: TeardownReason = 'session-end'): Promise<number> {
+    for (const token of this.borrows.values()) {
+      if (sessionId === undefined || token.sessionId === sessionId) token.sessionClosed = true;
+    }
     return this.fire(
       (r) => r.scope === 'session' && (sessionId === undefined || r.origin.sessionId === sessionId),
       reason,
@@ -418,6 +416,7 @@ export class ToolSessionTier {
 
   /** Fire EVERYTHING, whatever scope it asked for. The backstop. */
   fireShutdown(): Promise<number> {
+    for (const token of this.borrows.values()) token.sessionClosed = true;
     return this.fire(() => true, 'shutdown');
   }
 

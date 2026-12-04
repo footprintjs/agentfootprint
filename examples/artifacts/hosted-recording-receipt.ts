@@ -22,6 +22,7 @@ export async function run(input: string) {
     model: 'mock',
     artifacts: {
       store: inMemoryArtifacts(),
+      autoPresent: false,
       recordings: { trustBoundaries: () => trustBoundaryRecorder({ maxFacts: 25 }) },
     },
   })

@@ -4,7 +4,7 @@ title: ArtifactStreamRecord
 
 # Interface: ArtifactStreamRecord
 
-Defined in: [src/artifacts/types.ts:229](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L229)
+Defined in: [src/artifacts/types.ts:232](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L232)
 
 What `getStream` returns when the ref resolves: the ticket, and the
  payload's CANONICAL BYTES as a stream — the same bytes `meta.bytes` counts
@@ -22,7 +22,7 @@ What `getStream` returns when the ref resolves: the ticket, and the
 
 > `readonly` **body**: `ReadableStream`\<`Uint8Array`\>
 
-Defined in: [src/artifacts/types.ts:231](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L231)
+Defined in: [src/artifacts/types.ts:234](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L234)
 
 ***
 
@@ -30,4 +30,4 @@ Defined in: [src/artifacts/types.ts:231](https://github.com/footprintjs/agentfoo
 
 > `readonly` **meta**: [`ArtifactMeta`](/docs/api/interfaces/ArtifactMeta)
 
-Defined in: [src/artifacts/types.ts:230](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L230)
+Defined in: [src/artifacts/types.ts:233](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L233)

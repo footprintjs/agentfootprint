@@ -80,6 +80,8 @@ describe('the artifact vocabulary is prose, not union members', () => {
       'kind-mismatch',
       'missing-or-expired',
       'no-store',
+      'pointer-stale',
+      'pointer-unknown',
       'unknown-parent',
     ]);
     expect(Object.keys(ARTIFACT_SWEEP_PHRASES).sort()).toEqual(['max-bytes', 'max-count', 'ttl']);

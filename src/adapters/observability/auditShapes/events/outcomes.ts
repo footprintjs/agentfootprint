@@ -294,6 +294,10 @@ export function outcomesShapes() {
     }),
 
     'agentfootprint.artifacts.resolved': eventShape<'agentfootprint.artifacts.resolved'>({
+      toolCallId: str,
+      callOccurrenceKey: listOf(num),
+      pointerChecks: listOf(keysMarker),
+      pointerScans: listOf(keysMarker),
       ref: str,
       via: oneOf('get', 'head'),
       kind: str,

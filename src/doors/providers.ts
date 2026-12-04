@@ -56,3 +56,8 @@ export {
   type AgentCoreResource,
   type BedrockAgentCoreCodeSdkModule,
 } from '../adapters/code/agentcore.js';
+
+export {
+  withTurnCatalogCompletionPolicy,
+  type TurnCatalogCompletionPolicy,
+} from '../provider-contract/catalogCompletionPolicy.js';

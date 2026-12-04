@@ -29,6 +29,23 @@ import { untilAborted } from '../../lib/abort.js';
 import type { ToolArgs } from '../../tools/runChain.js';
 import type { MessageRecord } from '../../provider-contract/toolResultRecord.js';
 
+import type { InnerOccurrenceOwner } from '../../lib/callOccurrence.js';
+
+export interface RecordedInnerParent extends InnerOccurrenceOwner {
+  readonly entered: () => number;
+}
+
+const recordedParents = new WeakMap<object, RecordedInnerParent>();
+
+export function bindRecordedInnerParent(call: object, parent: RecordedInnerParent): void {
+  if (recordedParents.has(call)) throw new Error('The native parent is already bound.');
+  recordedParents.set(call, parent);
+}
+
+export function recordedInnerParentOf(call: object): RecordedInnerParent | undefined {
+  return recordedParents.get(call);
+}
+
 export interface ListingCapture {
   skillListingFor?: (content: string) => Pick<MessageRecord, 'skillListing'>;
 }

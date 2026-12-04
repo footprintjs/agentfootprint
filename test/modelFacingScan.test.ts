@@ -509,8 +509,15 @@ const LEDGER: Readonly<Record<string, readonly Entry[]>> = {
   'src/adapters/code/local.ts': [
     {
       kind: 'not-model-facing',
-      count: 2,
-      why: 'runtime-capability errors thrown to the host',
+      count: 1,
+      why: 'child-process capability error thrown to the host',
+    },
+  ],
+  'src/adapters/code/localFiles.ts': [
+    {
+      kind: 'not-model-facing',
+      count: 1,
+      why: 'filesystem capability error thrown to the host when staging inputs',
     },
   ],
   'src/adapters/google/aiPlatform.ts': [
@@ -1055,6 +1062,13 @@ const LEDGER: Readonly<Record<string, readonly Entry[]>> = {
 
   // ── caught by the rows widened in 9.86.1 (future-tense effect verbs, the
   // bare call deictic, the next-call forecast, more copula nouns) ──
+  'src/provider-contract/turnCatalog.ts': [
+    {
+      kind: 'not-model-facing',
+      count: 1,
+      why: 'the nested Error cause available to the host; a chart mounted as a tool delivers the outer catalog refusal message to its model',
+    },
+  ],
   'src/provider-contract/contextWindow.ts': [
     {
       kind: 'not-model-facing',
@@ -1487,12 +1501,14 @@ describe('every model-facing-shaped literal in src/ is accounted for', () => {
         // description, retiring the registry's former empty-catalog sentence.
         // Prose citations add one request instruction plus focused fixture literals.
         // Skills listed on a bound model: one read_skill description tail (ephemeral 29→30).
-        files: 135,
-        total: 240,
+        // The staging capability error moved to localFiles.ts. The literal count is unchanged.
+        // Both catalog checks retain the same host diagnostic in the cause.
+        files: 137,
+        total: 241,
         registry: 7,
         ephemeral: 30,
         unrepaired: 36,
-        notModelFacing: 167,
+        notModelFacing: 168,
         unrepairedEntries: 21,
       });
       // And the ledger's own total is the number of literals the scan flagged —

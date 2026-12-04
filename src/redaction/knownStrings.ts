@@ -17,6 +17,7 @@ import type {
   ToolAbsence,
 } from '../semantics/coverage/types.js';
 import type { FigureDerivation } from '../core/agent/evidence/types.js';
+import type { InnerToolParent } from '../events/payloads/stream.js';
 import type { AgentfootprintEventMap, AgentfootprintEventType } from '../events/registry.js';
 import type { CursorMoveCause, SkillEdgeKind } from '../injection-engine/skillGraph.js';
 import type { GuardOperator } from '../injection-engine/skillGuard.js';
@@ -25,7 +26,14 @@ import { SERVED_PLACEHOLDER } from './placeholder.js';
 
 // ─── the closed sets, by type ───────────────────────────────────────
 
-type Payloads = AgentfootprintEventMap[AgentfootprintEventType]['payload'];
+// Runbook address fields have meaning only on native envelopes. They do not
+// expand the vocabulary for arbitrary tool data inside a progress report.
+type Lifecycle = 'agentfootprint.stream.inner_tool_start' | 'agentfootprint.stream.inner_tool_end';
+type OrdinaryEvent = Exclude<AgentfootprintEventType, Lifecycle>;
+type Progress = 'agentfootprint.stream.tool_progress';
+type Payloads =
+  | AgentfootprintEventMap[Exclude<OrdinaryEvent, Progress>]['payload']
+  | Omit<AgentfootprintEventMap[Progress]['payload'], keyof InnerToolParent>;
 
 /**
  * The library's own envelopes inside a loosely typed field (a tool's `result`):
@@ -52,7 +60,10 @@ type StringLiterals<T, D extends number = 0> = [D] extends [never]
   ? { [K in keyof T]-?: StringLiterals<T[K], Next[D]> }[keyof T]
   : never;
 
-/** Every field name reachable in `T` — never an index signature's open key. */
+// Native occurrence evidence is scoped to its typed owner. Its keys are not
+// generic vocabulary for application data such as progress and tool results.
+type NativeEvidenceField = 'innerOccurrence' | 'innerOccurrenceReceipt' | 'artifactReads';
+/** Field names eligible for generic serving, excluding opaque native evidence and open keys. */
 type FieldNamesOf<T, D extends number = 0> = [D] extends [never]
   ? never
   : T extends readonly (infer E)[]
@@ -61,8 +72,10 @@ type FieldNamesOf<T, D extends number = 0> = [D] extends [never]
   ? never
   : T extends object
   ?
-      | (string extends keyof T ? never : keyof T & string)
-      | { [K in keyof T]-?: FieldNamesOf<T[K], Next[D]> }[keyof T]
+      | (string extends keyof T ? never : Exclude<keyof T & string, NativeEvidenceField>)
+      | {
+          [K in keyof T]-?: K extends NativeEvidenceField ? never : FieldNamesOf<T[K], Next[D]>;
+        }[keyof T]
   : never;
 
 /**
@@ -90,7 +103,7 @@ type PlainStringWords =
 
 /** (a) The library's own words. */
 export type LibraryWord =
-  | AgentfootprintEventType
+  | OrdinaryEvent
   | StringLiterals<Payloads>
   | StringLiterals<Envelopes>
   | typeof ABSENCE_NOTE
@@ -140,11 +153,22 @@ const MAX_DEPTH = 64;
  * string keys and array positions are copied, so nothing the walk did not
  * check (a symbol key, a hidden property, a method on a list) rides along.
  */
-export function keepKnownValues(value: unknown): unknown {
-  return keep(value, 0);
+export function keepKnownValues(value: unknown, envelope?: string): unknown {
+  return keep(value, 0, envelope);
 }
 
-function keep(value: unknown, depth: number): unknown {
+function isAddressField(envelope: string | undefined, key: string): boolean {
+  if (envelope === 'runbookInvocations' && key === 'forwardInnerToolEvents') return true;
+  return (
+    (envelope === 'agentfootprint.stream.inner_tool_start' ||
+      envelope === 'agentfootprint.stream.inner_tool_end' ||
+      envelope === 'agentfootprint.stream.tool_progress' ||
+      envelope === 'runbookInvocations') &&
+    (key === 'outerToolCallId' || key === 'parentCallOccurrenceKey' || key === 'innerSequence')
+  );
+}
+
+function keep(value: unknown, depth: number, envelope?: string): unknown {
   if (value === null || value === undefined) return value;
   switch (typeof value) {
     case 'number':
@@ -174,13 +198,21 @@ function keep(value: unknown, depth: number): unknown {
   for (const key of Object.keys(record)) {
     // `__proto__` would set the copy's prototype, not a key: never data a record keeps.
     const servedKey =
-      key === '__proto__' ? SERVED_PLACEHOLDER : has(FIELDS, key) ? key : servedString(key);
+      key === '__proto__'
+        ? SERVED_PLACEHOLDER
+        : has(FIELDS, key) || isAddressField(envelope, key)
+        ? key
+        : servedString(key);
     if (servedKey === SERVED_PLACEHOLDER) {
       // A key that is data and not known: kept out with its value.
       keptOutKeys = true;
       continue;
     }
-    copy[servedKey] = keep(record[key], depth + 1);
+    const item = record[key];
+    copy[servedKey] =
+      envelope === 'agentfootprint.stream.inner_tool_end' && key === 'outcome' && item === 'paused'
+        ? item
+        : keep(item, depth + 1);
   }
   if (keptOutKeys) copy[SERVED_PLACEHOLDER] = SERVED_PLACEHOLDER;
   return copy;
