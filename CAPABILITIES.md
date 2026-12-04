@@ -22,6 +22,7 @@ not in this table, search `src/index.ts` for the nearest noun before writing cod
 
 | If you are about to build… | It is | Where | Since |
 |---|---|---|---|
+| List staged and produced files in an opted-in code-session workspace with bounded results | `listCodeFiles` | `src/provider-contract/types/code.ts` | 20.14.0 |
 | Store typed host facts on a completed episodic memory turn and read them back | `readEpisodicTurnFacts` | `src/memory/turnFacts/index.ts` | 20.13.0 |
 | keep a host's tool menu closed with an artifact store attached via `autoPresent: false` | `AgentArtifactsOptions` | `src/core/agent/types/artifacts.ts` | 20.12.0 |
 | declare the precision a time tool can parse, including microsecond and nanosecond ISO or wall bounds, with readback before exactness and cap checks | `PeriodForm` | `src/time/periodForm.ts` | 20.11.0 |

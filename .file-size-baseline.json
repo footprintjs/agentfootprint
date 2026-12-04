@@ -1,6 +1,6 @@
 {
   "files": {
-    "src/adapters/code/local.ts": 998,
+    "src/adapters/code/local.ts": 847,
     "src/adapters/google/aiPlatform.ts": 818,
     "src/adapters/hosting/agentcore.ts": 1097,
     "src/adapters/hosting/firestoreSessions.ts": 1319,
