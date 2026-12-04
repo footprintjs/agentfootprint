@@ -56,7 +56,7 @@ Descriptions below report source arguments only. “Not supplied” does not pro
 
 ## Chart and stage descriptions
 
-57 declarations have no explicit description argument/options property; 0 have an empty literal; 16 have a description expression whose runtime text is not inferred.
+56 declarations have no explicit description argument/options property; 0 have an empty literal; 16 have a description expression whose runtime text is not inferred.
 
 | Declaration | Builder/factory | Method | Declared ID | Name | Explicit description | Enclosing control | Origin |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -216,7 +216,7 @@ Descriptions below report source arguments only. “Not supplied” does not pro
 | [src/patterns/LlmRouter/chart.ts](../src/patterns/LlmRouter/chart.ts) · buildRouterStepChart · decide | buildRouterStepChart | addFunction | decide | Decide | Parse + validate the routing decision | No recorded enclosing source control; caller execution is not inferred. | engine |
 | [src/patterns/MapReduce.ts](../src/patterns/MapReduce.ts) · ShardSplitRunner.buildChart · split | ShardSplitRunner.buildChart | flowChart | split | Split | Not supplied at this declaration | No recorded enclosing source control; caller execution is not inferred. | engine |
 | [src/patterns/MapReduce.ts](../src/patterns/MapReduce.ts) · ShardSplitRunner.buildChart · return | ShardSplitRunner.buildChart | addFunction | return | Return | Not supplied at this declaration | No recorded enclosing source control; caller execution is not inferred. | engine |
-| [src/patterns/MapReduce/chart.ts](../src/patterns/MapReduce/chart.ts) · buildShardChart · unpack | buildShardChart | flowChart | unpack | Unpack | Not supplied at this declaration | No recorded enclosing source control; caller execution is not inferred. | engine |
+| [src/patterns/MapReduce/chart.ts](../src/patterns/MapReduce/chart.ts) · buildShardChart · unpack | buildShardChart | flowChart | unpack | Unpack | Select the input shard for this branch and adopt the parent run. | No recorded enclosing source control; caller execution is not inferred. | engine |
 | [src/patterns/MapReduce/chart.ts](../src/patterns/MapReduce/chart.ts) · buildShardChart · return | buildShardChart | addFunction | return | Return | Not supplied at this declaration | No recorded enclosing source control; caller execution is not inferred. | engine |
 | [src/patterns/Swarm.ts](../src/patterns/Swarm.ts) · SwarmRunner.buildChart · seed | SwarmRunner.buildChart | flowChart | seed | Initialize | Loop: typed routing and agent dispatch | No recorded enclosing source control; caller execution is not inferred. | engine |
 | [src/patterns/Swarm.ts](../src/patterns/Swarm.ts) · SwarmRunner.buildChart · iteration-start | SwarmRunner.buildChart | addFunction | iteration-start | IterationStart | Not supplied at this declaration | No recorded enclosing source control; caller execution is not inferred. | engine |
@@ -300,7 +300,6 @@ These rows identify absent or empty source text for follow-up. They do not asser
 | [src/llm-ledger/calls.ts](../src/llm-ledger/calls.ts) · chartOf · reply | chartOf | addFunction | reply | Not supplied at this declaration |
 | [src/patterns/MapReduce.ts](../src/patterns/MapReduce.ts) · ShardSplitRunner.buildChart · split | ShardSplitRunner.buildChart | flowChart | split | Not supplied at this declaration |
 | [src/patterns/MapReduce.ts](../src/patterns/MapReduce.ts) · ShardSplitRunner.buildChart · return | ShardSplitRunner.buildChart | addFunction | return | Not supplied at this declaration |
-| [src/patterns/MapReduce/chart.ts](../src/patterns/MapReduce/chart.ts) · buildShardChart · unpack | buildShardChart | flowChart | unpack | Not supplied at this declaration |
 | [src/patterns/MapReduce/chart.ts](../src/patterns/MapReduce/chart.ts) · buildShardChart · return | buildShardChart | addFunction | return | Not supplied at this declaration |
 | [src/patterns/Swarm.ts](../src/patterns/Swarm.ts) · SwarmRunner.buildChart · iteration-start | SwarmRunner.buildChart | addFunction | iteration-start | Not supplied at this declaration |
 | [src/patterns/Swarm.ts](../src/patterns/Swarm.ts) · SwarmRunner.buildChart · routing-decision | SwarmRunner.buildChart | addFunction | routing-decision | Not supplied at this declaration |

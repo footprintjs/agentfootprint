@@ -15,7 +15,7 @@ return["Return"]
 
 ## Stages
 
-- **Unpack** (`unpack`, stage) — No description.
+- **Unpack** (`unpack`, stage) — Select the input shard for this branch and adopt the parent run.
 - **Return** (`return`, stage) — No description.
 
 ## Subflow mounts
