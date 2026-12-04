@@ -4,7 +4,7 @@ title: ToolCallEntry
 
 # Interface: ToolCallEntry
 
-Defined in: [src/provider-contract/innerCalls.ts:49](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/innerCalls.ts#L49)
+Defined in: [src/provider-contract/innerCalls.ts:60](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/innerCalls.ts#L60)
 
 One entry in the in-flight tool-call sequence delivered to
 `PermissionChecker.check()` since v2.12. Lets sequence-aware
@@ -21,7 +21,7 @@ survives `agent.resumeOnError(checkpoint)` correctly.
 
 > `readonly` **args**: `Readonly`\<`Record`\<`string`, `unknown`\>\> \| `undefined`
 
-Defined in: [src/provider-contract/innerCalls.ts:53](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/innerCalls.ts#L53)
+Defined in: [src/provider-contract/innerCalls.ts:64](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/innerCalls.ts#L64)
 
 Bound tool arguments in permission questions. Public halt reports use the inner tool's shown view.
 
@@ -31,7 +31,7 @@ Bound tool arguments in permission questions. Public halt reports use the inner 
 
 > `readonly` `optional` **inner?**: `true`
 
-Defined in: [src/provider-contract/innerCalls.ts:59](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/innerCalls.ts#L59)
+Defined in: [src/provider-contract/innerCalls.ts:70](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/innerCalls.ts#L70)
 
 `true` on a call a tool made through `ctx.tools.call` (`provider-contract/innerCalls.ts`); absent on the model's own.
 
@@ -41,7 +41,7 @@ Defined in: [src/provider-contract/innerCalls.ts:59](https://github.com/footprin
 
 > `readonly` **iteration**: `number`
 
-Defined in: [src/provider-contract/innerCalls.ts:55](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/innerCalls.ts#L55)
+Defined in: [src/provider-contract/innerCalls.ts:66](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/innerCalls.ts#L66)
 
 ReAct iteration the call was dispatched on.
 
@@ -51,7 +51,7 @@ ReAct iteration the call was dispatched on.
 
 > `readonly` **name**: `string`
 
-Defined in: [src/provider-contract/innerCalls.ts:51](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/innerCalls.ts#L51)
+Defined in: [src/provider-contract/innerCalls.ts:62](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/innerCalls.ts#L62)
 
 Tool name dispatched.
 
@@ -61,6 +61,6 @@ Tool name dispatched.
 
 > `readonly` `optional` **providerId?**: `string`
 
-Defined in: [src/provider-contract/innerCalls.ts:57](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/innerCalls.ts#L57)
+Defined in: [src/provider-contract/innerCalls.ts:68](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/innerCalls.ts#L68)
 
 `'local'` (`.tool(...)` / `staticTools(...)`) or the resolving `ToolProvider.id` — lets exfil rules match on origin.

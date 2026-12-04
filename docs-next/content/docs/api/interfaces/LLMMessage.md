@@ -159,6 +159,14 @@ The injection's description, when it had one.
 
 ***
 
+### innerOccurrenceReceipt?
+
+> `readonly` `optional` **innerOccurrenceReceipt?**: `InnerOccurrenceReceipt`
+
+Defined in: [src/provider-contract/types/message.ts:225](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/message.ts#L225)
+
+***
+
 ### notDispatched?
 
 > `readonly` `optional` **notDispatched?**: `object`

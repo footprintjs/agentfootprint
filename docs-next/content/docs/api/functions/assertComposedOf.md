@@ -6,7 +6,7 @@ title: assertComposedOf
 
 > **assertComposedOf**(`toolName`, `composedOf`): `void`
 
-Defined in: [src/tools/tools.ts:748](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L748)
+Defined in: [src/tools/tools.ts:750](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L750)
 
 Refuse a `composedOf` list that could never be drift-checked, at definition
 time — the assertArgumentsFrom law applied to composition: the

@@ -7,6 +7,19 @@
  */
 export type CallOccurrenceKey = readonly [number, number, number, number, number];
 
+export interface InnerOccurrenceOwner {
+  readonly runId: string;
+  readonly callOccurrenceKey: CallOccurrenceKey;
+}
+
+export interface InnerOccurrenceAddress extends InnerOccurrenceOwner {
+  readonly ordinal: number;
+}
+
+export interface InnerOccurrenceReceipt extends InnerOccurrenceOwner {
+  readonly entered: number;
+}
+
 /** Copy the address at a record boundary so an event listener cannot change its owner. */
 export function callOccurrenceField(key: CallOccurrenceKey | undefined) {
   return key === undefined ? {} : { callOccurrenceKey: Object.freeze([...key] as const) };
