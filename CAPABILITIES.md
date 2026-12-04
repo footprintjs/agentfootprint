@@ -22,6 +22,7 @@ not in this table, search `src/index.ts` for the nearest noun before writing cod
 
 | If you are about to build… | It is | Where | Since |
 |---|---|---|---|
+| Attach a host runner's reported exit, failure or service error to a submitted program | `reportScriptOutcome` | `src/core/agent/scripts/hostReport.ts` | 20.16.0 |
 | Restrict a tool argument to current host values at initial model-call entry | `withInitialArgumentConstraint` | `src/tools/initialArgumentConstraint.ts` | 20.15.0 |
 | Opt in to scoped artifact reads in inner tool calls | `enrollInnerArtifactStore` | `src/core/agent/innerArtifactTrial/authority.ts` | 20.15.0 |
 | checking the current generation of an external resource before an artifact argument is redeemed or recommended, with optional tool-session cleanup | `PointerLiveness` | `src/artifacts/pointers.ts` | 20.15.0 |
