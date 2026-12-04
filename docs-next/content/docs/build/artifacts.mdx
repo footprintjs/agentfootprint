@@ -375,7 +375,7 @@ const chart = defineTool<{ dataset: string }, string>({
 
 ### `present` — hand a ref to the screen, with a durable snapshot
 
-When a store is attached, the framework auto-attaches one more tool (the `read_skill` seam — the name is the exported `PRESENT_TOOL_NAME` constant, and it is reserved exactly then): `present({ ref, as, label? })`. It `head`s the ref under the run's scope — never `get`; the screen pays for bytes later, under its own identity — and the result the model (and the transcript) keeps is a `PresentedResult` carrying the **description snapshot** (a `PresentSnapshot`):
+By default, when a store is attached, the framework auto-attaches one more tool (the `read_skill` seam — the name is the exported `PRESENT_TOOL_NAME` constant, and it is reserved exactly then): `present({ ref, as, label? })`. It `head`s the ref under the run's scope — never `get`; the screen pays for bytes later, under its own identity — and the result the model (and the transcript) keeps is a `PresentedResult` carrying the **description snapshot** (a `PresentSnapshot`):
 
 ```json
 { "presented": true, "ref": "art_9mTw…", "as": "bar-chart",
@@ -387,6 +387,12 @@ When a store is attached, the framework auto-attaches one more tool (the `read_s
 - The snapshot lives **inside the tool result** — the one thing provider message history keeps typed and durable — so a conversation reloaded after the artifact expired can still render an honest placeholder from history alone: *"Chart — 'Q3 sales by region' (bar-chart, 41 KB) — expired; re-run to regenerate."* Never a blank pane.
 - A miss is a teaching refusal listing the live refs in scope, `error: true` on the call, and `artifacts.refused` (`op: 'dispatch'`) on the record. A hit emits the typed **`agentfootprint.artifacts.presented`** `{ ref, as, snapshot }`.
 - The model never serializes what the screen will show.
+
+### Keep a closed tool menu
+
+Set `artifacts.autoPresent` to `false` when the host manages presentation and needs a fixed tool menu. The store continues to support `ctx.artifacts`, placement and run recordings. Recordings still use the run's artifact scope. The run configuration records `artifacts.autoPresent: false` when you opt out. The static name `present` stays reserved on store-backed agents. Omit the option or set it to `true` to keep automatic presentation.
+
+<CodeFile path="examples/artifacts/hosted-recording-receipt.ts" region="capture" title="Attach a store and record the turn with a fixed tool menu" />
 
 ### The code leg — `CodeResult.artifacts` gets the store behind it
 

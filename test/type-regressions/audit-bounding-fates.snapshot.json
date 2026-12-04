@@ -106,6 +106,7 @@
   },
   "agentfootprint.agent.run_configured": {
     "agentId": "kept",
+    "artifacts.autoPresent": "kept",
     "artifacts.placement": "kept",
     "artifacts.recordings": "kept",
     "cache.requested": "kept",

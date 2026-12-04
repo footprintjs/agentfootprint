@@ -293,6 +293,8 @@ export interface BuildToolRegistryOptions {
    * may keep its own `present`.
    */
   readonly hasArtifactStore?: boolean;
+  /** Suppress the built-in entry while keeping the store's static name reservation. */
+  readonly autoPresent?: false;
   /**
    * THE FINDINGS LEDGER IS ARMED (9.101.0, `.findings()`) — present only
    * then, only ever `true`. Arms `assertReservedArgument`: a REGISTRY schema
@@ -412,7 +414,8 @@ export function buildToolRegistry(
 
   // ── `present` — the hand-to-the-screen tool (9.22.0) ────────────────
   // Auto-attached as a FULL citizen (schema offered + dispatchable) ONLY
-  // when a store is attached — the read_skill seam. The name is reserved
+  // when a store is attached and automatic presentation is enabled — the
+  // read_skill seam. The name is reserved
   // the moment the store is: a consumer tool already holding 'present'
   // would silently win the dispatch map and the model's presentations
   // would run somebody else's function — accepted-and-silently-wrong, so
@@ -428,15 +431,19 @@ export function buildToolRegistry(
     if (holders.includes(PRESENT_TOOL_NAME)) {
       throw new Error(
         `Agent: tool name '${PRESENT_TOOL_NAME}' is reserved when an artifact store is ` +
-          `attached — the framework auto-attaches the hand-to-the-screen tool under that ` +
-          `name, and a same-named tool would silently take over the model's presentations. ` +
-          `Rename your tool, or drop the \`artifacts\` store.`,
+          (options.autoPresent === false
+            ? `attached, including with automatic presentation disabled. Rename your tool.`
+            : `attached — the framework auto-attaches the hand-to-the-screen tool under that ` +
+              `name, and a same-named tool would silently take over the model's presentations. ` +
+              `Rename your tool, or drop the \`artifacts\` store.`),
       );
     }
-    (presentEntries as ToolRegistryEntry[]).push({
-      name: PRESENT_TOOL_NAME,
-      tool: buildPresentTool(),
-    });
+    if (options.autoPresent !== false) {
+      (presentEntries as ToolRegistryEntry[]).push({
+        name: PRESENT_TOOL_NAME,
+        tool: buildPresentTool(),
+      });
+    }
   }
 
   const augmentedRegistry: readonly ToolRegistryEntry[] = [

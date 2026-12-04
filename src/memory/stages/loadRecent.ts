@@ -28,6 +28,7 @@ import type { MemoryState } from './types.js';
 import { identityNamespace } from '../identity/index.js';
 import { recallOutcome, recallTimeout } from '../retrieval/outcome.js';
 import { readMemoryList } from '../store/readOutcome.js';
+import { withoutTurnFacts } from '../turnFacts/index.js';
 
 export interface LoadRecentConfig {
   /** The store to read from. */
@@ -90,7 +91,7 @@ export function loadRecent(config: LoadRecentConfig) {
     // Chat consumers want oldest-first for natural reading order, so
     // reverse before append. Allocates one array; acceptable for N ≤ a few
     // hundred (the only realistic scale for "recent messages").
-    const chronological = [...entries].reverse();
+    const chronological = entries.map(withoutTurnFacts).reverse();
 
     // Append rather than replace — lets multiple load stages compose.
     const existing = scope.loaded ?? [];

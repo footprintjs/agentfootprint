@@ -35,11 +35,8 @@ import { refuseAsRole } from './asRoleRefusal.js';
 import { refuseMemoryRedact } from './redactRefusal.js';
 import { assertStrategyRequirements, assertStrategyShape } from './strategies.js';
 import { resolveRankingMode } from './store/capability.js';
-import {
-  assertStoreHonours,
-  bindWriteOptions,
-  type BoundMemoryOptions,
-} from './store/writeOptions.js';
+import { assertStoreHonours } from './store/writeOptions.js';
+import { boundOptionsOf, withBoundWrites } from './defineStore.js';
 
 import { defaultPipeline, type DefaultPipelineConfig } from './pipeline/default.js';
 import { ephemeralPipeline } from './pipeline/ephemeral.js';
@@ -101,6 +98,15 @@ import type { MemoryDefinition, ReadonlyMemoryFlowChart } from './define.types.j
  */
 export function defineMemory(options: DefineMemoryOptions): MemoryDefinition {
   validate(options);
+  if ('turnFacts' in options && options.turnFacts !== undefined) {
+    if (
+      options.type !== MEMORY_TYPES.EPISODIC ||
+      options.readOnly === true ||
+      typeof options.turnFacts !== 'function'
+    ) {
+      throw new TypeError('turnFacts requires a synchronous source on writable episodic memory.');
+    }
+  }
 
   // The write options and the scope ride every write AND search the PIPELINE
   // makes, so the pipeline is built over the store with them bound. The
@@ -248,25 +254,6 @@ function validate(options: DefineMemoryOptions): void {
 
 // ─── Pipeline dispatch ─────────────────────────────────────────────
 
-/** The write options and scope to bind to the store, when either was given. */
-function boundOptionsOf(options: DefineMemoryOptions): BoundMemoryOptions | undefined {
-  if (options.writeOptions === undefined && options.namespaceScope === undefined) return undefined;
-  return {
-    ...options.writeOptions,
-    ...(options.namespaceScope !== undefined && { namespaceScope: options.namespaceScope }),
-  };
-}
-
-/**
- * The options with the store bound: writes carrying `writeOptions` and the
- * scope, searches confined to the scope — when either was given.
- */
-function withBoundWrites(options: DefineMemoryOptions): DefineMemoryOptions {
-  const bound = boundOptionsOf(options);
-  if (bound === undefined) return options;
-  return { ...options, store: bindWriteOptions(options.store, bound) };
-}
-
 function buildPipeline(options: DefineMemoryOptions): MemoryPipeline {
   switch (options.type) {
     case MEMORY_TYPES.EPISODIC:
@@ -288,8 +275,12 @@ function buildPipeline(options: DefineMemoryOptions): MemoryPipeline {
 // ─── EPISODIC type ─────────────────────────────────────────────────
 
 function buildEpisodicPipeline(options: DefineEpisodicOptions): MemoryPipeline {
-  const { strategy: s, store, recording } = options;
-  const configBase = { store, ...(recording !== undefined && { recording }) };
+  const { strategy: s, store, recording, turnFacts } = options;
+  const configBase = {
+    store,
+    ...(recording !== undefined && { recording }),
+    ...(turnFacts !== undefined && { turnFacts }),
+  };
 
   switch (s.kind) {
     case MEMORY_STRATEGIES.WINDOW: {

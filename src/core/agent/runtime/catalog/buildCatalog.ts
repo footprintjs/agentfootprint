@@ -48,6 +48,7 @@ export function buildCatalog(
     this.configuration.injections,
     {
       hasArtifactStore: environment.artifactStore !== undefined,
+      ...(this.configuration.artifactAutoPresent === false && { autoPresent: false as const }),
       // The reserved-argument refusal (9.101.0) — only when the ledger is
       // armed may a registry tool's own `_findings` be refused.
       ...(this.configuration.findingsOptions !== undefined && { findings: true as const }),

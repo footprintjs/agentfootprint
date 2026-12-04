@@ -60,6 +60,12 @@ export interface AgentArtifactsOptions {
    * RESUMED run — which is what the recorder saw.
    */
   readonly recordings?: boolean | AgentRecordingsOptions;
+  /**
+   * Offer the built-in `present` tool when this store is attached. Defaults
+   * to true. Set false to keep the host's tool menu while retaining artifact
+   * access, placement and recording. The static tool name stays reserved.
+   */
+  readonly autoPresent?: boolean;
 }
 
 /** The object form of {@link AgentArtifactsOptions.recordings}. */
