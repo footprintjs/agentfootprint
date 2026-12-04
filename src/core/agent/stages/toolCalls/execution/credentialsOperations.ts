@@ -16,8 +16,11 @@ export function buildToolCredentialsOperations(
   // (or to none), whatever the call itself presents — and only for the one
   // service the tool DECLARES. A tool reaches a request credential through its
   // own `needs`, never another service's through the pull path.
-  const credentialsIn = (scope: object, service: string | undefined): CredentialProvider =>
-    bindRequest(links.baseCredentials, deps.currentRequest?.(scope), service);
+  const credentialsIn: ToolCredentialsOperations['credentialsIn'] = (
+    scope,
+    service,
+    checkBeforeSend,
+  ) => bindRequest(links.baseCredentials, deps.currentRequest?.(scope), service, checkBeforeSend);
 
   return { credentialsIn };
 }

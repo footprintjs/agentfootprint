@@ -155,6 +155,7 @@ export function bindRequest(
   provider: CredentialProvider,
   request: RequestContext | undefined,
   service: string | undefined,
+  checkBeforeSend?: () => void,
 ): CredentialProvider {
   return {
     id: provider.id,
@@ -162,7 +163,16 @@ export function bindRequest(
       const { request: _presented, ...rest } = req;
       void _presented;
       const carries = request !== undefined && service !== undefined && req.service === service;
-      return provider.getCredential(carries ? { ...rest, request } : rest);
+      const bound = carries ? { ...rest, request } : rest;
+      if (checkBeforeSend === undefined) return provider.getCredential(bound);
+
+      // Resolving the provider's method can call its getter. Capture the
+      // exact callable before checking authority for the already scoped request.
+      const invoke = Reflect.apply;
+      const getCredential = provider.getCredential;
+      const args = [bound] as const;
+      checkBeforeSend();
+      return invoke(getCredential, provider, args);
     },
   };
 }
