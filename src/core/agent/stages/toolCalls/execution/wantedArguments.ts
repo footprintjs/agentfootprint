@@ -22,6 +22,7 @@ interface AdmitWantedArgumentsFrame {
   readonly tool: NonNullable<CallStartFacts['tool']>;
   readonly callArguments: CallArguments;
   readonly wanted: CallArtifactInputs;
+  readonly canDisclose?: (effectiveArgs: CallArguments['callArgs']) => boolean | Promise<boolean>;
   readonly outcome: CallResultCell;
 }
 
@@ -38,10 +39,17 @@ export async function admitWantedArguments(
     frame.callArguments.callArgs,
     frame.tool.schema.inputSchema,
     capture?.recordRef,
+    {
+      toolCallId: frame.tc.id,
+      callOccurrenceKey: frame.tc.callOccurrenceKey,
+      canDisclose: frame.canDisclose,
+    },
   );
   if (resolution.ok) {
     frame.callArguments.callArgs = resolution.args;
     frame.wanted.wantedMeta = resolution.wanted;
+    if (resolution.permissionCurrent) frame.wanted.permissionCurrent = resolution.permissionCurrent;
+    if (resolution.ownerCurrent) frame.wanted.ownerCurrent = resolution.ownerCurrent;
     capture?.commit(resolution.wanted);
   } else {
     frame.wanted.wantsBlocked = true;

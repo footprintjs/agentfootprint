@@ -27,3 +27,10 @@
 
 export * from '../security/index.js';
 export * from '../identity.js';
+
+export {
+  withInitialArgumentConstraint,
+  type InitialArgumentAdmission,
+  type InitialArgumentConstraint,
+  type InitialArgumentConstraintInput,
+} from '../tools/initialArgumentConstraint.js';

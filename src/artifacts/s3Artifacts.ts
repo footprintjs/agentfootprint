@@ -1,11 +1,8 @@
 /**
  * artifacts/s3Artifacts — the claim-check store in an S3 bucket.
  *
- * The third rung of the same ladder: `inMemoryArtifacts` for a test,
- * `fileArtifacts`/`sqliteArtifacts` for one machine, this for a fleet. Nothing
- * about the five verbs changes — a tool that stored a dataset against the
- * in-memory store stores it here by swapping one constructor, because the port
- * is the contract and this file is only a translation of it.
+ * The same scoped claim-check port used by the memory and single-machine
+ * stores, backed here by a bucket shared across a fleet.
  *
  * Read `objectStore.ts` first: it holds the five laws both object adapters
  * obey (payload as canonical bytes in the body, ONE metadata entry carrying
@@ -429,6 +426,7 @@ export function s3Artifacts(options: S3ArtifactsOptions): ArtifactStore {
   };
 
   return {
+    supportsPointers: true,
     ...scopeBudgetMember(retention),
     async put(scope, input): Promise<ArtifactPutResult> {
       const at = now();

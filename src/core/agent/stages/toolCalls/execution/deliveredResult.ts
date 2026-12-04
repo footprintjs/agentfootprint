@@ -1,3 +1,4 @@
+import { recordedInnerParentOf } from '../../../innerCallOuter.js';
 import { admitDeclaredToolFailure } from '../../../honesty/declaredToolDispatch.js';
 import type { buildCallStart } from './callStart.js';
 import type { buildDispatchContext } from '../batch/dispatchContext.js';
@@ -288,7 +289,7 @@ export function landCallResult(
           toolArgumentsFailure: { ...frame.tc.argumentsFailure },
         }),
         // The inner calls its tool made that ran — read by `extractSequence`.
-        ...innerCallsFieldOf(scope, frame.tc.id, frame.iteration),
+        ...innerCallsFieldOf(scope, frame.tc.id, frame.iteration, recordedInnerParentOf(frame.tc)),
         ...outcomeField(settled),
         ...reportedStatusField(settled),
       },

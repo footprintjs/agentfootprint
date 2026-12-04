@@ -26,7 +26,8 @@ const RANDOM_LENGTH = 22;
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
 /** The full shape, anchored: `art_` + exactly 22 base62 chars. */
-const REF_GRAMMAR = `${ARTIFACT_REF_PREFIX}[A-Za-z0-9]{${RANDOM_LENGTH}}`;
+const POINTER_PREFIX = 'art_p1_';
+const REF_GRAMMAR = `(?:${POINTER_PREFIX}|${ARTIFACT_REF_PREFIX})[A-Za-z0-9]{${RANDOM_LENGTH}}`;
 const REF_PATTERN = new RegExp(`^${REF_GRAMMAR}$`);
 // ECMAScript identifiers can continue with combining marks and join controls as well as letters.
 const IDENTIFIER_CHAR = String.raw`[$\p{ID_Continue}\u200C\u200D]`;
@@ -44,7 +45,7 @@ export function* artifactRefsInText(text: string): Iterable<string> {
  * modulo would bias the low end of the alphabet — cosmetically fine,
  * cryptographically sloppy, and cheap to do right).
  */
-export function mintArtifactRef(): ArtifactRef {
+export function mintArtifactRef(pointer = false): ArtifactRef {
   const out: string[] = [];
   const bytes = new Uint8Array(RANDOM_LENGTH * 2);
   while (out.length < RANDOM_LENGTH) {
@@ -57,7 +58,7 @@ export function mintArtifactRef(): ArtifactRef {
       if (out.length === RANDOM_LENGTH) break;
     }
   }
-  return `${ARTIFACT_REF_PREFIX}${out.join('')}`;
+  return `${pointer ? POINTER_PREFIX : ARTIFACT_REF_PREFIX}${out.join('')}`;
 }
 
 /**
@@ -70,4 +71,8 @@ export function mintArtifactRef(): ArtifactRef {
  */
 export function isArtifactRef(candidate: unknown): candidate is ArtifactRef {
   return typeof candidate === 'string' && REF_PATTERN.test(candidate);
+}
+
+export function isPointerRef(ref: unknown): ref is string {
+  return isArtifactRef(ref) && ref.startsWith(POINTER_PREFIX);
 }

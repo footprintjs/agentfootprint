@@ -47,7 +47,27 @@ export interface ArtifactMintedPayload {
 }
 
 /** A ref was redeemed — described (`head`) or read (`get`) — under scope. */
-export interface ArtifactResolvedPayload {
+interface ArtifactPointerEvidence {
+  /** Bounded observations used to redeem the ticket or select a refusal suggestion. */
+  readonly pointerScans?: readonly {
+    readonly kind: string;
+    readonly scanned: number;
+    readonly partial: boolean;
+  }[];
+  readonly pointerChecks?: readonly {
+    readonly argName: string;
+    readonly ref: string;
+    readonly purpose: 'redeem' | 'suggest';
+    readonly result: {
+      readonly state: 'live' | 'unknown' | 'stale';
+      readonly expected?: string;
+      readonly observed?: string;
+    };
+  }[];
+  readonly toolCallId?: string;
+  readonly callOccurrenceKey?: CallOccurrenceKey;
+}
+export interface ArtifactResolvedPayload extends ArtifactPointerEvidence {
   readonly ref: string;
   /** `head` is the render-by-ref decision; `get` pays for the payload. */
   readonly via: 'head' | 'get';
@@ -85,7 +105,7 @@ export interface ArtifactExpiredPayload {
  *  `present` call) that could not be delivered — the tool did not run and the
  *  model read a teaching refusal listing what CAN resolve
  *  (`kind-mismatch` names a ref that resolved to the wrong kind). */
-export interface ArtifactRefusedPayload {
+export interface ArtifactRefusedPayload extends ArtifactPointerEvidence {
   readonly op: ArtifactOp;
   readonly reason: ArtifactRefusalReason;
   readonly ref?: string;

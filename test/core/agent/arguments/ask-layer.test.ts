@@ -790,31 +790,56 @@ describe('PROPERTY — every answer inside the declared choices', () => {
     }
   });
 
-  it('a partial answer re-pauses at the door with no model call and the same request', async () => {
-    const tool = defineTool({
-      name: 'top_talkers',
-      description: 'd',
-      inputSchema: {
-        type: 'object',
-        properties: { limit: { type: 'integer' }, site: { type: 'string' } },
-      },
-      askOrAssume: { limit: { ask: 'How many rows?' }, site: { ask: 'Which site?' } },
-      execute: async (args) => ({ ...args }),
-    });
-    const m = scripted([batch({ id: 'c1', name: 'top_talkers', args: {} }), answer('ok')]);
-    const agent = Agent.create({ provider: m.provider as never, model: 'm' })
-      .tool(tool)
-      .build();
-    const paused = await agent.run({ message: 'go' });
-    const partial = await agent.resume(stored(paused), replyTo(paused, { f1: 5 }));
-    if (!isInputPause(partial)) throw new Error('expected the door to keep the ask');
-    expect(partial.awaitingInput.requestId).toBe(
-      (paused as { awaitingInput: { requestId: string } }).awaitingInput.requestId,
-    );
-    expect(partial.awaitingInput.missing).toEqual(['f2']);
-    expect(m.requests).toHaveLength(1);
-    expect(await agent.resume(stored(partial), replyTo(partial, { f2: 'lon' }))).toBe('ok');
-  });
+  it.each([false, true])(
+    'a partial answer re-pauses with the same request (prior check: %s)',
+    async (carryCheck) => {
+      const tool = defineTool({
+        name: 'top_talkers',
+        description: 'd',
+        inputSchema: {
+          type: 'object',
+          properties: { limit: { type: 'integer' }, site: { type: 'string' } },
+        },
+        askOrAssume: { limit: { ask: 'How many rows?' }, site: { ask: 'Which site?' } },
+        execute: async (args) => ({ ...args }),
+      });
+      const m = scripted([batch({ id: 'c1', name: 'top_talkers', args: {} }), answer('ok')]);
+      const agent = Agent.create({ provider: m.provider as never, model: 'm' })
+        .tool(tool)
+        .build();
+      const paused = await agent.run({ message: 'go' });
+      const checkpoint = stored(paused);
+      if (carryCheck) {
+        // An earlier leg's served sidecar can arrive with an old or caller-edited checkpoint.
+        checkpoint.sharedState.initialArgumentAdmission = {
+          rows: [
+            {
+              status: 'admitted',
+              runId: 'earlier-leg',
+              runtimeStageId: 'earlier-stage',
+              callOccurrenceKey: [0, 0, 0, 0, 0],
+              sourceId: 'fixture',
+              argument: 'site',
+              value: 'prior-leg-value',
+              revision: 'r1',
+              allowed: ['prior-leg-value'],
+              digest: 'a'.repeat(64),
+            },
+          ],
+        };
+      }
+      const partial = await agent.resume(checkpoint, replyTo(paused, { f1: 5 }));
+      if (!isInputPause(partial)) throw new Error('expected the door to keep the ask');
+      expect(partial.awaitingInput.requestId).toBe(
+        (paused as { awaitingInput: { requestId: string } }).awaitingInput.requestId,
+      );
+      expect(partial.awaitingInput.missing).toEqual(['f2']);
+      expect(partial.awaitingInput.supplied).toEqual({ f1: 5 });
+      expect(partial.checkpoint.sharedState).not.toHaveProperty('initialArgumentAdmission');
+      expect(m.requests).toHaveLength(1);
+      expect(await agent.resume(stored(partial), replyTo(partial, { f2: 'lon' }))).toBe('ok');
+    },
+  );
 
   it(`an integer answered 2.5 is asked again, never bound; the ${MAX_ASK_ROUNDS}rd invalid answer refuses the call`, async () => {
     const ran: Record<string, unknown>[] = [];

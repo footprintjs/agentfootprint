@@ -139,6 +139,7 @@ export function inMemoryArtifacts(options: InMemoryArtifactsOptions = {}): InMem
       return dropped;
     },
     retention,
+    supportsPointers: true,
     ...scopeBudgetMember(retention),
 
     async put(scope, input): Promise<ArtifactPutResult> {

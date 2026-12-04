@@ -106,6 +106,7 @@
   },
   "agentfootprint.agent.run_configured": {
     "agentId": "kept",
+    "artifacts.autoPresent": "kept",
     "artifacts.placement": "kept",
     "artifacts.recordings": "kept",
     "cache.requested": "kept",
@@ -295,17 +296,25 @@
     "toolCallId": "kept"
   },
   "agentfootprint.artifacts.refused": {
+    "callOccurrenceKey[]": "kept",
     "detail": "chars",
     "op": "kept",
+    "pointerChecks[]": "keys",
+    "pointerScans[]": "keys",
     "reason": "kept",
     "ref": "kept",
-    "tool": "kept"
+    "tool": "kept",
+    "toolCallId": "kept"
   },
   "agentfootprint.artifacts.resolved": {
     "bytes": "kept",
+    "callOccurrenceKey[]": "kept",
     "kind": "kept",
+    "pointerChecks[]": "keys",
+    "pointerScans[]": "keys",
     "ref": "kept",
     "tool": "kept",
+    "toolCallId": "kept",
     "via": "kept"
   },
   "agentfootprint.checkin.decision": {
@@ -866,6 +875,9 @@
     "actor": "kept",
     "callOccurrenceKey[]": "kept",
     "capability": "kept",
+    "innerOccurrence.callOccurrenceKey[]": "kept",
+    "innerOccurrence.ordinal": "kept",
+    "innerOccurrence.runId": "kept",
     "iteration": "kept",
     "phase": "kept",
     "policyEngine": "kept",
@@ -1058,6 +1070,27 @@
     "witness.keyword": "kept",
     "witness.text": "chars"
   },
+  "agentfootprint.stream.inner_tool_end": {
+    "entered": "kept",
+    "innerSequence": "kept",
+    "iteration": "kept",
+    "outcome": "kept",
+    "outerToolCallId": "kept",
+    "parentCallOccurrenceKey[]": "kept",
+    "runId": "kept",
+    "toolCallId": "kept",
+    "toolName": "kept"
+  },
+  "agentfootprint.stream.inner_tool_start": {
+    "entered": "kept",
+    "innerSequence": "kept",
+    "iteration": "kept",
+    "outerToolCallId": "kept",
+    "parentCallOccurrenceKey[]": "kept",
+    "runId": "kept",
+    "toolCallId": "kept",
+    "toolName": "kept"
+  },
   "agentfootprint.stream.llm_end": {
     "content": "chars",
     "contentWithheld": "kept",
@@ -1156,8 +1189,12 @@
   },
   "agentfootprint.stream.tool_progress": {
     "callOccurrenceKey[]": "kept",
+    "innerSequence": "kept",
     "iteration": "kept",
+    "outerToolCallId": "kept",
+    "parentCallOccurrenceKey[]": "kept",
     "payload": "keys",
+    "runId": "kept",
     "toolCallId": "kept",
     "toolName": "kept"
   },

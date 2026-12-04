@@ -21,8 +21,16 @@
  * call. Core wires artifacts; never the reverse.
  */
 
+import { pointerOwnerCurrent, snapshotPointerMeta } from './pointers.js';
+import { isPointerRef } from './naming.js';
+import {
+  observeCandidate,
+  pointerAwareSuggestions,
+  type WantsObservationOptions,
+  type WantsReader,
+} from './pointerSuggestions.js';
 import { ArtifactIntegrityError } from './types.js';
-import type { ArtifactMeta, ArtifactScope, ArtifactStore } from './types.js';
+import type { ArtifactMeta, ArtifactScope } from './types.js';
 import type { ArtifactRefusalReason } from './capability.js';
 
 /**
@@ -106,7 +114,12 @@ export interface WantsRefusal {
   readonly kind: string;
   readonly reason: Extract<
     ArtifactRefusalReason,
-    'invalid-input' | 'missing-or-expired' | 'kind-mismatch' | 'digest-mismatch'
+    | 'invalid-input'
+    | 'missing-or-expired'
+    | 'kind-mismatch'
+    | 'digest-mismatch'
+    | 'pointer-unknown'
+    | 'pointer-stale'
   >;
   /** The ref the model spoke, when it spoke one. */
   readonly ref?: string;
@@ -134,10 +147,13 @@ export type WantsResolution =
       readonly refusal: string;
     };
 
-/** How many live refs a refusal lists, and how many rows the listing pages
- *  through to find them. Bounded — a refusal is a lesson, not a catalog. */
-const LIVE_REF_LIST_LIMIT = 10;
-const LIVE_REF_SCAN_LIMIT = 200;
+export function admissionRefused(): Extract<WantsResolution, { ok: false }> {
+  return {
+    ok: false,
+    refusals: [],
+    refusal: 'This tool call could not be authorized with its prepared arguments.',
+  };
+}
 
 /**
  * Which arguments this tool's OWN schema marks required — the half of the
@@ -155,33 +171,6 @@ function requiredArgNames(
   const required = inputSchema?.required;
   if (!Array.isArray(required)) return new Set();
   return new Set(required.filter((name): name is string => typeof name === 'string'));
-}
-
-/** The live refs of `kind` in scope, newest first, bounded — what a refusal
- *  names so the model can correct instead of retrying the same dead ref. */
-async function liveRefsOfKind(
-  store: ArtifactStore,
-  scope: ArtifactScope,
-  kind: string,
-): Promise<readonly ArtifactMeta[]> {
-  const found: ArtifactMeta[] = [];
-  let cursor: string | undefined;
-  let scanned = 0;
-  // Page cap beside the row cap: a misbehaving BYO store that returns empty
-  // pages with a never-advancing cursor must not spin this loop forever — the
-  // row-based SCAN_LIMIT only advances when pages carry rows.
-  let pages = 0;
-  do {
-    const page = await store.list(scope, { ...(cursor !== undefined && { cursor }) });
-    for (const meta of page.artifacts) {
-      scanned += 1;
-      if (meta.kind === kind) found.push(meta);
-      if (found.length >= LIVE_REF_LIST_LIMIT || scanned >= LIVE_REF_SCAN_LIMIT) return found;
-    }
-    cursor = page.cursor === cursor ? undefined : page.cursor;
-    pages += 1;
-  } while (cursor !== undefined && pages < 50);
-  return found;
 }
 
 /** `art_h7Kq… ('Q3 rows', 6100 bytes)` — one listed live ref. */
@@ -261,19 +250,42 @@ function liveRefsClause(kind: string, live: readonly ArtifactMeta[]): string {
  * whole correction rather than one argument per retry loop.
  */
 export async function resolveToolWants(
-  store: ArtifactStore,
+  store: WantsReader,
   scope: ArtifactScope,
   toolName: string,
   wants: ToolWants,
   args: Readonly<Record<string, unknown>>,
   inputSchema?: Readonly<Record<string, unknown>>,
   recordRedeemedRef?: (argName: string, ref: string) => void,
+  observations?: WantsObservationOptions,
 ): Promise<WantsResolution> {
   const refusals: WantsRefusal[] = [];
   const wanted: Record<string, ArtifactMeta> = {};
   const resolvedList: Array<{ argName: string; meta: ArtifactMeta }> = [];
   const nextArgs: Record<string, unknown> = { ...args };
   const required = requiredArgNames(inputSchema);
+  const deferAdvice =
+    !!observations?.probe || Object.keys(wants).some((key) => isPointerRef(args[key]));
+  const lists = new Map<string, string>();
+  const sessionCandidates: ArtifactMeta[] = [];
+  const refused = new Map<string, 'stale' | 'unknown'>();
+  const correction = async (kind: string, arg: string) => {
+    const cached = lists.get(kind);
+    if (cached !== undefined) return cached;
+    const text = await pointerAwareSuggestions(
+      store,
+      scope,
+      kind,
+      arg,
+      observations,
+      liveRefsClause,
+      refused,
+      sessionCandidates,
+    );
+    const suffix = text ? ' ' + text : '';
+    if (deferAdvice) lists.set(kind, suffix);
+    return suffix;
+  };
 
   for (const [argName, kind] of Object.entries(wants)) {
     if (!(argName in args) || args[argName] === undefined) {
@@ -285,7 +297,8 @@ export async function resolveToolWants(
       // handler an argument it believes the framework resolved and did not —
       // accepted-and-silently-wrong, in the one place this feature exists to
       // make impossible.
-      const live = await liveRefsOfKind(store, scope, kind);
+      if (observations?.beforeObserve) return admissionRefused();
+      const suggestion = deferAdvice ? '' : await correction(kind, argName);
       refusals.push({
         argName,
         kind,
@@ -293,14 +306,14 @@ export async function resolveToolWants(
         detail:
           `'${argName}' is required and no value was passed — this tool declares it wants a ` +
           `'${kind}' artifact there, and the framework resolves the ref BEFORE the tool runs, ` +
-          `so the tool is never executed without it. Pass the art_… ref as '${argName}'. ` +
-          `${liveRefsClause(kind, live)}`,
+          `so the tool is never executed without it. Pass the art_… ref as '${argName}'.${suggestion}`,
       });
       continue;
     }
     const spoken = args[argName];
     if (typeof spoken !== 'string' || spoken.trim().length === 0) {
-      const live = await liveRefsOfKind(store, scope, kind);
+      if (observations?.beforeObserve) return admissionRefused();
+      const suggestion = deferAdvice ? '' : await correction(kind, argName);
       refusals.push({
         argName,
         kind,
@@ -309,7 +322,7 @@ export async function resolveToolWants(
           `'${argName}' must be an artifact ref STRING (an art_… ticket), not ` +
           `${describeSpokenValue(spoken)} — this tool declares ` +
           `it wants '${kind}' there and the framework resolves the ref for you; never inline ` +
-          `the data. ${liveRefsClause(kind, live)}`,
+          `the data.${suggestion}`,
       });
       continue;
     }
@@ -318,6 +331,7 @@ export async function resolveToolWants(
       record = await store.get(scope, spoken);
     } catch (err) {
       if (err instanceof ArtifactIntegrityError) {
+        if (observations?.beforeObserve) return admissionRefused();
         refusals.push({
           argName,
           kind,
@@ -332,8 +346,9 @@ export async function resolveToolWants(
       }
       throw err;
     }
-    if (record === null) {
-      const live = await liveRefsOfKind(store, scope, kind);
+    if (record === null || record.meta.ref !== spoken) {
+      if (observations?.beforeObserve) return admissionRefused();
+      const suggestion = deferAdvice ? '' : await correction(kind, argName);
       refusals.push({
         argName,
         kind,
@@ -341,12 +356,13 @@ export async function resolveToolWants(
         ref: spoken,
         detail:
           `'${argName}' = ${spoken} does not resolve in this run's scope — expired, swept, ` +
-          `or never stored here. ${liveRefsClause(kind, live)}`,
+          `or never stored here.${suggestion}`,
       });
       continue;
     }
     if (record.meta.kind !== kind) {
-      const live = await liveRefsOfKind(store, scope, kind);
+      if (observations?.beforeObserve) return admissionRefused();
+      const suggestion = deferAdvice ? '' : await correction(kind, argName);
       refusals.push({
         argName,
         kind,
@@ -354,17 +370,65 @@ export async function resolveToolWants(
         ref: spoken,
         detail:
           `'${argName}' = ${spoken} resolves, but it is '${record.meta.kind}' and this ` +
-          `argument wants '${kind}' — the wrong parcel for this ticket window. ` +
-          `${liveRefsClause(kind, live)}`,
+          `argument wants '${kind}' — the wrong parcel for this ticket window.${suggestion}`,
       });
       continue;
     }
     nextArgs[argName] = record.data;
-    wanted[argName] = record.meta;
-    resolvedList.push({ argName, meta: record.meta });
-    recordRedeemedRef?.(argName, spoken);
+    wanted[argName] = snapshotPointerMeta(record.meta);
+    resolvedList.push({ argName, meta: wanted[argName] });
+    if (!observations?.beforeObserve && !isPointerRef(spoken) && record.meta.pointer === undefined)
+      recordRedeemedRef?.(argName, spoken);
   }
 
+  if (observations?.beforeObserve && !(await observations.beforeObserve(nextArgs)))
+    return admissionRefused();
+  for (const { argName, meta } of resolvedList) {
+    if (isPointerRef(meta.ref) || meta.pointer !== undefined) {
+      const state = await observeCandidate(
+        store,
+        scope,
+        meta.ref,
+        meta,
+        argName,
+        'redeem',
+        observations,
+      );
+      if (state !== 'live') {
+        refused.set(meta.ref, state);
+        const suggestion = deferAdvice ? '' : await correction(meta.kind, argName);
+        refusals.push({
+          argName,
+          kind: meta.kind,
+          ref: meta.ref,
+          reason: state === 'stale' ? 'pointer-stale' : 'pointer-unknown',
+          detail: `'${argName}' ${state === 'stale' ? 'was stale' : 'may be stale'}.${suggestion}`,
+        });
+        continue;
+      }
+      // Commit the redemption only after the post-observation authority check.
+    } else if (observations?.beforeObserve) recordRedeemedRef?.(argName, meta.ref);
+  }
+  if (deferAdvice) {
+    for (const [index, refusal] of refusals.entries()) {
+      if (refusal.reason !== 'digest-mismatch')
+        refusals[index] = {
+          ...refusal,
+          detail: refusal.detail + (await correction(refusal.kind, refusal.argName)),
+        };
+    }
+  }
+  const pointers = resolvedList.filter(
+    ({ meta }) => isPointerRef(meta.ref) || meta.pointer !== undefined,
+  );
+  if (
+    (refusals.length || pointers.length) &&
+    observations?.canDisclose &&
+    !(await observations.canDisclose())
+  )
+    return admissionRefused();
+  if (sessionCandidates.some((meta) => !pointerOwnerCurrent(store, scope, meta)))
+    return admissionRefused();
   if (refusals.length > 0) {
     return {
       ok: false,
@@ -375,6 +439,9 @@ export async function resolveToolWants(
         refusals.map((r) => r.detail).join(' '),
     };
   }
+  if (pointers.some(({ meta }) => !pointerOwnerCurrent(store, scope, meta)))
+    return admissionRefused();
+  for (const { argName, meta } of pointers) recordRedeemedRef?.(argName, meta.ref);
   return { ok: true, args: nextArgs, wanted, resolved: resolvedList };
 }
 

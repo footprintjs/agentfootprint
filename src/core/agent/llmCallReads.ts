@@ -53,6 +53,9 @@ export function llmCallResponseFields(
 ) {
   return {
     ...responseStopFields(state),
+    ...(state.turnCatalogAttempts !== undefined && {
+      turnCatalogAttempts: state.turnCatalogAttempts,
+    }),
     ...(citations && { acceptedCitationOffer: state.acceptedCitationOffer }),
   };
 }

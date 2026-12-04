@@ -442,6 +442,7 @@ export function gcsArtifacts(options: GcsArtifactsOptions): ArtifactStore {
   };
 
   return {
+    supportsPointers: true,
     ...scopeBudgetMember(retention),
     async put(scope, input): Promise<ArtifactPutResult> {
       const at = now();

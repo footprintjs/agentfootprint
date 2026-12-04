@@ -6,7 +6,7 @@ title: canReadCodeFiles
 
 > **canReadCodeFiles**(`session`): `session is CodeSession & Required<Pick<CodeSession, "readFile">>`
 
-Defined in: [src/provider-contract/types/code.ts:273](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/code.ts#L273)
+Defined in: [src/provider-contract/types/code.ts:275](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/code.ts#L275)
 
 Can this session read files back out? Read the member, never the adapter's name.
 

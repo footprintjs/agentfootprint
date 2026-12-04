@@ -240,3 +240,10 @@ export interface PricingTable {
   /** USD per ONE token for the given model+kind. */
   pricePerToken(model: string, kind: TokenKind): number;
 }
+
+export {
+  listCodeFiles,
+  type CodeListFilesOptions,
+  type CodeFileListing,
+  type CodeListFilesResult,
+} from './types/code.js';

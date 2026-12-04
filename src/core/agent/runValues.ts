@@ -60,6 +60,7 @@ export interface AgentRunValues extends RunnerCoreValues {
   resumePassedTime?: ReadRunTime;
   answeredAsk?: AnsweredAsk;
   pendingResumeHistory?: PendingResumeHistory;
+  turnCatalogRun?: import('./turnResourceCatalog/runtime.js').CatalogRun;
   pendingResumeSourceEvidence?: SourceEvidenceIndex;
   pendingEvidenceRecovery?: EvidenceRecoveryCheckpoint;
   pendingSourceDeclarationCorrection?: AgentRunCheckpoint['sourceDeclarationCorrection'];
