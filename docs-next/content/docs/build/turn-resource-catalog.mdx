@@ -1,0 +1,26 @@
+---
+title: A turn-start resource catalog
+description: Show scoped resource references to native Bedrock and reopen a retained directory.
+---
+
+Set `Agent.create({ provider, model, turnResourceCatalog })` to supply a directory. When a new turn begins, the Agent resolves the conversation identity and turn number, including from episodic memory. It gives the host the start time and captures one snapshot. The host must own the directory as of that time. Return `unavailable` when the historical list cannot be established.
+
+<CodeFile path="examples/features/turn-resource-catalog.ts" region="catalog" title="A scoped, in-memory directory" />
+
+Return display-safe kinds, references and optional labels in display order. The wire frame includes at most 32 whole entries and 8 KiB of UTF-8. A complete empty directory and a partial list have different statuses. Tool permissions and redemption remain the tool owner's responsibility.
+
+The initial adapter is native Bedrock Converse on a model with known explicit cache boundaries. The catalog follows cache preparation, and each SDK command checks the current grant, including a completion fallback after streaming. Automatic cache routes, external wrappers and immutable signed continuations are outside this native route.
+
+Private recovery belongs to the host's snapshot store. Checkpoints carry an opaque reference and frame digest. In a production store, bind the reference to the original run, turn, identity and generation, and persist the capture-time recording decision. `readTurnResourceCatalog` asks the host for a scoped recording-read grant before and after the read. A covered recording yields a gap. Supplying a wrong generation, missing or edited snapshot cannot reconstruct the original frame.
+
+For repeated same-turn recovery, implement `continuations` in the host's snapshot store. Each native leg has its own run ID. When the engine admits a successor, `bind` verifies the original snapshot and the preceding leg before associating the new native ID. Keep that association immutable, reject conflicting IDs and verify it in `owns` on the next continuation. A host without this store can recover from the original leg only. A newly covered resume can still privately serve the original snapshot while its own recording withholds the directory and attempt digest.
+
+The `TurnResourceCatalog` port receives a `TurnCatalogContext` with the effective identity, run ID, turn number and start time. Return a `TurnCatalogSnapshot` with the same start time and a host generation. Each `TurnResource` supplies the kind, scoped reference and optional display label. Reopening returns the original context from the host's stored row so the reader can verify its origin.
+
+The checkpoint's `CatalogCapture` distinguishes a captured snapshot from unavailable or withheld evidence. Its `TurnCatalogAddress` identifies the original snapshot and digest. A host must validate the full address and the authenticated reader before disclosing retained rows.
+
+### Apply a complete-only host policy
+
+For a host that also controls cancellation, request limits or response accounting, wrap the original `bedrock()` adapter with `withTurnCatalogCompletionPolicy` from `agentfootprint/providers`. Its `TurnCatalogCompletionPolicy.prepare` receives the iteration, model and message count before cache preparation. It can return a system reminder, a UTF-8 JSON byte limit and a cancellation signal. The limit includes the final catalog frame. The optional `afterComplete` hook receives a copy of the returned tool proposals. The Agent waits for accounting to settle and rechecks cancellation before dispatch.
+
+A policy-bound provider requires an enrolled Agent turn. Use `caching: 'off'` for a dynamic reminder. Any cache point on the resulting command with a reminder prevents delivery. Prepared-request observers see the catalog-free request, and the scoped adapter rechecks the current grant immediately before sending. Hosts using other providers can keep their existing scoped directory delivery.

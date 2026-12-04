@@ -54,6 +54,8 @@ const HELPER_FILES: Readonly<Record<string, string>> = {
   'bedrockModelArn.ts': 'shared synchronous Bedrock ARN parsing with no transport',
   'bedrockModels.ts':
     'frozen model facts and synchronous exact-ID lookup; no client, I/O or provider construction',
+  'BedrockProvider/catalog.ts':
+    'enrolls the native SDK method and sends through it under the current catalog grant and abort signal; the Bedrock facade owns the provider',
   'BedrockProvider/client.ts':
     'SDK client resolution and transport/error boundary; the adjacent facade constructs the provider',
   'BedrockProvider/request.ts': 'history, tool-schema and cache-point request translation',

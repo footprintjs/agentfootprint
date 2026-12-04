@@ -155,7 +155,10 @@ export function dynamicTurnInput(p: Readonly<Record<string, unknown>>, deps: Tur
     ...(p.resolvedInstructions !== undefined && {
       resolvedInstructions: p.resolvedInstructions,
     }),
-    ...(deps.memories.length > 0 && { turnNumber: p.turnNumber }),
+    ...((deps.memories.length > 0 || p.turnCatalogCapture !== undefined) && {
+      turnNumber: p.turnNumber,
+    }),
+    ...(p.turnCatalogCapture !== undefined && { turnCatalogCapture: p.turnCatalogCapture }),
     ...memoryKeys,
     // Cross-iteration accumulators under prior* aliases — frozen
     // here, copied to writable working keys by dynamicTurnSeed.
