@@ -196,6 +196,7 @@ export function configureAgent(
   config.skillGraphDeclared = skillGraphDeclared;
   config.mapsPlan = mapsPlan;
   config.claimContract = claimContract;
+  if (opts.turnResourceCatalog !== undefined) config.turnResourceCatalog = opts.turnResourceCatalog;
   if (opts.recordSystemPrompt === true) config.recordSystemPromptValue = true;
   // The receipt's OFF SWITCH (9.88.0). Default ON, so only an explicit
   // `false` is remembered and every other agent's dep bag is byte-identical.

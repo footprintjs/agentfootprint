@@ -2,7 +2,7 @@
 title: Functions
 ---
 
-160 exported from `agentfootprint`.
+161 exported from `agentfootprint`.
 
 - [`absenceSignalOf`](/docs/api/functions/absenceSignalOf)
 - [`absent`](/docs/api/functions/absent)
@@ -124,6 +124,7 @@ title: Functions
 - [`readSemantics`](/docs/api/functions/readSemantics)
 - [`readTimeAxis`](/docs/api/functions/readTimeAxis)
 - [`readToolResultEnvelope`](/docs/api/functions/readToolResultEnvelope)
+- [`readTurnResourceCatalog`](/docs/api/functions/readTurnResourceCatalog)
 - [`receiptAt`](/docs/api/functions/receiptAt)
 - [`receiptHash`](/docs/api/functions/receiptHash)
 - [`recordingDispatch`](/docs/api/functions/recordingDispatch)

@@ -1,3 +1,5 @@
+import { registerCatalogLeaf, catalogLeafModel } from '../../provider-contract/turnCatalog.js';
+import { enrollCatalogSdk, sendCatalogCommand } from './BedrockProvider/catalog.js';
 /**
  * BedrockProvider — wraps AWS Bedrock's Converse API as an `LLMProvider`.
  *
@@ -43,7 +45,7 @@ import { forcedToolChoiceFor } from '../../provider-contract/forcedToolChoice.js
 import { forbidAutomaticReplay } from '../../provider-contract/replaySafety.js';
 import { anthropicTakesForcedToolChoice } from './anthropicModels.js';
 import { bedrockPromptCaching } from './bedrockCacheWire.js';
-import { resolveClient, sendUnder, wrapError } from './BedrockProvider/client.js';
+import { resolveClient, wrapError } from './BedrockProvider/client.js';
 import { buildInput } from './BedrockProvider/request.js';
 import {
   prepareCacheCommand,
@@ -94,6 +96,7 @@ async function* observeBedrockResponse(
 export function bedrock(options: BedrockProviderOptions = {}): LLMProvider {
   const guardrail = guardrailConfiguration(options);
   const { client, Commands } = resolveClient(options);
+  const catalogSdk = enrollCatalogSdk(client, Commands);
   const defaultModel = options.defaultModel ?? 'anthropic.claude-sonnet-4-5-20250929-v1:0';
   const defaultMaxTokens = options.defaultMaxTokens ?? 4096;
   const modelOf = (model: string): string => (model === 'bedrock' ? defaultModel : model);
@@ -114,10 +117,18 @@ export function bedrock(options: BedrockProviderOptions = {}): LLMProvider {
       ...(fallbackFrom !== undefined && { fallbackFrom }),
     });
     try {
-      const cmd = new Commands.Converse(input);
       // Forward the abort signal to the SDK and refuse a response after cancellation.
       const response = (await untilAborted(
-        sendUnder(client, cmd, req.signal),
+        sendCatalogCommand(
+          provider,
+          hooks,
+          'Converse',
+          client,
+          catalogSdk,
+          Commands.Converse,
+          input,
+          req,
+        ),
         req.signal,
       )) as BedrockConverseResponse;
       const accepted = guardedCompleteResponse(response, guardrail);
@@ -148,9 +159,17 @@ export function bedrock(options: BedrockProviderOptions = {}): LLMProvider {
       const command = prepareCacheCommand(hooks, { operation: 'ConverseStream', ...cache });
       let response: BedrockStreamResponse;
       try {
-        const cmd = new Commands.ConverseStream(input);
         response = (await untilAborted(
-          sendUnder(client, cmd, req.signal),
+          sendCatalogCommand(
+            provider,
+            hooks,
+            'ConverseStream',
+            client,
+            catalogSdk,
+            Commands.ConverseStream,
+            input,
+            req,
+          ),
           req.signal,
         )) as BedrockStreamResponse;
       } catch (err) {
@@ -188,6 +207,7 @@ export function bedrock(options: BedrockProviderOptions = {}): LLMProvider {
     },
   };
 
+  registerCatalogLeaf(provider, (input) => cacheFacts(modelOf(input)) && modelOf(input));
   return provider;
 }
 
@@ -202,6 +222,12 @@ export class BedrockProvider implements LLMProvider {
 
   constructor(options: BedrockProviderOptions = {}) {
     this.inner = bedrock(options);
+    const inner = this.inner;
+    registerCatalogLeaf(
+      this,
+      (model) => (this.inner === inner ? catalogLeafModel(inner, model) : undefined),
+      inner,
+    );
     this.promptCaching = this.inner.promptCaching;
     this.supportsForcedToolChoice = (model) => forcedToolChoiceFor(this.inner, model);
   }

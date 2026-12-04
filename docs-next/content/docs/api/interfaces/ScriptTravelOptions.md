@@ -23,7 +23,7 @@ cut at a code-point boundary and says it is incomplete.
 
 ### which?
 
-> `readonly` `optional` **which?**: `"all"` \| `"last"`
+> `readonly` `optional` **which?**: `"last"` \| `"all"`
 
 Defined in: [src/core/agent/scripts/types.ts:92](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L92)
 

@@ -144,6 +144,10 @@ export const FINDINGS_DATA_FRAME_PREFIX = '[AgentFootprint findings DATA v1]';
 /** Request-only feedback that cannot change a native tool turn's signed system prompt. */
 export const NATIVE_RECOVERY_FRAME_PREFIX = '[AgentFootprint internal recovery feedback.';
 
+/** A catalog frame starts with this heading and its serialized status. */
+export const TURN_CATALOG_HEADER = 'Resource catalog as of when this turn started\n';
+export const TURN_CATALOG_FRAME_PREFIX = TURN_CATALOG_HEADER + '{"status":';
+
 /**
  * Every opening this library puts on a `role: 'user'` message it wrote itself.
  *
@@ -175,6 +179,7 @@ export const LIBRARY_AUTHORED_PREFIXES: readonly string[] = Object.freeze([
   FINDINGS_DATA_FRAME_PREFIX,
   TOOL_BATCH_FRAME_PREFIX,
   NATIVE_RECOVERY_FRAME_PREFIX,
+  TURN_CATALOG_FRAME_PREFIX,
 ]);
 
 /** True when this user-role message opens with a frame this library authored. */

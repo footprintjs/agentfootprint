@@ -249,6 +249,7 @@
       "readSemantics",
       "readTimeAxis",
       "readToolResultEnvelope",
+      "readTurnResourceCatalog",
       "receiptAt",
       "receiptHash",
       "recordingDispatch",
@@ -380,6 +381,7 @@
       "BudgetPressureRecord",
       "CallRow",
       "CallWindowRow",
+      "CatalogCapture",
       "ChartToolObservability",
       "CheckInAssembler",
       "CheckInAssemblerInput",
@@ -846,8 +848,13 @@
       "TruncatedToolResult",
       "TryInsteadTool",
       "Turn",
+      "TurnCatalogAddress",
+      "TurnCatalogContext",
+      "TurnCatalogSnapshot",
       "TurnChanges",
       "TurnEndScripts",
+      "TurnResource",
+      "TurnResourceCatalog",
       "TypedAnswerMark",
       "UnmatchedReason",
       "UnsettledByAbsenceRow",
@@ -2596,7 +2603,8 @@
       "staticEmbedder",
       "staticTools",
       "thinkingBindingOf",
-      "thinkingHandlerFor"
+      "thinkingHandlerFor",
+      "withTurnCatalogCompletionPolicy"
     ],
     "types": [
       "AccessTokenLike",
@@ -2741,7 +2749,8 @@
       "ToolDispatchContext",
       "ToolGatePredicate",
       "ToolProvider",
-      "TransformersBackend"
+      "TransformersBackend",
+      "TurnCatalogCompletionPolicy"
     ]
   },
   "./rag": {

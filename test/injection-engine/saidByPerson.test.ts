@@ -378,10 +378,10 @@ describe('one rule, two readers', () => {
 // ── Contract: the registry is the whole answer, and it is closed ──────
 
 describe('the registry a reader is handed', () => {
-  it('holds eleven openings, including the request-only native recovery frame', () => {
+  it('holds twelve openings, including the request-only native recovery and catalog frames', () => {
     const w = windowWithEveryClass();
     // The registry includes request-only lines such as the library note and staged-refs nudge.
-    expect(LIBRARY_AUTHORED_PREFIXES).toHaveLength(11);
+    expect(LIBRARY_AUTHORED_PREFIXES).toHaveLength(12);
     for (const msg of [
       w.compacted,
       w.notice,
@@ -409,7 +409,7 @@ describe('the registry a reader is handed', () => {
   it('cannot be extended at runtime — a consumer holds the same array the library reads', () => {
     expect(Object.isFrozen(LIBRARY_AUTHORED_PREFIXES)).toBe(true);
     expect(() => (LIBRARY_AUTHORED_PREFIXES as string[]).push('[mine')).toThrow();
-    expect(LIBRARY_AUTHORED_PREFIXES).toHaveLength(11);
+    expect(LIBRARY_AUTHORED_PREFIXES).toHaveLength(12);
   });
 });
 

@@ -87,6 +87,12 @@ export async function executeCall(
   const citationHooks = citations?.attach(ordinaryProviderHooks) ?? ordinaryProviderHooks;
   const cacheCommands = deps.recordReceipt !== false ? trackCacheCommands(scope) : undefined;
   const providerHooks = cacheCommands?.hooks(citationHooks) ?? citationHooks;
+  const catalogAttempt =
+    deps.catalog && prepared.catalogModel !== undefined
+      ? await (
+          await import('../../turnResourceCatalog/runtime.js')
+        ).prepareCatalogAttempt(scope, deps.catalog, prepared.catalogModel)
+      : undefined;
   const recall =
     deps.recallRequests === undefined
       ? undefined
@@ -123,12 +129,28 @@ export async function executeCall(
       : [];
   let acceptedSystemSkillBodies: typeof skillRecords = [];
   const singleProviderCall: LLMCallFn = async (req, hooks): Promise<LLMResponse> => {
+    let catalogBinding:
+      | ReturnType<typeof import('../../../../provider-contract/turnCatalog.js').catalogHooks>
+      | undefined;
     try {
       const selectedProvider = hooks.provider ?? provider;
+      if (deps.catalog && selectedProvider !== provider)
+        throw new Error('Turn resource catalog recipient changed');
       req = dispatchFor.forAttempt(req, selectedProvider);
       assertForcedRequestSupported(selectedProvider, req);
       throwIfAborted(runSignal);
-      const attempts = replayAttempts(req, hooks.providerHooks ?? providerHooks);
+      let selectedHooks = hooks.providerHooks ?? providerHooks;
+      if (prepared.catalogPolicy) {
+        const { markCatalogPolicy } = await import(
+          '../../../../provider-contract/catalogCompletionPolicy.js'
+        );
+        selectedHooks = markCatalogPolicy(selectedHooks, prepared.catalogPolicy);
+      }
+      if (catalogAttempt) {
+        const { catalogHooks } = await import('../../../../provider-contract/turnCatalog.js');
+        catalogBinding = catalogHooks(selectedHooks, selectedProvider, catalogAttempt);
+      }
+      const attempts = replayAttempts(req, catalogBinding?.hooks ?? selectedHooks);
       let dispatch = describeProviderDispatch(selectedProvider, req);
       let candidate = deps.findings === true ? capture(req) : undefined;
       let offer = choice?.capture(scope, req, baseRequest);
@@ -176,7 +198,7 @@ export async function executeCall(
         onFirstChunk: hooks.onFirstChunk,
       });
       const observedResponse = await callObserved(
-        selectedProvider,
+        catalogBinding?.transport ?? selectedProvider,
         attempts.request,
         attemptHooks,
         runSignal,
@@ -239,6 +261,8 @@ export async function executeCall(
     } catch (error) {
       if (isProviderInterventionError(error)) admitInterventionError(scope, error);
       throw error;
+    } finally {
+      catalogBinding?.close();
     }
   };
 
