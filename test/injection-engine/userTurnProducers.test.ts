@@ -86,6 +86,7 @@ import {
   STAGED_DATA_FRAME_PREFIX,
   FINDINGS_DATA_FRAME_PREFIX,
   NATIVE_RECOVERY_FRAME_PREFIX,
+  TURN_CATALOG_FRAME_PREFIX,
 } from '../../src/lib/saidByPerson.js';
 import { timeLine } from '../../src/core/agent/arguments/serve.js';
 import { figuresConclusionLine } from '../../src/core/agent/evidence/figures.js';
@@ -342,6 +343,17 @@ const SITES: Readonly<Record<string, readonly Site[]>> = {
     },
     { cls: 'never-in-history', why: 'wire translation: a tool-result turn in the vendor shape' },
   ],
+  'src/adapters/llm/BedrockProvider/catalog.ts': [
+    {
+      cls: 'never-in-history',
+      why: 'The scoped catalog goes only on the native SDK command as a library-authored final frame.',
+      opening: TURN_CATALOG_FRAME_PREFIX,
+    },
+    {
+      cls: 'never-in-history',
+      why: 'A private copy with the same frame measures the completion policy byte limit before sending.',
+    },
+  ],
   'src/adapters/llm/BedrockProvider/request.ts': [
     { cls: 'never-in-history', why: 'wire translation: a text turn in the vendor shape' },
     { cls: 'never-in-history', why: 'wire translation: a tool-result turn in the vendor shape' },
@@ -473,7 +485,7 @@ describe("every `role: 'user'` producer in src/ is classified", () => {
     // marker below instead.
     expect(framed.length + requestOnly.size).toBe(LIBRARY_AUTHORED_PREFIXES.length);
     for (const opening of requestOnly) expect(LIBRARY_AUTHORED_PREFIXES).toContain(opening);
-    expect(LIBRARY_AUTHORED_PREFIXES).toHaveLength(11);
+    expect(LIBRARY_AUTHORED_PREFIXES).toHaveLength(12);
   });
 
   it('the registry cannot be extended at runtime by a consumer', () => {
@@ -481,7 +493,7 @@ describe("every `role: 'user'` producer in src/ is classified", () => {
     // array every reader in this library holds.
     expect(Object.isFrozen(LIBRARY_AUTHORED_PREFIXES)).toBe(true);
     expect(() => (LIBRARY_AUTHORED_PREFIXES as string[]).push('[mine')).toThrow();
-    expect(LIBRARY_AUTHORED_PREFIXES).toHaveLength(11);
+    expect(LIBRARY_AUTHORED_PREFIXES).toHaveLength(12);
   });
 });
 
