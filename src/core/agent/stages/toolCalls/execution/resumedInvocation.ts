@@ -307,7 +307,7 @@ export function buildResumedInvocation(
         );
         seen.submitted = links.programOfCall(tool, args);
       }
-      if (typeof seen?.submitted === 'string') openHostReport(codeRunSlot);
+      if (typeof seen?.submitted === 'string') openHostReport(codeRunSlot, binding);
       let result: unknown;
       let returned = false;
       let declaredFailure: ReturnType<typeof captureToolReturn>['declaredFailure'];
@@ -326,9 +326,9 @@ export function buildResumedInvocation(
         declaredFailure = captured.declaredFailure;
         seen?.resultFinalizer?.captureReturned?.(result);
       } finally {
+        await binding.close(env.signal);
         const hostReport = takeHostReport(codeRunSlot);
         if (seen !== undefined && hostReport !== undefined) seen.hostReport = hostReport;
-        await binding.close(env.signal);
         if (seen !== undefined) seen.toolResultExecution = returned ? 'returned' : 'threw';
       }
       ended = runEndedBy(env.signal);

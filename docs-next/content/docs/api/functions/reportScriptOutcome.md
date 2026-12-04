@@ -6,7 +6,7 @@ title: reportScriptOutcome
 
 > **reportScriptOutcome**(`ctx`, `outcome`): `boolean`
 
-Defined in: [src/core/agent/scripts/hostReport.ts:28](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/hostReport.ts#L28)
+Defined in: [src/core/agent/scripts/hostReport.ts:32](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/hostReport.ts#L32)
 
 Report what the host's runner said during this script call. The first valid
 report is attached separately from the framework's execution evidence.

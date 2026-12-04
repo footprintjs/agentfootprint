@@ -263,7 +263,7 @@ export async function invokeInitialTool(
     if (frame.argumentAdmission === undefined) frame.execution.executed = true;
     const { callArgs } = frame.callArguments;
     frame.execution.submittedProgram = frame.programOfCall(frame.tool, callArgs);
-    if (typeof frame.execution.submittedProgram === 'string') openHostReport(codeRunSlot);
+    if (typeof frame.execution.submittedProgram === 'string') openHostReport(codeRunSlot, binding);
     let returned = false;
     let declaredFailure: ReturnType<typeof captureToolReturn>['declaredFailure'];
     try {
@@ -286,10 +286,10 @@ export async function invokeInitialTool(
       declaredFailure = captured.declaredFailure;
       frame.execution.resultFinalizer?.captureReturned?.(frame.outcome.result);
     } finally {
-      const hostReport = takeHostReport(codeRunSlot);
-      if (hostReport !== undefined) frame.execution.hostReport = hostReport;
       // Keep the verdict of an admission already in flight before landing a result or pause.
       await binding.close(frame.env.signal);
+      const hostReport = takeHostReport(codeRunSlot);
+      if (hostReport !== undefined) frame.execution.hostReport = hostReport;
       if (entry.entered || frame.argumentAdmission === undefined)
         frame.execution.toolResultExecution = returned ? 'returned' : 'threw';
       if (binding.halt !== undefined) frame.execution.haltContext ??= { ...binding.halt };
