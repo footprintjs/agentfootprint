@@ -1,3 +1,5 @@
+import { expect, it } from 'vitest';
+
 import {
   withInitialArgumentConstraint,
   type InitialArgumentMembershipConstraint,
@@ -17,5 +19,11 @@ const membership: InitialArgumentMembershipConstraint = {
   admit: (row, digest) => (typeof row.member === 'boolean' ? digest : undefined),
 };
 
-void enumerated;
-void membership;
+it('resolves a scoped list and a single value through the typed source callbacks', async () => {
+  const query = { identity: { conversationId: 'selection' }, selectors: { region: 'west' } };
+  expect(await enumerated.read(query)).toEqual({ revision: 'r1', allowed: ['west'] });
+  expect(await membership.membership({ ...query, value: 'ready' })).toEqual({
+    revision: 'r1',
+    member: true,
+  });
+});

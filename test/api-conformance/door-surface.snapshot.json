@@ -2964,6 +2964,8 @@
       "InitialArgumentAdmission",
       "InitialArgumentConstraint",
       "InitialArgumentConstraintInput",
+      "InitialArgumentMembershipAdmission",
+      "InitialArgumentMembershipConstraint",
       "JoseBackend",
       "JwksIdentityOptions",
       "LdapDirectoryOptions",
