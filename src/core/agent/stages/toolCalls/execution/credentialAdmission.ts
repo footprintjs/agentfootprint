@@ -56,6 +56,8 @@ interface AdmitToolCredentialFrame {
   readonly resolution: ReturnType<ReturnType<InputsDispatch['resolutionsFor']>['get']>;
 }
 
+const staleCredentialIdentity = Symbol();
+
 function refuseStaleIdentity(scope: TypedScope<AgentState>, frame: AdmitToolCredentialFrame) {
   const admitted = frame.initialAdmission;
   if (admitted === undefined) return false;
@@ -92,10 +94,13 @@ export async function admitToolCredential(
     ...(frame.need.mode && { mode: frame.need.mode }),
   });
   try {
-    const credentials = frame.credentialsIn(scope, frame.need.credential);
-    // The event above can call application listeners before the provider sees
-    // a request. Recheck the native run before disclosing the admitted identity.
-    if (refuseStaleIdentity(scope, frame)) return undefined;
+    const checkBeforeSend =
+      frame.initialAdmission === undefined
+        ? undefined
+        : () => {
+            if (refuseStaleIdentity(scope, frame)) throw staleCredentialIdentity;
+          };
+    const credentials = frame.credentialsIn(scope, frame.need.credential, checkBeforeSend);
     const identity = frame.initialAdmission?.identity ?? frame.runIdentity;
     const cred = await credentials.getCredential({
       service: frame.need.credential,
@@ -212,6 +217,7 @@ export async function admitToolCredential(
       });
     }
   } catch (credErr) {
+    if (credErr === staleCredentialIdentity) return undefined;
     frame.authorization.credentialBlocked = true;
     frame.outcome.error = true;
     const reason = credErr instanceof Error ? credErr.message : String(credErr);

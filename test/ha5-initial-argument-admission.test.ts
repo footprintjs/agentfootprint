@@ -14,7 +14,7 @@ import {
   flowchartAsTool,
   isAskPause,
 } from '../src/index.js';
-import { bearer } from '../src/identity.js';
+import { bearer, requestContext, type CredentialRequest } from '../src/identity.js';
 import { mock } from '../src/providers.js';
 import {
   withInitialArgumentConstraint,
@@ -46,6 +46,8 @@ type Fault =
   | 'identity-before-ack'
   | 'identity-during-policy'
   | 'identity-before-credential-send'
+  | 'identity-in-credential-getter'
+  | 'stable-credential-getter'
   | 'credential-unavailable'
   | 'inherited-ceiling'
   | 'identity-during-ack'
@@ -143,6 +145,9 @@ async function run(
   const served: string[] = [];
   const stageByOccurrence = new Map<string, string>();
   const credentialRequests: unknown[] = [];
+  const credentialHandles: boolean[] = [];
+  const handle = requestContext({ secrets: { fixture: 'inert' } });
+  let credentialGetterReads = 0;
   const handlerCredentials: boolean[] = [];
   let credentials = 0;
   let credentialEvents = 0;
@@ -266,6 +271,37 @@ async function run(
       }
     },
   });
+  async function getCredential(request: CredentialRequest) {
+    credentials++;
+    credentialRequests.push({
+      service: request.service,
+      identity: request.identity,
+      scopes: request.scopes,
+      mode: request.mode,
+    });
+    credentialHandles.push(request.request === handle);
+    if (fault === 'credential-unavailable') throw new Error('fixture credential unavailable');
+    if (fault === 'identity-before-ack') suppliedIdentity.principal = 'replacement';
+    if (fault === 'chart-hidden-late') chartRedaction.keys.push('table');
+    if (fault === 'retired' || fault === 'rotated') owner.change();
+    return { status: 'issued' as const, credential: bearer('inert-token') };
+  }
+  class GetterCredentialProvider {
+    readonly id = 'lookup';
+    readonly #get = getCredential;
+
+    get getCredential() {
+      if (credentialEvents > 0) {
+        credentialGetterReads++;
+        if (fault === 'identity-in-credential-getter') suppliedIdentity.principal = 'replacement';
+      }
+      return this.send;
+    }
+
+    send(request: CredentialRequest) {
+      return this.#get(request);
+    }
+  }
   let providerCalls = 0;
   const agent = Agent.create({
     model: 'mock',
@@ -311,23 +347,10 @@ async function run(
           : { result: 'allow' };
       },
     },
-    credentials: {
-      id: 'lookup',
-      async getCredential(request) {
-        credentials++;
-        credentialRequests.push({
-          service: request.service,
-          identity: request.identity,
-          scopes: request.scopes,
-          mode: request.mode,
-        });
-        if (fault === 'credential-unavailable') throw new Error('fixture credential unavailable');
-        if (fault === 'identity-before-ack') suppliedIdentity.principal = 'replacement';
-        if (fault === 'chart-hidden-late') chartRedaction.keys.push('table');
-        if (fault === 'retired' || fault === 'rotated') owner.change();
-        return { status: 'issued', credential: bearer('inert-token') };
-      },
-    },
+    credentials:
+      fault === 'identity-in-credential-getter' || fault === 'stable-credential-getter'
+        ? new GetterCredentialProvider()
+        : { id: 'lookup', getCredential },
   })
     .tools([armed ? constraint : target, ...(fault === 'inner' ? [compose] : [])])
     .toolMiddleware({
@@ -353,10 +376,10 @@ async function run(
     credentialEvents++;
     if (fault === 'identity-before-credential-send') suppliedIdentity.principal = 'replacement';
   });
-  const first = await agent.run({
-    message: 'Perform a fixture lookup.',
-    identity: suppliedIdentity,
-  });
+  const first = await agent.run(
+    { message: 'Perform a fixture lookup.', identity: suppliedIdentity },
+    { request: handle },
+  );
   if (fault === 'resume') {
     if (!isAskPause(first)) throw new Error('Expected an ordinary middleware pause');
     expect(
@@ -379,6 +402,8 @@ async function run(
     credentials,
     credentialRequests,
     credentialEvents,
+    credentialGetterReads,
+    credentialHandles,
     handlerCredentials,
     admissionCalls,
     submitted,
@@ -615,6 +640,40 @@ it.each(['classic', 'dynamic-grouped'] as const)(
     expect(enrolled.handlerCredentials).toEqual([true]);
     expect(enrolled.nativeMarks).toHaveLength(1);
     expect(enrolled.owner.count()).toBe(1);
+  },
+);
+
+it.each(['classic', 'dynamic-grouped'] as const)(
+  'checks identity after resolving the real credential provider method in %s mode',
+  async (mode) => {
+    const stable = await run('stable-credential-getter', true, mode, 'class');
+    const stale = await run('identity-in-credential-getter', true, mode, 'class');
+    const ordinary = await run('identity-in-credential-getter', false, mode, 'class');
+
+    expect(stable.credentialGetterReads).toBe(1);
+    expect(stable.credentialRequests).toEqual([expectedCredentialRequest]);
+    expect(stable.credentialHandles).toEqual([true]);
+    expect(stable.handlerCredentials).toEqual([true]);
+    expect(stable.owner.count()).toBe(1);
+    expect(stable.nativeMarks).toHaveLength(1);
+    expect(stable.served).toEqual(['observed:north']);
+
+    expect(stale.credentialGetterReads).toBe(1);
+    expect(stale.suppliedIdentity.principal).toBe('replacement');
+    expect(stale.credentialRequests).toEqual([]);
+    expect(stale.credentialHandles).toEqual([]);
+    expect(stale.admissionCalls).toBe(0);
+    expect(stale.owner.count()).toBe(0);
+    expect(stale.entries).toEqual([]);
+    expect(stale.nativeMarks).toEqual([]);
+    expect(stale.served).toEqual([refusal]);
+
+    expect(ordinary.credentialGetterReads).toBe(1);
+    expect(ordinary.suppliedIdentity.principal).toBe('replacement');
+    expect(ordinary.credentialRequests).toEqual([expectedCredentialRequest]);
+    expect(ordinary.credentialHandles).toEqual([true]);
+    expect(ordinary.handlerCredentials).toEqual([true]);
+    expect(ordinary.served).toEqual(stable.served);
   },
 );
 
