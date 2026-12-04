@@ -47,14 +47,16 @@ latest_run() {
           elif ($run.id | type != "number" or . <= 0 or floor != .) or
             ($run.run_attempt | type != "number" or . <= 0 or floor != .) or
             ($run.status | type != "string") then error("invalid CI run identity")
-          else ($run | {id, run_attempt, status, conclusion}) + {count: ($matching | length)} end
+          else ($run | {id, run_attempt, status, conclusion, path, workflow_id, repository: .repository.full_name}) +
+            {count: ($matching | length)} end
       end'
 }
 
 coverage_result() {
   local attempt="$1"
   gh api --method GET "repos/$REPO/actions/runs/$RUN/attempts/$attempt/jobs?per_page=100" |
-    jq -er --arg sha "$SHA" --arg tree "$TREE" --argjson run "$RUN" --argjson attempt "$attempt" '
+    jq -er --arg sha "$SHA" --arg tree "$TREE" --argjson run "$RUN" --argjson attempt "$attempt" \
+      --arg literal 'tested tree ${{ steps.tree.outputs.hash }}' '
       def green: .status == "completed" and .conclusion == "success";
       if (.jobs | type != "array") or .total_count != (.jobs | length) or
         any(.jobs[]; .run_id != $run or .head_sha != $sha or .run_attempt != $attempt)
@@ -62,16 +64,48 @@ coverage_result() {
       else
         [.jobs[] | select(.name == "coverage")] as $coverage
         | [.jobs[] | select(.name == "tested-tree")] as $proof
-        | [$proof[].steps[] | select(.name | startswith("tested tree ")) | {name, conclusion}] as $trees
+        | [$proof[] | (.steps // [])[] | select(.name | startswith("tested tree ")) | {name, conclusion}] as $trees
         | [{name: ("tested tree " + $tree), conclusion: "success"}] as $expected
-        | if ($coverage | length == 1 and all(.[]; green)) and
-            ($proof | length == 1 and all(.[]; green)) and $trees == $expected then "covered"
+        | (($coverage | length == 1 and all(.[]; green)) and
+            ($proof | length == 1 and all(.[]; green))) as $passed
+        | if $passed and $trees == $expected then "covered"
+          elif $passed and $trees == [] then "unrendered-missing"
+          elif $passed and $trees == [{name: $literal, conclusion: "success"}] then "unrendered-literal"
           elif (.jobs | length == 0) then "unstarted"
           elif ($coverage | length <= 1 and all(.[]; green)) and
             ($proof | length <= 1 and all(.[]; green)) and
             ($trees == [] or $trees == $expected) then "missing"
           else "refused" end
       end'
+}
+
+# An unrendered display name can be recovered only for the audited CI
+# definition. Its tested-tree job runs pinned checkout on the push SHA, then
+# computes HEAD's Git tree without loading dependencies or running project code.
+# Read the workflow blob from that SHA's Git tree, rather than trusting job logs
+# or a same-named workflow at the current tip.
+workflow_entry() {
+  local object="$1" path="$2" mode="$3" kind="$4"
+  gh api --method GET "repos/$REPO/git/trees/$object" |
+    jq -er --arg object "$object" --arg path "$path" --arg mode "$mode" --arg kind "$kind" '
+      select(.sha == $object and .truncated == false and (.tree | type == "array"))
+      | [.tree[] | select(.path == $path)]
+      | select(length == 1)
+      | .[0] | select(.mode == $mode and .type == $kind)
+      | .sha | strings | select(test("^[0-9a-f]{40}$"))'
+}
+
+has_audited_tree_proof() {
+  local github_tree workflows_tree ci_blob
+  [ "$REPO" = footprintjs/agentfootprint ] || return 1
+  jq -e --arg repo "$REPO" '
+    .conclusion == "success" and .path == ".github/workflows/ci.yml" and
+    .workflow_id == 247073236 and .repository == $repo
+  ' <<<"$RUN_STATE" >/dev/null || return 1
+  github_tree="$(workflow_entry "$TREE" .github 040000 tree)" || return 1
+  workflows_tree="$(workflow_entry "$github_tree" workflows 040000 tree)" || return 1
+  ci_blob="$(workflow_entry "$workflows_tree" ci.yml 100644 blob)" || return 1
+  [ "$ci_blob" = 5b7aa43b4e33173bd133b6a5910f6665918b6de5 ]
 }
 
 DEADLINE=$((SECONDS + WAIT_SECONDS))
@@ -88,11 +122,33 @@ while true; do
     RUN="$(jq -r .id <<<"$RUN_STATE")"
     ATTEMPT="$(jq -r .run_attempt <<<"$RUN_STATE")"
     RESULT="$(coverage_result "$ATTEMPT")" || refuse "could not qualify jobs for CI run $RUN attempt $ATTEMPT"
+    PROOF_METHOD="rendered CI tree step"
+    if [[ "$RESULT" = unrendered-* ]]; then
+      FIRST_RESULT="$RESULT"
+      AUDITED=false
+      if has_audited_tree_proof; then
+        AUDITED=true
+      fi
+      # Backfill can change the attempt's Jobs rows during Git reads. Honor
+      # contradictory evidence before the final check for a replacement run.
+      RESULT="$(coverage_result "$ATTEMPT")" || refuse "could not refresh jobs for CI run $RUN attempt $ATTEMPT"
+      if [[ "$RESULT" = unrendered-* && "$AUDITED" = true ]]; then
+        RESULT=covered
+        PROOF_METHOD="pinned CI workflow and Git tree"
+      elif [[ "$FIRST_RESULT" = unrendered-missing && "$RESULT" = unrendered-missing ]]; then
+        # Preserve the pre-proof legacy route for genuinely absent evidence.
+        RESULT=missing
+      elif [[ "$RESULT" = missing || "$RESULT" = unstarted ]]; then
+        # Both named jobs were originally present. Losing a job is not a
+        # legacy run without coverage evidence.
+        RESULT=refused
+      fi
+    fi
     CONFIRMED="$(latest_run)" || refuse "could not confirm CI run $RUN"
     if [ "$CONFIRMED" = "$RUN_STATE" ]; then
       if [ "$RESULT" = covered ]; then
-        printf '**Main coverage:** [CI run %s, attempt %s](https://github.com/%s/actions/runs/%s/attempts/%s) passed on tree `%s`.\n' \
-          "$RUN" "$ATTEMPT" "$REPO" "$RUN" "$ATTEMPT" "$TREE" >> "$GITHUB_STEP_SUMMARY"
+        printf '**Main coverage:** [CI run %s, attempt %s](https://github.com/%s/actions/runs/%s/attempts/%s) passed on tree `%s` (%s).\n' \
+          "$RUN" "$ATTEMPT" "$REPO" "$RUN" "$ATTEMPT" "$TREE" "$PROOF_METHOD" >> "$GITHUB_STEP_SUMMARY"
         exit 0
       fi
       # GitHub can replace the one pending main run before any jobs start.
