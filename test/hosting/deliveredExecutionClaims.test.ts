@@ -252,6 +252,86 @@ async function heldFixture(h: HostFixture) {
   };
 }
 
+function readHeldCommitLog(
+  h: HostFixture,
+  { origin, turn }: Awaited<ReturnType<typeof heldFixture>>,
+  commitLog: readonly unknown[],
+) {
+  const handle = issueCompletedTurn({
+    owner: h.agent,
+    allowed: () => true,
+    scope: { tenant: undefined, principal: 'fixture-owner', conversation: 'fixture' },
+    origin,
+    source: {
+      kind: 'live',
+      recording: { snapshot: { ...turn.snapshot, commitLog }, events: turn.events },
+    },
+  });
+  return readDeliveredExecutionClaims(h.agent, handle);
+}
+
+it.each(['crossed receipt', 'before Final', 'later writer', 'overlap'] as const)(
+  'checks delivered evidence with %s',
+  async (fault) => {
+    const h = await fixture([call, { content: `${yes} ${earlier}` }]);
+    try {
+      assert.equal((await h.deliver()).output, `${yes} ${earlier}`);
+      const held = await heldFixture(h);
+      const history = held.turn.snapshot?.commitLog;
+      assert.ok(Array.isArray(history));
+      const admitted = await readHeldCommitLog(h, held, history);
+      assert.equal(admitted.status, 'ready');
+      assert.equal(admitted.rows.length, 2);
+      const [first, second] = admitted.rows;
+      assert.equal(second?.outcome, 'open');
+      assert.ok(first?.outcome === 'verified' && first.witness.kind === 'dispatcher-exit');
+      const routeIndex = first.assessment.commitIndex;
+
+      if (fault === 'crossed receipt') {
+        const exit = held.turn.events.find(
+          (event) => event.type === 'agentfootprint.stream.tool_end',
+        );
+        assert.ok(exit?.payload.entered);
+        for (const index of [routeIndex, first.witness.exit.commitIndex]) {
+          const commits = structuredClone(history);
+          const receipt = commits[index].overwrite.codeExecutionReceipt;
+          assert.deepEqual(receipt.callOccurrenceKey, exit.payload.callOccurrenceKey);
+          receipt.callOccurrenceKey[4]++;
+          const view = await readHeldCommitLog(h, held, commits);
+          assert.equal(view.status, 'ready');
+          assert.equal(view.rows[0]?.outcome, 'open');
+          assert.ok(view.rows[0] && !('witness' in view.rows[0]));
+        }
+        return;
+      }
+
+      const commits = structuredClone(history);
+      const route = commits[routeIndex];
+      const report = route.overwrite.answerExecutionClaims;
+      const extra = { ...route, overwrite: {}, updates: {}, trace: [], redactedPaths: [] };
+      if (fault === 'before Final') {
+        extra.stageId = 'fixture';
+        extra.runtimeStageId = 'fixture#0';
+        commits.splice(routeIndex + 1, 0, extra);
+        for (let idx = routeIndex + 1; idx < commits.length; idx++) commits[idx].idx = idx;
+      } else if (fault === 'later writer') {
+        commits.push({
+          ...extra,
+          idx: commits.length,
+          runtimeStageId: 'route#fixture-later',
+          overwrite: { answerExecutionClaims: report },
+          trace: [{ path: 'answerExecutionClaims', verb: 'set' }],
+        });
+      } else {
+        report.findings[1].span = { ...report.findings[0].span };
+      }
+      assert.deepEqual(await readHeldCommitLog(h, held, commits), unavailable);
+    } finally {
+      await h.door.close();
+    }
+  },
+);
+
 it('opens on missing or crossed tool evidence and refuses a draft bound to another delivery', async () => {
   const h = await fixture([call, { content: yes }]);
   try {
@@ -317,7 +397,8 @@ it('keeps authorized text open when the retained terminal receipt is missing', a
     const h = await fixture(replies);
     try {
       await h.deliver();
-      const { origin, turn } = await heldFixture(h);
+      const held = await heldFixture(h);
+      const { turn } = held;
       const live = await h.offers[0]?.forRequest(() => request);
       const admitted = await readDeliveredExecutionClaims(h.agent, live);
       assert.equal(admitted.status, 'ready');
@@ -337,17 +418,7 @@ it('keeps authorized text open when the retained terminal receipt is missing', a
           ),
         };
       });
-      const handle = issueCompletedTurn({
-        owner: h.agent,
-        allowed: () => true,
-        scope: { tenant: undefined, principal: 'fixture-owner', conversation: 'fixture' },
-        origin,
-        source: {
-          kind: 'live',
-          recording: { snapshot: { ...turn.snapshot, commitLog: commits }, events: turn.events },
-        },
-      });
-      const result = await readDeliveredExecutionClaims(h.agent, handle);
+      const result = await readHeldCommitLog(h, held, commits);
       assert.equal(result.status, 'ready');
       assert.deepEqual(
         result.rows.map((row) => row.outcome),
@@ -364,7 +435,8 @@ it('omits an unreadable historical row while keeping a readable current row', as
   const h = await fixture([call, { content: `${yes} ${earlier}` }]);
   try {
     await h.deliver();
-    const { origin, turn } = await heldFixture(h);
+    const held = await heldFixture(h);
+    const { turn } = held;
     const log = turn.snapshot?.commitLog;
     assert.ok(Array.isArray(log));
     const commits = log.map((commit) => {
@@ -378,17 +450,7 @@ it('omits an unreadable historical row while keeping a readable current row', as
         },
       };
     });
-    const handle = issueCompletedTurn({
-      owner: h.agent,
-      allowed: () => true,
-      scope: { tenant: undefined, principal: 'fixture-owner', conversation: 'fixture' },
-      origin,
-      source: {
-        kind: 'live',
-        recording: { snapshot: { ...turn.snapshot, commitLog: commits }, events: turn.events },
-      },
-    });
-    const view = await readDeliveredExecutionClaims(h.agent, handle);
+    const view = await readHeldCommitLog(h, held, commits);
     assert.equal(view.status, 'ready');
     assert.deepEqual(
       view.rows.map((row) => [row.ordinal, row.outcome]),
