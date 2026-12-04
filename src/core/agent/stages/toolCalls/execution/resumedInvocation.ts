@@ -1,7 +1,4 @@
-import {
-  ARGUMENT_ADMISSION_UNAVAILABLE,
-  initialArgumentConstraintOf,
-} from '../../../../../tools/initialArgumentConstraint.js';
+import { refuseResumedConstraint } from './initialArgumentAdmission.js';
 import { callOccurrenceField } from '../../../../../lib/callOccurrence.js';
 import { batchAddress } from '../../../arguments/batchAddress.js';
 import type { TypedScope } from 'footprintjs';
@@ -111,8 +108,8 @@ export function buildResumedInvocation(
       };
     }
     env.signal?.throwIfAborted();
-    if (initialArgumentConstraintOf(tool) !== undefined)
-      return { result: ARGUMENT_ADMISSION_UNAVAILABLE, error: true };
+    const refused = refuseResumedConstraint(scope, tool, links, occurrence.callOccurrenceKey);
+    if (refused) return refused;
     if (
       heldTo === 'credential' &&
       (tool.needs === undefined || tool.needs.credential !== scope.pausedCredentialService)

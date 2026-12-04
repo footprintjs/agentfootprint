@@ -233,7 +233,7 @@ export function buildCallDispatch(
         }
       }
       const registration = tool && initialArgumentConstraintOf(tool);
-      if (tool && registration && !execution.denied && !argumentGate.argsRejected) {
+      if (tool && registration) {
         argumentAdmission = await admitConstraint({
           scope,
           registration,

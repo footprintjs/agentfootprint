@@ -7,6 +7,10 @@ import type { Tool, ToolExecutionContext } from '../../../../../tools/tools.js';
 import { beginDeclaredToolDispatch } from '../../../honesty/declaredToolDispatch.js';
 import { markWantedResultsRead } from '../../../honesty/libraryResultLimits.js';
 import { recordToolEntry } from '../../../honesty/enteredToolCalls.js';
+import {
+  recordInitialArgumentCheck,
+  type InitialArgumentRefusal,
+} from '../../../honesty/initialArgumentAdmissionRecord.js';
 import { noteExecutionEntry } from '../../../scripts/executionEvidence.js';
 import type { AgentState } from '../../../types.js';
 import type { CallExecution } from '../contracts/callCells.js';
@@ -24,40 +28,46 @@ function recordEntry(scope: TypedScope<AgentState>, call: DispatchCall) {
   noteExecutionEntry(scope);
 }
 
-function accept(
+function refusalAtEntry(
   plan: PreparedInitialArgumentAdmission,
   scope: TypedScope<AgentState>,
   tool: Tool,
   args: ToolArgs,
   context: ToolExecutionContext,
-): void {
+): InitialArgumentRefusal | undefined {
   const { registration, receipt, digest } = plan;
+  let reason: InitialArgumentRefusal = 'record-withheld';
   try {
     const visible =
       canShowInitialArguments(registration.receiver, plan.args) &&
       JSON.stringify(retainedStateValue(scope, 'initialArgumentAdmission', receipt)) ===
         JSON.stringify(receipt);
     const { identity, signal } = context;
+    if (!visible) return reason;
+    reason = 'binding-changed';
+    if (registration.schema !== tool.schema) return reason;
     if (
-      visible &&
-      registration.schema === tool.schema &&
-      receipt.runId === context.runId &&
-      matchesInitialArgumentIdentity(receipt.identity, identity) &&
-      receipt.runtimeStageId === nativeRuntimeStageId(scope) &&
-      JSON.stringify(flatArgumentSnapshot(args)) === JSON.stringify(plan.args)
-    ) {
+      receipt.runId !== context.runId ||
+      !matchesInitialArgumentIdentity(receipt.identity, identity)
+    )
+      return 'identity-changed';
+    if (
+      receipt.runtimeStageId !== nativeRuntimeStageId(scope) ||
+      JSON.stringify(flatArgumentSnapshot(args)) !== JSON.stringify(plan.args)
+    )
+      return reason;
+    throwIfAborted(signal);
+    reason = 'ack-missing';
+    const acknowledged: unknown = registration.constraint.admit(receipt, digest);
+    if (acknowledged === digest) {
       throwIfAborted(signal);
-      const acknowledged: unknown = registration.constraint.admit(receipt, digest);
-      if (acknowledged === digest) {
-        throwIfAborted(signal);
-        return;
-      }
-      if (acknowledged instanceof Promise) void acknowledged.catch(() => undefined);
+      return undefined;
     }
+    if (acknowledged instanceof Promise) void acknowledged.catch(() => undefined);
   } catch {
     throwIfAborted(context.signal);
   }
-  throw new Error(ARGUMENT_ADMISSION_UNAVAILABLE);
+  return reason;
 }
 
 export function startInitialExecution(
@@ -93,12 +103,38 @@ export function startInitialExecution(
     admission.args,
     { ...context, identity: admission.receipt.identity },
   ] as const;
-  accept(admission, scope, tool, args, context);
+  const refusal = refusalAtEntry(admission, scope, tool, args, context);
+  const { runId, callOccurrenceKey, sourceId, argument, value, revision, allowed } =
+    admission.receipt;
+  if (refusal !== undefined) {
+    const identifiedRun =
+      context.runId === runId && nativeRuntimeStageId(scope) === admission.receipt.runtimeStageId
+        ? runId
+        : undefined;
+    recordInitialArgumentCheck(scope, identifiedRun, callOccurrenceKey, {
+      status: 'refused',
+      reason: refusal,
+      sourceId,
+      revision,
+    });
+    throw new Error(ARGUMENT_ADMISSION_UNAVAILABLE);
+  }
   execution.executed = true;
   mark.entered = true;
   try {
     return { result: invoke(execute, receiver, parameters), dispatch, startedAt, startedMonotonic };
   } finally {
     recordEntry(scope, call);
+    // Native entry follows acknowledgement synchronously. Recording comes
+    // after entry, including a handler that throws before returning a Promise.
+    recordInitialArgumentCheck(scope, runId, callOccurrenceKey, {
+      status: 'admitted',
+      sourceId,
+      argument,
+      value,
+      revision,
+      allowed,
+      digest: admission.digest,
+    });
   }
 }

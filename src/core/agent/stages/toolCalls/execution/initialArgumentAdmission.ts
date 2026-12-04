@@ -1,5 +1,9 @@
 import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../../../types.js';
+import {
+  recordInitialArgumentCheck,
+  type InitialArgumentRefusal,
+} from '../../../honesty/initialArgumentAdmissionRecord.js';
 import type {
   CallArguments,
   CallArgumentGate,
@@ -17,7 +21,7 @@ import { nativeRuntimeStageId, retainedStateValue } from '../../../../../redacti
 import {
   ARGUMENT_ADMISSION_UNAVAILABLE,
   readAllowedArgumentValues,
-  type initialArgumentConstraintOf,
+  initialArgumentConstraintOf,
   type InitialArgumentAdmission,
   type InitialArgumentConstraintInput,
 } from '../../../../../tools/initialArgumentConstraint.js';
@@ -38,6 +42,26 @@ export interface PreparedInitialArgumentAdmission {
   readonly registration: Registration;
   readonly receipt: InitialArgumentAdmission;
   readonly digest: string;
+}
+
+type Preparation =
+  | PreparedInitialArgumentAdmission
+  | { readonly reason: InitialArgumentRefusal; readonly revision?: string };
+
+export function refuseResumedConstraint(
+  scope: TypedScope<AgentState>,
+  tool: Tool,
+  links: Pick<ToolCallOperations, 'runFactsOf'>,
+  key: CallOccurrenceKey | undefined,
+): { result: string; error: true } | undefined {
+  const registration = initialArgumentConstraintOf(tool);
+  if (registration === undefined) return undefined;
+  recordInitialArgumentCheck(scope, links.runFactsOf(scope)?.runId, key, {
+    status: 'refused',
+    reason: 'resumed-call',
+    sourceId: registration.constraint.sourceId,
+  });
+  return { result: ARGUMENT_ADMISSION_UNAVAILABLE, error: true };
 }
 
 export function flatArgumentSnapshot(args: ToolArgs): ToolArgs {
@@ -84,21 +108,18 @@ async function prepareInitialArgumentAdmission(input: {
   identity: Identity | undefined;
   key: CallOccurrenceKey | undefined;
   signal: AbortSignal | undefined;
-}): Promise<PreparedInitialArgumentAdmission | undefined> {
+}): Promise<Preparation> {
   const { scope, registration, tool, runId, key, signal } = input;
   const { sourceId, argument, selectors: names = [], read } = registration.constraint;
   const runtimeStageId = nativeRuntimeStageId(scope);
   const { callOccurrenceKey } = callOccurrenceField(key);
-  if (
-    !input.registered ||
-    registration.schema !== tool.schema ||
-    !runtimeStageId ||
-    !runId ||
-    input.identity === undefined ||
-    callOccurrenceKey === undefined
-  )
-    return undefined;
+  if (!input.registered || registration.schema !== tool.schema)
+    return { reason: 'unsupported-route' };
+  if (!runtimeStageId || !runId || input.identity === undefined || callOccurrenceKey === undefined)
+    return { reason: 'identity-unavailable' };
 
+  let reason: InitialArgumentRefusal = 'invalid-arguments';
+  let revision: string | undefined;
   try {
     const args = flatArgumentSnapshot(input.args);
     const value = args[argument];
@@ -106,24 +127,30 @@ async function prepareInitialArgumentAdmission(input: {
     if (
       typeof value !== 'string' ||
       Object.keys(args).length !== names.length + 1 ||
-      names.some((name) => !Object.hasOwn(args, name)) ||
-      !(await input.authorize(args, identity)) ||
-      !canShowInitialArguments(registration.receiver, args)
+      names.some((name) => !Object.hasOwn(args, name))
     )
-      return undefined;
+      return { reason };
+    reason = 'permission';
+    if (!(await input.authorize(args, identity))) return { reason };
+    reason = 'record-withheld';
+    if (!canShowInitialArguments(registration.receiver, args)) return { reason };
 
     const selectors = Object.freeze(
       Object.fromEntries(names.map((name) => [name, args[name]])),
     ) as InitialArgumentConstraintInput['selectors'];
     throwIfAborted(signal);
+    reason = 'source-unavailable';
     const current = await untilAborted(
       read(Object.freeze({ identity, selectors }), signal),
       signal,
     );
     throwIfAborted(signal);
-    const { revision, allowed } = readAllowedArgumentValues(current);
-    if (!allowed.includes(value)) return undefined;
+    const allowedValues = readAllowedArgumentValues(current);
+    revision = allowedValues.revision;
+    const { allowed } = allowedValues;
+    if (!allowed.includes(value)) return { reason: 'not-in-set', revision };
 
+    reason = 'record-withheld';
     const receipt: InitialArgumentAdmission = Object.freeze({
       phase: 'initial',
       identity,
@@ -140,11 +167,11 @@ async function prepareInitialArgumentAdmission(input: {
     });
     const wire = JSON.stringify(receipt);
     if (JSON.stringify(retainedStateValue(scope, 'initialArgumentAdmission', receipt)) !== wire)
-      return undefined;
+      return { reason, revision };
     return Object.freeze({ args, registration, receipt, digest: sha256Hex(wire) });
   } catch {
     throwIfAborted(signal);
-    return undefined;
+    return { reason, revision };
   }
 }
 
@@ -169,6 +196,15 @@ export async function admitConstraint(input: {
 }): Promise<PreparedInitialArgumentAdmission | undefined> {
   const { scope, registration, tool, tc, batch, resolved, execution } = input;
   const { checkPermission, askCapability, permissionChecker } = input.permissions;
+  const runId = input.runFactsOf(scope)?.runId;
+  if (execution.denied || input.argumentGate.argsRejected) {
+    recordInitialArgumentCheck(scope, runId, tc.callOccurrenceKey, {
+      status: 'refused',
+      reason: execution.denied ? 'permission' : 'pre-entry-refused',
+      sourceId: registration.constraint.sourceId,
+    });
+    return undefined;
+  }
   const admission = await prepareInitialArgumentAdmission({
     scope,
     registration,
@@ -176,7 +212,7 @@ export async function admitConstraint(input: {
     args: input.callArguments.callArgs,
     key: tc.callOccurrenceKey,
     registered: resolved.party?.channel === 'registry' && execution.resultFinalizer === undefined,
-    runId: input.runFactsOf(scope)?.runId,
+    runId,
     identity: batch.runIdentity,
     signal: batch.env.signal,
     authorize: async (args, identity) => {
@@ -194,10 +230,16 @@ export async function admitConstraint(input: {
       return !execution.denied;
     },
   });
-  if (admission === undefined && !execution.denied) {
+  if (!('reason' in admission)) return admission;
+  recordInitialArgumentCheck(scope, runId, tc.callOccurrenceKey, {
+    status: 'refused',
+    sourceId: registration.constraint.sourceId,
+    ...admission,
+  });
+  if (!execution.denied) {
     input.argumentGate.argsRejected = true;
     input.outcome.error = true;
     input.outcome.result = ARGUMENT_ADMISSION_UNAVAILABLE;
   }
-  return admission;
+  return undefined;
 }

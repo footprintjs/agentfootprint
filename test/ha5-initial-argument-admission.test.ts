@@ -16,10 +16,12 @@ import {
 } from '../src/index.js';
 import { bearer, requestContext, type CredentialRequest } from '../src/identity.js';
 import { mock } from '../src/providers.js';
+import { recordRun } from '../src/observe.js';
 import {
   withInitialArgumentConstraint,
   type InitialArgumentAdmission,
 } from '../src/doors/security.js';
+import type { InitialArgumentAdmissionRecord } from '../src/core/agent/honesty/initialArgumentAdmissionRecord.js';
 import { readCallOccurrenceKey } from '../src/lib/callOccurrence.js';
 
 const identity = { tenant: 'tenant-a', principal: 'owner', conversationId: 'policy-fixture' };
@@ -55,9 +57,13 @@ type Fault =
   | 'chart-hidden'
   | 'chart-hidden-late'
   | 'redacted'
+  | 'masked-revision'
+  | 'duplicate-id'
+  | 'record-cap'
   | 'sync'
   | 'promise'
   | 'inner'
+  | 'resume-after-admission'
   | 'resume';
 
 function host(fault?: Fault) {
@@ -131,6 +137,7 @@ async function run(
   armed = true,
   reactMode: 'classic' | 'dynamic-grouped' = 'classic',
   profile: 'plain' | 'class' | 'governed' = 'plain',
+  capture = false,
 ) {
   const owner = host(fault);
   const suppliedIdentity = { ...identity };
@@ -308,6 +315,9 @@ async function run(
     reactMode,
     ...(fault === 'shape' && { toolArgValidation: 'off' as const }),
     ...(fault === 'redacted' && { redact: { keys: ['initialArgumentAdmission'] } }),
+    ...(fault === 'masked-revision' && {
+      redact: { fields: { initialArgumentAdmission: ['revision'] } },
+    }),
     provider: mock({
       respond(request) {
         if (++providerCalls === 1) offered.push(...(request.tools ?? []));
@@ -317,7 +327,17 @@ async function run(
               .filter((message) => message.role === 'tool')
               .map((message) => message.content),
           );
-        return providerCalls === 1 ? { toolCalls: [proposedCall] } : 'done';
+        return providerCalls === 1
+          ? {
+              toolCalls:
+                fault === 'resume-after-admission'
+                  ? [{ ...proposedCall, id: 'fixture-first' }, proposedCall]
+                  : Array.from(
+                      { length: fault === 'record-cap' ? 65 : fault === 'duplicate-id' ? 2 : 1 },
+                      () => proposedCall,
+                    ),
+            }
+          : 'done';
       },
     }),
     permissionChecker: {
@@ -357,7 +377,11 @@ async function run(
       name: 'lookup-rewrite',
       onToolCall(call) {
         if (call.toolName !== 'lookup_table') return allow();
-        if (fault === 'resume') return ask({ question: 'Approve fixture lookup?' });
+        if (
+          fault === 'resume' ||
+          (fault === 'resume-after-admission' && call.toolCallId === 'fixture-lookup')
+        )
+          return ask({ question: 'Approve fixture lookup?' });
         const field = fault === 'denied' ? 'unlisted' : effectiveField;
         return allow(
           { field, table: fault === 'shape' ? { crossed: true } : 'current' },
@@ -367,6 +391,8 @@ async function run(
     })
     .inputsLayer()
     .build();
+  let recorder = capture ? recordRun(agent) : undefined;
+  let pausedRecording: unknown;
   agent.on('agentfootprint.stream.tool_end', (event) => {
     const occurrence = readCallOccurrenceKey(event.payload);
     if (typeof occurrence === 'string')
@@ -380,14 +406,49 @@ async function run(
     { message: 'Perform a fixture lookup.', identity: suppliedIdentity },
     { request: handle },
   );
-  if (fault === 'resume') {
+  if (fault === 'resume' || fault === 'resume-after-admission') {
     if (!isAskPause(first)) throw new Error('Expected an ordinary middleware pause');
+    let checkpoint = first.checkpoint;
+    if (fault === 'resume-after-admission') {
+      pausedRecording = recorder?.toRecording();
+      recorder?.stop();
+      recorder = recordRun(agent);
+      expect(JSON.stringify(pausedRecording)).toContain(privateValue);
+      expect(JSON.stringify(checkpoint)).not.toContain('initialArgumentAdmission');
+      const oldRecord = (
+        pausedRecording as {
+          snapshot: { sharedState: { initialArgumentAdmission?: InitialArgumentAdmissionRecord } };
+        }
+      ).snapshot.sharedState.initialArgumentAdmission;
+      expect(oldRecord?.rows[0]?.status).toBe('admitted');
+      // The incoming boundary also rejects a host's copy of the original
+      // observation reattached to an otherwise valid native continuation.
+      checkpoint = JSON.parse(
+        JSON.stringify({
+          ...checkpoint,
+          sharedState: { ...checkpoint.sharedState, initialArgumentAdmission: oldRecord },
+        }),
+      );
+    }
     expect(
-      await agent.resume(first.checkpoint, checkInApproved({ request: first.ask, by: 'reviewer' })),
+      await agent.resume(
+        checkpoint,
+        checkInApproved({ request: first.ask, by: 'reviewer' }),
+        fault === 'resume-after-admission'
+          ? {
+              redact: {
+                fields: { initialArgumentAdmission: ['allowed', 'revision', 'value', 'digest'] },
+              },
+            }
+          : undefined,
+      ),
     ).toContain('done');
   } else expect(first).toContain('done');
   expect(providerCalls).toBe(2);
   const marks = agent.getLastSnapshot()?.sharedState.enteredToolCalls as object[] | undefined;
+  const recording =
+    recorder === undefined ? undefined : JSON.parse(JSON.stringify(recorder.toRecording()));
+  recorder?.stop();
   return {
     owner,
     checked,
@@ -409,6 +470,7 @@ async function run(
     submitted,
     nativeMarks: (marks ?? []).map(readCallOccurrenceKey),
     stageByOccurrence,
+    recording,
   };
 }
 
@@ -734,3 +796,87 @@ it('refuses resumed entry without calling the constraint host', async () => {
   expect(result.nativeMarks).toEqual([]);
   expect(result.served).toEqual([refusal]);
 });
+
+function checksOf(
+  result: Awaited<ReturnType<typeof run>>,
+): InitialArgumentAdmissionRecord | undefined {
+  return result.recording?.snapshot?.sharedState?.initialArgumentAdmission;
+}
+
+it.each(['classic', 'dynamic-grouped'] as const)(
+  'records addressed, host-acknowledged checks with duplicate provider IDs in %s',
+  async (mode) => {
+    const result = await run('duplicate-id', true, mode, 'plain', true);
+    const row = result.submitted!;
+    expect(result.owner.count()).toBe(2);
+    const checks = checksOf(result);
+    expect(checks?.rows).toHaveLength(2);
+    const occurrences = checks?.rows.map((entry) => entry.callOccurrenceKey.join('.'));
+    expect(occurrences).toEqual(result.nativeMarks);
+    expect(new Set(occurrences).size).toBe(2);
+    expect(checks?.rows[1]).toEqual({
+      status: 'admitted',
+      runId: row.runId,
+      runtimeStageId: row.runtimeStageId,
+      callOccurrenceKey: row.callOccurrenceKey,
+      sourceId: 'table-lookup',
+      argument: 'field',
+      revision: 'r1',
+      value: row.value,
+      allowed: row.allowed,
+      digest: createHash('sha256').update(JSON.stringify(row)).digest('hex'),
+    });
+    expect(checksOf(await run(undefined, false, mode, 'plain', true))).toBeUndefined();
+  },
+);
+
+it.each([
+  ['source-throw', 'source-unavailable', undefined],
+  ['oversized', 'source-unavailable', undefined],
+  ['denied', 'not-in-set', 'r1'],
+  ['permission', 'permission', undefined],
+  ['missing-ack', 'ack-missing', 'r1'],
+  ['uncertain-ack', 'ack-missing', 'r1'],
+  ['identity-before-credential-send', 'identity-changed', 'r1'],
+  ['masked-revision', 'record-withheld', undefined],
+  ['resume', 'resumed-call', undefined],
+] as const)('records only a served reason for %s', async (fault, reason, revision) => {
+  const result = await run(fault, true, 'classic', 'plain', true);
+  const checks = checksOf(result);
+  expect(checks?.rows).toHaveLength(1);
+  expect(checks?.rows[0]).toMatchObject({ status: 'refused', reason, sourceId: 'table-lookup' });
+  expect(checks?.rows[0]).not.toHaveProperty('allowed');
+  expect(checks?.rows[0]).not.toHaveProperty('value');
+  if (revision === undefined) expect(checks?.rows[0]).not.toHaveProperty('revision');
+  else expect(checks?.rows[0]).toHaveProperty('revision', revision);
+  expect(JSON.stringify(result.recording)).not.toContain(privateValue);
+});
+
+it('omits the whole check when the existing recording selector withholds it', async () => {
+  const result = await run('redacted', true, 'classic', 'plain', true);
+  expect(checksOf(result)).toBeUndefined();
+  expect(JSON.stringify(result.recording)).not.toContain(privateValue);
+  expect(result.admissionCalls).toBe(0);
+});
+
+it('marks the retained prefix partial without limiting host-acknowledged entry', async () => {
+  const result = await run('record-cap', true, 'classic', 'plain', true);
+  expect(result.owner.count()).toBe(65);
+  expect(result.entries).toHaveLength(65);
+  const checks = checksOf(result);
+  expect(checks?.partial).toBe(true);
+  expect(checks?.rows.map((row) => row.callOccurrenceKey.join('.'))).toEqual(
+    result.nativeMarks.slice(0, 64),
+  );
+});
+
+it.each(['classic', 'dynamic-grouped'] as const)(
+  'keeps the original admission in its own recording through a stricter %s resume',
+  async (mode) => {
+    const result = await run('resume-after-admission', true, mode, 'plain', true);
+    expect(result.owner.count()).toBe(1);
+    expect(result.entries).toHaveLength(1);
+    expect(checksOf(result)?.rows).toMatchObject([{ status: 'refused', reason: 'resumed-call' }]);
+    expect(JSON.stringify(result.recording)).not.toContain(privateValue);
+  },
+);

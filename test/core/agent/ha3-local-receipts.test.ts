@@ -6,6 +6,7 @@ import { Agent, allow, defineTool, inMemoryArtifacts } from '../../../src/index.
 import { mock } from '../../../src/llm-providers.js';
 import { recordRun } from '../../../src/observe.js';
 import { enrollInnerArtifactStore } from '../../../src/doors/hosting.js';
+import { withInitialArgumentConstraint } from '../../../src/doors/security.js';
 import { SHOWN_ARGS } from '../../../src/core/toolShownArgs.js';
 import type { InnerToolCallRow } from '../../../src/core/agent/innerToolCalls.js';
 import type { InnerOccurrenceAddress } from '../../../src/lib/callOccurrence.js';
@@ -33,7 +34,7 @@ type Mode =
   | 'rewrite'
   | 'same-id';
 
-async function run(mode: Mode) {
+async function run(mode: Mode, withArgumentConstraint = false) {
   const raw = inMemoryArtifacts();
   const identity = { tenant: 'test', principal: 'owner', conversationId: 'ha3-private-control' };
   const first = (
@@ -134,6 +135,30 @@ async function run(mode: Mode) {
       return args;
     },
   };
+  const constraintCallbacks: string[] = [];
+  const constrained = withInitialArgumentConstraint(
+    defineTool({
+      name: 'constrained_leaf',
+      description: 'Constrained inert lookup.',
+      inputSchema: { type: 'object', properties: { key: { type: 'string' } }, required: ['key'] },
+      execute: () => {
+        constraintCallbacks.push('entered');
+        return 'unexpected';
+      },
+    }),
+    {
+      sourceId: 'synthetic',
+      argument: 'key',
+      read: () => {
+        constraintCallbacks.push('read');
+        return { revision: 'r1', allowed: ['fixture'] };
+      },
+      admit: (_row, digest) => {
+        constraintCallbacks.push('admit');
+        return digest;
+      },
+    },
+  );
   const peer = defineTool({
     name: 'plain_leaf',
     description: 'Ordinary inner tool.',
@@ -161,6 +186,10 @@ async function run(mode: Mode) {
         told.push(String(err));
       }
       if (mode === 'same-id') await ctx.tools!.call('plain_leaf', {});
+      if (withArgumentConstraint)
+        await expect(ctx.tools!.call('constrained_leaf', { key: 'fixture' })).rejects.toThrow(
+          'Tool argument admission is unavailable.',
+        );
       return 'outer completed';
     },
   });
@@ -214,7 +243,7 @@ async function run(mode: Mode) {
     model: 'mock',
     permissionChecker: checker,
     artifacts: store,
-  }).tools([leaf, peer, shell, marker]);
+  }).tools([leaf, peer, shell, marker, ...(withArgumentConstraint ? [constrained] : [])]);
   if (mode === 'rewrite')
     builder.toolMiddleware({
       name: 'rewrite-scoped-reference',
@@ -253,7 +282,7 @@ async function run(mode: Mode) {
         .flatMap((r) => (r.context ? [r.context] : [])),
     };
     expect(JSON.stringify(evidence)).not.toContain('private-payload-');
-    return { ...evidence, entries, state, first, second };
+    return { ...evidence, entries, state, first, second, constraintCallbacks };
   } finally {
     recorder.stop();
     await agent.shutdown();
@@ -398,6 +427,53 @@ describe('private qualified inner artifact redemption through the native Agent',
       { dataset: result.first, extra: result.second },
       { dataset: result.second },
       { dataset: result.second },
+    ]);
+  });
+
+  it('shares the native occurrence with HA5 refusals without widening artifact admission', async () => {
+    const result = await run('same-id', true);
+    expect(result.constraintCallbacks).toEqual([]);
+    expect(result.observations).toMatchObject({ issuedReads: 2, settledReads: 2, genericReads: 0 });
+    expect(result.entries).toHaveLength(2);
+    const parents = result.toolHistory.slice(0, 2);
+    for (const [index, parent] of parents.entries()) {
+      const rows = result.recorded.filter(
+        (row) =>
+          JSON.stringify(row.innerOccurrence?.callOccurrenceKey) ===
+          JSON.stringify(parent.callOccurrenceKey),
+      );
+      expect(rows.map((row) => [row.innerOccurrence?.ordinal, row.toolName, row.ended])).toEqual([
+        [1, 'scoped_leaf', 'returned'],
+        [2, 'plain_leaf', 'returned'],
+        [3, 'constrained_leaf', 'refused'],
+      ]);
+      expect(rows[2]?.argumentAdmissionRefusal).toBe('inner-call');
+      expect(result.admissionAddresses[index]).toEqual(rows[0]?.innerOccurrence);
+      expect(parent.calls?.map((row) => row.innerOccurrence?.ordinal)).toEqual([1, 2]);
+      expect(parent.innerOccurrenceReceipt?.entered).toBe(2);
+    }
+  });
+
+  it('keeps the artifact door closed with HA5 alone and no enrolled artifact host', async () => {
+    const result = await run('unknown', true);
+    expect(result.observations).toMatchObject({
+      preparedReads: 0,
+      issuedReads: 0,
+      settledReads: 0,
+      genericReads: 0,
+    });
+    expect(result.entries).toEqual([]);
+    expect(result.constraintCallbacks).toEqual([]);
+    expect(
+      result.recorded.map((row) => [
+        row.innerOccurrence?.ordinal,
+        row.toolName,
+        row.ended,
+        row.argumentAdmissionRefusal,
+      ]),
+    ).toEqual([
+      [1, 'scoped_leaf', 'refused', undefined],
+      [2, 'constrained_leaf', 'refused', 'inner-call'],
     ]);
   });
 

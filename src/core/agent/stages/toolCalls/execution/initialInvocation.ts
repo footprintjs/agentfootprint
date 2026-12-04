@@ -216,7 +216,7 @@ export async function invokeInitialTool(
         session.context,
         {
           ...declarationCall,
-          trialInitial: { proposal: frame.tc, tool: frame.tool },
+          initialCall: { proposal: frame.tc, tool: frame.tool },
           history: frame.historyForCallbacks,
           binding,
         },

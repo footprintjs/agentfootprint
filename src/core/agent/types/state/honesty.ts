@@ -1,4 +1,6 @@
 export interface HonestyState {
+  /** Served, occurrence-keyed checks from the opt-in initial argument gate. */
+  initialArgumentAdmission?: import('../../honesty/initialArgumentAdmissionRecord.js').InitialArgumentAdmissionRecord;
   /** Dispatch-owned evidence about this native turn's program execution. */
   codeExecutionReceipt?: import('../../scripts/executionEvidence.js').CodeExecutionReceipt;
   /** Evidence from the admitted checkpoint of the immediately previous answer. */

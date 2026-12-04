@@ -17,6 +17,7 @@ import {
   innerCallPolicyReferences,
 } from '../../../../redaction/innerCallPolicyCarrier.js';
 import { admitPauseCatalogHistory, admitPauseTypedAnswers } from '../../../checkpointHistory.js';
+import { withoutPriorInitialArgumentChecks } from '../../../initialArgumentCheckpoint.js';
 import { preservePendingQuestion } from '../../pauseOwnership.js';
 import { type AgentRunValues } from '../../runValues.js';
 import { finishLeg, type RunnerInvocation } from '../../../runnerExecution.js';
@@ -263,7 +264,7 @@ export async function resumeLeg(
       options?.signal,
       options?.env?.signal,
     );
-  checkpoint = withdrawProvenWindow(checkpoint, input, decision);
+  checkpoint = withoutPriorInitialArgumentChecks(withdrawProvenWindow(checkpoint, input, decision));
   // Typed data collection is not consent. Validate before changing any run state.
   const awaitingInput = gate === undefined ? readAwaitingInput(checkpoint.pauseData) : undefined;
   let answeredAsk: AnsweredAsk | undefined;
