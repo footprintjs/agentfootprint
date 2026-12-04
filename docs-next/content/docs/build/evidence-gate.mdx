@@ -163,6 +163,27 @@ was handed and what its runner reported.
 
 <CodeFile path="examples/features/121-script-artifact.ts" region="script-artifact" title="The script travels with the answer (local runner, mock model)" />
 
+If your tool uses its own runner, call `reportScriptOutcome(ctx, outcome)` while
+the tool is running. The HostScriptOutcome type describes the report. A completed
+report includes a whole exit code. Use
+`failed` for a failure without an exit code and `service-error` when the
+service failed and the program's outcome is unknown. The first valid report
+appears under `hostReport` in the attached script. The framework records its
+own execution label separately. A host report alone cannot verify an execution
+claim in the answer. If the tool then asks for human input, the report stays
+with that dispatch through JSON resume. It appears when the call settles,
+subject to the redaction policy on both legs.
+
+Set `heading` to display a short host label with the attachment. The library
+continues to render the call, its outcome and the incomplete-program notice.
+A typed answer carries the same attachment as data.
+
+<CodeFile
+  path="examples/features/121-script-artifact.ts"
+  region="host-script-outcome"
+  title="Report the host runner’s outcome"
+/>
+
 The label says only what the record proves:
 
 | Label | Means |

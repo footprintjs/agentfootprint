@@ -53,6 +53,7 @@
 
 import { utf8Length, utf8Prefix } from '../../../lib/utf8.js';
 import { codeRegionsOf } from '../evidence/codeRegions.js';
+import { hostReportWords, readHostScriptOutcome } from './hostOutcome.js';
 import { inertCode } from './inert.js';
 import { exitCodeFits, labelWords, SCRIPT_LABELS } from './label.js';
 import { MAX_SCRIPT_BYTES } from './rows.js';
@@ -71,6 +72,9 @@ export const MAX_ATTACHED_SCRIPTS = 8;
 /** Default UTF-8 bytes of each program shown. Design § 4.1. */
 const DEFAULT_ATTACHED_BYTES = 4_000;
 
+const validHeading = (value: unknown): value is string =>
+  typeof value === 'string' && value.length <= 64 && value.trim().length > 0;
+
 const DOOR = 'AgentBuilder.scriptTravelsWithTheAnswer';
 
 /**
@@ -79,13 +83,15 @@ const DOOR = 'AgentBuilder.scriptTravelsWithTheAnswer';
  */
 export function resolveScriptTravel(opts: ScriptTravelOptions = {}): ResolvedScriptTravel {
   if (opts === null || typeof opts !== 'object' || Array.isArray(opts)) {
-    throw new Error(`${DOOR}: options must be an object ({ which?, maxBytes? }).`);
+    throw new Error(`${DOOR}: options must be an object ({ which?, maxBytes?, heading? }).`);
   }
-  const unknown = Object.keys(opts).filter((k) => k !== 'which' && k !== 'maxBytes');
+  const unknown = Object.keys(opts).filter(
+    (k) => k !== 'which' && k !== 'maxBytes' && k !== 'heading',
+  );
   if (unknown.length > 0) {
     throw new Error(
       `${DOOR}: unknown option(s) ${unknown.map((k) => `'${k}'`).join(', ')}. ` +
-        "The options are which ('last' | 'all') and maxBytes (UTF-8 bytes shown per program).",
+        "The options are which ('last' | 'all'), maxBytes (UTF-8 bytes shown per program) and heading.",
     );
   }
   const which = opts.which ?? 'last';
@@ -104,7 +110,10 @@ export function resolveScriptTravel(opts: ScriptTravelOptions = {}): ResolvedScr
         'a longer program is cut and says so.',
     );
   }
-  return { which, maxBytes };
+  const heading = opts.heading;
+  if (heading !== undefined && !validHeading(heading))
+    throw new Error(`${DOOR}: heading must be 1 to 64 non-blank characters.`);
+  return { which, maxBytes, ...(heading !== undefined && { heading }) };
 }
 
 /** A call that reached the tool — the attachment's candidates. */
@@ -120,6 +129,7 @@ function shownFrom(row: ScriptRow & { readonly text: string }, maxBytes: number)
     tool: row.tool,
     ...(row.language !== undefined && { language: row.language }),
     label: row.outcome,
+    ...(row.hostReport !== undefined && { hostReport: { ...row.hostReport } }),
     ...(row.exitCode !== undefined && { exitCode: row.exitCode }),
     ...(row.resultWithheld !== undefined && { resultWithheld: row.resultWithheld }),
     ...(row.rewritten === true && { rewritten: true as const }),
@@ -155,7 +165,12 @@ export function scriptsOfAnswer(
       omitted += 1;
     }
   }
-  return { shown, omitted, overSize };
+  return {
+    shown,
+    omitted,
+    overSize,
+    ...(travel.heading !== undefined && { heading: travel.heading }),
+  };
 }
 
 /** The call a line names, and what its record says — every dynamic value inert (`inert.ts`). */
@@ -168,7 +183,8 @@ function callSaid(script: ShownScript): string {
     script.rewritten === true ? '; a before-tool rule changed it before dispatch' : '';
   return (
     `Script submitted to ${inertCode(script.tool)} on call ${inertCode(script.toolCallId)} — ` +
-    `${labelWords(script.label, script.exitCode)}${withheld}${rewritten}.`
+    `${labelWords(script.label, script.exitCode)}${withheld}${rewritten}.` +
+    (script.hostReport === undefined ? '' : ` ${hostReportWords(script.hostReport)}`)
   );
 }
 
@@ -186,8 +202,10 @@ function scriptWithheldLine(script: ShownScript): string {
 }
 
 /** One attached script as text: its label line, then the program in the library's fence. */
-function shownScriptBlock(script: ShownScript): string {
-  const body = `${scriptLabelLine(script)}\n\n${wrapProgram(script.text, script.language)}`;
+function shownScriptBlock(script: ShownScript, heading?: string): string {
+  const line =
+    heading === undefined ? scriptLabelLine(script) : `${callSaid(script)} ${inertCode(heading)}:`;
+  const body = `${line}\n\n${wrapProgram(script.text, script.language)}`;
   if (script.truncated === undefined) return body;
   return (
     `${body}\n[incomplete: showing ${script.truncated.shownBytes} of ${script.bytes} bytes — ` +
@@ -310,6 +328,8 @@ function shownScriptOf(value: unknown): RecordedScript | undefined {
     return undefined;
   }
   if (!exitCodeFits(label, exitCode)) return undefined;
+  const hostReport = readHostScriptOutcome(v.hostReport);
+  if (v.hostReport !== undefined && hostReport === undefined) return undefined;
   if (v.language !== undefined && typeof v.language !== 'string') return undefined;
   if (v.resultWithheld !== undefined && v.resultWithheld !== 'over-ceiling') return undefined;
   if (v.rewritten !== undefined && v.rewritten !== true) return undefined;
@@ -329,6 +349,7 @@ function shownScriptOf(value: unknown): RecordedScript | undefined {
     tool,
     ...(v.language !== undefined && { language: v.language as string }),
     label: label as AttachedLabel,
+    ...(hostReport !== undefined && { hostReport }),
     ...(exitCode !== undefined && { exitCode: exitCode as number }),
     ...(v.resultWithheld !== undefined && { resultWithheld: 'over-ceiling' as const }),
     ...(v.rewritten !== undefined && { rewritten: true as const }),
@@ -347,6 +368,7 @@ export interface RecordedShown {
 
 /** A saved `turn_end.scripts`, read back. */
 export interface RecordedScripts {
+  readonly heading?: string;
   /** The entries a writer of this library files, at their record position. */
   readonly shown: readonly RecordedShown[];
   /**
@@ -389,9 +411,12 @@ export function recordedScripts(
   if (omitted === undefined) unread += 1;
   const boundary = recordedBoundary(value, within);
   if (boundary === undefined) unread += 1;
+  const heading = value.heading;
+  if (heading !== undefined && !validHeading(heading)) unread += 1;
   return {
     shown,
     unread,
+    ...(validHeading(heading) && { heading }),
     ...(omitted !== undefined && { omitted }),
     ...(boundary !== undefined && { boundary }),
   };
@@ -411,7 +436,7 @@ export function scriptsBlock(
   const parts =
     boundary.kind === 'unsettled'
       ? scripts.shown.map(scriptWithheldLine)
-      : scripts.shown.map(shownScriptBlock);
+      : scripts.shown.map((script) => shownScriptBlock(script, scripts.heading));
   const overSize = scripts.overSize ?? [];
   for (const row of overSize) {
     parts.push(
@@ -457,6 +482,7 @@ export function turnEndScriptsOf(
       ...(s.truncated !== undefined && { truncated: { shownBytes: s.truncated.shownBytes } }),
     })),
     omitted: scripts.omitted,
+    ...(scripts.heading !== undefined && { heading: scripts.heading }),
     ...(boundary.kind === 'closed' && {
       closedFence: {
         char: boundary.fence.charCodeAt(0) === 0x7e ? ('tilde' as const) : ('backtick' as const),

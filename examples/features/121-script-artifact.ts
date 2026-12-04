@@ -35,6 +35,7 @@ import {
   Agent,
   codeRunnerTool,
   defineTool,
+  reportScriptOutcome,
   type CodeResult,
   type CodeRunner,
   type LLMProvider,
@@ -148,6 +149,27 @@ export async function run(input: string, provider?: LLMProvider): Promise<unknow
       .find((l) => l.startsWith('Script submitted'));
     console.log(`  ${name.padEnd(16)} ${labelLine}`);
   }
+
+  // #region host-script-outcome
+  // The host supplies its own runner. This example uses a scripted response.
+  const hostRunner = async () => ({ status: 'completed', exitCode: 0 } as const);
+  const hostTool = defineTool<{ code: string }, string>({
+    name: 'host_script',
+    description: 'Submit a program to the host runner.',
+    inputSchema: { type: 'object', properties: { code: { type: 'string' } } },
+    script: { argument: 'code', language: 'javascript' },
+    execute: async (_args, ctx) => {
+      const outcome = await hostRunner();
+      reportScriptOutcome(ctx, outcome);
+      return 'Request handled.';
+    },
+  });
+  const hosted = Agent.create({ provider: analyst(PROGRAM, 'Done.', 'host_script'), model: 'mock' })
+    .tool(hostTool)
+    .scriptTravelsWithTheAnswer({ heading: 'Submitted program', maxBytes: 32 })
+    .build();
+  console.log(await hosted.run('Submit the program.'));
+  // #endregion host-script-outcome
 
   // 4. A MISS — one constant changed: not the program submitted.
   console.log('\n4. A MISS — a block that is not the program submitted stays prose\n');

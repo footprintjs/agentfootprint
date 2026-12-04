@@ -2,7 +2,7 @@
 title: Functions
 ---
 
-161 exported from `agentfootprint`.
+162 exported from `agentfootprint`.
 
 - [`absenceSignalOf`](/docs/api/functions/absenceSignalOf)
 - [`absent`](/docs/api/functions/absent)
@@ -132,6 +132,7 @@ title: Functions
 - [`reflection`](/docs/api/functions/reflection)
 - [`renderCommentary`](/docs/api/functions/renderCommentary)
 - [`renderVerdictTable`](/docs/api/functions/renderVerdictTable)
+- [`reportScriptOutcome`](/docs/api/functions/reportScriptOutcome)
 - [`requestInput`](/docs/api/functions/requestInput)
 - [`runArtifactStoreCase`](/docs/api/functions/runArtifactStoreCase)
 - [`runArtifactStoreConformance`](/docs/api/functions/runArtifactStoreConformance)

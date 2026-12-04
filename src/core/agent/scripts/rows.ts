@@ -39,6 +39,8 @@
  * turn (the ledger's own law). A row that never settles stays `submitted`.
  */
 
+import { readHostScriptOutcome } from './hostOutcome.js';
+import type { HostScriptOutcome } from '../../../lib/scriptRecord.js';
 import { utf8Length } from '../../../lib/utf8.js';
 import type { ToolScript } from '../../../tools/script.js';
 import type { FindingsLedger, FindingsRow } from '../findings/types.js';
@@ -88,6 +90,7 @@ export interface ScriptCall {
   readonly settlement: CallSettlement;
   /** The runner's facts, when the tool filed them. */
   readonly facts?: RunnerOutcome;
+  readonly hostReport?: HostScriptOutcome;
   /** The tool's own ceiling replaced the delivered result. */
   readonly withheld?: boolean;
   /** A pause: the row is filed without its text (the settled row carries it). */
@@ -136,6 +139,7 @@ export function scriptRowFor(call: ScriptCall): ScriptRowDraft | undefined {
     lines: linesOf(program),
     ...(call.paused !== true && bytes <= MAX_SCRIPT_BYTES && { text: program }),
     outcome: outcome.label,
+    ...(call.paused !== true && call.hostReport !== undefined && { hostReport: call.hostReport }),
     ...(outcome.exitCode !== undefined && { exitCode: outcome.exitCode }),
     ...(outcome.serviceError === true && { serviceError: true as const }),
     ...(call.withheld === true && { resultWithheld: 'over-ceiling' as const }),
@@ -271,6 +275,8 @@ export function scriptRowIsWellFormed(r: Readonly<Record<string, unknown>>): boo
     (SCRIPT_LABELS as readonly string[]).includes(label) &&
     // An exit code rides exactly the two labels that one proves, as the label writes it.
     exitCodeFits(label, r.exitCode) &&
+    (r.hostReport === undefined ||
+      (label !== 'submitted' && readHostScriptOutcome(r.hostReport) !== undefined)) &&
     (r.serviceError === undefined || (r.serviceError === true && label === 'outcome-unknown')) &&
     (r.resultWithheld === undefined || r.resultWithheld === 'over-ceiling') &&
     (r.rewritten === undefined || r.rewritten === true) &&

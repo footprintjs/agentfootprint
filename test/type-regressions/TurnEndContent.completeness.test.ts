@@ -71,6 +71,7 @@ export const SHOWN_SCRIPT_FIELDS = {
   language: 'record',
   label: 'record',
   exitCode: 'record',
+  hostReport: 'record', // A validated status and optional numeric exit code.
   resultWithheld: 'record',
   rewritten: 'record',
   bytes: 'record',

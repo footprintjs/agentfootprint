@@ -57,12 +57,16 @@ type StringLiterals<T, D extends number = 0> = [D] extends [never]
   : T extends (...args: never[]) => unknown
   ? never
   : T extends object
-  ? { [K in keyof T]-?: StringLiterals<T[K], Next[D]> }[keyof T]
+  ? { [K in keyof T]-?: K extends 'hostReport' ? never : StringLiterals<T[K], Next[D]> }[keyof T]
   : never;
 
 // Native occurrence evidence is scoped to its typed owner. Its keys are not
 // generic vocabulary for application data such as progress and tool results.
-type NativeEvidenceField = 'innerOccurrence' | 'innerOccurrenceReceipt' | 'artifactReads';
+type NativeEvidenceField =
+  | 'innerOccurrence'
+  | 'innerOccurrenceReceipt'
+  | 'artifactReads'
+  | 'hostReport';
 /** Field names eligible for generic serving, excluding opaque native evidence and open keys. */
 type FieldNamesOf<T, D extends number = 0> = [D] extends [never]
   ? never

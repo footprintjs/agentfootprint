@@ -1,3 +1,4 @@
+import type { HostScriptOutcome } from '../../../../../lib/scriptRecord.js';
 import type { PendingDatasetLimits } from '../../../honesty/libraryResultLimits.js';
 import type { CodeRunFacts } from '../../../../codeRunnerTool.js';
 import type { CallOccurrenceKey } from '../../../../../lib/callOccurrence.js';
@@ -24,6 +25,7 @@ export interface ResumedCallFacts extends PendingDatasetLimits, ListingCapture {
   submitted?: unknown;
   /** The runner's facts, when the tool filed them. */
   codeRun?: CodeRunFacts;
+  hostReport?: HostScriptOutcome;
   /** The tool's own `resultCeiling` refused the result. */
   overCeiling?: true;
   /** `execute` was entered and threw. */

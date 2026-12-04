@@ -4,7 +4,7 @@ title: ScriptRow
 
 # Interface: ScriptRow
 
-Defined in: [src/core/agent/scripts/types.ts:45](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L45)
+Defined in: [src/core/agent/scripts/types.ts:46](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L46)
 
 One call of a declared code-running tool (`Tool.script`), on the findings
 ledger — F1 (the program submitted) and F2 (what its execution record
@@ -23,7 +23,7 @@ the next turn boundary (seed) the row keeps its facts and loses its `text`.
 
 > `readonly` **argument**: `string`
 
-Defined in: [src/core/agent/scripts/types.ts:59](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L59)
+Defined in: [src/core/agent/scripts/types.ts:60](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L60)
 
 The declared argument that carried the program.
 
@@ -33,7 +33,7 @@ The declared argument that carried the program.
 
 > `readonly` **bytes**: `number`
 
-Defined in: [src/core/agent/scripts/types.ts:63](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L63)
+Defined in: [src/core/agent/scripts/types.ts:64](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L64)
 
 UTF-8 bytes of the program submitted to the tool.
 
@@ -43,7 +43,7 @@ UTF-8 bytes of the program submitted to the tool.
 
 > `readonly` **dispatch**: `number`
 
-Defined in: [src/core/agent/scripts/types.ts:55](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L55)
+Defined in: [src/core/agent/scripts/types.ts:56](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L56)
 
 The library's identity for the call: the 1-based order of the actual
 dispatch within its turn (`rows.ts` · `recordScriptRow`). A pause and its
@@ -56,9 +56,19 @@ dispatch. Rows are counted, read and matched by it.
 
 > `readonly` `optional` **exitCode?**: `number`
 
-Defined in: [src/core/agent/scripts/types.ts:73](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L73)
+Defined in: [src/core/agent/scripts/types.ts:76](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L76)
 
 Exactly the runner's exit code, only when it supplied one.
+
+***
+
+### hostReport?
+
+> `readonly` `optional` **hostReport?**: [`HostScriptOutcome`](/docs/api/type-aliases/HostScriptOutcome)
+
+Defined in: [src/core/agent/scripts/types.ts:74](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L74)
+
+What the host runner reported for this dispatch.
 
 ***
 
@@ -66,7 +76,7 @@ Exactly the runner's exit code, only when it supplied one.
 
 > `readonly` **iteration**: `number`
 
-Defined in: [src/core/agent/scripts/types.ts:82](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L82)
+Defined in: [src/core/agent/scripts/types.ts:85](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L85)
 
 ***
 
@@ -74,7 +84,7 @@ Defined in: [src/core/agent/scripts/types.ts:82](https://github.com/footprintjs/
 
 > `readonly` **kind**: `"script"`
 
-Defined in: [src/core/agent/scripts/types.ts:46](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L46)
+Defined in: [src/core/agent/scripts/types.ts:47](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L47)
 
 ***
 
@@ -82,7 +92,7 @@ Defined in: [src/core/agent/scripts/types.ts:46](https://github.com/footprintjs/
 
 > `readonly` `optional` **language?**: `string`
 
-Defined in: [src/core/agent/scripts/types.ts:61](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L61)
+Defined in: [src/core/agent/scripts/types.ts:62](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L62)
 
 The declared language, when the tool declared one.
 
@@ -92,7 +102,7 @@ The declared language, when the tool declared one.
 
 > `readonly` **lines**: `number`
 
-Defined in: [src/core/agent/scripts/types.ts:65](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L65)
+Defined in: [src/core/agent/scripts/types.ts:66](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L66)
 
 Lines of that program (LF-separated; `0` for an empty program).
 
@@ -102,7 +112,7 @@ Lines of that program (LF-separated; `0` for an empty program).
 
 > `readonly` **outcome**: [`ScriptLabel`](/docs/api/type-aliases/ScriptLabel)
 
-Defined in: [src/core/agent/scripts/types.ts:71](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L71)
+Defined in: [src/core/agent/scripts/types.ts:72](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L72)
 
 ***
 
@@ -110,7 +120,7 @@ Defined in: [src/core/agent/scripts/types.ts:71](https://github.com/footprintjs/
 
 > `readonly` `optional` **resultWithheld?**: `"over-ceiling"`
 
-Defined in: [src/core/agent/scripts/types.ts:77](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L77)
+Defined in: [src/core/agent/scripts/types.ts:80](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L80)
 
 The tool's own `resultCeiling` replaced the delivered result.
 
@@ -120,7 +130,7 @@ The tool's own `resultCeiling` replaced the delivered result.
 
 > `readonly` `optional` **rewritten?**: `true`
 
-Defined in: [src/core/agent/scripts/types.ts:79](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L79)
+Defined in: [src/core/agent/scripts/types.ts:82](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L82)
 
 A before-tool rule changed the program before dispatch; the earlier text is on no row.
 
@@ -130,7 +140,7 @@ A before-tool rule changed the program before dispatch; the earlier text is on n
 
 > `readonly` `optional` **serviceError?**: `true`
 
-Defined in: [src/core/agent/scripts/types.ts:75](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L75)
+Defined in: [src/core/agent/scripts/types.ts:78](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L78)
 
 The runner's failure verdict was the service's, with no exit code.
 
@@ -140,7 +150,7 @@ The runner's failure verdict was the service's, with no exit code.
 
 > `readonly` `optional` **text?**: `string`
 
-Defined in: [src/core/agent/scripts/types.ts:70](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L70)
+Defined in: [src/core/agent/scripts/types.ts:71](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L71)
 
 The program submitted to the tool, byte for byte. ABSENT over
 `MAX_SCRIPT_BYTES`, and after the row's turn ended.
@@ -151,7 +161,7 @@ The program submitted to the tool, byte for byte. ABSENT over
 
 > `readonly` **tool**: `string`
 
-Defined in: [src/core/agent/scripts/types.ts:57](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L57)
+Defined in: [src/core/agent/scripts/types.ts:58](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L58)
 
 The name the model called.
 
@@ -161,7 +171,7 @@ The name the model called.
 
 > `readonly` **toolCallId**: `string`
 
-Defined in: [src/core/agent/scripts/types.ts:48](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L48)
+Defined in: [src/core/agent/scripts/types.ts:49](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L49)
 
 The provider's id for the call — display only; two calls may share one.
 
@@ -171,6 +181,6 @@ The provider's id for the call — display only; two calls may share one.
 
 > `readonly` **turn**: `number`
 
-Defined in: [src/core/agent/scripts/types.ts:81](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L81)
+Defined in: [src/core/agent/scripts/types.ts:84](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/scripts/types.ts#L84)
 
 `AgentState.turnNumber` when the call was made.

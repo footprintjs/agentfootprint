@@ -96,8 +96,15 @@ export interface ScriptsVerdict {
   readonly scriptsDropped?: number;
 }
 
+/** An outcome reported by the host for its own runner. */
+export type HostScriptOutcome =
+  | { readonly status: 'completed'; readonly exitCode: number }
+  | { readonly status: 'failed' | 'service-error' };
+
 /** One attached script, as `turn_end.scripts.shown` carries it. */
 export interface ShownScript {
+  /** Host statement, kept separate from the native label and exit code. */
+  readonly hostReport?: HostScriptOutcome;
   /** The provider's id for the call — display only; two calls may share one. */
   readonly toolCallId: string;
   /** The library's identity for the call: its dispatch order within the turn. */
@@ -123,6 +130,8 @@ export interface ShownScript {
 
 /** `turn_end.scripts` — present only under `.scriptTravelsWithTheAnswer()`. */
 export interface TurnEndScripts {
+  /** Host-supplied heading for the attached programs. */
+  readonly heading?: string;
   readonly shown: readonly ShownScript[];
   /**
    * Calls of this turn not attached: past `MAX_ATTACHED_SCRIPTS`, a program

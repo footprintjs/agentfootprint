@@ -1,3 +1,4 @@
+import { openHostReport, takeHostReport } from '../../../scripts/hostReport.js';
 import { refuseResumedConstraint } from './initialArgumentAdmission.js';
 import { callOccurrenceField } from '../../../../../lib/callOccurrence.js';
 import { batchAddress } from '../../../arguments/batchAddress.js';
@@ -306,6 +307,7 @@ export function buildResumedInvocation(
         );
         seen.submitted = links.programOfCall(tool, args);
       }
+      if (typeof seen?.submitted === 'string') openHostReport(codeRunSlot, binding);
       let result: unknown;
       let returned = false;
       let declaredFailure: ReturnType<typeof captureToolReturn>['declaredFailure'];
@@ -325,6 +327,8 @@ export function buildResumedInvocation(
         seen?.resultFinalizer?.captureReturned?.(result);
       } finally {
         await binding.close(env.signal);
+        const hostReport = takeHostReport(codeRunSlot);
+        if (seen !== undefined && hostReport !== undefined) seen.hostReport = hostReport;
         if (seen !== undefined) seen.toolResultExecution = returned ? 'returned' : 'threw';
       }
       ended = runEndedBy(env.signal);

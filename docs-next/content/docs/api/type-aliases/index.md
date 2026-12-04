@@ -2,7 +2,7 @@
 title: Type Aliases
 ---
 
-167 exported from `agentfootprint`.
+168 exported from `agentfootprint`.
 
 - [`ActKey`](/docs/api/type-aliases/ActKey)
 - [`AgentCheckName`](/docs/api/type-aliases/AgentCheckName)
@@ -68,6 +68,7 @@ title: Type Aliases
 - [`GroupKind`](/docs/api/type-aliases/GroupKind)
 - [`HostFill`](/docs/api/type-aliases/HostFill)
 - [`HostFilledIdentityField`](/docs/api/type-aliases/HostFilledIdentityField)
+- [`HostScriptOutcome`](/docs/api/type-aliases/HostScriptOutcome)
 - [`InjectionKey`](/docs/api/type-aliases/InjectionKey)
 - [`InProgressInput`](/docs/api/type-aliases/InProgressInput)
 - [`InputValue`](/docs/api/type-aliases/InputValue)

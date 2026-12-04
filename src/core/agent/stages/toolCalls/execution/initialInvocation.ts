@@ -1,3 +1,5 @@
+import { pausedScriptPrograms } from '../../../scripts/pausedScriptPrograms.js';
+import { openHostReport, takeHostReport } from '../../../scripts/hostReport.js';
 import { startInitialExecution } from './initialExecution.js';
 import type { PreparedInitialArgumentAdmission } from './initialArgumentAdmission.js';
 import type { buildCallStart } from './callStart.js';
@@ -169,9 +171,7 @@ export async function invokeInitialTool(
         frame.callArguments.chainedArgs,
       ) as ToolArgs;
     }
-    // Capture this invocation's runner facts independently of its provider call ID.
     const codeRunSlot: CodeRunSlot = {};
-    // The outer call's hold on the inner calls its tool makes (`innerCallOuter.ts`).
     const binding = bindOuterCall(frame.execution);
     const session = frame.sessionContext(scope, frame.tc.name, frame.tc.id);
     const executionContext = {
@@ -263,6 +263,7 @@ export async function invokeInitialTool(
     if (frame.argumentAdmission === undefined) frame.execution.executed = true;
     const { callArgs } = frame.callArguments;
     frame.execution.submittedProgram = frame.programOfCall(frame.tool, callArgs);
+    if (typeof frame.execution.submittedProgram === 'string') openHostReport(codeRunSlot, binding);
     let returned = false;
     let declaredFailure: ReturnType<typeof captureToolReturn>['declaredFailure'];
     try {
@@ -287,6 +288,8 @@ export async function invokeInitialTool(
     } finally {
       // Keep the verdict of an admission already in flight before landing a result or pause.
       await binding.close(frame.env.signal);
+      const hostReport = takeHostReport(codeRunSlot);
+      if (hostReport !== undefined) frame.execution.hostReport = hostReport;
       if (entry.entered || frame.argumentAdmission === undefined)
         frame.execution.toolResultExecution = returned ? 'returned' : 'threw';
       if (binding.halt !== undefined) frame.execution.haltContext ??= { ...binding.halt };
@@ -300,8 +303,7 @@ export async function invokeInitialTool(
         frame.outcome.result,
         frame.tool,
       );
-    // Consume the per-call shape to bound the map. Generated code can quote
-    // caller data, so only its shape can reach the typed export channel.
+    // Export only the native runner's shape, keyed to this dispatch.
     frame.execution.ranCode = frame.takeCodeRun(scope, frame.tool, codeRunSlot, {
       toolName: frame.tc.name,
       toolCallId: frame.tc.id,
@@ -496,12 +498,9 @@ export async function invokeInitialTool(
               frame.newHistory,
             );
       if (raisedMissError === undefined) {
-        // A pause has NOT settled this call — it is waiting for a
-        // person, and the resources it opened are what the resume
-        // needs. No `'call'` teardown here, deliberately.
+        // Keep the open call's resources until the person answers.
         writePause();
-        // The tool asked from INSIDE `execute`: its program is the
-        // value read before it ran, never the arguments as it left them.
+        // Use the program captured before the tool could edit its arguments.
         const pausedDispatch = frame.fileScript(scope, {
           tool: frame.tool,
           toolName: frame.tc.name,
@@ -512,15 +511,16 @@ export async function invokeInitialTool(
           settlement: 'not-entered',
           paused: true,
         });
-        // The resume settles this call without running it again, so
-        // the values read before it ran ride the checkpoint.
+        // A human answer settles the original dispatch without another execution.
         if (pausedDispatch !== undefined) {
-          scope.pausedScriptPrograms = {
-            ...(typeof frame.proposedProgram === 'string' && { proposed: frame.proposedProgram }),
-            ...(typeof frame.execution.submittedProgram === 'string' && {
-              submitted: frame.execution.submittedProgram,
-            }),
-          };
+          scope.pausedScriptPrograms = pausedScriptPrograms(
+            scope,
+            frame.proposedProgram,
+            frame.execution.submittedProgram,
+            pausedDispatch,
+            frame.tc.callOccurrenceKey,
+            frame.execution.hostReport,
+          );
         }
         const stamped =
           declaration === undefined ? undefined : declared ?? validateInputDeclaration(declaration);

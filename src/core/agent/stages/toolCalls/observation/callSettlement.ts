@@ -51,6 +51,7 @@ export function recordCallSettlement(
       ? 'threw'
       : 'returned',
     ...(frame.execution.ranCode !== undefined && { facts: frame.execution.ranCode }),
+    ...(frame.execution.hostReport !== undefined && { hostReport: frame.execution.hostReport }),
     withheld: frame.execution.withheldOverCeiling,
   });
   frame.emitToolEnd(

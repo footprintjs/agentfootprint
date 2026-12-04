@@ -18,10 +18,11 @@
  * "this claim holds" has no row. No sentence joins them.
  */
 
-import type { ScriptLabel } from '../../../lib/scriptRecord.js';
+import type { HostScriptOutcome, ScriptLabel } from '../../../lib/scriptRecord.js';
 
 // The vocabulary the agent and the event payloads share lives in the lib leaf.
 export type {
+  HostScriptOutcome,
   ScriptBlockVerdict,
   ScriptLabel,
   ScriptsVerdict,
@@ -69,6 +70,8 @@ export interface ScriptRow {
    */
   readonly text?: string;
   readonly outcome: ScriptLabel;
+  /** What the host runner reported for this dispatch. */
+  readonly hostReport?: HostScriptOutcome;
   /** Exactly the runner's exit code, only when it supplied one. */
   readonly exitCode?: number;
   /** The runner's failure verdict was the service's, with no exit code. */
@@ -84,6 +87,8 @@ export interface ScriptRow {
 
 /** `.scriptTravelsWithTheAnswer()` options. */
 export interface ScriptTravelOptions {
+  /** A static heading, up to 64 UTF-16 code units, displayed as inert text. */
+  readonly heading?: string;
   /**
    * `'last'` (default) — the last call of the turn that reached the tool;
    * `'all'` — every call of the turn that reached it, at most
@@ -99,6 +104,8 @@ export interface ScriptTravelOptions {
 
 /** The resolved arm the chart carries. @internal */
 export interface ResolvedScriptTravel {
+  /** A static heading, up to 64 UTF-16 code units, displayed as inert text. */
+  readonly heading?: string;
   readonly which: 'last' | 'all';
   readonly maxBytes: number;
 }
