@@ -2,7 +2,7 @@
 title: Interfaces
 ---
 
-417 exported from `agentfootprint`.
+419 exported from `agentfootprint`.
 
 [Scope event payloads](/docs/api/interfaces/scope-events) · [Flow event payloads](/docs/api/interfaces/flow-events)
 
@@ -89,7 +89,9 @@ title: Interfaces
 - [`CodeCommandOptions`](/docs/api/interfaces/CodeCommandOptions)
 - [`CodeCommandResult`](/docs/api/interfaces/CodeCommandResult)
 - [`CodeFile`](/docs/api/interfaces/CodeFile)
+- [`CodeFileListing`](/docs/api/interfaces/CodeFileListing)
 - [`CodeInput`](/docs/api/interfaces/CodeInput)
+- [`CodeListFilesOptions`](/docs/api/interfaces/CodeListFilesOptions)
 - [`CodeReadOptions`](/docs/api/interfaces/CodeReadOptions)
 - [`CodeResult`](/docs/api/interfaces/CodeResult)
 - [`CodeRunFacts`](/docs/api/interfaces/CodeRunFacts)

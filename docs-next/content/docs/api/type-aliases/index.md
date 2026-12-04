@@ -2,7 +2,7 @@
 title: Type Aliases
 ---
 
-163 exported from `agentfootprint`.
+164 exported from `agentfootprint`.
 
 - [`ActKey`](/docs/api/type-aliases/ActKey)
 - [`AgentCheckName`](/docs/api/type-aliases/AgentCheckName)
@@ -34,6 +34,7 @@ title: Type Aliases
 - [`CheckInAssembler`](/docs/api/type-aliases/CheckInAssembler)
 - [`CheckInDemand`](/docs/api/type-aliases/CheckInDemand)
 - [`CheckInScorer`](/docs/api/type-aliases/CheckInScorer)
+- [`CodeListFilesResult`](/docs/api/type-aliases/CodeListFilesResult)
 - [`CodeRunnerToolScope`](/docs/api/type-aliases/CodeRunnerToolScope)
 - [`CodeSandboxRefusal`](/docs/api/type-aliases/CodeSandboxRefusal)
 - [`ColumnCheckMode`](/docs/api/type-aliases/ColumnCheckMode)

@@ -236,6 +236,8 @@ export interface CodeSession {
    * Feature-detect with `canReadCodeFiles(session)`.
    */
   readFile?(path: string, options: CodeReadOptions): Promise<CodeFile>;
+  /** Optional bounded inventory of file names in this live session. */
+  listFiles?(options: CodeListFilesOptions): Promise<CodeFileListing>;
   /**
    * OPTIONAL — run ONE shell command in the session.
    *
@@ -456,4 +458,35 @@ export interface CodeResult {
   /** Present IFF output was cut — see {@link CodeTruncation}. An unstated
    *  slice is a silent success. */
   readonly truncated?: CodeTruncation;
+}
+
+/** The bounds for one nonrecursive code-session directory inventory. */
+export interface CodeListFilesOptions {
+  /** Relative to the working directory. Omit or use '.' for the root. */
+  readonly directory?: string;
+  /** Inspect at most this many entries, plus one lookahead. Integer 1–128. */
+  readonly maxEntries: number;
+  readonly signal?: AbortSignal;
+}
+
+/** Immediate regular file names, in provider order. Links are excluded. */
+export interface CodeFileListing {
+  /** The UTF-8 JSON array of names is at most 16 KiB. */
+  readonly files: readonly string[];
+  /** Some entries may be missing because the list reached a bound or a name could not be read. */
+  readonly truncated: boolean;
+}
+
+export type CodeListFilesResult =
+  | ({ readonly status: 'listed' } & CodeFileListing)
+  | { readonly status: 'unsupported' };
+
+/** Ask an existing session for a list. A missing capability has its own result. */
+export async function listCodeFiles(
+  session: CodeSession,
+  options: CodeListFilesOptions,
+): Promise<CodeListFilesResult> {
+  if (typeof session.listFiles !== 'function') return { status: 'unsupported' };
+  const { files, truncated } = await session.listFiles(options);
+  return { status: 'listed', files, truncated };
 }
