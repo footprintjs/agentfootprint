@@ -23,6 +23,7 @@ import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../types.js';
 import type { CallLLMStageDeps } from './callLLM/types.js';
 import { prepareCall } from './callLLM/prepareCall.js';
+import { throwIfAborted } from '../../../lib/abort.js';
 import { executeCall } from './callLLM/executeCall.js';
 import { acceptResponse } from './callLLM/acceptResponse.js';
 import { admitProviderIntervention } from '../../providerIntervention.js';
@@ -53,6 +54,7 @@ export function buildCallLLMStage(
     const prepared = await prepareCall(scope, deps);
     const executed = await executeCall(scope, deps, prepared);
     if (executed === undefined) return;
+    throwIfAborted(prepared.catalogPolicy?.signal);
     if (
       admitProviderIntervention(scope, executed.response, () =>
         recordTerminalResponse(scope, deps, prepared, executed),

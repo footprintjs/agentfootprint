@@ -205,9 +205,12 @@ export function configureAgent(
   if (opts.turnResourceCatalog !== undefined) {
     const choices = reliabilityConfig?.providers;
     const first = choices?.[0];
+    // A routing decider chooses the route, but never serves CallLLM.
+    const hasServingBrain =
+      (skillBrains?.bySkill.size ?? 0) > 0 || skillBrains?.escalation !== undefined;
     const staticallySelectedModel =
-      runConfigFn === undefined && skillBrains === undefined ? opts.model : undefined;
-    if (first || skillBrains === undefined || cacheStrategy !== undefined) {
+      runConfigFn === undefined && !hasServingBrain ? opts.model : undefined;
+    if (first || !hasServingBrain || cacheStrategy !== undefined) {
       assertCatalogProvider(
         first?.provider ?? opts.provider,
         first?.model ?? staticallySelectedModel,

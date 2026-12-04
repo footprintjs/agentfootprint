@@ -92,10 +92,12 @@ export function sendCatalogCommand(
   }
   if (JSON.stringify(checked) !== JSON.stringify(expected))
     throw new Error('Turn catalog command changed after preparation');
-  if (catalogSdkSend(client) !== sdkSend) throw new Error('Turn catalog SDK recipient changed');
   Object.defineProperty(command, 'input', { value: checked, writable: false, configurable: false });
+  if (catalogSdkSend(client) !== sdkSend) throw new Error('Turn catalog SDK recipient changed');
+  // Finalize the frozen input before rechecking the grant. The constructor and
+  // command or client inspection can execute SDK-supplied code.
+  send.authorize();
   throwIfAborted(signal);
-  // No application lookup between this check and the call to the enrolled SDK method.
   let submitted: Promise<unknown>;
   try {
     submitted = Reflect.apply(
