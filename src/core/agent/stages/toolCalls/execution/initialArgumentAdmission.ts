@@ -64,24 +64,22 @@ export function refuseResumedConstraint(
   return { result: ARGUMENT_ADMISSION_UNAVAILABLE, error: true };
 }
 
-export function flatArgumentSnapshot(args: ToolArgs): ToolArgs {
+export function initialArgumentSnapshot(args: ToolArgs, registration: Registration): ToolArgs {
   const values = ownData(args);
+  const declared = registration.constraint.additionalArguments === 'declared';
   if (
-    !Object.values(values).every(
-      (value) =>
-        value === null ||
-        typeof value === 'string' ||
-        typeof value === 'boolean' ||
-        (typeof value === 'number' && Number.isFinite(value)),
-    )
+    !declared &&
+    Object.values(values).some((value) => value !== null && typeof value === 'object')
   )
     throw new Error(ARGUMENT_ADMISSION_UNAVAILABLE);
-  return copyJson(values, 8_192, true, 1) as ToolArgs;
+  return copyJson(values, 8_192, true, declared ? 100 : 1) as ToolArgs;
 }
 
-/** A view-bearing tool must prove it shows every argument in this flat binding. */
-export function canShowInitialArguments(tool: object, args: ToolArgs): boolean {
+/** Each argument must still be eligible for the tool's existing permission view. */
+export function canShowInitialArguments(registration: Registration, args: ToolArgs): boolean {
+  const tool = registration.receiver;
   if (!carriesArgumentView(tool)) return true;
+  if (registration.constraint.additionalArguments === 'declared') return false;
   // The native view can probe an unchanged string to distinguish it from a
   // coincidentally equal placeholder. It cannot make that proof for other scalars.
   if (Object.values(args).some((value) => typeof value !== 'string')) return false;
@@ -121,19 +119,28 @@ async function prepareInitialArgumentAdmission(input: {
   let reason: InitialArgumentRefusal = 'invalid-arguments';
   let revision: string | undefined;
   try {
-    const args = flatArgumentSnapshot(input.args);
+    const args = initialArgumentSnapshot(input.args, registration);
     const value = args[argument];
     const identity = copyJson(input.identity, 4_096, true, 1) as Identity;
     if (
       typeof value !== 'string' ||
-      Object.keys(args).length !== names.length + 1 ||
-      names.some((name) => !Object.hasOwn(args, name))
+      !Object.hasOwn(args, argument) ||
+      names.some(
+        (name) =>
+          !Object.hasOwn(args, name) || (args[name] !== null && typeof args[name] === 'object'),
+      )
     )
       return { reason };
+    const keys = Object.keys(args);
+    if (keys.length !== names.length + 1) {
+      if (registration.constraint.additionalArguments !== 'declared') return { reason };
+      const properties = ownData(registration.schema.inputSchema.properties);
+      if (keys.some((name) => !Object.hasOwn(properties, name))) return { reason };
+    }
     reason = 'permission';
     if (!(await input.authorize(args, identity))) return { reason };
     reason = 'record-withheld';
-    if (!canShowInitialArguments(registration.receiver, args)) return { reason };
+    if (!canShowInitialArguments(registration, args)) return { reason };
 
     const selectors = Object.freeze(
       Object.fromEntries(names.map((name) => [name, args[name]])),

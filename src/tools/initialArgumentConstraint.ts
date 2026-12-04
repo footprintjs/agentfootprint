@@ -26,6 +26,9 @@ export interface InitialArgumentConstraint {
   readonly sourceId: string;
   readonly argument: string;
   readonly selectors?: readonly string[];
+  /** Allow other declared JSON arguments on a standalone tool. The source
+   * and stored receipt still describe only the constrained value and selectors. */
+  readonly additionalArguments?: 'declared';
   readonly read: (
     input: InitialArgumentConstraintInput,
     signal?: AbortSignal,
@@ -37,9 +40,15 @@ export interface InitialArgumentConstraint {
    * The same host owns current permission, revision and the admission store.
    * Compare them and persist this exact row synchronously. Return the supplied
    * digest only after acknowledged acceptance. An uncertain write must not
-   * return a digest. Serving the record requires its own current authority.
+   * return a digest. With additionalArguments enabled, effectiveArgs is the
+   * frozen complete call for current permission. Serving the record requires
+   * its own current authority.
    */
-  readonly admit: (row: InitialArgumentAdmission, digest: string) => string | undefined;
+  readonly admit: (
+    row: InitialArgumentAdmission,
+    digest: string,
+    effectiveArgs?: Readonly<Record<string, unknown>>,
+  ) => string | undefined;
 }
 
 interface Registration {
@@ -92,7 +101,7 @@ export function withInitialArgumentConstraint<TArgs, TResult>(
   tool: Tool<TArgs, TResult>,
   constraint: InitialArgumentConstraint,
 ): Tool<TArgs, TResult> {
-  const { sourceId, argument, read, admit } = constraint;
+  const { sourceId, argument, read, admit, additionalArguments } = constraint;
   const selectors = Object.freeze([...(constraint.selectors ?? [])]);
   const names = [argument, ...selectors];
   const { schema: originalSchema, execute, capabilities, needs, ...fields } = tool;
@@ -104,6 +113,7 @@ export function withInitialArgumentConstraint<TArgs, TResult>(
   }
   const properties = ownData(ownData(originalSchema.inputSchema).properties);
   if (
+    (additionalArguments !== undefined && additionalArguments !== 'declared') ||
     typeof argument !== 'string' ||
     !nameRule.test(argument) ||
     typeof sourceId !== 'string' ||
@@ -134,7 +144,7 @@ export function withInitialArgumentConstraint<TArgs, TResult>(
     },
   });
   registrations.set(guarded, {
-    constraint: Object.freeze({ sourceId, argument, selectors, read, admit }),
+    constraint: Object.freeze({ sourceId, argument, selectors, read, admit, additionalArguments }),
     execute: execute as Tool['execute'],
     receiver: tool,
     schema,

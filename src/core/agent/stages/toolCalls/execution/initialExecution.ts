@@ -18,7 +18,7 @@ import type { DispatchCall } from '../contracts/batchCall.js';
 import type { CallArtifactInputs } from '../contracts/invocationInputs.js';
 import {
   canShowInitialArguments,
-  flatArgumentSnapshot,
+  initialArgumentSnapshot,
   matchesInitialArgumentIdentity,
   type PreparedInitialArgumentAdmission,
 } from './initialArgumentAdmission.js';
@@ -39,7 +39,7 @@ function refusalAtEntry(
   let reason: InitialArgumentRefusal = 'record-withheld';
   try {
     const visible =
-      canShowInitialArguments(registration.receiver, plan.args) &&
+      canShowInitialArguments(registration, plan.args) &&
       JSON.stringify(retainedStateValue(scope, 'initialArgumentAdmission', receipt)) ===
         JSON.stringify(receipt);
     const { identity, signal } = context;
@@ -53,12 +53,16 @@ function refusalAtEntry(
       return 'identity-changed';
     if (
       receipt.runtimeStageId !== nativeRuntimeStageId(scope) ||
-      JSON.stringify(flatArgumentSnapshot(args)) !== JSON.stringify(plan.args)
+      JSON.stringify(initialArgumentSnapshot(args, registration)) !== JSON.stringify(plan.args)
     )
       return reason;
     throwIfAborted(signal);
     reason = 'ack-missing';
-    const acknowledged: unknown = registration.constraint.admit(receipt, digest);
+    const constraint = registration.constraint;
+    const acknowledged: unknown =
+      constraint.additionalArguments === 'declared'
+        ? constraint.admit(receipt, digest, plan.args)
+        : constraint.admit(receipt, digest);
     if (acknowledged === digest) {
       throwIfAborted(signal);
       return undefined;
