@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Agent } from '../../../src/index.js';
+import { Agent, receiptAt } from '../../../src/index.js';
+import { recordRun } from '../../../src/doors/observe.js';
 import { withTurnCatalogCompletionPolicy } from '../../../src/doors/providers.js';
 import { withCircuitBreaker, withFallback, withRetry } from '../../../src/doors/resilience.js';
 import type { LLMProvider } from '../../../src/provider-contract/types.js';
@@ -43,6 +44,59 @@ describe('turn resource catalog through the public resilience wrappers', () => {
       expect(body.messages.filter((m) => JSON.stringify(m).includes('East'))).toHaveLength(1);
     }
   });
+
+  it.each(['us', 'global'])(
+    'preserves the resolved %s profile, marker and catalog through the consumer retry order',
+    async (region) => {
+      const modelId = region + '.anthropic.claude-opus-4-8';
+      const f = fixture(undefined, 'done', false, undefined, ['error', 'done']);
+      const other = fixture();
+      const policy = hostPolicy(f.provider);
+      const onRetry = vi.fn();
+      const retrying = withRetry(policy.provider, { ...fast, onRetry });
+      const prefix = 'Read the supplied data before drawing a conclusion. '.repeat(180);
+      const agent = Agent.create({
+        provider: retrying,
+        model: modelId,
+        turnResourceCatalog: f.port,
+      })
+        .system(prefix, { cache: 'always' })
+        .build();
+      const recording = recordRun(agent);
+      try {
+        await expect(agent.run(request)).resolves.toBe('done');
+        expect(f.port.capture).toHaveBeenCalledTimes(1);
+        expect(onRetry).toHaveBeenCalledTimes(1);
+        expect(policy.afterComplete).toHaveBeenCalledExactlyOnceWith({
+          content: 'done',
+          toolCalls: [],
+        });
+        expect(f.commands.map(({ name }) => name)).toEqual(['Converse', 'Converse']);
+        for (const { body } of f.commands) {
+          expect(body.modelId).toBe(modelId);
+          expect(body.system).toEqual([{ text: prefix }, { cachePoint: { type: 'default' } }]);
+          expect(
+            body.messages.filter((message) => JSON.stringify(message).includes('East')),
+          ).toHaveLength(1);
+        }
+        expect(f.commands[0]?.body).toEqual(f.commands[1]?.body);
+        const snapshot = JSON.parse(JSON.stringify(recording.toRecording().snapshot));
+        expect(receiptAt(snapshot, 1)?.cache).toMatchObject({
+          strategy: 'breakpoints',
+          strategySource: 'provider',
+        });
+        expect(() => build(f, withFallback(retrying, other.provider), modelId)).toThrow(
+          /qualified/,
+        );
+        expect(f.commands).toHaveLength(2);
+        expect(other.commands).toHaveLength(0);
+        expect(f.port.capture).toHaveBeenCalledTimes(1);
+      } finally {
+        recording.stop();
+        await agent.shutdown();
+      }
+    },
+  );
 
   it('allows native stream use with one actual stream entry and its native completion fallback', async () => {
     const f = fixture();
