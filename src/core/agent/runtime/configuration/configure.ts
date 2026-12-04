@@ -154,7 +154,10 @@ export function configureAgent(
   // caller overrides it — never one looked up by `provider.name`, which a
   // renaming decorator (`withRetry`, an app's own wrapper) rewrites. A
   // provider that declares nothing gets the no-op strategy.
-  config.cacheStrategy = cacheStrategy ?? cacheStrategyFor(opts.provider, opts.model);
+  const declaration = cacheStrategy === undefined ? opts.provider.promptCaching : undefined;
+  config.cacheStrategy =
+    cacheStrategy ??
+    cacheStrategyFor({ name: opts.provider.name, promptCaching: declaration }, opts.model);
   config.cacheStrategyIsOverride = cacheStrategy !== undefined;
   config.cacheUnsupported = cacheRequestedWithoutSupport({
     strategy: config.cacheStrategy,
@@ -162,10 +165,12 @@ export function configureAgent(
     systemPrompt: systemPromptValue,
     systemPolicy: systemPromptCachePolicy,
     systemExplicit: systemPromptCacheExplicit,
-    modelAwareUnavailable:
-      cacheStrategy === undefined &&
-      typeof opts.provider.promptCaching === 'function' &&
-      config.cacheStrategy.name === 'none',
+    unavailableFor:
+      cacheStrategy !== undefined
+        ? 'override'
+        : typeof declaration === 'function'
+        ? 'model'
+        : 'provider',
     injections,
     disabled: cachingDisabled,
   });

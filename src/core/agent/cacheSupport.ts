@@ -4,6 +4,7 @@
  */
 import { isDevMode } from 'footprintjs';
 import type { CachePolicy, CacheStrategy } from '../../cache/types.js';
+import type { AgentRunConfiguredPayload } from '../../events/payloads.js';
 import type { Injection } from '../../injection-engine/types.js';
 
 export function cacheRequestedWithoutSupport(args: {
@@ -12,10 +13,12 @@ export function cacheRequestedWithoutSupport(args: {
   readonly systemPrompt: string;
   readonly systemPolicy: CachePolicy;
   readonly systemExplicit: boolean;
-  readonly modelAwareUnavailable: boolean;
+  readonly unavailableFor: NonNullable<
+    NonNullable<AgentRunConfiguredPayload['cache']>['unavailableFor']
+  >;
   readonly injections: readonly Injection[];
   readonly disabled: boolean;
-}): 'explicit' | 'default' | undefined {
+}): AgentRunConfiguredPayload['cache'] {
   if (args.disabled || args.strategy.name !== 'none') return undefined;
   let requested: 'explicit' | 'default' | undefined =
     args.systemPrompt.length > 0 && args.systemPolicy !== 'never'
@@ -39,15 +42,23 @@ export function cacheRequestedWithoutSupport(args: {
     if (source === 'explicit' || requested === undefined) requested = source;
   }
   if (requested === undefined) return undefined;
-  if (isDevMode() && (requested === 'explicit' || args.modelAwareUnavailable)) {
+  const unavailableFor = args.unavailableFor;
+  if (isDevMode() && (requested === 'explicit' || unavailableFor === 'model')) {
+    const policy =
+      requested === 'explicit' ? 'caching was requested' : 'the default cache policy applies';
+    const selection = {
+      model: `provider '${args.providerName}' declares no caching for the configured model`,
+      provider: `provider '${args.providerName}' is configured with cache strategy 'none'`,
+      override: "the host cache strategy override selects 'none'",
+    };
+    const advice =
+      unavailableFor === 'override'
+        ? 'Choose a different host strategy, or disable caching.'
+        : 'Choose a supported provider/model, or disable caching.';
     // eslint-disable-next-line no-console
     console.warn(
-      (requested === 'explicit'
-        ? `agentfootprint Agent: caching was requested, but provider '${args.providerName}' `
-        : `agentfootprint Agent: the default cache policy applies, but provider '${args.providerName}' `) +
-        "is configured with cache strategy 'none'. No cache markers will be sent. " +
-        'Choose a supported provider/model, or disable caching.',
+      `agentfootprint Agent: ${policy}, but ${selection[unavailableFor]}. No cache markers will be sent. ${advice}`,
     );
   }
-  return requested;
+  return { requested, strategy: 'none', status: 'not-applicable', unavailableFor };
 }

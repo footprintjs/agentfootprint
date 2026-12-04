@@ -171,6 +171,7 @@ export const words1 = {
   'over-char-budget': true,
   'over-max-entries': true,
   'over-size': true,
+  override: true,
   paged: true,
   parked: true,
   partial: true,
@@ -299,5 +300,4 @@ export const words1 = {
   'sliding-window': true,
   source: true,
   'source-aborted': true,
-  'source-declaration-required': true,
 } as const;

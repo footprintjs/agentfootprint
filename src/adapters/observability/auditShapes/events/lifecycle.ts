@@ -194,6 +194,7 @@ export function lifecycleShapes() {
         requested: oneOf('default', 'explicit'),
         strategy: oneOf('none'),
         status: oneOf('not-applicable'),
+        unavailableFor: oneOf('model', 'provider', 'override'),
       }),
       reactMode: oneOf('classic', 'dynamic', 'dynamic-grouped'),
       memories: listOf(

@@ -43,6 +43,25 @@ function adapter(inferenceProfileModels?: Record<string, string>) {
 }
 
 describe('Bedrock profile cache identity', () => {
+  it('prepares Opus cache points only for exact profiles listed for that model', async () => {
+    const base = 'anthropic.claude-opus-4-8';
+    const { provider, send } = adapter();
+    for (const prefix of ['us', 'global', 'eu', 'au', 'jp', 'apac', 'us.us']) {
+      const model = prefix + '.' + base;
+      await provider.complete(request(model));
+      for await (const _chunk of provider.stream!(request(model))) {
+        /* exercise the SDK stream */
+      }
+      const supported = ['us', 'global', 'eu', 'au', 'jp'].includes(prefix);
+      const system = [
+        { text: 'cacheable system' },
+        ...(supported ? [{ cachePoint: { type: 'default' } }] : []),
+      ];
+      for (const [cmd] of send.mock.calls.slice(-2))
+        expect(cmd).toMatchObject({ input: { modelId: model, system } });
+    }
+  });
+
   it('keeps the submitted system profile ARN while using its verified cache facts in both transports', async () => {
     expect(bedrockCacheFacts(arn)).toBe(bedrockCacheFacts(profile));
     const { provider, send } = adapter();

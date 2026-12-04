@@ -54,7 +54,7 @@ export interface RunManifestSources {
   readonly hasSkillBrains: boolean;
   /** The configured cache strategy cannot apply a non-never policy.
    * Fixed metadata only: no prompt, policy predicate, options or credentials. */
-  readonly cacheUnsupported?: 'explicit' | 'default';
+  readonly cacheUnsupported?: AgentRunConfiguredPayload['cache'];
   readonly reactMode: 'classic' | 'dynamic' | 'dynamic-grouped';
   readonly memories: readonly MemoryDefinition[];
   /** `WindowStrategy.name` from `.window()` / `.compaction()`. */
@@ -125,11 +125,7 @@ export function buildRunManifest(sources: RunManifestSources): AgentRunConfigure
     },
     reactMode: sources.reactMode,
     ...(sources.cacheUnsupported !== undefined && {
-      cache: {
-        requested: sources.cacheUnsupported,
-        strategy: 'none' as const,
-        status: 'not-applicable' as const,
-      },
+      cache: { ...sources.cacheUnsupported },
     }),
     // `[]` rather than an omitted field: "no memory is mounted" is an arm, and
     // a consumer grouping on retrieval strategy must be able to tell it from a
