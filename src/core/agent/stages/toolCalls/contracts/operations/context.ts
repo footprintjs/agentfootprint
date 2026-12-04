@@ -18,6 +18,7 @@ export interface ToolContextOperations {
     callOccurrenceKey?: CallOccurrenceKey,
     binding?: OuterCallBinding,
     pending?: PendingDatasetLimits,
+    registerPointerCleanup?: import('../../../../../../artifacts/pointers.js').RegisterPointerCleanup,
   ) => Pick<ToolExecutionContext, 'artifacts' | 'hasArtifacts'>;
   readonly toolDispatchCtx: (
     scope: TypedScope<AgentState>,

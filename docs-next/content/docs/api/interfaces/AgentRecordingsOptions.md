@@ -4,7 +4,7 @@ title: AgentRecordingsOptions
 
 # Interface: AgentRecordingsOptions
 
-Defined in: [src/core/agent/types/artifacts.ts:72](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L72)
+Defined in: [src/core/agent/types/artifacts.ts:74](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L74)
 
 The object form of [AgentArtifactsOptions.recordings](/docs/api/interfaces/AgentArtifactsOptions#recordings).
 
@@ -14,7 +14,7 @@ The object form of [AgentArtifactsOptions.recordings](/docs/api/interfaces/Agent
 
 > `readonly` `optional` **label?**: `string`
 
-Defined in: [src/core/agent/types/artifacts.ts:81](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L81)
+Defined in: [src/core/agent/types/artifacts.ts:83](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L83)
 
 The label every minted recording carries, verbatim.
 
@@ -29,7 +29,7 @@ would be overruling the name you chose.
 
 > `readonly` `optional` **layout?**: `"whole"` \| `"parts"`
 
-Defined in: [src/core/agent/types/artifacts.ts:132](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L132)
+Defined in: [src/core/agent/types/artifacts.ts:134](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L134)
 
 How the recording is stored. Default `'whole'`: one `recording/run`
 artifact, exactly as before.
@@ -73,7 +73,7 @@ until retention removes them.
 
 > `readonly` `optional` **packed?**: `boolean`
 
-Defined in: [src/core/agent/types/artifacts.ts:94](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L94)
+Defined in: [src/core/agent/types/artifacts.ts:96](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L96)
 
 Mint the recording PACKED: every value it holds in more than one place is
 written once (`packRecording`, format `agentfootprint.recording.packed.v1`).
@@ -92,7 +92,7 @@ a plain recording unchanged — adopt the reader first, then pack.
 
 > `readonly` `optional` **trustBoundaries?**: () => `TrustBoundaryRecorder`
 
-Defined in: [src/core/agent/types/artifacts.ts:139](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L139)
+Defined in: [src/core/agent/types/artifacts.ts:141](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L141)
 
 Create a fresh recorder for each invocation, typically with
 `trustBoundaryRecorder` from `agentfootprint/observe`. Its snapshot contains

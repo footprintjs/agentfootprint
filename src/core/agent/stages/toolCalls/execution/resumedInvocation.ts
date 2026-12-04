@@ -119,8 +119,7 @@ export function buildResumedInvocation(
      *  `wants` resolution or clock redraw derives the ones `execute` gets. */
     let prepared = approved;
     const emitSecurity = bindToolSecurityEvents(scope, { toolCallId, iteration, ...occurrence });
-    // The two refusals share one door here too (9.92.0): a name nothing holds,
-    // and a name whose offered party cannot answer on this resume.
+    // Preserve the distinct missing-tool and unavailable-party refusals.
     if (!tool) {
       return {
         result: resolved.refusal ?? unknownToolResult(toolName, links.dispatchRoster(scope, role)),
@@ -150,11 +149,17 @@ export function buildResumedInvocation(
       return { result, error: true };
     }
     links.noteOffWire(scope, resolved, { toolName, toolCallId, iteration, ...occurrence });
-    // Declared artifact arguments (9.22.0) — the same resolution the batch
-    // loop applies, at this door: a resumed call's refs are judged exactly
-    // as an inline call's, BEFORE credentials, and a refusal means the tool
-    // does not run.
     let wantedMeta: Readonly<Record<string, ArtifactMeta>> | undefined;
+    let permissionCurrent: (() => Promise<boolean>) | undefined;
+    let ownerCurrent: (() => boolean) | undefined;
+    let earlyAccess: Awaited<ReturnType<typeof recheckResumedCall>> | undefined;
+    const checkAccess = (args: typeof approved) =>
+      recheckResumedCall(scope, deps, {
+        ...accessFrame,
+        args,
+        parkedNow: links.parkedNow,
+        historyForCheckIn: links.historyForCheckIn,
+      });
     if (tool.wants !== undefined) {
       const resolution = await links.resolveWantsAtDispatch(
         scope,
@@ -162,8 +167,21 @@ export function buildResumedInvocation(
         tool.wants,
         approved,
         tool.schema.inputSchema,
+        undefined,
+        {
+          toolCallId,
+          ...occurrence,
+          canDisclose: () => (earlyAccess?.allowed ? earlyAccess.permissionCurrent() : false),
+          beforeObserve: async (candidateArgs) => {
+            earlyAccess = await checkAccess(candidateArgs);
+            return earlyAccess.allowed;
+          },
+        },
       );
+      if (earlyAccess && !earlyAccess.allowed) return earlyAccess.refusal;
       if (!resolution.ok) return { result: resolution.refusal, error: true };
+      permissionCurrent = resolution.permissionCurrent;
+      ownerCurrent = resolution.ownerCurrent;
       prepared = resolution.args;
       wantedMeta = resolution.wanted;
     }
@@ -173,12 +191,7 @@ export function buildResumedInvocation(
     /** What the run ended with, when it ended before the call could run. */
     let ended: Error | undefined;
     try {
-      const access = await recheckResumedCall(scope, deps, {
-        ...accessFrame,
-        args: prepared,
-        parkedNow: links.parkedNow,
-        historyForCheckIn: links.historyForCheckIn,
-      });
+      const access = earlyAccess ?? (await checkAccess(prepared));
       if (!access.allowed) return access.refusal;
       const gatedArgs = access.args;
       const credentials = await awaitUnder(env.signal, () =>
@@ -194,12 +207,6 @@ export function buildResumedInvocation(
       );
       if (!credentials.ok) return { result: credentials.result, error: true };
       const resolvedCredential = credentials.credential;
-      // The time layer's dispatch moment — a resumed call is dispatched NOW, so its
-      // `dispatchedAt` is the resume's, not the pause's. Read AFTER the access and credential
-      // gates: a refused call files no `call` row, and a length the library measures from this
-      // moment (a covering look-back) is not made short by a gate that took time. The one
-      // value this may change after approval is the library's OWN look-back fill, lengthened to
-      // still reach the window the person confirmed; the `call` row records it (`covered`).
       const dispatched =
         deps.time !== undefined
           ? (await import('../../timeLayer.js')).timeAtDispatch(
@@ -215,6 +222,7 @@ export function buildResumedInvocation(
       const args = (dispatched?.args ?? gatedArgs) as typeof gatedArgs;
       // Keep runner facts on this dispatch even when another call reuses its provider ID.
       const codeRunSlot: CodeRunSlot = {};
+      const session = links.sessionContext(scope, toolName, toolCallId);
       const executionContext = {
         [CODE_RUN_SLOT]: codeRunSlot,
         toolCallId,
@@ -236,12 +244,13 @@ export function buildResumedInvocation(
           seen?.callOccurrenceKey,
           binding,
           seen,
+          session.registerPointerCleanup,
         ),
         ...(wantedMeta !== undefined && { wanted: wantedMeta }),
         ...links.toolProgress(scope, { toolName, toolCallId, iteration, ...occurrence }),
         ...requestEvidenceFor(scope, { toolName, toolCallId, iteration, ...occurrence }),
         ...mcpClientUseFor(scope, { toolCallId }),
-        ...links.sessionContext(scope, toolName, toolCallId),
+        ...session.context,
         // The resume doors hand their gates the committed history; so does an inner call.
         ...links.toolDispatchCtx(
           scope,
@@ -256,16 +265,12 @@ export function buildResumedInvocation(
           role,
         ),
       };
-      // The last moment before the call runs, after every await that prepared
-      // it — its artifacts (`wants`), its credential (`needs`), its clock, and
-      // on an ask the rest of the chain. The engine stops waiting on an
-      // aborted run's stage (a hang-up, a deadline), but the stage goes on:
-      // a call never runs for a caller already told the run ended. Thrown past
-      // the catch below — the run ended, the tool did not fail.
+      if (permissionCurrent && !(await permissionCurrent()))
+        return { result: 'This pointer could not be authorized for tool entry.', error: true };
+
       ended = runEndedBy(env.signal);
       if (ended !== undefined) throw ended;
-      // An approved call runs with the arguments its request binds, or not
-      // at all — asked here, after every callback that saw them has returned.
+      // Recheck the original request after callbacks that saw its arguments.
       const read = (key: string): unknown => scope.$getValue(key);
       const approvalChanged =
         heldTo !== 'credential' &&
@@ -286,8 +291,8 @@ export function buildResumedInvocation(
           error: true,
         };
       }
-      // `Tool.search`: reserved, with the dispatch instant, just before the
-      // call runs — as in the batch loop.
+      if (ownerCurrent && !ownerCurrent())
+        return { result: 'This pointer could not be authorized for tool entry.', error: true };
       const searchDispatch = links.searchFunnel.dispatch(scope, tool, callTime);
       negativeDispatch =
         deps.negativeClaimsArmed === true

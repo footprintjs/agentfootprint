@@ -4,7 +4,7 @@ title: ArtifactRecord
 
 # Interface: ArtifactRecord
 
-Defined in: [src/artifacts/types.ts:171](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L171)
+Defined in: [src/artifacts/types.ts:174](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L174)
 
 What `get` returns when the ref resolves: the ticket and the payload.
 
@@ -14,7 +14,7 @@ What `get` returns when the ref resolves: the ticket and the payload.
 
 > `readonly` **data**: `unknown`
 
-Defined in: [src/artifacts/types.ts:173](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L173)
+Defined in: [src/artifacts/types.ts:176](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L176)
 
 ***
 
@@ -22,4 +22,4 @@ Defined in: [src/artifacts/types.ts:173](https://github.com/footprintjs/agentfoo
 
 > `readonly` **meta**: [`ArtifactMeta`](/docs/api/interfaces/ArtifactMeta)
 
-Defined in: [src/artifacts/types.ts:172](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L172)
+Defined in: [src/artifacts/types.ts:175](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L175)

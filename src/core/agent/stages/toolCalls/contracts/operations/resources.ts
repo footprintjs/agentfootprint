@@ -1,3 +1,4 @@
+import type { RegisterPointerCleanup } from '../../../../../../artifacts/pointers.js';
 import type { ResourceFacts } from '../../../../componentResources.js';
 import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../../../../types.js';
@@ -14,15 +15,18 @@ export interface ToolResourcesOperations {
     scope: TypedScope<AgentState>,
     toolName: string,
     toolCallId: string,
-  ) => Pick<
-    ToolExecutionContext,
-    | 'runId'
-    | 'sessionId'
-    | 'identity'
-    | 'redact'
-    | 'onTeardown'
-    | 'teardownScopes'
-    | 'resourceOwner'
-  >;
+  ) => {
+    readonly context: Pick<
+      ToolExecutionContext,
+      | 'runId'
+      | 'sessionId'
+      | 'identity'
+      | 'redact'
+      | 'onTeardown'
+      | 'teardownScopes'
+      | 'resourceOwner'
+    >;
+    readonly registerPointerCleanup?: RegisterPointerCleanup;
+  };
   readonly endCall: (scope: TypedScope<AgentState>) => Promise<void>;
 }

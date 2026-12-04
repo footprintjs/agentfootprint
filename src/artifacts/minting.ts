@@ -10,6 +10,7 @@
  * plan, answering the other four verbs.
  */
 
+import { copyPointer, descriptorBinding } from './pointers.js';
 import { isArtifactRef, mintArtifactRef } from './naming.js';
 import {
   digestArtifactBuffer,
@@ -81,6 +82,7 @@ export async function prepareArtifact(
   }
 
   // Capture everything the ticket and storage will use before a parent lookup or digest yields.
+  const pointer = input.pointer === undefined ? undefined : copyPointer(input.pointer);
   const axis = timeAxis === undefined ? undefined : copyTimeAxis(timeAxis);
   const parents = parentRefs === undefined ? undefined : [...parentRefs];
   const source = origin === undefined ? undefined : { ...origin };
@@ -100,8 +102,12 @@ export async function prepareArtifact(
   const expiry = resolveExpiresAt(expiresAt, retention, now);
   const naiveCount = countStoredNaiveTimes(payload, axis);
 
+  const ref = mintArtifactRef(pointer !== undefined);
   const meta: ArtifactMeta = {
-    ref: mintArtifactRef(),
+    ref,
+    ...(pointer !== undefined && {
+      pointer: Object.freeze({ ...pointer, binding: await descriptorBinding(ref, pointer) }),
+    }),
     ...(naiveCount !== undefined && naiveCount > 0 && { naiveCount }),
     kind,
     mediaType,

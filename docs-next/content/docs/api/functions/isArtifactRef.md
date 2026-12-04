@@ -6,7 +6,7 @@ title: isArtifactRef
 
 > **isArtifactRef**(`candidate`): `candidate is string`
 
-Defined in: [src/artifacts/naming.ts:71](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/naming.ts#L71)
+Defined in: [src/artifacts/naming.ts:72](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/naming.ts#L72)
 
 Is this string a well-formed artifact ref?
 

@@ -2,7 +2,7 @@
 title: Interfaces
 ---
 
-425 exported from `agentfootprint`.
+426 exported from `agentfootprint`.
 
 [Scope event payloads](/docs/api/interfaces/scope-events) · [Flow event payloads](/docs/api/interfaces/flow-events)
 
@@ -39,6 +39,7 @@ title: Interfaces
 - [`ArtifactMeta`](/docs/api/interfaces/ArtifactMeta)
 - [`ArtifactOrigin`](/docs/api/interfaces/ArtifactOrigin)
 - [`ArtifactPlacement`](/docs/api/interfaces/ArtifactPlacement)
+- [`ArtifactPointer`](/docs/api/interfaces/ArtifactPointer)
 - [`ArtifactPutResult`](/docs/api/interfaces/ArtifactPutResult)
 - [`ArtifactRecord`](/docs/api/interfaces/ArtifactRecord)
 - [`ArtifactRetention`](/docs/api/interfaces/ArtifactRetention)

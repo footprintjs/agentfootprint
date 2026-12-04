@@ -603,3 +603,13 @@ defineSkill({
 ```
 
 These are **declarations, not machinery** — nothing at run time reads them, and a skill that declares none is byte-identical to one that never heard of them. What they buy is a build-time warning (`artifact-kind-unsatisfied`) when a consumer needs a kind nothing on the agent claims to make, and a fact a lens can draw. The full rule — and the honest statement of what a static check *cannot* see — is on the [Skills](doc:skills) page.
+
+## Check a ticket that points to an external resource
+
+Use a pointer when the ticket holds a reference to a file or object that may disappear or be replaced. Mint an `ArtifactPointer` on a supporting store and pass a `PointerLiveness` callback as `artifacts.pointerLiveness`. Its `PointerObservation` describes what the host could verify. Return the current resource generation observed in the requesting scope. If you declare an external fingerprint at mint, return the same `sha-256:` digest only after verifying it against the source.
+
+<CodeFile path="examples/artifacts/pointer-liveness.ts" region="pointer" title="Check the current generation" />
+
+A tool declaring `wants` receives its stored pointer data only after a positive check. An unreachable host, a missing descriptor or a check exceeding one second produces “may be stale.” A confirmed replacement or deletion prevents redemption and removes the ticket from the suggested live refs. Requests for ordinary stored data still use the existing store checks.
+
+To remove a ticket when a tool session ends, mint it with `ctx.artifacts.put({ ...input, pointer, bindToToolSession: true })` inside a session-bound tool. The host calls `agent.closeToolSessions({ sessionId })` when the session closes. The in-process owner stops admitting that ticket even if deletion fails. Reopening the store in a fresh process requires a new session-bound ticket. For resources that must remain alive *through* a side effect, the host must still check the resource when using it.

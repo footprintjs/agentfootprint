@@ -51,6 +51,7 @@ export function buildCapabilityQuestion(bindings: CapabilityQuestionBindings) {
     target: string,
     genericHaltText: string,
     auditOnly = false,
+    args = bindings.callArguments.callArgs,
   ): Promise<void> => {
     if (!bindings.permissionChecker) return;
     // The ONE fail-closed refusal, shared by a checker that threw and one
@@ -76,7 +77,7 @@ export function buildCapabilityQuestion(bindings: CapabilityQuestionBindings) {
         capability,
         actor: 'agent',
         target,
-        context: checkerContextOf(bindings.viewOf(bindings.callArguments.callArgs)),
+        context: checkerContextOf(bindings.viewOf(args)),
         history: bindings.historyForCallbacks(),
         iteration: bindings.iteration,
         ...(bindings.runIdentity && { identity: bindings.runIdentity }),
@@ -141,6 +142,7 @@ export async function askDeclaredCapabilities(
   capabilities: readonly ToolCapability[],
   toolName: string,
   execution: CallExecution,
+  args?: CallArguments['callArgs'],
 ): Promise<void> {
   for (const capability of capabilities) {
     if (execution.denied) break;
@@ -149,6 +151,8 @@ export async function askDeclaredCapabilities(
       capability,
       toolName,
       `Tool '${toolName}' is not available in this context.`,
+      false,
+      args,
     );
   }
 }

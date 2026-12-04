@@ -1,9 +1,7 @@
 /*
  * agentfootprint — public barrel.
  *
- * Pattern: Facade (GoF) over the typed sublayers.
- * Role:    Single entry point consumers import from.
- * Emits:   N/A.
+ * Public facade over the typed sublayers.
  *
  * A plain block comment, not TSDoc: nothing separates it from the first
  * export below, and TypeDoc would otherwise attach this text to the
@@ -1333,3 +1331,5 @@ export {
   type ClaimRequirementPolicy,
   type ClaimRequirementAssessment,
 } from './answer-validation/index.js';
+
+export type { ArtifactPointer, PointerLiveness, PointerObservation } from './artifacts/pointers.js';

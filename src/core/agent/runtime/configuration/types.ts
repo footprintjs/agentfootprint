@@ -208,6 +208,7 @@ export interface AgentConfiguration extends ModelConfiguration {
   /** The claim-check store (9.21.0). When set, every tool's `ctx.artifacts`
    *  is this store bound to the run's scope. See AgentOptions.artifacts. */
   readonly artifactStore?: ArtifactStore;
+  readonly pointerLiveness?: import('../../../../artifacts/pointers.js').PointerLiveness;
 
   /** False only when the host opts out of automatic `present`. */
   readonly artifactAutoPresent?: false;

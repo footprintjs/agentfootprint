@@ -6,6 +6,8 @@ import type { Credential } from '../../../../../identity/types.js';
 export interface CallArtifactInputs {
   wantedMeta: Readonly<Record<string, ArtifactMeta>> | undefined;
   wantsBlocked: boolean;
+  permissionCurrent?: () => Promise<boolean>;
+  ownerCurrent?: () => boolean;
 }
 
 export interface CallCredentialInput {

@@ -28,6 +28,11 @@ export function configureArtifacts(
       }
       assertArtifactPlacement('Agent', artifacts.placement);
       config.artifactStore = artifacts.store;
+      if (artifacts.pointerLiveness !== undefined) {
+        if (typeof artifacts.pointerLiveness !== 'function')
+          throw new TypeError('artifacts.pointerLiveness must be a function.');
+        config.pointerLiveness = artifacts.pointerLiveness;
+      }
       if (artifacts.autoPresent !== undefined && typeof artifacts.autoPresent !== 'boolean') {
         throw new TypeError('Agent artifacts.autoPresent must be a boolean.');
       }

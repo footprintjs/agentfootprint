@@ -135,6 +135,8 @@ export interface ToolSessionBinding {
 }
 
 export interface ToolSessionView {
+  /** Current session incarnation for a new, session-bound pointer. */
+  sessionCurrent(): boolean;
   assertActive(): void;
   register(
     call: ToolCallOwner,

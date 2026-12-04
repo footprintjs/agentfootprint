@@ -155,6 +155,7 @@ const ARTIFACT_METADATA_COLUMNS = [
   // runtime still opens a file this one wrote (it simply does not read it).
   'time_axis',
   'naive_count',
+  'pointer',
 ] as const;
 const ARTIFACT_PAYLOAD_COLUMNS = ['payload_shape', 'payload'] as const;
 const ARTIFACT_COLUMNS = ['scope_ns', ...ARTIFACT_METADATA_COLUMNS, ...ARTIFACT_PAYLOAD_COLUMNS];
@@ -162,6 +163,7 @@ const ARTIFACT_COLUMNS = ['scope_ns', ...ARTIFACT_METADATA_COLUMNS, ...ARTIFACT_
 const ADDED_COLUMNS: Readonly<Record<string, string>> = {
   time_axis: 'TEXT',
   naive_count: 'INTEGER',
+  pointer: 'TEXT',
 };
 
 interface ArtifactMetadataRow {
@@ -177,6 +179,7 @@ interface ArtifactMetadataRow {
   readonly created_at: number;
   readonly last_accessed_at: number;
   readonly time_axis: string | null;
+  readonly pointer: string | null;
   readonly naive_count: number | null;
 }
 
@@ -302,6 +305,7 @@ export function sqliteArtifacts(options: SqliteArtifactsOptions): SqliteArtifact
     ...(row.parent_refs !== null && {
       parentRefs: JSON.parse(row.parent_refs) as ArtifactRef[],
     }),
+    ...(row.pointer != null && { pointer: JSON.parse(row.pointer) as ArtifactMeta['pointer'] }),
     ...(row.naive_count !== null && { naiveCount: row.naive_count }),
     ...(row.time_axis !== null && { timeAxis: JSON.parse(row.time_axis) as DatasetTimeAxis }),
   });
@@ -310,6 +314,7 @@ export function sqliteArtifacts(options: SqliteArtifactsOptions): SqliteArtifact
   // sqliteSessions law about not needing two error handlers.
   return {
     journalMode,
+    supportsPointers: true,
     ...scopeBudgetMember(retention),
 
     async put(scope, input): Promise<ArtifactPutResult> {
@@ -355,6 +360,7 @@ export function sqliteArtifacts(options: SqliteArtifactsOptions): SqliteArtifact
         at,
         meta.timeAxis !== undefined ? JSON.stringify(meta.timeAxis) : null,
         meta.naiveCount ?? null,
+        meta.pointer === undefined ? null : JSON.stringify(meta.pointer),
         envelope.shape,
         envelope.value,
       );

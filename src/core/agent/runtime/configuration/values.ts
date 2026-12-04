@@ -60,6 +60,7 @@ export class AgentConfigurationValues implements AgentConfiguration {
   declare artifactStore?: AgentConfiguration['artifactStore'];
   declare artifactAutoPresent?: AgentConfiguration['artifactAutoPresent'];
   declare turnResourceCatalog?: AgentConfiguration['turnResourceCatalog'];
+  declare pointerLiveness?: AgentConfiguration['pointerLiveness'];
   declare sourceEvidenceConfig?: AgentConfiguration['sourceEvidenceConfig'];
   declare citationOptions?: AgentConfiguration['citationOptions'];
   declare artifactPlacement?: AgentConfiguration['artifactPlacement'];

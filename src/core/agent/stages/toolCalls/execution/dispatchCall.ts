@@ -81,22 +81,6 @@ export function buildCallDispatch(
       resolved.party,
     );
     try {
-      if (!execution.denied && operations.permissionChecker) {
-        await checkToolPermission({
-          historyForCallbacks,
-          innerArgsOf: (inner) => policyArgsOf(scope, inner),
-          iteration: batch.iteration,
-          permissionChecker: operations.permissionChecker,
-          tc,
-          viewOf,
-          runArgs,
-          runIdentity: batch.runIdentity,
-          env: batch.env,
-          emitSecurity,
-          execution,
-          outcome,
-        });
-      }
       const askCapability = buildCapabilityQuestion({
         permissionChecker: operations.permissionChecker,
         viewOf,
@@ -110,16 +94,37 @@ export function buildCallDispatch(
         execution,
         outcome,
       });
-      // ── Declared tool capabilities (9.11.0) — `askDeclaredCapabilities` ──
-      if (!execution.denied && operations.permissionChecker && tool?.capabilities) {
-        await askDeclaredCapabilities(
-          askCapability,
-          operations.permissionChecker,
-          tool.capabilities,
-          tc.name,
-          execution,
-        );
-      }
+      const permissionCurrent = async (permissionArgs = runArgs) => {
+        if (!execution.denied && operations.permissionChecker) {
+          await checkToolPermission({
+            historyForCallbacks,
+            innerArgsOf: (inner) => policyArgsOf(scope, inner),
+            iteration: batch.iteration,
+            permissionChecker: operations.permissionChecker,
+            tc,
+            viewOf,
+            runArgs: permissionArgs,
+            runIdentity: batch.runIdentity,
+            env: batch.env,
+            emitSecurity,
+            execution,
+            outcome,
+          });
+        }
+        // ── Declared tool capabilities (9.11.0) — `askDeclaredCapabilities` ──
+        if (!execution.denied && operations.permissionChecker && tool?.capabilities) {
+          await askDeclaredCapabilities(
+            askCapability,
+            operations.permissionChecker,
+            tool.capabilities,
+            tc.name,
+            execution,
+            permissionArgs,
+          );
+        }
+        return !execution.denied;
+      };
+      if (operations.permissionChecker) await permissionCurrent();
       const { argumentGate, consentGate, unmounted } = prepareArgumentGate(
         scope,
         { tc, tool, iteration: batch.iteration, execution, outcome },
@@ -287,6 +292,7 @@ export function buildCallDispatch(
         };
         if (tool?.wants !== undefined) {
           await admitWantedArguments(scope, {
+            canDisclose: operations.permissionChecker ? permissionCurrent : undefined,
             resolveWantsAtDispatch: operations.resolveWantsAtDispatch,
             runId: operations.runFactsOf(scope)?.runId,
             callIndex,
