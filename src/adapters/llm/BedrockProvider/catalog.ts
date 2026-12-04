@@ -1,16 +1,36 @@
 import { copyJson } from '../../../lib/boundedJson.js';
 import { throwIfAborted } from '../../../lib/abort.js';
+import { lazyRequire } from '../../../lib/lazyRequire.js';
 import { catalogAttempt } from '../../../provider-contract/turnCatalog.js';
 import { catalogPolicyDecision } from '../../../provider-contract/catalogCompletionPolicy.js';
 import type { LLMCallHooks, LLMProvider, LLMRequest } from '../../../provider-contract/types.js';
 import { sendUnder } from './client.js';
 import type { BedrockClient, BedrockConverseCommand } from './types.js';
 
-/** Native SDK v3 exposes send as a data method on the instance or its prototype. */
-function catalogSdkSend(client: BedrockClient): BedrockClient['send'] | undefined {
+type ProxyCheck = (value: unknown) => boolean;
+
+/** Keep the optional native adapter's built-in lookup off the static import graph. */
+function sdkProxyCheck(): ProxyCheck | undefined {
+  try {
+    return lazyRequire<typeof import('node:util')>('node:util').types.isProxy;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The final lookup must not run injected code between authorization and invocation. */
+function catalogSdkSend(
+  client: BedrockClient,
+  isProxy: ProxyCheck,
+): BedrockClient['send'] | undefined {
   for (let owner: object | null = client; owner; owner = Object.getPrototypeOf(owner)) {
+    if (isProxy(owner)) return undefined;
     const method = Object.getOwnPropertyDescriptor(owner, 'send');
-    if (method) return typeof method.value === 'function' ? method.value : undefined;
+    if (method) {
+      const value: unknown = Object.hasOwn(method, 'value') ? method.value : undefined;
+      if (typeof value === 'function' && !isProxy(value)) return value as BedrockClient['send'];
+      return undefined;
+    }
   }
   return undefined;
 }
@@ -20,8 +40,10 @@ export function enrollCatalogSdk(
   client: BedrockClient,
   commands: Record<'Converse' | 'ConverseStream', CommandType>,
 ) {
+  const isProxy = sdkProxyCheck();
   return {
-    send: catalogSdkSend(client),
+    isProxy,
+    send: isProxy && catalogSdkSend(client, isProxy),
     Converse: commands.Converse,
     ConverseStream: commands.ConverseStream,
   };
@@ -41,8 +63,13 @@ export function sendCatalogCommand(
   const signal = request.signal;
   const attempt = catalogAttempt(hooks, native);
   if (!attempt) return sendUnder(client, new Command(input), signal);
-  const sdkSend = sdk.send;
-  if (!sdkSend || Command !== sdk[operation] || catalogSdkSend(client) !== sdkSend)
+  const { isProxy, send: sdkSend } = sdk;
+  if (
+    !isProxy ||
+    !sdkSend ||
+    Command !== sdk[operation] ||
+    catalogSdkSend(client, isProxy) !== sdkSend
+  )
     throw new Error('Turn catalog SDK recipient changed');
   const send = attempt.enter(input.modelId, operation);
   const index = input.messages.length;
@@ -93,11 +120,12 @@ export function sendCatalogCommand(
   if (JSON.stringify(checked) !== JSON.stringify(expected))
     throw new Error('Turn catalog command changed after preparation');
   Object.defineProperty(command, 'input', { value: checked, writable: false, configurable: false });
-  if (catalogSdkSend(client) !== sdkSend) throw new Error('Turn catalog SDK recipient changed');
-  // Finalize the frozen input before rechecking the grant. The constructor and
-  // command or client inspection can execute SDK-supplied code.
+  // Finalize the input before asking the host for its grant. That callback can
+  // change the client, so check the data method again without running its traps.
   send.authorize();
   throwIfAborted(signal);
+  if (catalogSdkSend(client, isProxy) !== sdkSend)
+    throw new Error('Turn catalog SDK recipient changed');
   let submitted: Promise<unknown>;
   try {
     submitted = Reflect.apply(
