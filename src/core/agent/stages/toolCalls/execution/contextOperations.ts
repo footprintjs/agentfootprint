@@ -75,6 +75,7 @@ export function buildToolContextOperations(
     | 'isOwnRun'
     | 'time'
     | 'artifactStore'
+    | 'pointerLiveness'
     | 'sourceEvidenceConfig'
     | 'permissionChecker'
     | 'toolClaimants'
@@ -375,6 +376,7 @@ export function buildToolContextOperations(
         ...(parent !== undefined && {
           artifactTrial: {
             parent,
+            pointerLiveness: deps.pointerLiveness,
             scope: runScopeOf(scope),
             isCurrentRun: () => !deps.isRunRetired() && deps.currentRun?.()?.runId === parent.runId,
           },

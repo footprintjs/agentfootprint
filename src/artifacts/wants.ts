@@ -27,9 +27,10 @@ import {
   observeCandidate,
   pointerAwareSuggestions,
   type WantsObservationOptions,
+  type WantsReader,
 } from './pointerSuggestions.js';
 import { ArtifactIntegrityError } from './types.js';
-import type { ArtifactMeta, ArtifactScope, ArtifactStore } from './types.js';
+import type { ArtifactMeta, ArtifactScope } from './types.js';
 import type { ArtifactRefusalReason } from './capability.js';
 
 /**
@@ -249,7 +250,7 @@ function liveRefsClause(kind: string, live: readonly ArtifactMeta[]): string {
  * whole correction rather than one argument per retry loop.
  */
 export async function resolveToolWants(
-  store: ArtifactStore | Pick<ArtifactStore, 'get'>,
+  store: WantsReader,
   scope: ArtifactScope,
   toolName: string,
   wants: ToolWants,
@@ -269,7 +270,6 @@ export async function resolveToolWants(
   const sessionCandidates: ArtifactMeta[] = [];
   const refused = new Map<string, 'stale' | 'unknown'>();
   const correction = async (kind: string, arg: string) => {
-    if (!('list' in store)) return '';
     const cached = lists.get(kind);
     if (cached !== undefined) return cached;
     const text = await pointerAwareSuggestions(
@@ -282,8 +282,9 @@ export async function resolveToolWants(
       refused,
       sessionCandidates,
     );
-    if (deferAdvice) lists.set(kind, text);
-    return text;
+    const suffix = text ? ' ' + text : '';
+    if (deferAdvice) lists.set(kind, suffix);
+    return suffix;
   };
 
   for (const [argName, kind] of Object.entries(wants)) {
@@ -305,8 +306,7 @@ export async function resolveToolWants(
         detail:
           `'${argName}' is required and no value was passed — this tool declares it wants a ` +
           `'${kind}' artifact there, and the framework resolves the ref BEFORE the tool runs, ` +
-          `so the tool is never executed without it. Pass the art_… ref as '${argName}'. ` +
-          `${suggestion}`,
+          `so the tool is never executed without it. Pass the art_… ref as '${argName}'.${suggestion}`,
       });
       continue;
     }
@@ -322,7 +322,7 @@ export async function resolveToolWants(
           `'${argName}' must be an artifact ref STRING (an art_… ticket), not ` +
           `${describeSpokenValue(spoken)} — this tool declares ` +
           `it wants '${kind}' there and the framework resolves the ref for you; never inline ` +
-          `the data. ${suggestion}`,
+          `the data.${suggestion}`,
       });
       continue;
     }
@@ -356,7 +356,7 @@ export async function resolveToolWants(
         ref: spoken,
         detail:
           `'${argName}' = ${spoken} does not resolve in this run's scope — expired, swept, ` +
-          `or never stored here. ${suggestion}`,
+          `or never stored here.${suggestion}`,
       });
       continue;
     }
@@ -370,8 +370,7 @@ export async function resolveToolWants(
         ref: spoken,
         detail:
           `'${argName}' = ${spoken} resolves, but it is '${record.meta.kind}' and this ` +
-          `argument wants '${kind}' — the wrong parcel for this ticket window. ` +
-          `${suggestion}`,
+          `argument wants '${kind}' — the wrong parcel for this ticket window.${suggestion}`,
       });
       continue;
     }
@@ -403,7 +402,7 @@ export async function resolveToolWants(
           kind: meta.kind,
           ref: meta.ref,
           reason: state === 'stale' ? 'pointer-stale' : 'pointer-unknown',
-          detail: `'${argName}' ${state === 'stale' ? 'was stale' : 'may be stale'}. ${suggestion}`,
+          detail: `'${argName}' ${state === 'stale' ? 'was stale' : 'may be stale'}.${suggestion}`,
         });
         continue;
       }

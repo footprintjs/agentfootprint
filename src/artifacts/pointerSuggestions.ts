@@ -8,6 +8,8 @@ import {
 } from './pointers.js';
 import type { ArtifactMeta, ArtifactStore, ArtifactScope } from './types.js';
 
+export type WantsReader = Pick<ArtifactStore, 'get'> & Partial<Pick<ArtifactStore, 'list'>>;
+
 export interface WantsObservation {
   readonly argName: string;
   readonly ref: string;
@@ -24,11 +26,13 @@ export interface WantsObservationOptions {
   readonly probe?: PointerLiveness;
   readonly record?: (fact: WantsObservation) => void;
   readonly beforeObserve?: (prepared: Readonly<Record<string, unknown>>) => Promise<boolean>;
+  /** Optional admission for the observer. Direct calls use their disclosure permission. */
+  readonly canObserve?: () => boolean | Promise<boolean>;
   readonly canDisclose?: () => boolean | Promise<boolean>;
 }
 
 export async function observeCandidate(
-  store: ArtifactStore,
+  store: Pick<ArtifactStore, 'get'>,
   scope: ArtifactScope,
   ref: string,
   meta: ArtifactMeta,
@@ -36,14 +40,21 @@ export async function observeCandidate(
   purpose: WantsObservation['purpose'],
   options?: WantsObservationOptions,
 ) {
-  const result = await checkPointer(store, scope, ref, meta, options?.probe, options?.canDisclose);
+  const result = await checkPointer(
+    store,
+    scope,
+    ref,
+    meta,
+    options?.probe,
+    options?.canObserve ?? options?.canDisclose,
+  );
   options?.record?.({ argName, ref, purpose, result });
   return result.state;
 }
 
 /** Inspect only matching candidates in this scope. A limit or failed read is a gap. */
 export async function pointerAwareSuggestions(
-  store: ArtifactStore,
+  store: WantsReader,
   scope: ArtifactScope,
   kind: string,
   arg: string,
@@ -64,6 +75,7 @@ export async function pointerAwareSuggestions(
     do {
       if (options?.canDisclose && !(await options.canDisclose()))
         throw new PointerObservationDenied();
+      if (store.list === undefined) return '';
       const page = await store.list(scope, { ...(cursor !== undefined && { cursor }) });
       for (let index = 0; index < page.artifacts.length; index++) {
         if (scanned === 200 || live.length === 10) {

@@ -95,7 +95,7 @@ interface SessionOwner {
   readonly scope: string;
   ref?: string;
 }
-const sessions = new WeakMap<ArtifactStore, Map<string, SessionOwner>>();
+const sessions = new WeakMap<Pick<ArtifactStore, 'get'>, Map<string, SessionOwner>>();
 
 /** The registrar may supply the current-incarnation predicate for publication. */
 export type RegisterPointerCleanup = (
@@ -152,7 +152,7 @@ export function bindPointerSession(
 }
 
 export function pointerOwnerCurrent(
-  store: ArtifactStore,
+  store: Pick<ArtifactStore, 'get'>,
   scope: ArtifactScope,
   meta: ArtifactMeta,
 ): boolean {
@@ -170,7 +170,7 @@ export interface PointerCheck {
 export class PointerObservationDenied extends Error {}
 
 export async function checkPointer(
-  store: ArtifactStore,
+  store: Pick<ArtifactStore, 'get'>,
   scope: ArtifactScope,
   ref: string,
   meta: ArtifactMeta,
