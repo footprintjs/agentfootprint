@@ -1,7 +1,12 @@
-import { eitherSignal, throwIfAborted } from '../lib/abort.js';
+import { eitherSignal, throwIfAborted, untilAborted } from '../lib/abort.js';
 import { forbidAutomaticReplay } from './replaySafety.js';
 import type { LLMCallHooks, LLMProvider, LLMRequest, LLMResponse } from './types.js';
-import { catalogLeafModel, catalogNativeLeaf, registerCatalogLeaf } from './turnCatalog.js';
+import {
+  catalogLeafModel,
+  catalogNativeLeaf,
+  catalogPolicyOwner,
+  registerCatalogLeaf,
+} from './turnCatalog.js';
 
 /** Host-owned constraints for one enrolled completion. All byte counts are UTF-8 JSON. */
 export interface TurnCatalogCompletionPolicy {
@@ -14,7 +19,7 @@ export interface TurnCatalogCompletionPolicy {
     readonly maxRequestBytes: number;
     readonly signal?: AbortSignal;
   };
-  afterComplete?(response: Pick<LLMResponse, 'toolCalls'>): void | Promise<void>;
+  afterComplete?(response: Pick<LLMResponse, 'content' | 'toolCalls'>): void | Promise<void>;
 }
 
 export type CatalogLimits = ReturnType<TurnCatalogCompletionPolicy['prepare']>;
@@ -28,7 +33,8 @@ export function prepareCatalogPolicy(
   request: LLMRequest,
   iteration: number,
 ): CatalogLimits | undefined {
-  const policy = policies.get(provider);
+  const owner = catalogPolicyOwner(provider);
+  const policy = owner && policies.get(owner);
   if (!policy) return;
   const { reminder, maxRequestBytes, signal } = policy.prepare({
     model: request.model,
@@ -74,7 +80,7 @@ export function withTurnCatalogCompletionPolicy(
     async complete(request, hooks) {
       const decision = catalogPolicyDecision(hooks);
       const check = () => {
-        if (native.complete !== complete || (decision && !catalogLeafModel(native, request.model)))
+        if (!catalogLeafModel(native, request.model))
           throw new Error('Turn catalog completion leaf changed');
       };
       check();
@@ -94,10 +100,16 @@ export function withTurnCatalogCompletionPolicy(
       });
       throwIfAborted(signal);
       check();
-      const response = await complete.call(native, actual, hooks);
+      const response = await Reflect.apply(complete, native, [actual, hooks]);
       throwIfAborted(signal);
       try {
-        await policy.afterComplete?.({ toolCalls: structuredClone(response.toolCalls) });
+        await untilAborted(
+          policy.afterComplete?.({
+            content: response.content,
+            toolCalls: structuredClone(response.toolCalls),
+          }),
+          signal,
+        );
         throwIfAborted(signal);
       } catch (cause) {
         throw forbidAutomaticReplay(
@@ -111,7 +123,7 @@ export function withTurnCatalogCompletionPolicy(
       return response;
     },
   };
-  registerCatalogLeaf(wrapper, (model) => catalogLeafModel(native, model), native);
+  registerCatalogLeaf(wrapper, (model) => catalogLeafModel(native, model), native, wrapper);
   policies.set(wrapper, policy);
   return Object.freeze(wrapper);
 }

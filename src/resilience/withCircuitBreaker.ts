@@ -106,6 +106,12 @@ import type {
 } from '../provider-contract/types.js';
 import { refuseObservedRequest } from '../provider-contract/requestObserver.js';
 import { isRequestRefusal } from '../provider-contract/requestRefusal.js';
+import { automaticReplayForbidden } from '../provider-contract/replaySafety.js';
+import {
+  catalogAttemptProvider,
+  hasCatalogAttempt,
+  registerCatalogResilience,
+} from '../provider-contract/turnCatalog.js';
 import {
   interventionErrorOf,
   isProviderInterventionError,
@@ -292,7 +298,12 @@ export function withCircuitBreaker(
   }
 
   function recordFailure(err: unknown, hooks?: LLMCallHooks): void {
-    if (isProviderInterventionError(err) || !shouldCount(err)) return;
+    if (
+      isProviderInterventionError(err) ||
+      (hasCatalogAttempt(hooks) && automaticReplayForbidden(err)) ||
+      !shouldCount(err)
+    )
+      return;
     breaker.lastError = err;
     if (breaker.state === 'half-open') {
       // Probe failed — re-open the breaker.
@@ -351,7 +362,8 @@ export function withCircuitBreaker(
         // Forward `hooks` inward as well as using them here: this decorator
         // rebuilds a fresh provider object, so an inner decorator's reports
         // are silently swallowed unless they're passed through.
-        const res = captureProviderResponse(await inner.complete(req, hooks));
+        const target = catalogAttemptProvider(hooks, inner) ?? inner;
+        const res = captureProviderResponse(await target.complete(req, hooks));
         recordSuccess(hooks, res);
         return res;
       } catch (err) {
@@ -376,7 +388,10 @@ export function withCircuitBreaker(
           // inner.stream is guaranteed non-null inside this body.
           // `hooks` is forwarded for the same reason as in complete().
           // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-          for await (const chunk of inner.stream!(req, hooks)) {
+          for await (const chunk of (catalogAttemptProvider(hooks, inner) ?? inner).stream!(
+            req,
+            hooks,
+          )) {
             yieldedAnyChunk = true;
             const captured = captureProviderChunk(chunk);
             // The port admits one final response; later malformed frames cannot replace it.
@@ -396,6 +411,7 @@ export function withCircuitBreaker(
     }),
   };
 
+  registerCatalogResilience(wrapped, inner);
   return wrapped;
 }
 

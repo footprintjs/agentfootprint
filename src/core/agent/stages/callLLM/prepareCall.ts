@@ -82,14 +82,13 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
   // adapter's same capability for the model actually being sent, while a
   // host's explicit strategy remains authoritative.
   if (deps.catalog) {
-    const { catalogLeafModel } = await import('../../../../provider-contract/turnCatalog.js');
-    catalogModel = catalogLeafModel(provider, model);
-    if (
-      catalogModel === undefined ||
-      deps.cacheStrategyIsOverride ||
-      deps.reliability?.providers?.some((candidate) => candidate.provider !== provider)
-    )
-      throw new Error('Turn resource catalog requires a qualified provider and cache strategy');
+    const { assertCatalogProvider } = await import('../../../../provider-contract/turnCatalog.js');
+    catalogModel = assertCatalogProvider(
+      provider,
+      model,
+      deps.cacheStrategyIsOverride === true,
+      deps.reliability?.providers,
+    );
     if (needsSignedReplay(scope.history ?? [], scope.$getValue('requestReplay')))
       throw new Error('Turn resource catalog cannot continue immutable signed history');
   }

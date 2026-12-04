@@ -61,6 +61,10 @@ import { automaticReplayForbidden } from '../provider-contract/replaySafety.js';
 import { statedRetryAfterMs } from './statedWait.js';
 import { replayAttempts } from './replayAttempt.js';
 import { requestAttempt } from '../provider-contract/requestObserver.js';
+import {
+  catalogAttemptProvider,
+  registerCatalogResilience,
+} from '../provider-contract/turnCatalog.js';
 
 export interface WithRetryOptions {
   /** Total attempts including the first. Default 3. Must be >= 1. */
@@ -170,7 +174,8 @@ export function withRetry(provider: LLMProvider, options: WithRetryOptions = {})
       for (let attempt = 1; ; attempt++) {
         const invocation = requestAttempt(attempts.hooks, attempts.request);
         try {
-          const raw = await provider.complete(attempts.request, invocation.hooks);
+          const target = catalogAttemptProvider(invocation.hooks, provider) ?? provider;
+          const raw = await target.complete(attempts.request, invocation.hooks);
           invocation.close('response');
           const res = attempts.response(raw);
           reportRecovered(hooks, attempt, startedMs, res);
@@ -255,8 +260,13 @@ export function withRetry(provider: LLMProvider, options: WithRetryOptions = {})
       for (let attempt = 1; ; attempt++) {
         const invocation = requestAttempt(attempts.hooks, attempts.request);
         try {
+          const target = catalogAttemptProvider(invocation.hooks, provider);
+          if (target && !target.stream) throw new Error('Missing qualified retry stream');
+          const stream = target?.stream
+            ? target.stream(attempts.request, invocation.hooks)
+            : innerStream(attempts.request, invocation.hooks);
           const iterator = attempts.iterator(
-            innerStream(attempts.request, invocation.hooks)[Symbol.asyncIterator](),
+            stream[Symbol.asyncIterator](),
             invocation.observeChunk,
           );
           const first = await iterator.next();
@@ -317,6 +327,7 @@ export function withRetry(provider: LLMProvider, options: WithRetryOptions = {})
     };
   }
 
+  registerCatalogResilience(wrapped, provider);
   return wrapped;
 }
 

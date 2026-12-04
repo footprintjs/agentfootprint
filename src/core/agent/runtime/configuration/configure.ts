@@ -54,6 +54,7 @@ import type { AgentConfigurationValues } from './values.js';
 import { resolveSourceEvidenceOptions } from '../../../../tools/sourceEvidence.js';
 import { resolveProseCitations } from '../../citations/config.js';
 import { applySkillContext } from '../../skillContext/apply.js';
+import { assertCatalogProvider } from '../../../../provider-contract/turnCatalog.js';
 
 /** Public identity remains on the original runner, at its existing construction points. */
 interface AgentIdentity {
@@ -201,7 +202,21 @@ export function configureAgent(
   config.skillGraphDeclared = skillGraphDeclared;
   config.mapsPlan = mapsPlan;
   config.claimContract = claimContract;
-  if (opts.turnResourceCatalog !== undefined) config.turnResourceCatalog = opts.turnResourceCatalog;
+  if (opts.turnResourceCatalog !== undefined) {
+    const choices = reliabilityConfig?.providers;
+    const first = choices?.[0];
+    const staticallySelectedModel =
+      runConfigFn === undefined && skillBrains === undefined ? opts.model : undefined;
+    if (first || skillBrains === undefined || cacheStrategy !== undefined) {
+      assertCatalogProvider(
+        first?.provider ?? opts.provider,
+        first?.model ?? staticallySelectedModel,
+        cacheStrategy !== undefined,
+        choices,
+      );
+    }
+    config.turnResourceCatalog = opts.turnResourceCatalog;
+  }
   if (opts.recordSystemPrompt === true) config.recordSystemPromptValue = true;
   // The receipt's OFF SWITCH (9.88.0). Default ON, so only an explicit
   // `false` is remembered and every other agent's dep bag is byte-identical.

@@ -14,7 +14,7 @@ import {
 } from './providerRequest.js';
 import { resilienceHooks } from '../../../../recorders/core/resilienceHooks.js';
 import { replayAttempts } from '../../../../resilience/replayAttempt.js';
-import { throwIfAborted } from '../../../../lib/abort.js';
+import { eitherSignal, throwIfAborted } from '../../../../lib/abort.js';
 import { tagThinkingResponse } from '../../../../thinking/dispatch.js';
 import { applyOutputSchema } from '../../../../answer-validation/outputSchema.js';
 import { sameReplayProjection } from '../../requestTurn/state.js';
@@ -145,6 +145,10 @@ export async function executeCall(
           '../../../../provider-contract/catalogCompletionPolicy.js'
         );
         selectedHooks = markCatalogPolicy(selectedHooks, prepared.catalogPolicy);
+        if (prepared.catalogPolicy.signal) {
+          req = { ...req, signal: eitherSignal(req.signal, prepared.catalogPolicy.signal) };
+          throwIfAborted(req.signal);
+        }
       }
       if (catalogAttempt) {
         const { catalogHooks } = await import('../../../../provider-contract/turnCatalog.js');
