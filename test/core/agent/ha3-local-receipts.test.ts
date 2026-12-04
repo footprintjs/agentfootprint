@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { Agent, allow, defineTool, inMemoryArtifacts } from '../../../src/index.js';
 import { mock } from '../../../src/llm-providers.js';
 import { recordRun } from '../../../src/observe.js';
-import { qualifyInnerArtifactStore } from '../../../src/core/agent/innerArtifactTrial/authority.js';
+import { enrollInnerArtifactStore } from '../../../src/doors/hosting.js';
 import { SHOWN_ARGS } from '../../../src/core/toolShownArgs.js';
 import type { InnerToolCallRow } from '../../../src/core/agent/innerToolCalls.js';
 import type { InnerOccurrenceAddress } from '../../../src/lib/innerOccurrence.js';
@@ -170,7 +170,7 @@ async function run(mode: Mode) {
     },
   });
   if (mode !== 'unknown' && mode !== 'no-option') {
-    qualifyInnerArtifactStore(store, {
+    enrollInnerArtifactStore(store, {
       checker,
       parent: shell,
       inner: leaf,

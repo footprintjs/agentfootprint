@@ -14,3 +14,8 @@
 
 export * from '../hosting/index.js';
 export * from '../hosting-providers.js';
+export {
+  enrollInnerArtifactStore,
+  type InnerArtifactHostAuthority,
+} from '../core/agent/innerArtifactTrial/authority.js';
+export type { InnerOccurrenceAddress } from '../lib/innerOccurrence.js';

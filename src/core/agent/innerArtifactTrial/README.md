@@ -1,7 +1,23 @@
-Private HA3 qualification seam. An explicit host-owned enrollment binds an
-initial native parent to one policy authority and scoped store. The ordinary
-dispatch remains the authority for permission, middleware, and tool entry.
-The enrollment is never inferred from a tool name, ticket or provider ID.
+# Scoped artifact reads in inner tools
+
+A trusted host can opt in before creating its Agent. Import
+`enrollInnerArtifactStore` from `agentfootprint/hosting`, enroll the store
+with its checker, parent tool, inner tool and admitted read callbacks, and
+configure the Agent with those same instances. The parent calls the selected
+inner tool with `ctx.tools.call(name, args, { resolveWants: true })`.
+
+The host must prove one current generation for the exact occurrence, scope and
+registration. It retires the generation before changes to relevant permissions,
+scope or registrations take effect. At the store, the host calls `admitRead`
+immediately before issuing the scoped read, after any preparation. A denied or
+unprovable read stops there. Use an authority that controls the actual admission
+boundary, including any deferred work.
+
+This enrollment covers fresh, flat Agent calls with an accepted initial parent.
+An ineligible call refuses before reading. The tool catalog and ordinary
+permission, capability, middleware and tool-entry checks still apply. The
+built-in `present` requires model-facing dispatch. Calling its shell through
+`ctx.tools` refuses before presentation.
 
 Each enrolled inner call has a native parent address and ordinal. Permission
 decisions and saved rows use that address. Rows count reads issued at trusted

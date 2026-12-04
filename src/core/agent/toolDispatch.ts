@@ -38,8 +38,8 @@
  *     itself RAISES, `requestInput` or `pauseHere`, is not refused: it
  *     passes up as the OUTER call's pause, and an `absence` it declares is
  *     filed under the outer call — `semantics/coverage/README.md` § 4);
- *   - it cannot redeem artifact refs — a `wants` tool refuses by name
- *     (dispatch-time resolution belongs to the model-facing loop);
+ *   - artifact redemption requires an explicit host enrollment and
+ *     `resolveWants: true`. Automatic `present` requires model-facing dispatch;
  *   - it does not see ToolProvider-delivered tools — there is no build-time
  *     list of those (the 9.72.0 caveat, carried forward honestly);
  *   - it does not carry `ctx.tools` itself — composition depth stops at one,
@@ -91,6 +91,7 @@ import { isPauseRequest } from '../pause.js';
 import { notCopyableRefusal, notObjectRefusal, takeArguments } from './innerCallArguments.js';
 import { prepareTrialAdmission, type ArtifactTrial } from './innerArtifactTrial/admission.js';
 import { bindOuterCall, type OuterCallBinding } from './innerCallOuter.js';
+import { isAutomaticPresentTool } from './presentTool.js';
 
 /** The one spelling of an inner call's id: the outer call's id, `#inner-`, its number. */
 export function innerToolCallId(outerToolCallId: string, seq: number): string {
@@ -471,6 +472,9 @@ function endedRefusal(name: string, outerToolCallId: string): string {
 
 /** The shapes an inner call cannot honour — after the schema and the skill-read question, as on a model call. */
 function refuseWhatAnInnerCallCannotHonor(name: string, tool: Tool, wantsQualified: boolean): void {
+  if (isAutomaticPresentTool(tool)) {
+    throw new Error("The automatic 'present' tool requires model-facing dispatch.");
+  }
   if (tool.checkIn !== undefined) {
     throw new Error(
       `ctx.tools.call('${name}'): that tool declares a human check-in, and an inner ` +

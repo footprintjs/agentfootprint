@@ -54,9 +54,19 @@ export function buildPresentTool(): Tool {
       required: ['ref', 'as'],
       additionalProperties: false,
     },
-    execute: () =>
-      'present noted. (Raw placeholder — the agent loop replaces this result with the ' +
-      'description snapshot; reading it verbatim means the runner that dispatched present ' +
-      'has no artifact store behind it.)',
+    execute: presentPlaceholder,
   }) as unknown as Tool;
+}
+
+/** Identify the framework's own placeholder, including through registry copies. */
+export function isAutomaticPresentTool(tool: Tool): boolean {
+  return tool.execute === presentPlaceholder;
+}
+
+function presentPlaceholder(): string {
+  return (
+    'present noted. (Raw placeholder — the agent loop replaces this result with the ' +
+    'description snapshot; reading it verbatim means the runner that dispatched present ' +
+    'has no artifact store behind it.)'
+  );
 }
