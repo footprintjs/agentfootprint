@@ -216,6 +216,7 @@ _Run `npm run examples:readme` after adding/editing examples._
 | 12 | [`12-write-options.ts`](memory/12-write-options.ts) | Memory write options — skip extraction, a namespace per tenant | defineMemory({ writeOptions }) over AgentCoreStore: every event is kept out of long-term extraction and filed under its own tenant’s namespace; InMemoryStore refuses the same options by name. |
 | 13 | [`13-agentcore-bounded-pages.ts`](memory/13-agentcore-bounded-pages.ts) | AgentCore — public SDK injection and bounded pages | A scripted SDK serves 251 stored entries in three capped pages. No AWS calls. |
 | 14 | [`14-agentcore-conversational-events.ts`](memory/14-agentcore-conversational-events.ts) | AgentCore — choose conversational events per entry | A scripted SDK checks conversational and blob event bodies, extraction skip and entry round-trips. No AWS calls. |
+| 15 | [`15-episodic-turn-facts.ts`](memory/15-episodic-turn-facts.ts) | Episodic memory with host facts | Record the host selection and its observation time alongside an assistant turn. |
 
 ### [`features/`](features/) — runtime features
 

@@ -39,10 +39,17 @@ import type { MemoryEntry } from '../entry/index.js';
 import type { MemoryStore } from '../store/index.js';
 import type { LLMMessage as Message } from '../../provider-contract/types.js';
 import type { MemoryState } from './types.js';
+import {
+  captureTurnFacts,
+  turnFactsMetadata,
+  type EpisodicTurnFactsSource,
+} from '../turnFacts/index.js';
 
 export interface WriteMessagesConfig {
   /** The store to persist to. */
   readonly store: MemoryStore;
+  /** Collect a host declaration once on the settled assistant entry. */
+  readonly turnFacts?: EpisodicTurnFactsSource;
   /**
    * Optional id producer — receives (turn, index, message) and returns
    * the `MemoryEntry.id`. Defaults to `msg-{turn}-{index}` which makes
@@ -127,7 +134,21 @@ export function writeMessages(config: WriteMessagesConfig) {
       });
     }
 
+    const assistant =
+      config.turnFacts && messages.at(-1)?.role === 'assistant' ? entries.at(-1) : undefined;
+    const observed =
+      config.turnFacts !== undefined && assistant !== undefined
+        ? captureTurnFacts(scope, config.turnFacts, identity, turn)
+        : undefined;
+    if (assistant !== undefined && observed !== undefined) {
+      entries[entries.length - 1] = {
+        ...assistant,
+        metadata: turnFactsMetadata(assistant, identity, turn, observed),
+      };
+    }
+
     await config.store.putMany(identity, entries);
+    if (observed !== undefined) scope.turnFacts = observed;
 
     // Signatures still written individually — the recognition set is
     // an orthogonal index that adapters rarely batch (signatures get
