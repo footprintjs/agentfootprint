@@ -22,6 +22,11 @@ not in this table, search `src/index.ts` for the nearest noun before writing cod
 
 | If you are about to build… | It is | Where | Since |
 |---|---|---|---|
+| Restrict a tool argument to current host values at initial model-call entry | `withInitialArgumentConstraint` | `src/tools/initialArgumentConstraint.ts` | 20.15.0 |
+| Opt in to scoped artifact reads in inner tool calls | `enrollInnerArtifactStore` | `src/core/agent/innerArtifactTrial/authority.ts` | 20.15.0 |
+| checking the current generation of an external resource before an artifact argument is redeemed or recommended, with optional tool-session cleanup | `PointerLiveness` | `src/artifacts/pointers.ts` | 20.15.0 |
+| observing a runbook’s inner tool starts, progress and endings by parent occurrence, with the current run’s identity available to the procedure | `forwardInnerToolEvents` | `src/core/runbook/types.ts` | 20.15.0 |
+| Show a host-supplied resource catalog as of the start of each Agent turn | `turnResourceCatalog` | `src/core/agent/types/hostTurn.ts` | 20.15.0 |
 | List staged and produced files in an opted-in code-session workspace with bounded results | `listCodeFiles` | `src/provider-contract/types/code.ts` | 20.14.0 |
 | Store typed host facts on a completed episodic memory turn and read them back | `readEpisodicTurnFacts` | `src/memory/turnFacts/index.ts` | 20.13.0 |
 | keep a host's tool menu closed with an artifact store attached via `autoPresent: false` | `AgentArtifactsOptions` | `src/core/agent/types/artifacts.ts` | 20.12.0 |
