@@ -32,6 +32,7 @@ export interface EvidenceRecoveryCheckpoint {
  * Version 2 distinguishes checkpoints produced with catalog provenance.
  */
 export interface AgentRunCheckpoint {
+  readonly turnCatalogCapture?: import('./agent/turnResourceCatalog/types.js').CatalogCapture;
   /** Private policy inputs for trusted checkpoint storage. Keep this field alongside the
    * checkpoint and out of logs and served records. History holds the shown arguments. */
   readonly innerCallPolicyArgs?: import('../redaction/innerCallPolicyCarrier.js').InnerCallPolicyCarrier;

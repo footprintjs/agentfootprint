@@ -210,6 +210,9 @@ export function toolCallsFactory(environment: ToolCallsEnvironment) {
       // The claim-check store (9.21.0). Absent → not one new line runs in
       // dispatch: `ctx.artifacts` is the fail-closed teacher and no artifact
       // event can fire (zero-cost-when-unused).
+      ...(environment.configuration.pointerLiveness && {
+        pointerLiveness: environment.configuration.pointerLiveness,
+      }),
       ...(environment.artifactStore && { artifactStore: environment.artifactStore }),
       ...(environment.configuration.sourceEvidenceConfig !== undefined && {
         sourceEvidenceConfig: environment.configuration.sourceEvidenceConfig,

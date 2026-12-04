@@ -1,9 +1,7 @@
 /*
  * agentfootprint — public barrel.
  *
- * Pattern: Facade (GoF) over the typed sublayers.
- * Role:    Single entry point consumers import from.
- * Emits:   N/A.
+ * Public facade over the typed sublayers.
  *
  * A plain block comment, not TSDoc: nothing separates it from the first
  * export below, and TypeDoc would otherwise attach this text to the
@@ -428,31 +426,7 @@ export {
 // travels with the class, so a bundler that skips this barrel cannot drop it
 // (`trace-toolpack/selfExplainHost.ts` says why).
 export * from './trace-toolpack/selfExplainHost.js';
-export {
-  type AgentArtifactsOptions,
-  type AgentRecordingsOptions,
-  type AgentInput,
-  type AgentOptions,
-  type AgentOutput,
-  type ObserverDeliveryOptions,
-  // `.configure(fn)` — the per-run resolver's own contract. `.configure()` is
-  // a public door, so the shape of `fn` is public too: without these a
-  // consumer declaring a resolver in its own module had to re-declare the
-  // contract by hand, and a hand copy drifts the first time the context grows
-  // a field. `RunConfig` ships with them because it is what a resolver
-  // RETURNS, and a factory cannot name its own return type otherwise.
-  type RunConfig,
-  type RunConfigContext,
-  type RunConfigFn,
-  // `.skillGraph(graph, options)` mount options (SG-C, 9.17.0): routing
-  // posture (`strictness`) + cursor span (`continuity`) + per-skill brains,
-  // escalation and the tier-3 decider (9.19.0).
-  type SkillGraphOptions,
-  // Per-skill model switching (9.19.0): a brain is a provider port +
-  // optional model — "the cursor picks the brain".
-  type ProviderChoice,
-  type EscalationPolicy,
-} from './core/Agent.js';
+export * from './agentHost.js';
 // `.window(strategy)` / `.compaction()` — keep the live context window inside
 // its budget without ever losing the record. A strategy edits the WINDOW; the
 // LEDGER keeps every removed turn byte-identical, and every strategy files its
@@ -1357,3 +1331,5 @@ export {
   type ClaimRequirementPolicy,
   type ClaimRequirementAssessment,
 } from './answer-validation/index.js';
+
+export type { ArtifactPointer, PointerLiveness, PointerObservation } from './artifacts/pointers.js';

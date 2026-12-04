@@ -216,6 +216,7 @@ _Run `npm run examples:readme` after adding/editing examples._
 | 12 | [`12-write-options.ts`](memory/12-write-options.ts) | Memory write options — skip extraction, a namespace per tenant | defineMemory({ writeOptions }) over AgentCoreStore: every event is kept out of long-term extraction and filed under its own tenant’s namespace; InMemoryStore refuses the same options by name. |
 | 13 | [`13-agentcore-bounded-pages.ts`](memory/13-agentcore-bounded-pages.ts) | AgentCore — public SDK injection and bounded pages | A scripted SDK serves 251 stored entries in three capped pages. No AWS calls. |
 | 14 | [`14-agentcore-conversational-events.ts`](memory/14-agentcore-conversational-events.ts) | AgentCore — choose conversational events per entry | A scripted SDK checks conversational and blob event bodies, extraction skip and entry round-trips. No AWS calls. |
+| 15 | [`15-episodic-turn-facts.ts`](memory/15-episodic-turn-facts.ts) | Episodic memory with host facts | Record the host selection and its observation time alongside an assistant turn. |
 
 ### [`features/`](features/) — runtime features
 
@@ -355,8 +356,10 @@ _Run `npm run examples:readme` after adding/editing examples._
 | 98 | [`98-request-credentials.ts`](features/98-request-credentials.ts) | Request credentials — a per-request token, filled into MCP tool arguments by the host | requestContext seals the incoming request’s secrets for one run; requestCredentials vends them to declared needs and fails closed by name. hostFilled removes a tool argument from the model’s schema, refuses a model-sent value by name and fills it from the credential — the MCP token wrapper, in the library. |
 | 99 | [`99-guard-presented-code.ts`](features/99-guard-presented-code.ts) | An output guard that sees which tools ran — refuse code that was never executed | answerValidation reads context.toolCalls (name, call id, outcome — no arguments or results) and fails the run when the answer presents code but no code-execution tool ran. |
 | — | [`answer-source-link.ts`](features/answer-source-link.ts) | Record the source of a checked answer value | A scripted agent records a match between its final answer and a served tool result. |
+| — | [`code-session-file-listing.ts`](features/code-session-file-listing.ts) | List files in a code session | Stage a named input, generate a report, and list the two directories within one opted-in local code session. |
 | — | [`context-changed-in-tool-turn.ts`](features/context-changed-in-tool-turn.ts) | A changed tool turn, refused by name | A skill loaded mid-turn on Claude Haiku 5.5 under skillContext: 'declared' is refused before sending with ContextChangedError naming the skill and its tool; under the default, listed, the same skill passes. |
 | — | [`skills-listed.ts`](features/skills-listed.ts) | Skills that keep a signed tool turn intact | On Claude Haiku 5.5 a scoped skill is listed from the first request and its body arrives as the read_skill result, so a load mid-turn changes nothing; a call to its tool before the load is refused and does not run. |
+| — | [`turn-resource-catalog.ts`](features/turn-resource-catalog.ts) | _no meta_ | — |
 | — | [`viewer-display-zone.ts`](features/viewer-display-zone.ts) | A viewer zone for display | A scripted agent keeps the exact UTC interval while showing both its interpretation and viewer zones. |
 
 ### [`canonical/`](canonical/) — end-to-end patterns
@@ -375,7 +378,9 @@ _Run `npm run examples:readme` after adding/editing examples._
 | — | [`dataset-time-axis.ts`](artifacts/dataset-time-axis.ts) | Declare which column is time | A tool declares the time column, its unit and how each row summarises its interval; a viewer reads the ticket instead of guessing and compares times as UTC instants. |
 | — | [`governed-result-rowsets.ts`](artifacts/governed-result-rowsets.ts) | Check the complete current-call dataset | Bind column types to the final payload or a bounded same-call dataset, with no extra query. |
 | — | [`hosted-recording-receipt.ts`](artifacts/hosted-recording-receipt.ts) | Receive a hosted recording with bounded trust facts | File the native recording and read its exact receipt within the host binding. |
+| — | [`pointer-liveness.ts`](artifacts/pointer-liveness.ts) | Check an external resource generation | Use a host liveness check when a tool consumes a pointer ticket. |
 | — | [`retained-source-evidence.ts`](artifacts/retained-source-evidence.ts) | Retain an exact historical source | Find and freshly authorize stored source evidence across native continuation without requerying. |
+| — | [`scoped-inner-reads.ts`](artifacts/scoped-inner-reads.ts) | Admit a scoped artifact read inside a tool | Enroll an artifact store and resolve one synthetic sample inside a composing tool. |
 
 ### [`deploy/`](deploy/) — examples
 

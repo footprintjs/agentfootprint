@@ -13,6 +13,7 @@ import {
 } from './causeCapture.js';
 import { capturedControl } from './causeControl.js';
 import { sourceLinksOf } from './sourceLinks.js';
+import { recordedStageReads } from './recordedStageReads.js';
 
 export interface SnapshotCauseArtifacts extends TraceCauseArtifacts {
   readonly capture: SnapshotCapture;
@@ -53,11 +54,12 @@ export function projectCauseBasis(
   const marks: Record<string, unknown> = Object.create(null);
   const control: Record<string, { deciderId: string }> = Object.create(null);
   let visited = 0;
+  let readKeysIncomplete = false;
   for (const [id, stage] of nodes) {
     if (visited++ >= 4096) return 'truncated';
-    const capturedReads = own(stage, 'stageReads');
-    if (capturedReads !== null && typeof capturedReads === 'object')
-      reads[id] = Object.keys(capturedReads);
+    const capturedReads = recordedStageReads(stage);
+    if (capturedReads?.incomplete) readKeysIncomplete = true;
+    if (capturedReads !== undefined) reads[id] = capturedReads.keys;
     else if (capture.status === 'admitted') reads[id] = [];
     const omitted = extras?.readKeys?.get(id);
     if (omitted) reads[id] = [...new Set([...(reads[id] ?? []), ...omitted])];
@@ -71,6 +73,11 @@ export function projectCauseBasis(
     log.some((bundle) => !nodes.has(own(bundle, 'runtimeStageId') as string))
   )
     capture = captureAssessment('projection-incomplete', capture.readSources);
+  if (readKeysIncomplete) {
+    if (capture.status === 'admitted')
+      capture = captureAssessment('read-keys-incomplete', capture.readSources);
+    capture = { ...capture, readKeysIncomplete: true };
+  }
   const complete = capture.status === 'admitted';
   const scopeAddress = (complete && captureAddress(own(snapshot, 'logAddress'))) || address;
   const scope: RecordScope = {

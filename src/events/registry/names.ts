@@ -33,6 +33,8 @@ export const EVENT_NAMES = {
     llmEnd: 'agentfootprint.stream.llm_end',
     token: 'agentfootprint.stream.token',
     toolStart: 'agentfootprint.stream.tool_start',
+    innerToolStart: 'agentfootprint.stream.inner_tool_start',
+    innerToolEnd: 'agentfootprint.stream.inner_tool_end',
     toolProgress: 'agentfootprint.stream.tool_progress',
     toolEnd: 'agentfootprint.stream.tool_end',
     thinkingDelta: 'agentfootprint.stream.thinking_delta',

@@ -77,6 +77,7 @@ type ResumedAdmission =
   | {
       readonly allowed: true;
       readonly args: ToolArgs;
+      readonly permissionCurrent: () => Promise<boolean>;
       readonly matchesPrepared: (args: ToolArgs) => boolean;
     }
   | { readonly allowed: false; readonly refusal: ResumedCallResult };
@@ -298,28 +299,32 @@ export async function recheckResumedCall(
         },
       }),
     });
-  if (permissionChecker !== undefined) {
-    await awaitUnder(env.signal, () =>
-      checkToolPermission({
-        ...bindings,
-        permissionChecker,
-        runArgs: args,
-        innerArgsOf: (inner) => policyArgsOf(scope, inner),
-      }),
-    );
-    if (execution.denied) return deniedByPolicy();
-    if (tool.capabilities !== undefined) {
-      await askDeclaredCapabilities(
-        (...call) => awaitUnder(env.signal, () => askCapability(...call)),
-        permissionChecker,
-        tool.capabilities,
-        toolName,
-        execution,
+  const permissionCurrent = async () => {
+    if (permissionChecker !== undefined) {
+      await awaitUnder(env.signal, () =>
+        checkToolPermission({
+          ...bindings,
+          permissionChecker,
+          runArgs: args,
+          innerArgsOf: (inner) => policyArgsOf(scope, inner),
+        }),
       );
-      if (execution.denied) return deniedByPolicy();
+      if (execution.denied) return false;
+      if (tool.capabilities !== undefined) {
+        await askDeclaredCapabilities(
+          (...call) => awaitUnder(env.signal, () => askCapability(...call)),
+          permissionChecker,
+          tool.capabilities,
+          toolName,
+          execution,
+        );
+        if (execution.denied) return false;
+      }
     }
-  }
 
+    return !execution.denied;
+  };
+  if (permissionChecker && !(await permissionCurrent())) return deniedByPolicy();
   const record = (rows: readonly MiddlewareDecision[]): void =>
     recordDecisions(
       scope,
@@ -398,7 +403,7 @@ export async function recheckResumedCall(
   // Only the invocation gets this copy. A tool still receives ordinary
   // arguments, even when the policy views were frozen.
   try {
-    return { allowed: true, args: structuredClone(args), matchesPrepared };
+    return { allowed: true, args: structuredClone(args), matchesPrepared, permissionCurrent };
   } catch {
     return uncopiable();
   }

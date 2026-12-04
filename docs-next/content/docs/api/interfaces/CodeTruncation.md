@@ -4,7 +4,7 @@ title: CodeTruncation
 
 # Interface: CodeTruncation
 
-Defined in: [src/provider-contract/types/code.ts:378](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/code.ts#L378)
+Defined in: [src/provider-contract/types/code.ts:380](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/code.ts#L380)
 
 Present IFF output was cut, and then it says by how much.
 
@@ -20,7 +20,7 @@ never told was truncated. An unstated slice is a silent success.
 
 > `readonly` `optional` **ofChars?**: `number`
 
-Defined in: [src/provider-contract/types/code.ts:382](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/code.ts#L382)
+Defined in: [src/provider-contract/types/code.ts:384](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/code.ts#L384)
 
 The pre-truncation length, in characters, of whichever stream was cut.
 
@@ -30,7 +30,7 @@ The pre-truncation length, in characters, of whichever stream was cut.
 
 > `readonly` `optional` **stderr?**: `boolean`
 
-Defined in: [src/provider-contract/types/code.ts:380](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/code.ts#L380)
+Defined in: [src/provider-contract/types/code.ts:382](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/code.ts#L382)
 
 ***
 
@@ -38,4 +38,4 @@ Defined in: [src/provider-contract/types/code.ts:380](https://github.com/footpri
 
 > `readonly` `optional` **stdout?**: `boolean`
 
-Defined in: [src/provider-contract/types/code.ts:379](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/code.ts#L379)
+Defined in: [src/provider-contract/types/code.ts:381](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/code.ts#L381)

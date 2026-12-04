@@ -227,6 +227,10 @@ A missing, non-array, or partly invalid `verdicts` value is **unavailable, not e
 
 ## Native observation costs: `observability`
 
+On an Agent, set `forwardInnerToolEvents: true` to follow ingredient calls while the procedure runs. The factory's optional second argument and the ingredient's context carry the invoking run's available `runId`, `sessionId` and caller identity. Use the same loaded AgentFootprint module for the Agent and the runbook. Mixing separately loaded CommonJS and ESM copies uses ordinary dispatch without forwarding. Definition probes and direct calls without an Agent dispatch have no invocation facts.
+
+Listen for `agentfootprint.stream.inner_tool_start`, `agentfootprint.stream.tool_progress` and `agentfootprint.stream.inner_tool_end`. Join a child using its `parentCallOccurrenceKey` and `innerSequence`. Start announces admission with `entered: false`. Cancelling in that listener prevents handler entry. A refusal before admission emits only an end with `entered: false`. A started child can remain unsettled if its outer call closes. Child progress follows the runbook and Agent redaction policies. The AG-UI default exposes progress coordinates and omits its tool-authored payload.
+
 Both `runbookAsTool` and `flowchartAsTool` accept optional **ChartToolObservability** through their top-level `observability` option. It forwards four public native `RunDials`: `readTracking`, `writeTracking`, `commitValues`, and `writeProvenance`. Omit it to keep the existing native defaults.
 
 The runnable example shares this setting between its prose and panel tools; full commit values remain the native default:
@@ -318,13 +322,13 @@ This path uses the ordinary serial tool batch. Earlier completed results, such a
 ## Other tool boundaries
 
 - **Default pause behavior**. Without `nestedApproval`, an inner pause still reaches the Agent as a tool error. A direct caller of `execute` can read the inner checkpoint attached to that error.
-- **Inner dispatch ceilings**: `checkIn` and `wants` tools refuse by name, and so does a middleware `ask` (an inner call cannot pause); a checker's `'halt'` refuses the inner call and ends the turn once the procedure's own call settles; composition depth stops at one (an inner tool does not get `ctx.tools`); a `tools` kept past the procedure's `execute` refuses every later call.
+- **Inner dispatch ceilings**: `checkIn` tools and middleware `ask` refuse by name (an inner call cannot pause). Inner `wants` requires [eligible host enrollment](doc:artifacts#admit-a-scoped-read-from-an-inner-tool); a checker's `'halt'` refuses the inner call and ends the turn once the procedure's own call settles; composition depth stops at one (an inner tool does not get `ctx.tools`); a `tools` kept past the procedure's `execute` refuses every later call.
 
 ## The API surface
 
 Everything ships from the main barrel:
 
-- **`runbookAsTool(options)`** — the bridge. `RunbookAsToolOptions` is the full options bag; `RunbookProcedure` is the factory type (`(tools: ToolDispatch) => FlowChart`); `RunbookRules` is the `{ name, version }` provenance stamp; `RunbookVerdictsOptions` (`{ decider, maxRows }`, default cap `DEFAULT_MAX_ROWS` = 50), `presentation` (`'prose' | 'panel'`, default `'prose'`) and `RunbookWalkOptions` (`{ cap, recording }`, default `DEFAULT_WALK_CAP` = 500) are the projection dials.
+- **`runbookAsTool(options)`** — the bridge. `RunbookAsToolOptions` is the full options bag; `RunbookProcedure` is the factory type (`(tools: ToolDispatch, invocation?: RunbookInvocationFacts) => FlowChart`); `RunbookRules` is the `{ name, version }` provenance stamp; `RunbookVerdictsOptions` (`{ decider, maxRows }`, default cap `DEFAULT_MAX_ROWS` = 50), `presentation` (`'prose' | 'panel'`, default `'prose'`) and `RunbookWalkOptions` (`{ cap, recording }`, default `DEFAULT_WALK_CAP` = 500) are the projection dials.
 - **The chart recording** — `RunbookRecordingOptions` is the object form of `walk: { recording }` (`{ label, maxBytes }`), with `DEFAULT_RECORDING_MAX_BYTES` (5,000,000) as the ceiling a bundle is refused over. It files under the existing `RECORDING_ARTIFACT_KIND` (`'recording/run'`) via `recordingPutInput`, which now also accepts `toolCallId` so a tool-minted recording carries the same `origin` join key as the walk beside it.
 - **`RunbookEnvelope`** — the returned envelope type (spine + optional projection); `VerdictRow` is one rowset row (anything with a string `verdict`); `WalkDescriptor` is the spine's walk entry; `DECLINED_VERDICT` (`'declined'`) is the reserved no-classification verdict word.
 - **The two render laws** — `RunbookPresentation` (`'prose' | 'panel'`) is the `presentation` dial's type; `VERDICT_RENDER_NOTE` is the law stated beside a pre-rendered table under `'prose'`, and `PANEL_RENDER_NOTE` is the one stated instead of a table under `'panel'`.

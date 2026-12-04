@@ -31,6 +31,13 @@ export interface InvocationState {
   // `runIdentity` (not `identity`) so it doesn't collide with the
   // readonly `identity` input arg in scope's typed-args view.
   runIdentity: MemoryIdentity;
+  turnCatalogCapture?: import('../../turnResourceCatalog/types.js').CatalogCapture;
+  turnCatalogAttempts?: readonly {
+    readonly operation: string;
+    readonly status: string;
+    readonly index?: number;
+    readonly frameSha256?: string;
+  }[];
   /**
    * The namespace's source: caller, transport session, composition or run.
    * Historical absent entries used the caller or per-run default. A session

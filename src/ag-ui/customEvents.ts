@@ -28,6 +28,11 @@ const pick = (
   return out;
 };
 
+const innerFields = ['runId', 'outerToolCallId', 'parentCallOccurrenceKey', 'innerSequence'];
+
+const innerLifecycle: AgUiCustomProjection = (payload) =>
+  pick(payload, [...innerFields, 'toolCallId', 'toolName', 'iteration', 'entered', 'outcome']);
+
 /**
  * The agentfootprint events that go out as AG-UI `CUSTOM` by default, each with
  * the fields it carries: progress (which call, which iteration), spend, the
@@ -38,11 +43,14 @@ const pick = (
  * `agUiSerializer({ ..., custom: { ...AG_UI_CUSTOM_EVENTS, [type]: projection } })`.
  */
 export const AG_UI_CUSTOM_EVENTS: Readonly<Record<string, AgUiCustomProjection>> = Object.freeze({
+  'agentfootprint.stream.inner_tool_start': innerLifecycle,
+  'agentfootprint.stream.inner_tool_end': innerLifecycle,
   // Which call and which iteration — never the tool author's `payload`, which
   // is whatever the tool chose to report (list it to send it).
   'agentfootprint.stream.tool_progress': (payload, at) => ({
     ...(at.toolCallId !== undefined && { toolCallId: at.toolCallId }),
-    ...pick(payload, ['iteration']),
+    ...pick(payload, ['iteration', ...innerFields]),
+    ...(payload.innerSequence !== undefined && pick(payload, ['toolCallId', 'toolName'])),
   }),
   'agentfootprint.cost.tick': (payload) =>
     pick(payload, [

@@ -417,6 +417,8 @@ status (`onToolStatus`), not on result text.** **shipped** (the coupling);
 
 ## Leg 3 — `present`: hand a ref to the screen
 
+Automatic presentation can be disabled with [`artifacts.autoPresent: false`](doc:artifacts#keep-a-closed-tool-menu). The store and its artifact scope still serve the other legs.
+
 When a store is attached, one more tool is auto-attached and its name is
 reserved exactly then (`PRESENT_TOOL_NAME`): `present({ ref, as, label? })`. A
 storeless agent may keep its own `present`, because the framework attaches

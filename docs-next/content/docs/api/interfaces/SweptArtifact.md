@@ -4,7 +4,7 @@ title: SweptArtifact
 
 # Interface: SweptArtifact
 
-Defined in: [src/artifacts/types.ts:152](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L152)
+Defined in: [src/artifacts/types.ts:155](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L155)
 
 One swept artifact — the fact a retention pass leaves behind.
 
@@ -14,7 +14,7 @@ One swept artifact — the fact a retention pass leaves behind.
 
 > `readonly` **bytes**: `number`
 
-Defined in: [src/artifacts/types.ts:156](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L156)
+Defined in: [src/artifacts/types.ts:159](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L159)
 
 ***
 
@@ -22,7 +22,7 @@ Defined in: [src/artifacts/types.ts:156](https://github.com/footprintjs/agentfoo
 
 > `readonly` **kind**: `string`
 
-Defined in: [src/artifacts/types.ts:155](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L155)
+Defined in: [src/artifacts/types.ts:158](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L158)
 
 ***
 
@@ -30,7 +30,7 @@ Defined in: [src/artifacts/types.ts:155](https://github.com/footprintjs/agentfoo
 
 > `readonly` **reason**: [`ArtifactSweepReason`](/docs/api/type-aliases/ArtifactSweepReason)
 
-Defined in: [src/artifacts/types.ts:154](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L154)
+Defined in: [src/artifacts/types.ts:157](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L157)
 
 ***
 
@@ -38,4 +38,4 @@ Defined in: [src/artifacts/types.ts:154](https://github.com/footprintjs/agentfoo
 
 > `readonly` **ref**: `string`
 
-Defined in: [src/artifacts/types.ts:153](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L153)
+Defined in: [src/artifacts/types.ts:156](https://github.com/footprintjs/agentfootprint/blob/main/src/artifacts/types.ts#L156)

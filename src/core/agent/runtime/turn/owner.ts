@@ -341,7 +341,12 @@ export async function runLeg(
         state,
         citations?.citationSources,
       );
-      throw new RunCheckpointError(cause, checkpoint);
+      throw new RunCheckpointError(
+        cause,
+        state?.turnCatalogCapture
+          ? { ...checkpoint, turnCatalogCapture: state.turnCatalogCapture }
+          : checkpoint,
+      );
     }
     throw cause;
   } finally {

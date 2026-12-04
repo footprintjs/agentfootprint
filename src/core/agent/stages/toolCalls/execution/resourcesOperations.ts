@@ -4,7 +4,6 @@ import type { ToolCallsHandlerDeps } from '../contracts/handlerDeps.js';
 import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../../../types.js';
 import { runOfLink } from '../../../../memberRun.js';
-import type { ToolExecutionContext } from '../../../../../tools/tools.js';
 import { captureLateEmitter, policyInForce } from '../../../../../redaction/runRedaction.js';
 import { typedEmit } from '../../../../../recorders/core/typedEmit.js';
 import type { ToolResourcesOperations } from '../contracts/operations/resources.js';
@@ -39,20 +38,11 @@ export function buildToolResourcesOperations(
     scope: TypedScope<AgentState>,
     toolName: string,
     toolCallId: string,
-  ): Pick<
-    ToolExecutionContext,
-    | 'runId'
-    | 'sessionId'
-    | 'identity'
-    | 'redact'
-    | 'onTeardown'
-    | 'teardownScopes'
-    | 'resourceOwner'
-  > => {
+  ): ReturnType<ToolResourcesOperations['sessionContext']> => {
     const facts = runFactsOf(scope);
     const resource = deps.resources?.context(scope, resourceFactsOf(scope));
     const redact = policyInForce(scope);
-    return {
+    const context: ReturnType<ToolResourcesOperations['sessionContext']>['context'] = {
       ...(resource !== undefined && { resourceOwner: resource.owner }),
       ...(facts?.runId !== undefined && { runId: facts.runId }),
       ...(facts?.sessionId !== undefined && { sessionId: facts.sessionId }),
@@ -109,6 +99,18 @@ export function buildToolResourcesOperations(
           },
         );
       },
+    };
+    return {
+      context,
+      ...(resource &&
+        facts?.sessionId && {
+          registerPointerCleanup: (key, cleanup) => {
+            if (!resource.view.sessionCurrent())
+              throw new Error('The tool session closed before pointer mint.');
+            context.onTeardown!(cleanup, { scope: 'session', key });
+            return resource.view.sessionCurrent;
+          },
+        }),
     };
   };
 

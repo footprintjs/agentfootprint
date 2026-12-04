@@ -6,7 +6,7 @@ title: canStageCodeInputs
 
 > **canStageCodeInputs**(`session`): `session is CodeSession & Required<Pick<CodeSession, "stageInputs">>`
 
-Defined in: [src/provider-contract/types/code.ts:266](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/code.ts#L266)
+Defined in: [src/provider-contract/types/code.ts:268](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/code.ts#L268)
 
 Can this session accept staged inputs? The feature-detection law: read the
  member, never assume it from the adapter's name.

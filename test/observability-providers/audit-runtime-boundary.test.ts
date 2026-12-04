@@ -94,6 +94,49 @@ describe('the bounded audit chain checks what arrives, not what the type says', 
     );
   });
 
+  it('retains distinct artifact occurrences under a repeated tool call ID and bounds pointer evidence', () => {
+    const agent = quietAgent(new MockProvider({ replies: ['unused'] }));
+    const audit = auditExport();
+    const stop = agent.enable.observability({ strategy: audit });
+    const evidence = {
+      toolCallId: 'repeat',
+      pointerChecks: [
+        { argName: 'file', ref: CANARY, purpose: 'redeem', result: { state: 'live' } },
+      ],
+      pointerScans: [{ kind: CANARY, scanned: 1, partial: false }],
+    } as const;
+    try {
+      agent.emit('agentfootprint.artifacts.resolved', {
+        ...evidence,
+        callOccurrenceKey: [1, 2, 3, 4, 0],
+        ref: 'ticket',
+        via: 'get',
+        kind: 'file',
+        bytes: 1,
+      });
+      agent.emit('agentfootprint.artifacts.refused', {
+        ...evidence,
+        callOccurrenceKey: [1, 2, 3, 4, 1],
+        op: 'dispatch',
+        reason: 'missing-or-expired',
+      });
+    } finally {
+      stop();
+    }
+    const bundle = audit.bundle();
+    const bounded = {
+      toolCallId: 'repeat',
+      pointerChecks: ['[keys: argName, ref, purpose, result]'],
+      pointerScans: ['[keys: kind, scanned, partial]'],
+    };
+    for (const [index, outcome] of ['resolved', 'refused'].entries()) {
+      const row = bundle.records.find((r) => r.eventType === `agentfootprint.artifacts.${outcome}`);
+      expect(row?.payload).toMatchObject({ ...bounded, callOccurrenceKey: [1, 2, 3, 4, index] });
+    }
+    expect(JSON.stringify(bundle)).not.toContain(CANARY);
+    expect(roundTrips(bundle)).toBe(true);
+  });
+
   it.each(INHERITED_NAMES)(
     'SECURITY: an event named %s, sent through agent.emit, is recorded with every field a marker',
     (name) => {

@@ -131,6 +131,7 @@ function questionFor(
   const cells = prepareCallState(tc, undefined, undefined, undefined, call.args);
   const emitSecurity = bindToolSecurityEvents(scope, {
     toolCallId: call.toolCallId,
+    innerOccurrence: call.innerOccurrence,
     iteration: outer.iteration,
   });
   // A callback is handed a frozen copy of the arguments, never the object the
@@ -154,7 +155,10 @@ function questionFor(
   });
   const askCapability: typeof ask = async (...args) => {
     // Closing drains the answer already pending, without opening another question.
-    if (!outer.binding.ended && !env.signal?.aborted) await ask(...args);
+    if (outer.binding.ended || env.signal?.aborted) return;
+    call.assertCurrent?.();
+    await ask(...args);
+    call.assertCurrent?.();
   };
   return { tc, ...cells, emitSecurity, viewOf, runIdentity, env, shared, askCapability };
 }
@@ -204,6 +208,7 @@ async function askPermission(
     innerCallsSoFar: () => innerCallsSoFar(outer),
     innerArgsOf: (inner) => policyArgsOf(scope, inner),
   });
+  call.assertCurrent?.();
   if (!execution.denied && call.tool?.capabilities !== undefined) {
     await askDeclaredCapabilities(
       question.askCapability,

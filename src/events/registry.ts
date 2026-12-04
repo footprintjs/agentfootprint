@@ -1,6 +1,5 @@
 /**
  * Public event payload contracts, typed factories and exhaustive event names.
- * Registry tests derive counts here; consumers subscribe with on(type, listener).
  * Breaking payload changes require a major version.
  */
 
@@ -72,7 +71,6 @@ import type {
   ResilienceOutputFallbackTriggeredPayload,
   ResilienceOutputCannedUsedPayload,
   ToolEndPayload,
-  ToolProgressPayload,
   ToolStartPayload,
   ValidationArgsInvalidPayload,
   MiddlewareDecisionPayload,
@@ -221,10 +219,7 @@ export interface AgentfootprintEventMap extends ToolEventMap, SkillEventMap, Mem
     'agentfootprint.stream.tool_start',
     ToolStartPayload
   >;
-  'agentfootprint.stream.tool_progress': AgentfootprintEventEnvelope<
-    'agentfootprint.stream.tool_progress',
-    ToolProgressPayload
-  >;
+
   'agentfootprint.stream.tool_end': AgentfootprintEventEnvelope<
     'agentfootprint.stream.tool_end',
     ToolEndPayload
@@ -528,6 +523,8 @@ export const ALL_EVENT_TYPES: readonly AgentfootprintEventType[] = [
   'agentfootprint.agent.around_turn_failed',
   'agentfootprint.stream.llm_start',
   'agentfootprint.stream.llm_end',
+  'agentfootprint.stream.inner_tool_start',
+  'agentfootprint.stream.inner_tool_end',
   'agentfootprint.stream.token',
   'agentfootprint.stream.tool_start',
   'agentfootprint.stream.tool_progress',

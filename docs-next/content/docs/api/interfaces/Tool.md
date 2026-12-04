@@ -4,7 +4,7 @@ title: Tool<TArgs, TResult>
 
 # Interface: Tool\<TArgs, TResult\>
 
-Defined in: [src/tools/tools.ts:49](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L49)
+Defined in: [src/tools/tools.ts:51](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L51)
 
 One executable tool the Agent can call.
 
@@ -29,7 +29,7 @@ One executable tool the Agent can call.
 
 > `readonly` `optional` **argumentsFrom?**: readonly `string`[]
 
-Defined in: [src/tools/tools.ts:281](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L281)
+Defined in: [src/tools/tools.ts:283](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L283)
 
 WHERE THIS TOOL'S ARGUMENTS COME FROM (9.60.0) — the names of tools
 whose RESULTS ground what a caller passes here (`screen_fire` fires at
@@ -46,7 +46,7 @@ tool is never that check's subject, byte-identical.
 
 > `readonly` `optional` **askOrAssume?**: `Readonly`\<`Record`\<`string`, `ArgumentRule`\>\>
 
-Defined in: [src/tools/tools.ts:392](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L392)
+Defined in: [src/tools/tools.ts:394](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L394)
 
 PER-ARGUMENT RULES (the inputs layer, honesty layer 2) — what the library
 does when a call leaves an argument out. `{ assume: value }`: the library
@@ -80,7 +80,7 @@ askOrAssume: { window: { ask: 'Which period should the search cover?', choices: 
 
 > `readonly` `optional` **capabilities?**: readonly [`ToolCapability`](/docs/api/type-aliases/ToolCapability)[]
 
-Defined in: [src/tools/tools.ts:152](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L152)
+Defined in: [src/tools/tools.ts:154](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L154)
 
 What this tool touches, DECLARED by whoever wrote it (9.11.0).
 
@@ -116,7 +116,7 @@ a tool the operator wants governed as a network egress
 
 > `readonly` `optional` **checkIn?**: [`CheckInDemand`](/docs/api/type-aliases/CheckInDemand)
 
-Defined in: [src/tools/tools.ts:96](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L96)
+Defined in: [src/tools/tools.ts:98](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L98)
 
 Declarative demand for a human check-in BEFORE this tool runs — consent
 for a consequential action, with an evidence pack riding the ask.
@@ -137,7 +137,7 @@ exposes a predicate typed to the tool's args at the CALL site.
 
 > `readonly` `optional` **checkInComponent?**: [`AskComponent`](/docs/api/interfaces/AskComponent)
 
-Defined in: [src/tools/tools.ts:108](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L108)
+Defined in: [src/tools/tools.ts:110](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L110)
 
 Which REGISTERED screen component collects this tool's check-in decision
 (9.24.0) — ids and props only, never markup. Rides the `CheckInRequest`
@@ -155,7 +155,7 @@ static declarations usually want inline `props`.
 
 > `readonly` `optional` **composedOf?**: readonly `string`[]
 
-Defined in: [src/tools/tools.ts:302](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L302)
+Defined in: [src/tools/tools.ts:304](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L304)
 
 THE NAMED INGREDIENT TOOLS THIS TOOL IS COMPOSED OF (9.76.0) — the
 registered tools its body calls through the run's own dispatch
@@ -182,7 +182,7 @@ Omitted → nothing is checked, byte-identical.
 
 > `readonly` `optional` **displayName?**: `string`
 
-Defined in: [src/tools/tools.ts:483](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L483)
+Defined in: [src/tools/tools.ts:485](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L485)
 
 THE APP'S OWN WORDS for what a call of this tool does — "loading the
 attached data" — read by a PERSON. The registered name (`schema.name`) is
@@ -209,7 +209,7 @@ Omitted → byte-identical.
 
 > `readonly` `optional` **effects?**: `"read"`
 
-Defined in: [src/tools/tools.ts:437](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L437)
+Defined in: [src/tools/tools.ts:439](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L439)
 
 `'read'` — this tool changes nothing (design R6). A declaration a later
 check reads, never one that governs execution: only an `effects: 'read'`
@@ -225,7 +225,7 @@ byte-identical.
 
 > `readonly` `optional` **gates?**: `boolean`
 
-Defined in: [src/tools/tools.ts:316](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L316)
+Defined in: [src/tools/tools.ts:318](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L318)
 
 WHETHER THIS TOOL'S PROCEDURE CAN RAISE AN APPROVAL GATE (9.76.0) — a
 mid-run pause that asks a human before continuing. Declared, never
@@ -245,7 +245,7 @@ from saying nothing. Omitted → byte-identical.
 
 > `readonly` `optional` **needs?**: `CredentialNeed`
 
-Defined in: [src/tools/tools.ts:54](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L54)
+Defined in: [src/tools/tools.ts:56](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L56)
 
 Declare-and-push: a credential this tool needs. The framework resolves it
  BEFORE invoking and injects `ctx.credential`; it is NOT in `schema`, so the
@@ -257,7 +257,7 @@ Declare-and-push: a credential this tool needs. The framework resolves it
 
 > `readonly` `optional` **owner?**: `ToolOwner`
 
-Defined in: [src/tools/tools.ts:270](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L270)
+Defined in: [src/tools/tools.ts:272](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L272)
 
 WHO OWNS THIS TOOL (9.60.0) — the identity edge, stamped at the one
 moment the code demonstrably knows both ends: registration. Before
@@ -276,7 +276,7 @@ Omitted → exactly today's bytes (`source: 'registry'`).
 
 > `readonly` `optional` **period?**: [`ToolPeriod`](/docs/api/interfaces/ToolPeriod)
 
-Defined in: [src/tools/tools.ts:409](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L409)
+Defined in: [src/tools/tools.ts:411](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L411)
 
 WHICH ARGUMENTS SET THE PERIOD the answer covers, how their values are
 spelled, and the facts about the source. Today's single argument
@@ -299,7 +299,7 @@ person's window, and hands the tool `ctx.time`. Carried over MCP in
 
 > `readonly` `optional` **repeatedWhen?**: `"arguments"`
 
-Defined in: [src/tools/tools.ts:365](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L365)
+Defined in: [src/tools/tools.ts:367](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L367)
 
 FINGERPRINT THE REPEATED-CALL LEDGER ON ARGUMENTS ALONE (9.62.0) —
 `'arguments'` tells `core/agent/repeatedCall.ts` that this tool's own
@@ -358,7 +358,7 @@ a screen tool whose result always carries a fresh version stamp
 
 > `readonly` `optional` **resultCeiling?**: [`ToolResultCeiling`](/docs/api/interfaces/ToolResultCeiling)
 
-Defined in: [src/tools/tools.ts:161](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L161)
+Defined in: [src/tools/tools.ts:163](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L163)
 
 The refusing ceiling on THIS tool's result (9.20.0): when the handler's
 stringified return exceeds `maxChars`, the model reads a teaching refusal
@@ -373,7 +373,7 @@ byte-identical behavior (nothing measured, nothing emitted).
 
 > `readonly` `optional` **resultClass?**: [`ToolResultClass`](/docs/api/type-aliases/ToolResultClass)
 
-Defined in: [src/tools/tools.ts:172](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L172)
+Defined in: [src/tools/tools.ts:174](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L174)
 
 The declared CLASS of this tool's results (9.53.0) — what kind of answer
 it gives (`'triage'` — a health/fault verdict; `'inventory'` — a
@@ -390,7 +390,7 @@ result that carries the `af_semantics` marker.
 
 > `readonly` `optional` **resultColumns?**: `Readonly`\<`Record`\<`string`, [`ColumnType`](/docs/api/type-aliases/ColumnType) \| [`ColumnDeclaration`](/docs/api/interfaces/ColumnDeclaration)\>\>
 
-Defined in: [src/tools/tools.ts:255](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L255)
+Defined in: [src/tools/tools.ts:257](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L257)
 
 WHAT THIS TOOL'S ROWS CONTAIN (9.78.0) — column name to type, the
 sibling of [Tool.resultKind](/docs/api/interfaces/Tool#resultkind). `resultKind` says what the result IS;
@@ -447,7 +447,7 @@ the LUN report that lost its zeroes
 
 > `readonly` `optional` **resultKind?**: `string`
 
-Defined in: [src/tools/tools.ts:208](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L208)
+Defined in: [src/tools/tools.ts:210](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L210)
 
 THE ARTIFACT KIND A PLACED RESULT IS MINTED UNDER (9.70.0) — this tool's
 result in the CONSUMER's vocabulary (`'dataset/rows'`), not the
@@ -493,7 +493,7 @@ a tool whose placed result a `wants` consumer can spend
 
 > `readonly` `optional` **resultRowsets?**: readonly [`ToolResultRowset`](/docs/api/interfaces/ToolResultRowset)[]
 
-Defined in: [src/tools/tools.ts:257](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L257)
+Defined in: [src/tools/tools.ts:259](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L259)
 
 Explicit named final-result bindings; also requires checkColumnTypes.
 
@@ -503,7 +503,7 @@ Explicit named final-result bindings; also requires checkColumnTypes.
 
 > `readonly` **schema**: [`LLMToolSchema`](/docs/api/interfaces/LLMToolSchema)
 
-Defined in: [src/tools/tools.ts:50](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L50)
+Defined in: [src/tools/tools.ts:52](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L52)
 
 ***
 
@@ -511,7 +511,7 @@ Defined in: [src/tools/tools.ts:50](https://github.com/footprintjs/agentfootprin
 
 > `readonly` `optional` **script?**: [`ToolScript`](/docs/api/interfaces/ToolScript)
 
-Defined in: [src/tools/tools.ts:462](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L462)
+Defined in: [src/tools/tools.ts:464](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L464)
 
 THIS TOOL RUNS A PROGRAM, and `argument` is the ONE string argument that
 carries it (`language` is the program's language, the info string of the
@@ -543,7 +543,7 @@ script: { argument: 'query', language: 'sql' }
 
 > `readonly` `optional` **search?**: [`ToolSearch`](/docs/api/interfaces/ToolSearch)
 
-Defined in: [src/tools/tools.ts:427](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L427)
+Defined in: [src/tools/tools.ts:429](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L429)
 
 WHAT ONE CALL OF THIS TOOL SEARCHES — declared once, as typed data, so the
 library composes each call's coverage from the arguments the call actually
@@ -567,7 +567,7 @@ again at the agent's registration, when malformed. Carried over MCP in
 
 > `readonly` `optional` **source?**: `string`
 
-Defined in: [src/tools/tools.ts:126](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L126)
+Defined in: [src/tools/tools.ts:128](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L128)
 
 Where this tool came from — the name of the MCP server that served it.
 
@@ -591,7 +591,7 @@ when it is genuinely relaying another source's tool.
 
 > `readonly` `optional` **wants?**: `Readonly`\<`Record`\<`string`, `string`\>\>
 
-Defined in: [src/tools/tools.ts:81](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L81)
+Defined in: [src/tools/tools.ts:83](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L83)
 
 Declared artifact ARGUMENTS (9.22.0) — argument name → the artifact
 `kind` it must resolve to (e.g. `wants: { dataset: 'dataset/rows' }`).
@@ -624,7 +624,7 @@ Omitted → byte-identical behavior (nothing resolved, nothing measured).
 
 > **execute**(`args`, `ctx`): `TResult` \| `Promise`\<`TResult`\>
 
-Defined in: [src/tools/tools.ts:484](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L484)
+Defined in: [src/tools/tools.ts:486](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L486)
 
 #### Parameters
 

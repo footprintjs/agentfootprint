@@ -15,9 +15,11 @@ name: Release
 #      again (`publish` mode): build and stage the package from that exact
 #      tree, then tag, GitHub release and `npm publish --provenance` — in that
 #      order, each only after the one before it succeeded — then start the
-#      docs site deploy. The gates do not run a second time when the release
-#      PR's CI already passed them on this exact tree (`verdict`); when that
-#      cannot be shown, `build` runs every one of them first, as it always did.
+#      docs site deploy. Full coverage normally comes from CI on the exact
+#      main commit (`main-coverage`). A legacy tag without exact CI proof or
+#      a cancelled push that never started can use coverage in `build`.
+#      Other gates use the release PR's
+#      matching tested tree (`verdict`) or run again in `build`.
 #
 # Jobs:
 #   hold     is a release on hold? Runs only where this run would build, tag,
@@ -41,6 +43,8 @@ name: Release
 #            advances it through the App so PR CI runs. Installs nothing.
 #   verdict  did the release PR's CI already pass every gate on THIS tree?
 #            Reads the GitHub API only: no checkout, no install, read-only.
+#   main-coverage  waits for the exact main push's full coverage and tested
+#                  tree. The write steps check again in case CI ran again.
 #   build    builds the package from the release tree, checks its packaging
 #            and stages the npm tarball; runs every other gate too, unless
 #            `verdict` showed CI already passed them on this tree. No write
@@ -111,7 +115,7 @@ on:
 permissions:
   contents: read
 
-# Main proposals/publications share one queue and work from its current tip.
+# Main proposals and publications share one queue and plan from current main.
 # RCs use their own queue: a candidate click must not replace a pending stable
 # publication/proposal, and main/docs runs must not replace a pending candidate.
 # Legacy releases keep a separate group per tag.
@@ -162,6 +166,9 @@ jobs:
   plan:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       mode: ${{ steps.plan.outputs.mode }}
       sha: ${{ steps.plan.outputs.sha }}
@@ -175,11 +182,13 @@ jobs:
           echo "::error::Run the Release workflow on main (got $REF)."
           exit 1
 
-      # The TIP of main, not the commit that triggered this run: runs queue
-      # behind each other, and the tip is what the next step must describe.
+      # Read the version at current main. An untagged stable release can
+      # select its own earlier commit from the first-parent history.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event_name == 'release' && github.ref || 'main' }}
+          fetch-depth: 0
+          persist-credentials: false
 
       - id: plan
         env:
@@ -193,12 +202,12 @@ jobs:
         run: |
           VERSION="$(node -p "require('./package.json').version")"
           SHA="$(git rev-parse HEAD)"
-          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           if [ -n "$APPROVED_PROPOSAL" ]; then
             if [ "$EVENT_NAME" != workflow_dispatch ] || [ "$RC" = true ]; then
               echo "::error::An approved proposal is a standalone Release dispatch."
               exit 1
             fi
+            echo "sha=$SHA" >> "$GITHUB_OUTPUT"
             echo "mode=propose" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -211,6 +220,7 @@ jobs:
               echo "::error::Tag $TAG points at $SHA, which main does not contain (compare: $STATUS). Nothing was published."
               exit 1
             fi
+            echo "sha=$SHA" >> "$GITHUB_OUTPUT"
             echo "version=$VERSION" >> "$GITHUB_OUTPUT"
             echo "mode=publish" >> "$GITHUB_OUTPUT"
             exit 0
@@ -233,16 +243,23 @@ jobs:
             [ "$TAGGED" = true ] || { echo "::error::A stable release is in flight; an RC cannot start."; exit 1; }
             git ls-remote --refs --tags origin 'refs/tags/v*-rc.*' > "$RUNNER_TEMP/rc-tags"
             VERSION="$(node scripts/changes.mjs candidate --tags-file "$RUNNER_TEMP/rc-tags" --bump "$BUMP")"
+            echo "sha=$SHA" >> "$GITHUB_OUTPUT"
             echo "version=$VERSION" >> "$GITHUB_OUTPUT"
             echo "mode=rc" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           if [ "$TAGGED" = false ]; then
+            if ! SOURCE="$(bash scripts/release-publish-source.sh "$VERSION")"; then
+              echo "::error::Could not bind the untagged version to an approved main release source."
+              exit 1
+            fi
+            echo "sha=$SOURCE" >> "$GITHUB_OUTPUT"
             echo "mode=publish" >> "$GITHUB_OUTPUT"
-            echo "main names v$VERSION, which has no tag — publishing it." >> "$GITHUB_STEP_SUMMARY"
+            echo "Publishing untagged v$VERSION from $SOURCE, with main at $SHA." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           count=$(find .changes -maxdepth 1 -name '*.md' ! -name README.md | wc -l)
           if [ "$count" -gt 0 ] || [ "$BUMP" != auto ]; then
             echo "mode=propose" >> "$GITHUB_OUTPUT"
@@ -380,19 +397,50 @@ jobs:
       tool_sha: 0238fa6781697bd110a8ac3feea1fb58ddcc960b
       source_sha: ${{ needs.plan.outputs.sha }}
 
+  main-coverage:
+    needs: [hold, plan]
+    if: needs.hold.result == 'success' && (needs.plan.outputs.mode == 'publish' || needs.plan.outputs.mode == 'rc')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      fallback: ${{ steps.coverage.outputs.fallback }}
+    steps:
+      - name: Check out coverage policy from this workflow revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .release-policy
+          persist-credentials: false
+          sparse-checkout: /scripts/release-main-coverage.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Wait for coverage of the pinned main commit
+        id: coverage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ needs.plan.outputs.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        # The four shards can take 30 minutes, then their merge up to 15.
+        run: bash "$GITHUB_WORKSPACE/.release-policy/scripts/release-main-coverage.sh" preflight 3000
+
   build:
-    needs: [hold, plan, verdict, file-size]
+    needs: [hold, plan, verdict, file-size, main-coverage]
     # Runs even when `verdict` failed: its output is then unset, so every gate
     # below runs. The independent source-size ratchet must always pass, even
     # when the other gates reuse an exact previously tested tree. `hold` must
     # have passed too: `!cancelled()` alone would let this job run after a
     # failed `hold`, so its result is named here. `hold` runs in exactly the
-    # modes this job does (publish, rc), so a skipped `hold` never lets this
-    # job run. `release` and `publish` need this job's success, so a held
-    # release reaches neither.
-    if: ${{ !cancelled() && needs.hold.result == 'success' && needs.plan.result == 'success' && (needs.plan.outputs.mode == 'publish' || needs.plan.outputs.mode == 'rc') && needs.file-size.result == 'success' }}
+    # modes this job does (publish, rc). Main coverage must also have passed.
+    # Both tag creation and the legacy npm path require this build to succeed.
+    if: ${{ !cancelled() && needs.hold.result == 'success' && needs.plan.result == 'success' && (needs.plan.outputs.mode == 'publish' || needs.plan.outputs.mode == 'rc') && needs.file-size.result == 'success' && needs.main-coverage.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    outputs:
+      local-coverage-sha: ${{ steps.local-coverage.outputs.sha }}
     steps:
       # Install the pinned toolchain before any source configuration arrives.
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
@@ -404,13 +452,30 @@ jobs:
       - name: Require pinned npm for canonical archive build
         run: test "$(npm --version)" = '11.19.0'
 
-      # The commit `plan` pinned: the tip of main (or the release's tag), which
-      # only a merged pull request or a maintainer moves. No credentials are
-      # left in .git/config for the dependency install scripts below to read.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Fetch trusted main history before using the plan's SHA as a selector.
+      # Full history lets a legacy tag or queued run build an earlier commit.
+      - name: Check out trusted main history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.plan.outputs.sha }}
+          ref: refs/heads/main
+          fetch-depth: 0
           persist-credentials: false
+
+      - name: Select the pinned commit from main history
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.plan.outputs.sha }}
+        run: |
+          export GIT_NO_REPLACE_OBJECTS=1
+          if ! [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] ||
+             ! COMMIT="$(git rev-parse --verify "$SOURCE_SHA^{commit}")" ||
+             [ "$COMMIT" != "$SOURCE_SHA" ] ||
+             ! git merge-base --is-ancestor "$COMMIT" HEAD; then
+            echo "::error::The pinned release source is not a commit in the checked-out main history."
+            exit 1
+          fi
+          git switch --detach "$COMMIT"
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
 
       # The tracked lock installs the exact published ContextFootprint dependency.
       - run: npm ci
@@ -451,10 +516,17 @@ jobs:
       - name: Typecheck
         if: needs.verdict.outputs.tested != 'true'
         run: npx tsc --noEmit && npm run test:types
-      # The instrumented run is a superset of `npm test` (see release.sh gate 4).
-      - name: Tests (with coverage — the command CI's coverage job runs)
-        if: needs.verdict.outputs.tested != 'true'
-        run: npm run test:coverage
+      - name: Cover pinned source when the normal CI run never provided proof
+        id: local-coverage
+        if: needs.main-coverage.outputs.fallback == 'true'
+        env:
+          SHA: ${{ needs.plan.outputs.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$SHA"
+          git diff --quiet HEAD --
+          npm run test:coverage
+          git diff --quiet HEAD --
+          printf 'sha=%s\n' "$SHA" >> "$GITHUB_OUTPUT"
       - name: Examples (typecheck + run every one end-to-end)
         if: needs.verdict.outputs.tested != 'true'
         run: npm run test:examples
@@ -534,6 +606,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
+      actions: read # read the current coverage result before writes
       contents: write # tag + GitHub release
       issues: read # the hold step below lists open items with the hold label
       pull-requests: read # same listing: a pull request can carry the label
@@ -550,6 +623,17 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.sha }}
 
+      - name: Check out coverage policy from this workflow revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .release-policy
+          persist-credentials: false
+          sparse-checkout: |
+            /scripts/release-main-coverage.sh
+            /scripts/release-tag-source.sh
+          sparse-checkout-cone-mode: false
+
       # The hold check, directly before the first write of this job (the tag).
       # A hold set while `build` ran, or before a "Re-run failed jobs" (which
       # reuses the `hold` job's old green result and re-runs `build` and this
@@ -563,29 +647,25 @@ jobs:
       # Idempotent, so "Re-run failed jobs" finishes a half-done release.
       - name: Tag
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
           VERSION: ${{ needs.plan.outputs.version }}
           SHA: ${{ needs.plan.outputs.sha }}
           MODE: ${{ needs.plan.outputs.mode }}
+          EVENT_NAME: ${{ github.event_name }}
+          LOCAL_COVERAGE_SHA: ${{ needs.build.outputs.local-coverage-sha }}
         run: |
-          EXISTING=""
-          if TAG_ROWS="$(git ls-remote --exit-code --refs --tags origin "refs/tags/v$VERSION")"; then
-            EXISTING="$(awk -v ref="refs/tags/v$VERSION" '$2 == ref { print $1 }' <<< "$TAG_ROWS")"
-          else
-            status=$?
-            if [ "$status" != 2 ]; then
-              echo "::error::Could not read the exact version tag. Nothing was pushed."
-              exit 1
-            fi
+          TAG_CHECK="$GITHUB_WORKSPACE/.release-policy/scripts/release-tag-source.sh"
+          TAG_STATE="$(bash "$TAG_CHECK" allow-absent "$VERSION" "$SHA")"
+          if [ "$TAG_STATE" = absent ]; then
+            bash "$GITHUB_WORKSPACE/.release-policy/scripts/release-main-coverage.sh" write
+            TAG_STATE="$(bash "$TAG_CHECK" allow-absent "$VERSION" "$SHA")"
           fi
-          if [ -n "$EXISTING" ]; then
-            if [ "$MODE" = rc ] && [ "$EXISTING" != "$SHA" ]; then
-              echo "::error::The RC tag does not point at the planned source."
-              exit 1
-            fi
-            echo "Tag v$VERSION already on origin — not pushed again."
-          else
+          if [ "$TAG_STATE" = absent ]; then
             git tag "v$VERSION" "$SHA"
             git push origin "refs/tags/v$VERSION"
+          else
+            echo "Tag v$VERSION already points to $SHA."
           fi
 
       # The notes are the CHANGELOG section the release PR wrote. A release
@@ -594,10 +674,15 @@ jobs:
       - name: GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
           VERSION: ${{ needs.plan.outputs.version }}
           MODE: ${{ needs.plan.outputs.mode }}
           SHA: ${{ needs.plan.outputs.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          LOCAL_COVERAGE_SHA: ${{ needs.build.outputs.local-coverage-sha }}
         run: |
+          TAG_CHECK="$GITHUB_WORKSPACE/.release-policy/scripts/release-tag-source.sh"
+          bash "$TAG_CHECK" require "$VERSION" "$SHA" >/dev/null
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             echo "GitHub release v$VERSION already exists — not created again."
             exit 0
@@ -610,6 +695,8 @@ jobs:
           if [ ! -s "$RUNNER_TEMP/notes.md" ]; then
             echo "See CHANGELOG.md." > "$RUNNER_TEMP/notes.md"
           fi
+          bash "$GITHUB_WORKSPACE/.release-policy/scripts/release-main-coverage.sh" write
+          bash "$TAG_CHECK" require "$VERSION" "$SHA" >/dev/null
           if [ "$MODE" = rc ]; then
             printf 'Release candidate from commit %s. Final promotion waits for downstream checks.\n' "$SHA" > "$RUNNER_TEMP/notes.md"
             gh release create "v$VERSION" --verify-tag --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md" --prerelease --latest=false
@@ -626,6 +713,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
+      actions: read # read the current coverage result before npm publishes
       contents: read
       id-token: write # OIDC trusted publishing — granted to THIS job only
       issues: read # the hold step below lists open items with the hold label
@@ -655,6 +743,17 @@ jobs:
           persist-credentials: false
           submodules: false
           lfs: false
+      - name: Check out coverage policy from this workflow revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .release-policy
+          persist-credentials: false
+          sparse-checkout: |
+            /scripts/release-main-coverage.sh
+            /scripts/release-tag-source.sh
+          sparse-checkout-cone-mode: false
+
       # Capture only pinned trusted helpers, before the artifact arrives.
       - name: Capture trusted archive verifier
         env:
@@ -711,12 +810,19 @@ jobs:
       - name: Publish to npm
         working-directory: ${{ runner.temp }}/af-publish-${{ github.run_id }}-${{ github.run_attempt }}
         env:
+          COVERAGE_API_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ needs.plan.outputs.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          LOCAL_COVERAGE_SHA: ${{ needs.build.outputs.local-coverage-sha }}
           PLANNED_VERSION: ${{ needs.plan.outputs.version }}
           SOURCE_MANIFEST: ${{ steps.source.outputs.manifest }}
           VERIFY_DIR: ${{ runner.temp }}/af-verify-${{ github.run_id }}-${{ github.run_attempt }}
           INCOMING_DIR: ${{ runner.temp }}/af-incoming-${{ github.run_id }}-${{ github.run_attempt }}
           NODE_AUTH_TOKEN: ''
         run: |
+          coverage_read_token="$COVERAGE_API_TOKEN"
+          unset COVERAGE_API_TOKEN
           if [ "$(npm --version)" != '11.19.0' ]; then
             echo "::error::npm-version"
             exit 1
@@ -731,6 +837,10 @@ jobs:
             next) publish_tag=(--tag next) ;;
             *) echo "::error::archive-tag"; exit 1 ;;
           esac
+          GH_TOKEN="$coverage_read_token" \
+            bash "$GITHUB_WORKSPACE/.release-policy/scripts/release-main-coverage.sh" write
+          unset coverage_read_token
+          bash "$GITHUB_WORKSPACE/.release-policy/scripts/release-tag-source.sh" require "$PLANNED_VERSION" "$SHA" >/dev/null
           npm publish ./package.tgz --ignore-scripts --provenance --access public --registry=https://registry.npmjs.org "${publish_tag[@]}"
 
   # The site documents what npm serves, so it deploys only once npm has the

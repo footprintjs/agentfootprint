@@ -68,6 +68,8 @@ import { buildDefaultMemoryRead } from './default/read.js';
 
 export interface DefaultPipelineConfig {
   readonly recording?: RetrievalRecording;
+  /** Host-only declaration from the settled turn's native write scope. */
+  readonly turnFacts?: WriteMessagesConfig['turnFacts'];
   /** The store both subflows share. */
   readonly store: MemoryStore;
 
@@ -181,6 +183,7 @@ export function defaultPipeline(config: DefaultPipelineConfig): MemoryPipeline {
   };
   const writeConfig: WriteMessagesConfig = {
     store: config.store,
+    ...(config.turnFacts !== undefined && { turnFacts: config.turnFacts }),
     ...(config.writeTier && { tier: config.writeTier }),
     ...(config.writeTtlMs !== undefined && { ttlMs: config.writeTtlMs }),
   };
