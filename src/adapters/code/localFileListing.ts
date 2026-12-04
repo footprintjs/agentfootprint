@@ -1,11 +1,13 @@
 import { throwIfAborted } from '../../lib/abort.js';
-import { utf8Length } from '../../lib/utf8.js';
+import {
+  codeFileListLimit,
+  codeFileNameBytes,
+  MAX_CODE_FILE_LIST_BYTES,
+} from '../../provider-contract/types/code.js';
 import { CodeSandboxError, sandboxPath } from '../../provider-contract/codeSandbox.js';
 import type { CodeFileListing, CodeListFilesOptions } from '../../provider-contract/types.js';
 import { fsMember, isBelow, type FsModuleLike } from './localFiles.js';
 
-const MAX_ENTRIES = 128;
-const MAX_LIST_BYTES = 16 * 1024;
 const MAX_DIRECTORY_LENGTH = 4096;
 
 function openDirectory(fs: FsModuleLike, root: string, relative: string | undefined) {
@@ -32,10 +34,7 @@ export function listLocalCodeFiles(
   workingDirectory: () => string,
   options: CodeListFilesOptions,
 ): CodeFileListing {
-  const maxEntries = options?.maxEntries;
-  if (!Number.isInteger(maxEntries) || maxEntries < 1 || maxEntries > MAX_ENTRIES) {
-    throw new TypeError('code session: listFiles needs maxEntries from 1 to 128.');
-  }
+  const maxEntries = codeFileListLimit(options?.maxEntries);
   throwIfAborted(options.signal);
   const path = options.directory;
   if (path !== undefined && (typeof path !== 'string' || path.length > MAX_DIRECTORY_LENGTH)) {
@@ -56,7 +55,7 @@ export function listLocalCodeFiles(
       if (entry === null) return { files, truncated: omitted };
       if (inspected === maxEntries) break;
       if (!entry.isFile()) continue;
-      if (entry.name.length > MAX_LIST_BYTES) break;
+      if (entry.name.length > MAX_CODE_FILE_LIST_BYTES) break;
       let name: string;
       try {
         name = typeof entry.name === 'string' ? entry.name : decode.decode(entry.name);
@@ -65,8 +64,8 @@ export function listLocalCodeFiles(
         omitted = true;
         continue;
       }
-      const rowBytes = utf8Length(JSON.stringify(name)) + (files.length === 0 ? 0 : 1);
-      if (bytes + rowBytes > MAX_LIST_BYTES) break;
+      const rowBytes = codeFileNameBytes(name, MAX_CODE_FILE_LIST_BYTES - bytes, files.length > 0);
+      if (rowBytes === undefined) break;
       bytes += rowBytes;
       files.push(name);
     }
