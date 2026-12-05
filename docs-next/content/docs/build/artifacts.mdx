@@ -305,19 +305,29 @@ The declaration's shape is the exported `ToolWants` type — `Readonly<Record<ar
 
 ### Admit a scoped read from an inner tool
 
-For a fresh Agent run, a trusted host can enroll its artifact store with
-`enrollInnerArtifactStore` from `agentfootprint/hosting`. Provide an
-`InnerArtifactHostAuthority` with the exact store's checker and the exact
-parent and inner tools registered on the Agent. The parent opts in on the
-selected call with `{ resolveWants: true }`.
+A trusted host can use `enrollInnerArtifactStore` from
+`agentfootprint/hosting` for an eligible parent call in a fresh Agent run's
+initial native tool dispatch. Enroll the store once before building the Agent.
+Use the same store and checker on the Agent, and give `InnerArtifactHostAuthority`
+the exact registered parent and inner tool. A serial Runbook can call the same
+enrolled inner tool repeatedly and call ordinary helpers that declare no
+`wants`. Each inner call that resolves artifact refs opts in with
+`{ resolveWants: true }`.
+
+The enrolled inner tool can declare up to two `wants` argument names. Optional
+arguments count toward the limit even when a call omits them. A tool with three
+declared names or a different `wants`-bearing registration is refused before
+any artifact read. Direct model-facing calls resolve refs through the standard
+`wants` dispatch described above.
 
 The authority receives an `InnerOccurrenceAddress` for the native parent
 occurrence and the inner call's ordinal. Supply a current generation for that
 occurrence, scope and inner tool. Retire it before any relevant grant or
 registration changes and use a fresh token for a later grant. The read handler
 calls `admitRead()` after preparation and immediately before the actual store
-operation. If it throws, stop the operation. The offline sample uses a fixed
-grant for one scope and ref.
+operation. If it throws, stop the operation. The offline example uses a fixed
+grant for one scope and two refs. It reads both refs, calls an ordinary helper,
+and reads both refs again in reverse order.
 
 <CodeFile path="examples/artifacts/scoped-inner-reads.ts" region="scoped-enrollment" />
 

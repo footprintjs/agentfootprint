@@ -381,7 +381,7 @@ _Run `npm run examples:readme` after adding/editing examples._
 | — | [`hosted-recording-receipt.ts`](artifacts/hosted-recording-receipt.ts) | Receive a hosted recording with bounded trust facts | File the native recording and read its exact receipt within the host binding. |
 | — | [`pointer-liveness.ts`](artifacts/pointer-liveness.ts) | Check an external resource generation | Use a host liveness check when a tool consumes a pointer ticket. |
 | — | [`retained-source-evidence.ts`](artifacts/retained-source-evidence.ts) | Retain an exact historical source | Find and freshly authorize stored source evidence across native continuation without requerying. |
-| — | [`scoped-inner-reads.ts`](artifacts/scoped-inner-reads.ts) | Admit a scoped artifact read inside a tool | Enroll an artifact store and resolve one synthetic sample inside a composing tool. |
+| — | [`scoped-inner-reads.ts`](artifacts/scoped-inner-reads.ts) | Admit a scoped artifact read inside a tool | Read two scoped samples twice with an ordinary Runbook helper in between. |
 
 ### [`deploy/`](deploy/) — examples
 
