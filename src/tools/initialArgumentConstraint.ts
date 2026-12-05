@@ -1,4 +1,5 @@
 import { copyJson, ownData, readOwnList } from '../lib/boundedJson.js';
+import { isProxyValue } from '../lib/isProxyValue.js';
 import type { CallOccurrenceKey } from '../lib/callOccurrence.js';
 import type { Tool } from './tools.js';
 
@@ -219,6 +220,7 @@ export function readMembershipDecision(input: unknown): MembershipDecision {
   if (
     input === null ||
     typeof input !== 'object' ||
+    isProxyValue(input) ||
     Array.isArray(input) ||
     ![Object.prototype, null].includes(Object.getPrototypeOf(input)) ||
     Object.hasOwn(input, 'allowed')
