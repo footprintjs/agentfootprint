@@ -1,1 +1,0 @@
-| showing the model the run's recorded facts (empty lookups, cut results, unfinished calls) and its own readings before the answer is delivered, so it can revise once — no second model, draft never edited | `answerReview` | `src/core/agent/AgentBuilder.ts` | unreleased |

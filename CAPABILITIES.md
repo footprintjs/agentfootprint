@@ -22,6 +22,7 @@ not in this table, search `src/index.ts` for the nearest noun before writing cod
 
 | If you are about to build… | It is | Where | Since |
 |---|---|---|---|
+| showing the model the run's recorded facts (empty lookups, cut results, unfinished calls) and its own readings before the answer is delivered, so it can revise once — no second model, draft never edited | `answerReview` | `src/core/agent/AgentBuilder.ts` | 20.20.0 |
 | Hide tool names and call ids in an attached script's label (product rule), keeping the outcome and every notice | `nameCall` | `src/core/agent/scripts/types.ts` | 20.19.0 |
 | Check one tool argument against a host-owned set at a specific revision | `withInitialArgumentConstraint` | `src/tools/initialArgumentConstraint.ts` | 20.18.0 |
 | Pass independent array, object and scalar arguments beside a constrained tool argument | `withInitialArgumentConstraint` | `src/tools/initialArgumentConstraint.ts` | 20.17.0 |
