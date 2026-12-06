@@ -2,7 +2,6 @@ import { decideFromFacts, decisionRecord } from 'footprintjs';
 
 import { isLimited } from '../entries.js';
 import type { LedgerReader } from '../reader.js';
-import { isValueLaw } from '../rules/traceableValues.js';
 import type {
   LedgerCoverageOmissions,
   LedgerDelivered,
@@ -98,19 +97,15 @@ function eligibleBindings(reader: LedgerReader, coverage: LedgerDeliveryCoverage
     const own = checks.filter(
       (check) => 'note' in check.subject && check.subject.note === note.seq,
     );
+    // A disclosure counts once its citations are admitted. Its typed kind, receipts and window are
+    // what the questions match; whether the values in its TEXT trace is the value law's verdict on
+    // that note, reported with the claims, not a condition of coverage (gating on it dropped
+    // honest disclosures that paraphrased a count). A rule that could not run on the note still
+    // counts it unassessed (failedSubjects).
     const cited = own.some(
       (check) => check.rule === 'cited@1' && check.disposition === 'checked-pass',
     );
-    const values = own.filter((check) => isValueLaw(check.rule));
-    if (
-      !cited ||
-      values.length === 0 ||
-      values.some(
-        (check) =>
-          check.why !== undefined || check.verdict === 'unsupported' || check.counts.missing > 0,
-      )
-    )
-      return [];
+    if (!cited) return [];
     return [
       {
         ...binding,
