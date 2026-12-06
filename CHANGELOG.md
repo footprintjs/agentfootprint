@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [20.20.0] - 2026-12-06
+
+### Added
+
+- **`.answerReview()` — show the model the record's facts before its answer is delivered.** When a
+  would-be-final answer rests on a record with reasons for doubt (a lookup that came back empty without
+  saying what it searched, a result the library cut, a call that did not complete, a period a tool's data
+  does not reach), the model is shown those reasons, each with the calls it rests on, in one request-only
+  system instruction, and may revise once per turn. `show: 'facts-and-claims'` (with `.findings()`) also
+  shows its own readings, each with the library's verdict. No second model judges the answer, the draft is
+  never edited, and with no reason nothing is shown and no call is made. An optional synchronous
+  `choose({ message, identity, runId })` picks the mode once per request. Each turn commits
+  `AgentState.answerReview` (names and counts only), carried as `review` on `answer.assessed`,
+  `turn_end.answerAssessment` and `assessAnswer()` — only on an agent built with it. The served piece is
+  named `answer-review`. The one-per-turn latch survives a pause, and a `resumeOnError` replay restores
+  the request's mode, the latch and the counts from the checkpoint's new optional `answerReview` field.
+  Refused with `.answerLayer(false)`, `.outputSchema()`, facts-and-claims without `.findings()`, and the
+  message-API chart. Off unless configured; an agent without it is unchanged.
+
 ## [20.19.3] - 2026-12-06
 
 _Internal changes only — nothing a user of the library can see._
