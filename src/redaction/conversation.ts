@@ -69,6 +69,7 @@ export const CONVERSATION_FEATURES: readonly string[] = Object.freeze([
   'structured output (schema retries, the output fallback)',
   'memory (episodic, semantic, summarize, top-k) and retrieval (RAG)',
   'the evidence gate (names and numbers)',
+  'the answer review (the record’s facts shown before the answer)',
   'code in an answer (a script submitted, shown and attached)',
   'a tool’s declared coverage and described results (absent, coverage, describedResult)',
   'compaction (the window folding the conversation)',

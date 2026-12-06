@@ -53,6 +53,7 @@ import { isRecord } from './recordValues.js';
 import type { AnswerAssessment, AssessmentDeclarations, AssessmentRecord } from './types.js';
 import { rowsAtProblem } from '../emptiness.js';
 import { servedUnderPolicy } from '../../../redaction/marker.js';
+import { answerReviewRecordOf } from '../answerReview/options.js';
 
 export { foldState };
 
@@ -89,6 +90,20 @@ function stateOf(record: AssessmentRecord): Readonly<Record<string, unknown>> {
   return isRecord(fromCheckpoint) ? fromCheckpoint : {};
 }
 
+/**
+ * `.answerReview()`'s committed record, copied onto the standing as `review`
+ * — present only when the record holds one, which only an armed agent
+ * writes (`AgentState.answerReview`). The same copy for the live and the
+ * read-after fold, so they agree (the equality law).
+ */
+function withReview(
+  assessed: AnswerAssessment,
+  state: Readonly<Record<string, unknown>>,
+): AnswerAssessment {
+  const review = answerReviewRecordOf(state.answerReview);
+  return review === undefined ? assessed : { ...assessed, review };
+}
+
 /** Fold a saved record using the selection evidence supplied by its reader. */
 export function assessAnswer(
   record: AssessmentRecord,
@@ -96,16 +111,20 @@ export function assessAnswer(
   checkOmission?: OmissionCheck,
 ): AnswerAssessment {
   checkInputs(record, declarations);
+  const state = stateOf(record);
   // A placeholder is a kept-out value only in a snapshot served under a policy
   // (`redaction/marker.ts`); a checkpoint is never served.
-  return foldState(
-    stateOf(record),
-    declarations,
-    servedUnderPolicy(record.snapshot),
-    undefined,
-    record.events,
-    undefined,
-    checkOmission,
+  return withReview(
+    foldState(
+      state,
+      declarations,
+      servedUnderPolicy(record.snapshot),
+      undefined,
+      record.events,
+      undefined,
+      checkOmission,
+    ),
+    state,
   );
 }
 
@@ -124,13 +143,17 @@ export function assessLive(
   checkOmission?: OmissionCheck,
 ): AnswerAssessment {
   checkInputs({ snapshot }, declarations);
-  return foldState(
-    stateOf({ snapshot }),
-    declarations,
-    false,
-    undefined,
-    undefined,
-    retainedReasonState ?? (() => undefined),
-    checkOmission,
+  const state = stateOf({ snapshot });
+  return withReview(
+    foldState(
+      state,
+      declarations,
+      false,
+      undefined,
+      undefined,
+      retainedReasonState ?? (() => undefined),
+      checkOmission,
+    ),
+    state,
   );
 }

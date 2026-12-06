@@ -177,14 +177,14 @@ export const STAGE_IDS = {
    *  the SchemaRetry mechanism verbatim (an ordinary iteration, not a mode).
    *  At most once per turn; never a forced continue. */
   STEP_NUDGE: 'step-nudge',
-  /** The Route decider's evidence branch (9.35.0), mounted ONLY on an agent
-   *  built with `.namesAndNumbersFromEvidence({ posture: 'guard' | 'rails' })`.
-   *  When a would-be-final answer states names or numbers that appear in no
-   *  tool result, they are named back to the model and the loop turns once
-   *  more — the SchemaRetry mechanism verbatim (an ordinary iteration, not a
-   *  mode). At most once per turn. */
+  /** The Route decider's evidence branch (9.35.0), mounted ONLY under
+   *  `.namesAndNumbersFromEvidence({ posture: 'guard' | 'rails' })`: names or
+   *  numbers in no tool result are named back and the loop turns once more
+   *  (the SchemaRetry mechanism, an ordinary iteration). At most once per turn. */
   EVIDENCE_RECHECK: 'evidence-recheck',
   NEGATIVE_RECHECK: 'negative-recheck',
+  /** `.answerReview()` only: the record's facts shown once per turn (SchemaRetry's mechanism). */
+  ANSWER_REVIEW: 'answer-review',
   /** The Route decider's out-of-budget branch (9.56.0), mounted on any agent
    *  that can call tools unless `wrapUpAtMaxIterations: false` turned it off.
    *  When `maxIterations` runs out while the model is still asking for tools,
@@ -394,13 +394,13 @@ const BOUNDARY_LOCAL_IDS: ReadonlySet<string> = new Set([
   // Same reasoning for the unfinished-steps nudge (9.18.0): the run telling
   // the model its declared procedure is not done is a stop worth reading.
   STAGE_IDS.STEP_NUDGE,
-  // And for the evidence recheck (9.35.0): the run telling the model it made
-  // a value up is the single most interesting stop a reader can find.
+  // And for the evidence recheck (9.35.0) — a made-up value, the most
+  // interesting stop a reader can find — and the answer review (facts shown).
   STAGE_IDS.EVIDENCE_RECHECK,
   STAGE_IDS.NEGATIVE_RECHECK,
-  // And for the wrap-up (9.56.0): the run telling the model its action budget
-  // is gone is exactly why the answer that follows reads like a summary
-  // instead of the next step. Muting it would hide the reason.
+  STAGE_IDS.ANSWER_REVIEW,
+  // And for the wrap-up (9.56.0): the action budget being gone is why the
+  // answer that follows reads like a summary. Muting it would hide the reason.
   STAGE_IDS.WRAP_UP,
 ]);
 
@@ -492,13 +492,13 @@ const MILESTONES: ReadonlyMap<string, Milestone> = new Map<string, Milestone>([
   // scrubbing to, because everything after it is a second attempt.
   [STAGE_IDS.OUTPUT_RETRY, milestone('decision', 'Schema retry')],
   // The answer left declared steps unrun and the one teaching nudge went
-  // back (9.18.0) — everything after it is the model finishing (or
-  // explaining) its procedure.
+  // back (9.18.0) — everything after it is the model finishing its procedure.
   [STAGE_IDS.STEP_NUDGE, milestone('decision', 'Step nudge')],
-  // The answer stated values no tool result carried and the one revision
-  // went back (9.35.0) — everything after it is the model's second try.
+  // A revision or the review went back (9.35.0, `.answerReview()`) —
+  // everything after it is the model's second try.
   [STAGE_IDS.EVIDENCE_RECHECK, milestone('decision', 'Evidence recheck')],
   [STAGE_IDS.NEGATIVE_RECHECK, milestone('decision', 'Negative citation correction')],
+  [STAGE_IDS.ANSWER_REVIEW, milestone('decision', 'Answer review')],
   // The action budget ran out and the turn was wrapped up (9.56.0) —
   // everything after it is the model summarizing with no tools to call.
   [STAGE_IDS.WRAP_UP, milestone('decision', 'Wrap up')],

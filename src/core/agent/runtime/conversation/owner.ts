@@ -1,6 +1,8 @@
 import { needsSignedReplay } from '../../turnResourceCatalog/signed.js';
 import type { AgentRunOptions } from '../runOptions/options.js';
 import {
+  answerReviewCheckpointFrom,
+  answerReviewCheckpointOf,
   evidenceRecoveryOf,
   foldedSpansOf,
   findingsLedgerOf,
@@ -121,6 +123,10 @@ export function checkpointFor(
   const owner = this.conversationOwner(selected!.value);
   const skillCursor = this.continuityCursorOf(state);
   const evidenceRecovery = evidenceRecoveryOf(state);
+  // Only an armed agent serves the field: a stale mode left in a state
+  // another agent wrote is not this agent's to carry.
+  const answerReview =
+    this.configuration.answerReview === undefined ? undefined : answerReviewCheckpointOf(state);
   const sourceDeclarationCorrection = sourceDeclarationCorrectionOf(
     state,
     'sourceDeclarationCorrectionSpent',
@@ -166,6 +172,8 @@ export function checkpointFor(
     // exact byte shape.
     ...(skillCursor !== undefined && { skillCursor }),
     ...(evidenceRecovery !== undefined && { evidenceRecovery }),
+    // `.answerReview()`'s mode, latch, counts and unsent carrier — its own field, never `evidenceRecovery`.
+    ...(answerReview !== undefined && { answerReview }),
     ...(sourceDeclarationCorrection !== undefined && { sourceDeclarationCorrection }),
     // The model's standings (9.101.0) — absent unless the run recorded any,
     // by the `folded` rule: an optional key, never a format change.
@@ -342,6 +350,22 @@ export function applyContinuation(
   );
   const negatives = negativeCheckpointOf(cp, citations?.claimVerification);
   const sourceDeclarationCorrection = sourceDeclarationCorrectionOf(cp);
+  const answerReview = answerReviewCheckpointFrom(cp);
+  // A replay of a request whose review already re-asked needs the review's
+  // arm, wide enough for the mode that request chose; a request whose review
+  // never ran carries only its mode, which an unarmed agent may drop.
+  const reviewArm = this.configuration.answerReview;
+  if (
+    !appendsUserTurn &&
+    answerReview !== undefined &&
+    ((answerReview.spent === true && reviewArm === undefined) ||
+      (reviewArm !== undefined &&
+        answerReview.mode === 'facts-and-claims' &&
+        reviewArm.show !== 'facts-and-claims'))
+  )
+    throw new TypeError(
+      'Continuation requires the answer review setting used by this request (.answerReview()).',
+    );
   if (
     !appendsUserTurn &&
     sourceDeclarationCorrection !== undefined &&
@@ -420,6 +444,9 @@ export function applyContinuation(
   values.pendingSourceDeclarationCorrection = appendsUserTurn
     ? undefined
     : sourceDeclarationCorrection;
+  // The same request keeps the review's spent re-ask (and its unsent carrier);
+  // a new human turn starts with neither.
+  values.pendingAnswerReview = appendsUserTurn ? undefined : answerReview;
 }
 
 /** A person's unanswered question outranks a new message — see

@@ -5,25 +5,19 @@ import { buildCatalog } from '../catalog/buildCatalog.js';
 import { buildSlots } from '../slots/buildSlots.js';
 import { skillBodiesOf } from '../../skillContext/bodies.js';
 import { routeFactory } from '../routing/routeFactory.js';
-import { chartDependencies } from '../chart/chartDependencies.js';
+import { answerReviewReadsFor, chartDependencies } from '../chart/chartDependencies.js';
 import { seedFactory } from '../seed/factory.js';
 import { requestFactory } from '../request/factory.js';
 import { toolCallsFactory } from '../toolCalls/factory.js';
 import type { TypedScope } from 'footprintjs';
-
 import { type AgentRunValues } from '../../runValues.js';
 import { bindRunnerStage, type RunnerScopeValues } from '../../../runnerExecution.js';
 import { type FlowChart } from 'footprintjs';
-
 import { checkerGoverns, type LLMToolSchema } from '../../../../provider-contract/types.js';
-
 import { buildWindowStage } from '../../stages/window.js';
 import { resumeStagedRefs } from '../../stages/stagedRefsNudge.js';
-
 import type { MemoryStore } from '../../../../memory/store/index.js';
-
 import { foldStepPlans } from '../../../../injection-engine/skillSteps.js';
-
 import { evaluateForToolSelection } from '../../../slots/nativeSkillSelection.js';
 import {
   buildObservedInjectionEngine,
@@ -31,19 +25,13 @@ import {
 } from '../../../../injection-engine/buildInjectionEngineSubflow.js';
 import { makePickEntryStage } from '../../stages/pickEntry.js';
 import { makeRouteTurnStage } from '../../stages/routeTurn.js';
-
 import type { Tool } from '../../../../tools/tools.js';
 import type { AgentInput, AgentState } from '../../types.js';
-
 import { hasOutputMiddleware } from '../../middleware/messagePhase.js';
-
 import { buildToolCallsHandler } from '../../stages/toolCalls/index.js';
-
 import { type HonestyLayers } from '../../honesty/armed.js';
-
 import { buildAgentChart } from '../../buildAgentChart.js';
 import { buildDynamicAgentChart } from '../../buildDynamicAgentChart.js';
-
 import { buildThinkingSubflow } from '../../../slots/buildThinkingSubflow.js';
 import type { AgentContext } from '../contracts.js';
 
@@ -480,6 +468,12 @@ export function buildChart(
     this.configuration.limitsTravelWithTheAnswerValue &&
     this.configuration.outputSchemaParser !== undefined;
 
+  // `.answerReview()`'s pre-answer fold reads the answer layer's own list, cut.
+  const answerReviewReads = answerReviewReadsFor(this.configuration, {
+    canCallTools,
+    inputsArmed,
+    windowStage,
+  });
   const routeFor = routeFactory.call(this, {
     resolverForValues,
     governsOutput,
@@ -491,6 +485,7 @@ export function buildChart(
     resultsArmed,
     answerArmed,
     artifactStore,
+    ...(answerReviewReads !== undefined && { answerReviewReads }),
   });
   const terminalRouteDecider = bindRunnerStage(
     (scope: TypedScope<AgentState>) => this.native.runExecution().forScope(scope),

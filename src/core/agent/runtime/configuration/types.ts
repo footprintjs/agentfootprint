@@ -181,6 +181,9 @@ export interface AgentConfiguration extends ModelConfiguration {
   /** `.aroundTurn()`, or undefined: the funnel then adds nothing to a turn. */
   readonly aroundTurnPort: AroundTurn | undefined;
 
+  /** `.answerReview()`'s arm, or undefined: no review, and not one new key or read. */
+  readonly answerReview?: import('../../answerReview/types.js').AnswerReviewArm;
+
   /** Snapshot read-tracking policy (#18/#14) — forwarded to the internal
    *  executor. Agent default is `'summary'` (cheap markers), NOT
    *  footprintjs's `'full'`. See AgentOptions.readTracking. */

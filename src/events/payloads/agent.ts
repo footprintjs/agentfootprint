@@ -259,6 +259,9 @@ export interface AgentRouteDecidedPayload {
    * model was still asking for tools, on an agent that did not set
    * `wrapUpAtMaxIterations: false` — the loop is about to spend one last call
    * with the tools withheld so the turn ends with a summary.
+   * `'answer-review'` appears only on an agent built with `.answerReview()`,
+   * on a turn whose would-be-final answer rests on a record holding at least
+   * one recorded fact to show, with the review's one re-ask still unspent.
    */
   readonly chosen:
     | 'tool-calls'
@@ -267,6 +270,7 @@ export interface AgentRouteDecidedPayload {
     | 'step-nudge'
     | 'evidence-recheck'
     | 'negative-recheck'
+    | 'answer-review'
     | 'wrap-up';
   readonly rationale?: FixedRouteRationale | (string & Record<never, never>);
   /** The two decisions at this Route occurrence, present when citation validation changed it. */

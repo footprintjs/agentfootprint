@@ -52,6 +52,7 @@ export class AgentConfigurationValues implements AgentConfiguration {
   declare toolMiddleware: AgentConfiguration['toolMiddleware'];
   declare messageMiddleware: AgentConfiguration['messageMiddleware'];
   declare aroundTurnPort: AgentConfiguration['aroundTurnPort'];
+  declare answerReview?: AgentConfiguration['answerReview'];
   declare readTracking: AgentConfiguration['readTracking'];
   declare writeTracking: AgentConfiguration['writeTracking'];
   declare commitValues: AgentConfiguration['commitValues'];

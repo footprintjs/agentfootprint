@@ -10,7 +10,7 @@ import {
   type OutputSchemaParser,
   type OutputSchemaStrategy,
 } from './builder/answer/policies.js';
-import { livePort } from './builder/livePort.js';
+import { liveMethod, livePort } from './builder/livePort.js';
 import { setSystem, type PromptPort } from './builder/prompt/system.js';
 import {
   currentRecipeSource,
@@ -109,6 +109,8 @@ import type { WindowStrategy } from './window/strategy.js';
 import type { LLMProvider } from '../../provider-contract/types.js';
 import type { MessageMiddleware, ToolMiddleware } from './middleware/types.js';
 import { admitAroundTurn } from './aroundTurn/guards.js';
+import { setAnswerReview } from './answerReview/options.js';
+import type { AnswerReviewArm, AnswerReviewOptions } from './answerReview/types.js';
 import type { AroundTurn } from './aroundTurn/types.js';
 import { type ActOptions } from './act.js';
 import type { ResolvedScriptTravel, ScriptTravelOptions } from './scripts/types.js';
@@ -358,6 +360,8 @@ export class AgentBuilder {
   /** The message chain, in call order. Empty = no chain, no ledger. */
   private messageMiddlewareList: readonly MessageMiddleware[] = [];
   private aroundTurnPort: AroundTurn | undefined;
+  /** `.answerReview()`'s arm — absent until it is called. */
+  private answerReviewValue?: AnswerReviewArm;
   /** `.act()` is the posture block: one per agent. See the method. */
   private actCalled = false;
   /** The recipes applied, in DECLARATION ORDER — the order `.recipe()` was
@@ -474,21 +478,9 @@ export class AgentBuilder {
     return registerTool(
       livePort<ToolRegistrationPort>({
         registry: { get: () => this.registry },
-        duplicateRefusal: {
-          get: () => {
-            const method = this.duplicateRefusal;
-            return (...args: Parameters<typeof method>): ReturnType<typeof method> =>
-              Reflect.apply(method, this, args) as ReturnType<typeof method>;
-          },
-        },
+        duplicateRefusal: liveMethod(this, () => this.duplicateRefusal),
         toolSources: { get: () => this.toolSources },
-        currentSource: {
-          get: () => {
-            const method = this.currentSource;
-            return (...args: Parameters<typeof method>): ReturnType<typeof method> =>
-              Reflect.apply(method, this, args) as ReturnType<typeof method>;
-          },
-        },
+        currentSource: liveMethod(this, () => this.currentSource),
       }),
       tool,
       this,
@@ -523,13 +515,7 @@ export class AgentBuilder {
   ): string {
     return duplicateRegistration(
       livePort<DuplicateRegistrationPort>({
-        currentSource: {
-          get: () => {
-            const method = this.currentSource;
-            return (...args: Parameters<typeof method>): ReturnType<typeof method> =>
-              Reflect.apply(method, this, args) as ReturnType<typeof method>;
-          },
-        },
+        currentSource: liveMethod(this, () => this.currentSource),
       }),
       what,
       name,
@@ -761,41 +747,11 @@ export class AgentBuilder {
             this.actCalled = value;
           },
         },
-        assertNoWindowStrategy: {
-          get: () => {
-            const method = this.assertNoWindowStrategy;
-            return (...args: Parameters<typeof method>): ReturnType<typeof method> =>
-              Reflect.apply(method, this, args) as ReturnType<typeof method>;
-          },
-        },
-        noteWindowStrategyDoor: {
-          get: () => {
-            const method = this.noteWindowStrategyDoor;
-            return (...args: Parameters<typeof method>): ReturnType<typeof method> =>
-              Reflect.apply(method, this, args) as ReturnType<typeof method>;
-          },
-        },
-        window: {
-          get: () => {
-            const method = this.window;
-            return (...args: Parameters<typeof method>): ReturnType<typeof method> =>
-              Reflect.apply(method, this, args) as ReturnType<typeof method>;
-          },
-        },
-        messageMiddleware: {
-          get: () => {
-            const method = this.messageMiddleware;
-            return (...args: Parameters<typeof method>): ReturnType<typeof method> =>
-              Reflect.apply(method, this, args) as ReturnType<typeof method>;
-          },
-        },
-        toolMiddleware: {
-          get: () => {
-            const method = this.toolMiddleware;
-            return (...args: Parameters<typeof method>): ReturnType<typeof method> =>
-              Reflect.apply(method, this, args) as ReturnType<typeof method>;
-          },
-        },
+        assertNoWindowStrategy: liveMethod(this, () => this.assertNoWindowStrategy),
+        noteWindowStrategyDoor: liveMethod(this, () => this.noteWindowStrategyDoor),
+        window: liveMethod(this, () => this.window),
+        messageMiddleware: liveMethod(this, () => this.messageMiddleware),
+        toolMiddleware: liveMethod(this, () => this.toolMiddleware),
       }),
       options,
       this,
@@ -848,33 +804,18 @@ export class AgentBuilder {
   window(strategy: WindowStrategy): this {
     return setWindowStrategy(
       livePort<WindowConfigurationPort>({
-        assertNoWindowStrategy: {
-          get: () => {
-            const method = this.assertNoWindowStrategy;
-            return (...args: Parameters<typeof method>): ReturnType<typeof method> =>
-              Reflect.apply(method, this, args) as ReturnType<typeof method>;
-          },
-        },
-        assertSummarizerIsNotTheAgentItself: {
-          get: () => {
-            const method = this.assertSummarizerIsNotTheAgentItself;
-            return (...args: Parameters<typeof method>): ReturnType<typeof method> =>
-              Reflect.apply(method, this, args) as ReturnType<typeof method>;
-          },
-        },
+        assertNoWindowStrategy: liveMethod(this, () => this.assertNoWindowStrategy),
+        assertSummarizerIsNotTheAgentItself: liveMethod(
+          this,
+          () => this.assertSummarizerIsNotTheAgentItself,
+        ),
         windowStrategyValue: {
           get: () => this.windowStrategyValue,
           set: (value) => {
             this.windowStrategyValue = value;
           },
         },
-        noteWindowStrategyDoor: {
-          get: () => {
-            const method = this.noteWindowStrategyDoor;
-            return (...args: Parameters<typeof method>): ReturnType<typeof method> =>
-              Reflect.apply(method, this, args) as ReturnType<typeof method>;
-          },
-        },
+        noteWindowStrategyDoor: liveMethod(this, () => this.noteWindowStrategyDoor),
         windowStrategyDoor: {
           get: () => this.windowStrategyDoor,
           set: (value) => {
@@ -966,33 +907,18 @@ export class AgentBuilder {
   compaction(options: CompactionOptions): this {
     return setCompaction(
       livePort<WindowConfigurationPort>({
-        assertNoWindowStrategy: {
-          get: () => {
-            const method = this.assertNoWindowStrategy;
-            return (...args: Parameters<typeof method>): ReturnType<typeof method> =>
-              Reflect.apply(method, this, args) as ReturnType<typeof method>;
-          },
-        },
-        assertSummarizerIsNotTheAgentItself: {
-          get: () => {
-            const method = this.assertSummarizerIsNotTheAgentItself;
-            return (...args: Parameters<typeof method>): ReturnType<typeof method> =>
-              Reflect.apply(method, this, args) as ReturnType<typeof method>;
-          },
-        },
+        assertNoWindowStrategy: liveMethod(this, () => this.assertNoWindowStrategy),
+        assertSummarizerIsNotTheAgentItself: liveMethod(
+          this,
+          () => this.assertSummarizerIsNotTheAgentItself,
+        ),
         windowStrategyValue: {
           get: () => this.windowStrategyValue,
           set: (value) => {
             this.windowStrategyValue = value;
           },
         },
-        noteWindowStrategyDoor: {
-          get: () => {
-            const method = this.noteWindowStrategyDoor;
-            return (...args: Parameters<typeof method>): ReturnType<typeof method> =>
-              Reflect.apply(method, this, args) as ReturnType<typeof method>;
-          },
-        },
+        noteWindowStrategyDoor: liveMethod(this, () => this.noteWindowStrategyDoor),
       }),
       options,
       this,
@@ -1149,21 +1075,9 @@ export class AgentBuilder {
     return registerInjection(
       livePort<InjectionPort>({
         injectionList: { get: () => this.injectionList },
-        duplicateRefusal: {
-          get: () => {
-            const method = this.duplicateRefusal;
-            return (...args: Parameters<typeof method>): ReturnType<typeof method> =>
-              Reflect.apply(method, this, args) as ReturnType<typeof method>;
-          },
-        },
+        duplicateRefusal: liveMethod(this, () => this.duplicateRefusal),
         injectionSources: { get: () => this.injectionSources },
-        currentSource: {
-          get: () => {
-            const method = this.currentSource;
-            return (...args: Parameters<typeof method>): ReturnType<typeof method> =>
-              Reflect.apply(method, this, args) as ReturnType<typeof method>;
-          },
-        },
+        currentSource: liveMethod(this, () => this.currentSource),
       }),
       injection,
       this,
@@ -1292,13 +1206,7 @@ export class AgentBuilder {
             this.skillGraphNextSkill = value;
           },
         },
-        injection: {
-          get: () => {
-            const method = this.injection;
-            return (...args: Parameters<typeof method>): ReturnType<typeof method> =>
-              Reflect.apply(method, this, args) as ReturnType<typeof method>;
-          },
-        },
+        injection: liveMethod(this, () => this.injection),
         skillGraphReachable: {
           get: () => this.skillGraphReachable,
           set: (value) => {
@@ -1533,13 +1441,10 @@ export class AgentBuilder {
     return registerMemory(
       livePort<MemoryPort>({
         memoryList: { get: () => this.memoryList },
-        assertSummarizerIsNotTheAgentItself: {
-          get: () => {
-            const method = this.assertSummarizerIsNotTheAgentItself;
-            return (...args: Parameters<typeof method>): ReturnType<typeof method> =>
-              Reflect.apply(method, this, args) as ReturnType<typeof method>;
-          },
-        },
+        assertSummarizerIsNotTheAgentItself: liveMethod(
+          this,
+          () => this.assertSummarizerIsNotTheAgentItself,
+        ),
       }),
       definition,
       this,
@@ -2215,13 +2120,7 @@ export class AgentBuilder {
         },
         injectionList: { get: () => this.injectionList },
         injectionSources: { get: () => this.injectionSources },
-        currentSource: {
-          get: () => {
-            const method = this.currentSource;
-            return (...args: Parameters<typeof method>): ReturnType<typeof method> =>
-              Reflect.apply(method, this, args) as ReturnType<typeof method>;
-          },
-        },
+        currentSource: liveMethod(this, () => this.currentSource),
       }),
       parser,
       opts,
@@ -2319,13 +2218,7 @@ export class AgentBuilder {
         },
         injectionList: { get: () => this.injectionList },
         injectionSources: { get: () => this.injectionSources },
-        currentSource: {
-          get: () => {
-            const method = this.currentSource;
-            return (...args: Parameters<typeof method>): ReturnType<typeof method> =>
-              Reflect.apply(method, this, args) as ReturnType<typeof method>;
-          },
-        },
+        currentSource: liveMethod(this, () => this.currentSource),
       }),
       options,
       this,
@@ -2468,13 +2361,7 @@ export class AgentBuilder {
         },
         injectionList: { get: () => this.injectionList },
         injectionSources: { get: () => this.injectionSources },
-        currentSource: {
-          get: () => {
-            const method = this.currentSource;
-            return (...args: Parameters<typeof method>): ReturnType<typeof method> =>
-              Reflect.apply(method, this, args) as ReturnType<typeof method>;
-          },
-        },
+        currentSource: liveMethod(this, () => this.currentSource),
       }),
       ontology,
       options,
@@ -3029,6 +2916,41 @@ export class AgentBuilder {
     return this;
   }
 
+  /**
+   * Before the answer is delivered, show the model the record's facts — the
+   * reasons the answer layer folds from what the run recorded, each with the
+   * calls it rests on — kept apart from its own readings, and let it revise
+   * ONCE per turn. It never judges whether the draft said them (that would
+   * need a model); it asks the model to make sure its answer reflects them,
+   * or to repeat the answer if it already does. When the record holds no such
+   * reason, nothing is shown and no call is made.
+   *
+   * `show: 'facts-and-claims'` also shows the model's own readings
+   * (`.findings()`, required) with the library's verdict on each. `choose`
+   * picks a run's mode — `'off'`, `'facts'` or one `show` enabled — once,
+   * at seed; an unknown or un-enabled mode throws there.
+   *
+   * Refused at build beside `.outputSchema()`, without the answer layer
+   * (`.answerLayer(false)`), and when called twice. The record keeps names
+   * and counts only (`AgentState.answerReview`, and `review` on
+   * `turn_end.answerAssessment` and `agentfootprint.answer.assessed`).
+   *
+   * @example
+   * ```ts
+   * Agent.create({ provider, model })
+   *   .findings()
+   *   .answerReview({
+   *     show: 'facts-and-claims',
+   *     choose: ({ message }) => (/refund/.test(message) ? 'facts-and-claims' : 'facts'),
+   *   })
+   *   .build();
+   * ```
+   */
+  answerReview(options: AnswerReviewOptions): this {
+    this.answerReviewValue = setAnswerReview(this.answerReviewValue, options);
+    return this;
+  }
+
   /** Retain exact governed source observations in native artifacts, with fresh read admission. */
   sourceEvidence(options: SourceEvidenceOptions): this {
     this.sourceEvidenceValue = setSourceEvidence(this.sourceEvidenceValue, options);
@@ -3137,29 +3059,18 @@ export class AgentBuilder {
         skillGraphNodeIds: { get: () => this.skillGraphNodeIds },
         thinkingBudgetValue: { get: () => this.thinkingBudgetValue },
         reliabilityConfig: { get: () => this.reliabilityConfig },
-        resolveMapsPlan: {
-          get: () => {
-            const method = this.resolveMapsPlan;
-            return (...args: Parameters<typeof method>): ReturnType<typeof method> =>
-              Reflect.apply(method, this, args) as ReturnType<typeof method>;
-          },
-        },
+        resolveMapsPlan: liveMethod(this, () => this.resolveMapsPlan),
         scriptTravelValue: { get: () => this.scriptTravelValue },
         claimsContract: { get: () => this.claimsContract },
         outputSchemaParser: { get: () => this.outputSchemaParser },
-        assertOutputFallbackCoherent: {
-          get: () => {
-            const method = this.assertOutputFallbackCoherent;
-            return (...args: Parameters<typeof method>): ReturnType<typeof method> =>
-              Reflect.apply(method, this, args) as ReturnType<typeof method>;
-          },
-        },
+        assertOutputFallbackCoherent: liveMethod(this, () => this.assertOutputFallbackCoherent),
         negativeClaimsConfig: { get: () => this.negativeClaimsConfig },
         outputFallbackCfg: { get: () => this.outputFallbackCfg },
         limitsTravelValue: { get: () => this.limitsTravelValue },
         outputSchemaJson: { get: () => this.outputSchemaJson },
         answerValidationConfig: { get: () => this.answerValidationConfig },
         answerLayerValue: { get: () => this.answerLayerValue },
+        answerReviewValue: { get: () => this.answerReviewValue },
         skillGraphIsTree: { get: () => this.skillGraphIsTree },
         skillGraphEdgeTargets: { get: () => this.skillGraphEdgeTargets },
         skillGraphDeferredBodyContract: { get: () => this.skillGraphDeferredBodyContract },
@@ -3222,6 +3133,7 @@ export class AgentBuilder {
           negativeClaims,
           this.scriptTravelValue,
           this.aroundTurnPort,
+          this.answerReviewValue,
         ),
     );
   }

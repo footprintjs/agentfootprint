@@ -19,6 +19,27 @@ export interface HonestyState {
   libraryResultLimits?: readonly import('../../honesty/libraryResultLimits.js').LibraryResultLimit[];
   /** One native protocol correction per human request; never a conversation-derived allowance. */
   sourceDeclarationCorrectionSpent?: true;
+  /**
+   * `.answerReview()`: this request's mode, chosen once per request by seed
+   * (the builder's `show`, or `choose`'s answer); a replayed request restores
+   * it from the checkpoint's `answerReview` field instead of asking again.
+   * Absent on an agent that never armed the review.
+   */
+  answerReviewMode?: import('../../answerReview/types.js').AnswerReviewMode;
+  /**
+   * `.answerReview()`: the review's one re-ask this turn has been spent —
+   * separate from `evidenceRevisionSpent`. Reset by seed each turn; restored
+   * on a replayed request from the checkpoint's own `answerReview` field, and
+   * kept in the paused state across a pause.
+   */
+  answerReviewSpent?: boolean;
+  /**
+   * `.answerReview()`: this turn's review as names and counts — never a
+   * fact's or a reading's text. Committed by the Route decider on a final
+   * answer (restored with the latch on a replayed request); read by the answer
+   * layer's fold under the arm and copied onto the standing as `review`.
+   */
+  answerReview?: import('../../answerReview/types.js').AnswerReviewRecord;
   /** Already masked omission observations, pending their actual batch-barrier settlement. */
   argumentSourceOmissionRows?: readonly import('../../arguments/rows.js').ArgumentRow[];
   // ── The honesty layers (`sf-inputs`, …) ───────────────────────

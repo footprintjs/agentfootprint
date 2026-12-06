@@ -13,6 +13,7 @@ import type { AgentContext } from '../contracts.js';
 
 import type { StepPlanFor } from '../../../../injection-engine/skillSteps.js';
 import type { AgentConfiguration } from '../configuration/types.js';
+import type { AnswerFoldKey } from '../../honesty/answerFoldReads.js';
 
 export interface RoutingEnvironment {
   readonly stepPlanFor: StepPlanFor | undefined;
@@ -25,6 +26,8 @@ export interface RoutingEnvironment {
   readonly hasWrapUp: boolean;
   readonly limitsAsData: boolean;
   readonly inputsArmed: boolean;
+  /** `.answerReview()`'s pre-answer read list — present only when the review is armed. */
+  readonly answerReviewReads?: readonly AnswerFoldKey[];
 }
 
 export function routeFactory(
@@ -69,6 +72,10 @@ export function routeFactory(
       // trailing positional: the judges file the answer's witness rows, and
       // every row this decider files carries the turn stamp.
       environment.answerArmed ? true : undefined,
+      // `.answerReview()` — the same value-conditional trailing positional.
+      environment.answerReviewReads !== undefined
+        ? { reads: environment.answerReviewReads }
+        : undefined,
     );
 
     const validatedRouteDecider =

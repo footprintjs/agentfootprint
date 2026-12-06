@@ -43,7 +43,9 @@ export function groupedTurnBoundary(deps: AgentChartDeps) {
         // instead of a doubling concat.
         history: s.history,
         deliveredMessageKeys: s.deliveredMessageKeys,
-        ...((deps.evidenceRecheckStage !== undefined || deps.negativeRecheckStage !== undefined) &&
+        ...((deps.evidenceRecheckStage !== undefined ||
+          deps.negativeRecheckStage !== undefined ||
+          deps.answerReviewStage !== undefined) &&
           s.evidenceRecoveryUsed !== undefined && {
             evidenceRecoveryUsed: s.evidenceRecoveryUsed,
           }),

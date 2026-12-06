@@ -145,6 +145,16 @@ export async function resumeLeg(
     throw new TypeError(
       'Resume requires the source declaration correction setting used by the paused request.',
     );
+  // The review's latch rides the paused state (`answerReviewSpent`). Seed
+  // writes it on every armed request, so only a request whose review already
+  // re-asked (`true`) is refused on an agent built without `.answerReview()`:
+  // that agent cannot account for the review the request carries. An unspent
+  // latch leaves nothing to account for — the unarmed chart never reads it.
+  if (
+    checkpoint.sharedState?.answerReviewSpent === true &&
+    this.configuration.answerReview === undefined
+  )
+    throw new TypeError('Resume requires the answer review setting used by the paused request.');
   const sourceEvidence = sourceEvidenceOf(checkpoint.sharedState);
   const sourceEvidenceConfig = this.configuration.sourceEvidenceConfig;
   if (sourceEvidenceConfig === undefined && sourceEvidence !== undefined)

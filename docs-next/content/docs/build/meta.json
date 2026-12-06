@@ -45,6 +45,7 @@
     "grounding",
     "evidence-gate",
     "negative-claims",
+    "answer-review",
     "semantic-results",
     "time",
     "---[Database]Memory---",

@@ -4,7 +4,7 @@ title: NamesAndNumbersOptions
 
 # Interface: NamesAndNumbersOptions
 
-Defined in: [src/core/agent/evidence/types.ts:88](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/evidence/types.ts#L88)
+Defined in: [src/core/agent/evidence/types.ts:95](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/evidence/types.ts#L95)
 
 Options for `.namesAndNumbersFromEvidence()`.
 
@@ -14,7 +14,7 @@ Options for `.namesAndNumbersFromEvidence()`.
 
 > `readonly` `optional` **code?**: `"check"` \| `"match"`
 
-Defined in: [src/core/agent/evidence/types.ts:188](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/evidence/types.ts#L188)
+Defined in: [src/core/agent/evidence/types.ts:195](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/evidence/types.ts#L195)
 
 How a fenced code block in a PROSE answer is read. Default `'check'` —
 today's behaviour, byte for byte: the whole answer is prose.
@@ -39,7 +39,7 @@ exemption by formatting. See `core/agent/scripts/README.md`.
 
 > `readonly` `optional` **decimalRounding?**: `boolean`
 
-Defined in: [src/core/agent/evidence/types.ts:163](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/evidence/types.ts#L163)
+Defined in: [src/core/agent/evidence/types.ts:170](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/evidence/types.ts#L170)
 
 Opt-in precision-bounded rounding for plain decimals. Default false.
 Plain decimals become checked data even below minDigits. An exact result
@@ -53,7 +53,7 @@ acceptance. Numeric derivations use `computed` with `rounded` and `from`.
 
 > `readonly` `optional` **exempt?**: readonly (`string` \| `RegExp`)[]
 
-Defined in: [src/core/agent/evidence/types.ts:102](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/evidence/types.ts#L102)
+Defined in: [src/core/agent/evidence/types.ts:109](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/evidence/types.ts#L109)
 
 Values (or patterns) that are never flagged, whatever the extractor
 thinks. A literal string is compared after normalisation; a RegExp is
@@ -69,7 +69,7 @@ constant your app knows is safe.
 
 > `readonly` `optional` **figures?**: `boolean`
 
-Defined in: [src/core/agent/evidence/types.ts:155](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/evidence/types.ts#L155)
+Defined in: [src/core/agent/evidence/types.ts:162](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/evidence/types.ts#L162)
 
 The figures dial. Default `false` — off, byte-identical.
 
@@ -96,7 +96,7 @@ stay prose. See `figures.ts` for the derivation set and its bounds.
 
 > `readonly` `optional` **minDigits?**: `number`
 
-Defined in: [src/core/agent/evidence/types.ts:113](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/evidence/types.ts#L113)
+Defined in: [src/core/agent/evidence/types.ts:120](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/evidence/types.ts#L120)
 
 How many digits a BARE number needs before it is treated as data rather
 than prose. Default `4`.
@@ -113,7 +113,7 @@ positives that follow.
 
 > `readonly` `optional` **nudge?**: `boolean`
 
-Defined in: [src/core/agent/evidence/types.ts:134](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/evidence/types.ts#L134)
+Defined in: [src/core/agent/evidence/types.ts:141](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/evidence/types.ts#L141)
 
 The staged-refs nudge. Default `false` — off, byte-identical.
 
@@ -140,7 +140,7 @@ byte-identical requests.
 
 > `readonly` `optional` **posture?**: [`EvidencePosture`](/docs/api/type-aliases/EvidencePosture)
 
-Defined in: [src/core/agent/evidence/types.ts:90](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/evidence/types.ts#L90)
+Defined in: [src/core/agent/evidence/types.ts:97](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/evidence/types.ts#L97)
 
 Default `'assist'` — record and flag, change nothing.
 
@@ -150,7 +150,7 @@ Default `'assist'` — record and flag, change nothing.
 
 > `readonly` `optional` **recoveryInstruction?**: [`EvidenceRecoveryInstruction`](/docs/api/type-aliases/EvidenceRecoveryInstruction)
 
-Defined in: [src/core/agent/evidence/types.ts:169](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/evidence/types.ts#L169)
+Defined in: [src/core/agent/evidence/types.ts:176](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/evidence/types.ts#L176)
 
 Extra guidance after an evidence check requests revision. At most 4000
 UTF-16 code units; callbacks receive a frozen context and must return
@@ -164,6 +164,6 @@ is request-only and never becomes evidence, user history or an exemption.
 
 > `readonly` `optional` **shapes?**: readonly [`EvidenceShape`](/docs/api/interfaces/EvidenceShape)[]
 
-Defined in: [src/core/agent/evidence/types.ts:92](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/evidence/types.ts#L92)
+Defined in: [src/core/agent/evidence/types.ts:99](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/evidence/types.ts#L99)
 
 Extra identifier shapes for this domain. Composes with the defaults.

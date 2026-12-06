@@ -604,12 +604,16 @@ export function buildAgentChart(deps: AgentChartDeps): FlowChart {
       { loopTo: loopTarget, tags: milestoneTagsFor('tool-calls') },
     );
 
-  // ── The schema re-ask — conditional mount (7.26) ────────────────
-  // The second looping branch, and it loops to the SAME target the tool branch
-  // does. That is the whole design: a re-ask re-enters the ordinary loop, so
-  // the corrective turn is engineered, cached, sent and recorded exactly like
-  // any other — its own iteration bracket, its own cost tick. Omitted entirely
-  // for an agent that did not ask for retries.
+  // ── The re-ask branches — conditional mounts ───────────────────────
+  // Each loops to the SAME target the tool branch does: a re-ask re-enters
+  // the ordinary loop, so the corrective turn is engineered, cached, sent and
+  // recorded like any other (its own iteration bracket, its own cost tick).
+  // Each is omitted entirely for an agent that did not ask for it: retries
+  // (7.26), a stepped skill (9.18.0), the evidence check — absent for
+  // `posture: 'assist'`, which records and never loops (9.35.0) — and
+  // `.answerReview()`. Each is bounded by a one-per-turn latch, except the
+  // wrap-up (9.56.0): it cannot loop because its tool list is withheld at
+  // request assembly, so the call it buys has nothing to ask for.
   if (deps.outputRetryStage) {
     decider = decider.addFunctionBranch(
       STAGE_IDS.OUTPUT_RETRY,
@@ -620,10 +624,6 @@ export function buildAgentChart(deps: AgentChartDeps): FlowChart {
     );
   }
 
-  // ── The unfinished-steps nudge — conditional mount (9.18.0) ─────────
-  // The SchemaRetry mechanism verbatim, one branch over: same loop target,
-  // same "a re-ask is one more ordinary turn" reasoning, same conditional
-  // mount (no stepped skill → no branch, no stage, no event).
   if (deps.stepNudgeStage) {
     decider = decider.addFunctionBranch(
       STAGE_IDS.STEP_NUDGE,
@@ -634,11 +634,6 @@ export function buildAgentChart(deps: AgentChartDeps): FlowChart {
     );
   }
 
-  // ── The evidence recheck — conditional mount (9.35.0) ───────────────
-  // The SchemaRetry mechanism a third time: same loop target, same "a re-ask
-  // is one more ordinary turn" reasoning, same conditional mount. Absent for
-  // `posture: 'assist'` (which records and never loops) and for every agent
-  // that did not ask for the check at all.
   if (deps.negativeRecheckStage) {
     decider = decider.addFunctionBranch(
       STAGE_IDS.NEGATIVE_RECHECK,
@@ -659,11 +654,16 @@ export function buildAgentChart(deps: AgentChartDeps): FlowChart {
     );
   }
 
-  // ── The out-of-budget wrap-up — conditional mount (9.56.0) ─────────
-  // The SchemaRetry mechanism a fourth time: same loop target, same "a last
-  // ask is one more ordinary turn" reasoning. What is different is WHY it
-  // cannot loop forever — not a spent latch but an empty tool list, withheld
-  // at request assembly, so the call it buys has nothing to ask for.
+  if (deps.answerReviewStage) {
+    decider = decider.addFunctionBranch(
+      STAGE_IDS.ANSWER_REVIEW,
+      'AnswerReview',
+      deps.answerReviewStage as never,
+      'Answer rests on recorded facts — showing them to the model for one review',
+      { loopTo: loopTarget, tags: milestoneTagsFor(STAGE_IDS.ANSWER_REVIEW) },
+    );
+  }
+
   if (deps.wrapUpStage) {
     decider = decider.addFunctionBranch(
       STAGE_IDS.WRAP_UP,

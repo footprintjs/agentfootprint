@@ -9,6 +9,7 @@ import { draftClock, type ClockDraft } from '../../../../time/clock.js';
 import type { Tool } from '../../../../tools/tools.js';
 import type { AgentInput, RunConfig, RunConfigContext } from '../../types.js';
 import { buildSeedStage } from '../../stages/seed.js';
+import { resolveAnswerReviewMode } from '../../answerReview/options.js';
 import { type HonestyLayers } from '../../honesty/armed.js';
 import type { AgentConfiguration } from '../configuration/types.js';
 import { CITATION_PRIVATE_FIELDS } from '../../../../redaction/privateFields.js';
@@ -38,6 +39,7 @@ export interface SeedEnvironment {
 
 /** Keep per-invocation stage creation inside the native component's existing memo. */
 export function seedFactory(environment: SeedEnvironment) {
+  const answerReviewArm = environment.configuration.answerReview;
   return (run: RunnerScopeValues<AgentRunValues>) => {
     const consumeResumeLedger = (): FindingsLedger | undefined => {
       const l = run.value.pendingResumeFindingsLedger;
@@ -138,6 +140,21 @@ export function seedFactory(environment: SeedEnvironment) {
           const correction = run.value.pendingSourceDeclarationCorrection;
           run.value.pendingSourceDeclarationCorrection = undefined;
           return correction;
+        },
+      }),
+      // `.answerReview()` — the run's mode, resolved once in seed over the
+      // `RunConfigContext`-shaped input, and the same request's review state.
+      ...(answerReviewArm !== undefined && {
+        resolveAnswerReviewMode: (input: AgentInput) =>
+          resolveAnswerReviewMode(answerReviewArm, {
+            message: input.message,
+            ...(input.identity !== undefined && { identity: input.identity }),
+            runId: run.context.runId ?? 'unknown',
+          }),
+        consumePendingAnswerReview: () => {
+          const review = run.value.pendingAnswerReview;
+          run.value.pendingAnswerReview = undefined;
+          return review;
         },
       }),
       ...(environment.configuration.evidenceGate !== undefined &&

@@ -20,6 +20,10 @@
 
 import type { ContextErrorKind } from '../../../integrity/finding/types.js';
 import type { HeldSpan } from '../../../semantics/coverage/periodRow.js';
+import type { AnswerReviewRecord } from '../answerReview/types.js';
+
+/** `.answerReview()`'s committed record — re-exported for the payload vocabulary. */
+export type { AnswerReviewRecord };
 
 /**
  * A leaf of the committed record a reason or a check rests on — an RFC 6901
@@ -401,6 +405,14 @@ export interface AnswerAssessment {
     readonly finding: ContextErrorKind;
     readonly witness: readonly AssessmentPointer[];
   }[];
+  /**
+   * `.answerReview()`'s record for this turn (`AgentState.answerReview`):
+   * the mode, whether it re-asked, why not, and how many facts and readings
+   * it showed — names and counts only. Present ONLY when the agent armed the
+   * review; then `mode: 'off'` means the run chose off. An agent that never
+   * armed it serves the bytes it always did.
+   */
+  readonly review?: AnswerReviewRecord;
 }
 
 /**

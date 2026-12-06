@@ -79,6 +79,15 @@ import { runKeepsOut } from '../../../redaction/runRedaction.js';
 import type { FixedRouteRationale } from '../../../events/payloads.js';
 import { emitRouteDecided } from './routeAnnouncement.js';
 import { willDispatch } from './routeDispatch/willDispatch.js';
+import { settleWrapUp, wantsWrapUp, wrapUpRationale } from './routeEarlyStop.js';
+import type { AnswerReviewRouteArm } from '../answerReview/judge.js';
+
+/** The review's step, loaded on the first armed draft (the optional-family law). */
+type AnswerReviewModule = typeof import('../answerReview/judge.js');
+let answerReviewModule: Promise<AnswerReviewModule> | undefined;
+function loadAnswerReview(): Promise<AnswerReviewModule> {
+  return (answerReviewModule ??= import('../answerReview/judge.js'));
+}
 
 export type RouteBranch =
   | 'tool-calls'
@@ -87,6 +96,7 @@ export type RouteBranch =
   | 'step-nudge'
   | 'evidence-recheck'
   | 'negative-recheck'
+  | 'answer-review'
   | 'wrap-up';
 
 /**
@@ -312,175 +322,6 @@ function decideBranch(
 }
 
 /**
- * Record — and announce — a turn that a LIMIT cut short.
- *
- * Fires only when the model asked for tools and this decider refused to run
- * them. A turn that ended because the model was finished is not an early stop,
- * however many iterations it used.
- *
- * Three channels, deliberately, because before 8.14.0 there were none and the
- * caller received `''`:
- *
- *   1. `cost.limit_hit` — the reserved vocabulary (`kind: 'max_iterations'`
- *      has been in `CostLimitHitPayload` since it was written). **Only for the
- *      iteration limit.** A cost budget already emitted its own one-shot
- *      `limit_hit` from `emitCostTick`, at the moment it was crossed, carrying
- *      the real budget as `limit` — and since 8.14.0 carrying `action: 'abort'`
- *      when it is set to halt. A second event here would double-count the
- *      crossing AND report `limit` as the cumulative spend, which is not the
- *      limit;
- *   2. `scope.stoppedEarly` — committed, so the fact is provable after the run
- *      rather than only observable by whoever happened to be subscribed. Both
- *      reasons write it;
- *   3. a `console.warn`, once, and ONLY when the answer is empty — an empty
- *      string reaching a user is indistinguishable from a bug, and the library
- *      knows exactly why it is empty. Both reasons.
- *
- * It does NOT throw. Unlike 8.6.0's outstanding-consent case — a fault, where
- * the run hands back a plausible answer for work a tool never did — this is a
- * limit the consumer set doing precisely what it was set to do, and the answer
- * is sometimes a real one (a model can return content AND tool calls). Raising
- * would reject good answers to fix a bad one.
- */
-function recordEarlyStop(
-  scope: TypedScope<AgentState>,
-  reason: 'max-iterations' | 'cost-budget',
-  /** True when the WrapUp branch is about to run, so the answer the caller
-   *  receives is not the one being measured here yet (9.56.0). */
-  wrapUp: boolean,
-): void {
-  const toolCalls = scope.llmLatestToolCalls as readonly { name: string }[];
-  const iteration = scope.iteration as number;
-  const answerWasEmpty = ((scope.llmLatestContent as string | undefined) ?? '') === '';
-
-  scope.stoppedEarly = {
-    reason,
-    iteration,
-    pendingToolCalls: toolCalls.length,
-    answerWasEmpty,
-  };
-
-  if (reason === 'max-iterations') {
-    typedEmit(scope, 'agentfootprint.cost.limit_hit', {
-      kind: 'max_iterations',
-      limit: scope.maxIterations as number,
-      actual: iteration,
-      action: 'abort',
-    });
-  }
-
-  // 9.56.0 — a FOURTH channel, and the one a dashboard reads. `limit_hit`
-  // reports a limit being crossed and has to stay exactly that (it is the
-  // reserved cost vocabulary, and a cost budget fires its own). This one
-  // reports what the run DID about the crossing, which is the difference
-  // between an outcome chip that says "answered" and one that says "answered
-  // after the budget ran out". Emitted for BOTH limits: the fact is true
-  // either way, and only `action` differs.
-  typedEmit(scope, 'agentfootprint.agent.budget_exhausted', {
-    reason,
-    iteration,
-    // `limit` only where the run actually HOLDS the limit. For a cost budget it
-    // holds the cumulative spend instead, and reporting spend as a limit is the
-    // exact mistake the `cost.limit_hit` comment above exists to avoid.
-    ...(reason === 'max-iterations' && { limit: scope.maxIterations as number }),
-    pendingToolCalls: toolCalls.length,
-    action: wrapUp ? 'wrapped-up' : 'cut-short',
-  });
-
-  // Held back when a wrap-up is about to run: the answer this warning is
-  // about does not exist yet, and warning about a string that is being
-  // replaced would be the library complaining about its own draft.
-  // `settleWrapUp` warns on the pass after, if the wrap-up came back empty
-  // too.
-  if (answerWasEmpty && !wrapUp) {
-    // eslint-disable-next-line no-console
-    console.warn(
-      `[agentfootprint] this turn stopped at iteration ${iteration} because ` +
-        `${
-          reason === 'max-iterations' ? 'maxIterations was reached' : 'costBudget was reached'
-        }, ` +
-        `while the model was still asking for ${toolCalls.length} tool call(s). Those calls did ` +
-        `not run, so the answer handed back is the empty string — not a refusal, and not the ` +
-        `model's conclusion. Raise the limit, or read agent.stoppedEarly() and decide what to ` +
-        `show.`,
-    );
-  }
-}
-
-/**
- * Is this would-be-final turn going to be WRAPPED UP instead (9.56.0)?
- *
- * Pure, so the four deciders can announce the branch they are really taking
- * before anything is recorded — the ordering every one of them already has
- * (`route_decided`, then the early-stop record).
- *
- * Only the ITERATION budget is wrapped up. A halting `costBudget` capped the
- * MONEY, and one more call would spend past the cap the person set; an action
- * cap says nothing about a call that takes no action. `wrapUpAsked` is the
- * one-per-turn latch: the wrap-up call itself can never buy a second one.
- */
-function wantsWrapUp(
-  scope: TypedScope<AgentState>,
-  earlyStop: 'max-iterations' | 'cost-budget' | undefined,
-  hasWrapUp: boolean,
-): boolean {
-  return hasWrapUp && earlyStop === 'max-iterations' && scope.wrapUpAsked !== true;
-}
-
-/**
- * File what a limit did to this turn (9.56.0) — called at every moment the
- * four deciders answer `'final'` or `'wrap-up'`. Three outcomes:
- *
- *   • the wrap-up already ran → its answer IS the turn's answer: correct the
- *     committed record to describe that string (not the fragment it replaced),
- *     mark it `wrappedUp`, and warn only if even the wrap-up came back empty.
- *     Never a second `limit_hit`, never a second `budget_exhausted` — one
- *     crossing, one report;
- *   • a limit just fired → today's `recordEarlyStop`, told whether a wrap-up
- *     is about to run (which holds back the empty-answer warning, since the
- *     answer it is about does not exist yet);
- *   • neither → nothing, after one `undefined` check.
- */
-function settleWrapUp(
-  scope: TypedScope<AgentState>,
-  earlyStop: 'max-iterations' | 'cost-budget' | undefined,
-  wrapUp: boolean,
-): void {
-  if (scope.wrapUpAsked === true) {
-    const cut = scope.stoppedEarly;
-    // Unreachable through the decider (the branch only runs after the record
-    // is written), but a hand-built chart mounting the branch without the
-    // decider must not take down a run — the SchemaRetry discipline.
-    if (cut === undefined) return;
-    const answer = (scope.llmLatestContent as string | undefined) ?? '';
-    scope.stoppedEarly = { ...cut, answerWasEmpty: answer === '', wrappedUp: true };
-    if (answer === '') {
-      // eslint-disable-next-line no-console
-      console.warn(
-        `[agentfootprint] this turn stopped at iteration ${cut.iteration} because ` +
-          `maxIterations was reached, while the model was still asking for ` +
-          `${cut.pendingToolCalls} tool call(s). One more call went out with the tools ` +
-          `withheld, asking for a final summary, and it came back EMPTY — so the answer ` +
-          `handed back is still the empty string. Raise the limit, or read ` +
-          `agent.stoppedEarly() and decide what to show.`,
-      );
-    }
-    return;
-  }
-  if (earlyStop === undefined) return;
-  recordEarlyStop(scope, earlyStop, wrapUp);
-}
-
-/** The `route_decided` rationale for a wrap-up. */
-function wrapUpRationale(scope: TypedScope<AgentState>): string {
-  const pending = (scope.llmLatestToolCalls as readonly { name: string }[]).length;
-  return (
-    `maxIterations reached with ${pending} tool call(s) still pending — asking once more ` +
-    `with the tools withheld, so the turn ends with a summary instead of a fragment`
-  );
-}
-
-/**
  * The delivered answer's shape guarantee (9.100.0), recorded by the decider
  * that judged it, on the turn it picks `final`. Data about HOW the answer was
  * obtained: forced through the schema's synthetic tool, parsed after, or
@@ -686,6 +527,31 @@ function fileStepsWitness(
 }
 
 /**
+ * THE FILING QUEUE (`.answerReview()`): the effects of an evidence verdict
+ * that describe the draft it judged — the witness rows (`grounded`,
+ * `script-shown`, `time-derived`), the recency read and its integrity
+ * findings, the contingent rows, `unsupportedValues` with its
+ * `evidence_checked`, and the flagged path's warning. With a queue, they wait
+ * until the decider knows the draft stands: the review may still replace it,
+ * and a replaced draft files nothing. Without one (every agent that did not
+ * arm the review), each runs where it always ran, in the same order, with
+ * every scope read in its place — the bytes do not change.
+ */
+type Filing = Array<() => void>;
+
+/** Run an effect now, or hold it on the queue for the decider to file or drop. */
+function file(queue: Filing | undefined, effect: () => void): void {
+  if (queue === undefined) effect();
+  else queue.push(effect);
+}
+
+/** File every held effect, in the order it was held. */
+function fileHeld(queue: Filing | undefined): void {
+  if (queue === undefined) return;
+  for (const effect of queue.splice(0)) effect();
+}
+
+/**
  * Judge a WOULD-BE-FINAL answer against the evidence this turn actually read
  * (9.35.0) — `.namesAndNumbersFromEvidence()`.
  *
@@ -742,6 +608,13 @@ function judgeEvidence(
    *  Absent → a JSON-shaped answer is read keys and all, as it always was. */
   typedAnswer?: true,
   checkedIn: 'read' | 'written' = 'read',
+  /** `.answerReview()` is armed: the effects that describe this draft are
+   *  held on the queue (see `Filing`) until the decider knows it stands.
+   *  A draft this verdict sends back for revision files its recency and
+   *  contingent rows as it always did — before the revision's hand-off — so
+   *  an evidence agent's bytes do not change; only a draft the REVIEW
+   *  replaces files nothing. Absent → every effect runs in place. */
+  filing?: Filing,
 ): 'evidence-recheck' | undefined {
   if (gate === undefined) return undefined;
   const answer = (scope.llmLatestContent as string | undefined) ?? '';
@@ -752,7 +625,7 @@ function judgeEvidence(
   if (answer === '') {
     // …but the recency row still has to say it could not run. An armed check
     // that files nothing is indistinguishable from an unhooked one.
-    noteRecency(noticePriorTurnEvidence, integrityLedger, 'unreachable');
+    file(filing, () => noteRecency(noticePriorTurnEvidence, integrityLedger, 'unreachable'));
     return undefined;
   }
 
@@ -798,14 +671,16 @@ function judgeEvidence(
   // so the revise/refuse/flag decision below is byte-for-byte the one every
   // release since 9.35.0 made.
   if (noticePriorTurnEvidence === true) {
-    const recency = priorTurnEvidenceOf(verdict.grounding, iteration);
-    integrityLedger?.current?.note(
-      'prior-turn-evidence',
-      'claim',
-      recency.disposition,
-      recency.disposition === 'checked-fail' ? Date.now() : undefined,
-    );
-    fileIntegrityFindings(scope, recency.findings, iteration, integrityLedger);
+    file(filing, () => {
+      const recency = priorTurnEvidenceOf(verdict.grounding, iteration);
+      integrityLedger?.current?.note(
+        'prior-turn-evidence',
+        'claim',
+        recency.disposition,
+        recency.disposition === 'checked-fail' ? Date.now() : undefined,
+      );
+      fileIntegrityFindings(scope, recency.findings, iteration, integrityLedger);
+    });
   }
 
   // ── THE TOWERS (9.110.0, `.findings()` beside the gate) ─────────────
@@ -826,15 +701,17 @@ function judgeEvidence(
   // past the cut carried nothing into the index, so a fact carrier there is
   // invisible and a row read off the prefix would be a false accusation.
   if (findings === true && !evidence.truncated && verdict.grounded.length > 0) {
-    const rows = [...((scope.findingsLedger as FindingsLedger | undefined) ?? [])];
-    const { standingOf } = foldLedger(rows);
-    if (hasSetAsideStanding(standingOf)) {
-      recordFindings(
-        scope,
-        contingentRowsOf(verdict.grounded, evidence, standingOf, 'answer', iteration),
-        turnStampOf(scope, inputs, answerLayer),
-      );
-    }
+    file(filing, () => {
+      const rows = [...((scope.findingsLedger as FindingsLedger | undefined) ?? [])];
+      const { standingOf } = foldLedger(rows);
+      if (hasSetAsideStanding(standingOf)) {
+        recordFindings(
+          scope,
+          contingentRowsOf(verdict.grounded, evidence, standingOf, 'answer', iteration),
+          turnStampOf(scope, inputs, answerLayer),
+        );
+      }
+    });
   }
 
   // Which of this turn's results the answer's values were read from — the
@@ -849,36 +726,38 @@ function judgeEvidence(
   noteAnswerEvidence(scope, judge, checked, checkedIn, afterRevision);
 
   if (verdict.unsupported.length === 0) {
-    fileTimeDerived(scope, verdict.derived, iteration);
-    typedEmit(scope, 'agentfootprint.agent.evidence_checked', {
-      iteration,
-      posture: gate.posture,
-      candidates: verdict.candidates,
-      lookedUp: verdict.lookedUp,
-      unsupported: [],
-      action: 'grounded',
-      afterRevision,
-      ...(carriedBy !== undefined && { carriedBy }),
-      ...(verdict.computed !== undefined && {
-        computed: verdict.computed.slice(0, MAX_REPORTED_VALUES),
-      }),
-      ...(scripts !== undefined && { scripts }),
-    });
-    fileScriptsShown();
-    // The answer layer's witness (honesty layer 4): the clean verdict, on the
-    // record — a flagged or refused one is committed already (below).
-    if (answerLayer === true) {
-      recordFindings(scope, [
-        groundedRowFrom({
-          turn: scope.turnNumber as number,
-          iteration,
-          posture: gate.posture,
-          candidates: verdict.candidates,
-          lookedUp: verdict.lookedUp,
-          afterRevision,
+    file(filing, () => {
+      fileTimeDerived(scope, verdict.derived, iteration);
+      typedEmit(scope, 'agentfootprint.agent.evidence_checked', {
+        iteration,
+        posture: gate.posture,
+        candidates: verdict.candidates,
+        lookedUp: verdict.lookedUp,
+        unsupported: [],
+        action: 'grounded',
+        afterRevision,
+        ...(carriedBy !== undefined && { carriedBy }),
+        ...(verdict.computed !== undefined && {
+          computed: verdict.computed.slice(0, MAX_REPORTED_VALUES),
         }),
-      ]);
-    }
+        ...(scripts !== undefined && { scripts }),
+      });
+      fileScriptsShown();
+      // The answer layer's witness (honesty layer 4): the clean verdict, on the
+      // record — a flagged or refused one is committed already (below).
+      if (answerLayer === true) {
+        recordFindings(scope, [
+          groundedRowFrom({
+            turn: scope.turnNumber as number,
+            iteration,
+            posture: gate.posture,
+            candidates: verdict.candidates,
+            lookedUp: verdict.lookedUp,
+            afterRevision,
+          }),
+        ]);
+      }
+    });
     return undefined;
   }
 
@@ -896,6 +775,9 @@ function judgeEvidence(
     !verdict.evidenceTruncated;
 
   if (mayRevise) {
+    // The revised draft keeps today's filing: its recency and contingent rows
+    // land before the revision's hand-off, exactly as on an unarmed agent.
+    fileHeld(filing);
     const values = verdict.unsupported.slice(0, MAX_REPORTED_VALUES);
     const conclusion = gate.figures ? figures?.figuresConclusionLine(values) : undefined;
     // Under `code: 'match'`: keep the script, fix the values — the clause names
@@ -918,42 +800,44 @@ function judgeEvidence(
   }
 
   const refused = gate.posture === 'rails' && !verdict.evidenceTruncated;
-  fileTimeDerived(scope, verdict.derived, iteration);
-  scope.unsupportedValues = {
-    values: verdict.unsupported.slice(0, MAX_REPORTED_VALUES),
-    candidates: verdict.candidates,
-    revised: afterRevision,
-    refused,
-    posture: gate.posture,
-  };
-  typedEmit(scope, 'agentfootprint.agent.evidence_checked', {
-    iteration,
-    posture: gate.posture,
-    candidates: verdict.candidates,
-    lookedUp: verdict.lookedUp,
-    unsupported: verdict.unsupported.slice(0, MAX_REPORTED_VALUES),
-    action: refused ? 'refused' : 'flagged',
-    afterRevision,
-    ...(verdict.evidenceTruncated && { evidenceTruncated: true }),
-    ...(carriedBy !== undefined && { carriedBy }),
-    ...(verdict.computed !== undefined && {
-      computed: verdict.computed.slice(0, MAX_REPORTED_VALUES),
-    }),
-    ...(scripts !== undefined && { scripts }),
+  file(filing, () => {
+    fileTimeDerived(scope, verdict.derived, iteration);
+    scope.unsupportedValues = {
+      values: verdict.unsupported.slice(0, MAX_REPORTED_VALUES),
+      candidates: verdict.candidates,
+      revised: afterRevision,
+      refused,
+      posture: gate.posture,
+    };
+    typedEmit(scope, 'agentfootprint.agent.evidence_checked', {
+      iteration,
+      posture: gate.posture,
+      candidates: verdict.candidates,
+      lookedUp: verdict.lookedUp,
+      unsupported: verdict.unsupported.slice(0, MAX_REPORTED_VALUES),
+      action: refused ? 'refused' : 'flagged',
+      afterRevision,
+      ...(verdict.evidenceTruncated && { evidenceTruncated: true }),
+      ...(carriedBy !== undefined && { carriedBy }),
+      ...(verdict.computed !== undefined && {
+        computed: verdict.computed.slice(0, MAX_REPORTED_VALUES),
+      }),
+      ...(scripts !== undefined && { scripts }),
+    });
+    fileScriptsShown();
+    if (!refused) {
+      // Only on the shipping path: a refusal raises a teaching error at the
+      // boundary, and warning about an answer nobody receives is noise.
+      // eslint-disable-next-line no-console
+      console.warn(
+        evidenceRefusalSentence(verdict.unsupported, gate.posture, afterRevision, gate.figures) +
+          (verdict.evidenceTruncated
+            ? ' NOTE: this turn read more evidence than the index holds, so the check ' +
+              'recorded its verdict without acting on it.'
+            : ''),
+      );
+    }
   });
-  fileScriptsShown();
-  if (!refused) {
-    // Only on the shipping path: a refusal raises a teaching error at the
-    // boundary, and warning about an answer nobody receives is noise.
-    // eslint-disable-next-line no-console
-    console.warn(
-      evidenceRefusalSentence(verdict.unsupported, gate.posture, afterRevision, gate.figures) +
-        (verdict.evidenceTruncated
-          ? ' NOTE: this turn read more evidence than the index holds, so the check ' +
-            'recorded its verdict without acting on it.'
-          : ''),
-    );
-  }
   return undefined;
 }
 
@@ -1176,13 +1060,19 @@ function routeDeciderFor(
    *  with no judge files no witness row, so the arm changes nothing there
    *  beyond the stamp on the answer peel's rows. */
   answer?: AnswerRouteArm,
+  /** `.answerReview()` IS ARMED — the same trailing-optional precedent: the
+   *  agent is handed the judging decider, whose review step runs after the
+   *  evidence verdict and before anything about the draft is filed. Absent →
+   *  the deciders an agent was always handed. */
+  review?: AnswerReviewRouteArm,
 ): (scope: TypedScope<AgentState>) => RouteBranch | Promise<RouteBranch> {
   const chain = messageMiddleware ?? [];
   if (
     chain.length === 0 &&
     enforcement === undefined &&
     stepPlanFor === undefined &&
-    evidence === undefined
+    evidence === undefined &&
+    review === undefined
   ) {
     // An armed agent is handed the plain decider WITH the peel — never the
     // fast path's shared reference, which reads nothing of the answer.
@@ -1203,7 +1093,7 @@ function routeDeciderFor(
       inputs,
       answer,
     );
-  if (stepPlanFor !== undefined || evidence !== undefined)
+  if (stepPlanFor !== undefined || evidence !== undefined || review !== undefined)
     return buildJudgingDecider(
       chain,
       stepPlanFor,
@@ -1214,6 +1104,7 @@ function routeDeciderFor(
       findings,
       inputs,
       answer,
+      review,
     );
   return async (scope) => {
     const { chosen, rationale, earlyStop } = decideBranch(scope);
@@ -1270,8 +1161,30 @@ function routeDeciderFor(
  * grounded: it was withheld on purpose, and looping it would re-ask for an
  * answer the app refused to release.
  *
- * Only agents that asked for one of those two receive this function —
- * everyone else keeps the exact decider (and event timing) they always had.
+ * Only agents that asked for one of those two — or for `.answerReview()` —
+ * receive this function; everyone else keeps the exact decider (and event
+ * timing) they always had.
+ *
+ * ## The review (`.answerReview()`): verdict, then review, then filing
+ *
+ * Under the review's arm the evidence judge holds every effect that
+ * describes the draft (`Filing`) and returns its verdict alone. A verdict
+ * that asks for its own revision routes there first, and the review looks at
+ * the next draft. Otherwise the review runs (`answerReview/judge.ts`): when it
+ * fires, the draft is replaced and the held effects are DROPPED — a replaced
+ * draft files none of the judges' rows, not even the step judge's witness
+ * row; when it does not, they are filed, then the step judge's row, in the
+ * order an unarmed agent files them. A draft the EVIDENCE check sends back
+ * keeps today's filing (its recency and contingent rows, before the
+ * hand-off), because changing that would change the bytes of existing
+ * evidence agents — the difference is deliberate.
+ *
+ * What runs BEFORE the verdict stays, as it does on the step-nudge and
+ * evidence-recheck paths: the output chain's decisions (`recordDecisions`)
+ * and the model's own readings peeled off the draft (`peelAnswerStandings`).
+ * They are the model's and the chain's acts on that draft, not the judges'
+ * description of it; under `show: 'facts-and-claims'` the peeled readings
+ * are among those the review shows.
  */
 function buildJudgingDecider(
   chain: readonly MessageMiddleware[],
@@ -1283,6 +1196,7 @@ function buildJudgingDecider(
   findings?: true,
   inputs?: InputsRouteArm,
   answer?: AnswerRouteArm,
+  review?: AnswerReviewRouteArm,
 ): (scope: TypedScope<AgentState>) => Promise<RouteBranch> {
   return async (scope) => {
     const { chosen, rationale, earlyStop } = decideBranch(
@@ -1338,6 +1252,8 @@ function buildJudgingDecider(
       emitRouteDecided(scope, 'step-nudge', stepNudgeRationale(scope));
       return 'step-nudge';
     }
+    // Under the review's arm the evidence judge's effects wait (`Filing`).
+    const filing: Filing | undefined = review === undefined ? undefined : [];
     // AFTER the step judge: an answer about to be nudged is not the final
     // answer, and grounding it would pay for a turn that is being replaced.
     if (
@@ -1355,11 +1271,24 @@ function buildJudgingDecider(
         figures,
         undefined,
         changedCheckedAnswer(scope, preChain, emission),
+        filing,
       ) === 'evidence-recheck'
     ) {
       restoreEmission(scope, emission);
       emitRouteDecided(scope, 'evidence-recheck', evidenceRecheckRationale(scope));
       return 'evidence-recheck';
+    }
+    // THE REVIEW (`.answerReview()`): after the verdict, before any filing.
+    if (review !== undefined) {
+      const { judgeAnswerReview, answerReviewRationale } = await loadAnswerReview();
+      const draft = emission ?? (scope.llmLatestContent as string | undefined) ?? '';
+      if (judgeAnswerReview(scope, review, earlyStop, denied, draft)) {
+        // A replaced draft files nothing: the held effects are dropped.
+        restoreEmission(scope, emission);
+        emitRouteDecided(scope, 'answer-review', answerReviewRationale(scope));
+        return 'answer-review';
+      }
+      fileHeld(filing);
     }
     // The answer stands: only now is the step judge's witness about it.
     fileStepsWitness(scope, steps);
@@ -1651,7 +1580,7 @@ function buildEnforcingDecider(
 /**
  * File — and announce — a run whose answer does not satisfy its own contract.
  *
- * Three channels, for the reason `recordEarlyStop` has three: before 8.18.0
+ * Three channels, for the reason `routeEarlyStop.ts · recordEarlyStop` has three: before 8.18.0
  * this moment had ZERO. `run()` returned the contract-violating string, no
  * event fired, nothing was warned, and under the default `retries: 0` not even
  * a ledger row existed — the run's own record could not show that a contract

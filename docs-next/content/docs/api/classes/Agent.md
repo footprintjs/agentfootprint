@@ -19,7 +19,7 @@ composition.
 
 ### Constructor
 
-> **new Agent**(`opts`, `systemPromptValue`, `registry`, `voice`, `injections?`, `memories?`, `outputSchemaParser?`, `toolProvider?`, `systemPromptCachePolicy?`, `cachingDisabled?`, `cacheStrategy?`, `outputFallbackCfg?`, `reliabilityConfig?`, `thinkingHandlerValue?`, `thinkingBudgetValue?`, `skillGraphNextSkill?`, `skillGraphReachable?`, `skillGraphScoreEntries?`, `checkInOptions?`, `runConfigFn?`, `windowStrategy?`, `toolMiddleware?`, `messageMiddleware?`, `outputEnforcement?`, `skillGraphEdgeTargets?`, `skillGraphExplainNextSkill?`, `skillGraphIsTree?`, `skillGraphSupersededEntries?`, `skillGraphCascade?`, `skillBrains?`, `evidenceGate?`, `limitsTravelWithTheAnswer?`, `recipes?`, `skillGraphDeclared?`, `mapsPlan?`, `claimContract?`, `answerValidationConfig?`, `systemPromptCacheExplicit?`, `negativeClaimsConfig?`, `scriptTravel?`, `aroundTurn?`): `Agent`
+> **new Agent**(`opts`, `systemPromptValue`, `registry`, `voice`, `injections?`, `memories?`, `outputSchemaParser?`, `toolProvider?`, `systemPromptCachePolicy?`, `cachingDisabled?`, `cacheStrategy?`, `outputFallbackCfg?`, `reliabilityConfig?`, `thinkingHandlerValue?`, `thinkingBudgetValue?`, `skillGraphNextSkill?`, `skillGraphReachable?`, `skillGraphScoreEntries?`, `checkInOptions?`, `runConfigFn?`, `windowStrategy?`, `toolMiddleware?`, `messageMiddleware?`, `outputEnforcement?`, `skillGraphEdgeTargets?`, `skillGraphExplainNextSkill?`, `skillGraphIsTree?`, `skillGraphSupersededEntries?`, `skillGraphCascade?`, `skillBrains?`, `evidenceGate?`, `limitsTravelWithTheAnswer?`, `recipes?`, `skillGraphDeclared?`, `mapsPlan?`, `claimContract?`, `answerValidationConfig?`, `systemPromptCacheExplicit?`, `negativeClaimsConfig?`, `scriptTravel?`, `aroundTurn?`, `answerReview?`): `Agent`
 
 Defined in: [src/core/Agent.ts:96](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L96)
 
@@ -212,6 +212,10 @@ readonly `DeclaredClaim`[]
 ##### aroundTurn?
 
 [`AroundTurn`](/docs/api/interfaces/AroundTurn)
+
+##### answerReview?
+
+`AnswerReviewArm`
 
 #### Returns
 
@@ -611,7 +615,7 @@ host.onSessionEnd(async (sessionId) => {
 
 > `static` **create**(`opts`): [`AgentBuilder`](/docs/api/classes/AgentBuilder)
 
-Defined in: [src/core/Agent.ts:223](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L223)
+Defined in: [src/core/Agent.ts:225](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L225)
 
 #### Parameters
 
@@ -829,7 +833,7 @@ await agent.followUp('And move it to 8pm.');
 
 > **getArtifactStore**(): [`ArtifactStore`](/docs/api/interfaces/ArtifactStore) \| `undefined`
 
-Defined in: [src/core/Agent.ts:248](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L248)
+Defined in: [src/core/Agent.ts:250](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L250)
 
 The artifact store this agent was built with, or `undefined` when none
 was attached (9.23.0).
@@ -871,7 +875,7 @@ Zero during preparation before native origin; never the preceding run's count.
 
 > **getLastNarrativeEntries**(): readonly `CombinedNarrativeEntry`[]
 
-Defined in: [src/core/Agent.ts:301](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L301)
+Defined in: [src/core/Agent.ts:303](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L303)
 
 Empty during preparation before native origin; capture prior entries before the next call.
 
@@ -885,7 +889,7 @@ readonly `CombinedNarrativeEntry`[]
 
 > **getLastSnapshot**(`options?`): `RuntimeSnapshot` & `object` \| `undefined`
 
-Defined in: [src/core/Agent.ts:286](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L286)
+Defined in: [src/core/Agent.ts:288](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L288)
 
 The footprintjs `RuntimeSnapshot` from the most recent `run()` /
 `resume()`. Feeds Lens's Trace tab (ExplainableShell `runtimeSnapshot`
@@ -996,7 +1000,7 @@ instead; this getter must remain a thin cache-read.
 
 > **getSystemPromptCachePolicy**(): `CachePolicy`
 
-Defined in: [src/core/Agent.ts:232](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L232)
+Defined in: [src/core/Agent.ts:234](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L234)
 
 Cache policy for the base system prompt. Read by the CacheDecision
 subflow (v2.6 Phase 4) to know how to treat the SystemPrompt slot's
@@ -1415,7 +1419,7 @@ if (unmet) {
 
 > **parseOutput**\<`T`\>(`raw`): `T`
 
-Defined in: [src/core/Agent.ts:341](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L341)
+Defined in: [src/core/Agent.ts:343](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L343)
 
 Parse + validate a raw agent answer against the agent's
 `outputSchema` parser. Throws `OutputSchemaError` on JSON parse
@@ -1449,7 +1453,7 @@ layer; otherwise prefer `agent.runTyped()`.
 
 > **parseOutputAsync**\<`T`\>(`raw`): `Promise`\<`T`\>
 
-Defined in: [src/core/Agent.ts:354](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L354)
+Defined in: [src/core/Agent.ts:356](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L356)
 
 Async sister of `parseOutput()`. When the agent is configured
 with `.outputFallback({...})`, this is the version that engages
@@ -1669,11 +1673,9 @@ continue anything — see [AgentInput.identity](/docs/api/interfaces/AgentInput#
 memory adds is *recall* of prior turns into the system-prompt slot, which
 is a different thing from the conversation itself.
 
-Two refusals guard the per-instance state this agent keeps; both replace
-behavior that used to succeed while quietly being wrong (9.2.0):
+Two refusals guard this agent's per-instance state (9.2.0):
 [RunInFlightError](/docs/api/classes/RunInFlightError) when a run is already in flight, and
-[PendingQuestionError](/docs/api/classes/PendingQuestionError) when the last run paused to ask a person
-something that nobody has answered.
+[PendingQuestionError](/docs/api/classes/PendingQuestionError) when the last run's question to a person is unanswered.
 
 #### Parameters
 
@@ -1708,7 +1710,7 @@ await agent.followUp('Make it three.');       // remembers the table
 
 > **runTyped**\<`T`\>(`input`, `options?`): `Promise`\<`T`\>
 
-Defined in: [src/core/Agent.ts:372](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L372)
+Defined in: [src/core/Agent.ts:374](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L374)
 
 Run the agent and return the schema-validated typed output.
 Convenience over `parseOutputAsync(await agent.run({...}))`.

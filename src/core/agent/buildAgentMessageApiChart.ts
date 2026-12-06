@@ -126,6 +126,15 @@ export interface AgentMessageApiChartDeps {
  * ```
  */
 export function buildAgentMessageApiChart(deps: AgentMessageApiChartDeps): FlowChart {
+  // `.answerReview()` reads the answer layer's fold and loops through the
+  // agent's Route decider; this flat chart has neither, so it is refused
+  // rather than silently dropped.
+  if (Object.hasOwn(deps, 'answerReview')) {
+    throw new TypeError(
+      'buildAgentMessageApiChart: answerReview is not supported by the message-API chart. ' +
+        'Build the agent with Agent.create(...).answerReview(...) instead.',
+    );
+  }
   const { provider, model, systemPrompt, tools } = deps;
   const maxIterations = deps.maxIterations ?? 5;
   // The receipt memo every call of a run mints through, so a loop hashes each

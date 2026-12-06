@@ -20,7 +20,8 @@ export type AnswerFoldKey =
   | 'answerCitations'
   | 'answerExecutionClaims'
   | 'argumentAsk'
-  | 'middlewareDecisions';
+  | 'middlewareDecisions'
+  | 'answerReview';
 
 /**
  * THE READ LIST — which committed keys the answer layer's fold reads, from
@@ -34,7 +35,7 @@ export type AnswerFoldKey =
  *   `findingsLedger` (the witness rows, and any rows a continued conversation
  *   restores — the restore is wired while a layer is armed) and
  *   `stoppedEarly` — the Route decider writes it on EVERY agent
- *   (`stages/route.ts` · `recordEarlyStop`): a limit cuts a turn short
+ *   (`stages/routeEarlyStop.ts` · `recordEarlyStop`): a limit cuts a turn short
  *   whenever the model asked for calls, whether or not this agent registered
  *   a tool that could answer them. The call stage can commit `llmLatestStopReason`
  *   when the provider reports a cutoff or served a native format. The stage
@@ -48,7 +49,9 @@ export type AnswerFoldKey =
  * - `.answerValidation()`: `answerValidation`;
  * - the inputs layer: `argumentAsk`;
  * - tool middleware: `middlewareDecisions` holds argument rewrites and
- *   after-tool decisions on older records kept across a pause.
+ *   after-tool decisions on older records kept across a pause;
+ * - `.answerReview()`: `answerReview` — the Route decider commits it on every
+ *   final answer of an armed agent; the fold copies it onto the standing.
  *
  * Every key's writers were checked against this list: a writer that no arm
  * gates puts its key in the always group — decide by the writer, never by the
@@ -71,6 +74,7 @@ export function answerFoldReads(arms: {
   readonly inputs: boolean;
   readonly toolMiddleware: boolean;
   readonly sourceNotConsulted?: boolean;
+  readonly answerReview?: boolean;
 }): readonly AnswerFoldKey[] {
   return [
     'history',
@@ -101,5 +105,6 @@ export function answerFoldReads(arms: {
     ...(arms.toolMiddleware && (arms.tools || arms.inputs)
       ? (['middlewareDecisions'] as const)
       : []),
+    ...(arms.answerReview === true ? (['answerReview'] as const) : []),
   ];
 }

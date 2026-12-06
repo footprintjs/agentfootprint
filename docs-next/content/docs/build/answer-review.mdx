@@ -1,0 +1,121 @@
+---
+title: Answer review
+description: Before an answer is delivered, show the model the record's facts — the empty lookups, cut results and unfinished calls — and let it revise once. No second model judges the answer.
+---
+
+`.answerReview()` gives the model one look at what the run recorded before its
+answer reaches the person. When a would-be-final answer rests on a record that
+holds reasons for doubt — a lookup that came back empty without saying what it
+searched, a result the library cut, a call that did not complete, a period a
+tool's data does not reach — the model is shown those reasons, each with the
+calls it rests on, and may revise its answer once per turn.
+
+<CodeFile
+  path="examples/features/136-answer-review.ts"
+  region="review"
+  title="Show the recorded facts once before the answer"
+/>
+
+## What the model sees
+
+One request-only system instruction, served on the next request and never
+written into the conversation history:
+
+- **Recorded by the host (facts, not your reading)** — each reason, with the
+  calls it rests on.
+- **Your readings of the results** — under `show: 'facts-and-claims'` only: the
+  model's own readings from [`.findings()`](/docs/build/findings-admission)
+  (fact, open, ruled out), each labelled as written by the model, with the
+  library's verdict on it.
+- **Your draft** — quoted as data.
+
+The tools stay available, so the model can call one to check a fact. The draft is
+never edited by the library: the delivered answer is the model's own reply.
+
+## What it does not do
+
+It never judges whether the draft disclosed the reasons. That would need a
+model, and this check is deterministic. It always shows them and asks the model
+to make sure its answer reflects them, or to repeat the answer if it already
+does. The answer layer then assesses the delivered answer as it always does, and
+its standing line stays the deterministic floor.
+
+## When it fires
+
+- the draft is a final answer: no tool calls, not cut short by a limit
+  (`maxIterations`, a halting `costBudget`, a wrap-up), and not withheld by the
+  output chain;
+- budget is left for one more call: the iteration budget is not used up and no
+  halting `costBudget` was hit;
+- the evidence check (`.namesAndNumbersFromEvidence()`) did not ask for its own
+  revision of this draft — when it did, that recheck runs first and the review
+  looks at the next draft;
+- the review has not already run this turn;
+- the record holds at least one reason. **With no reason, nothing is shown and
+  no extra call is made.**
+
+Each mechanism keeps its own single re-ask per turn. A review re-ask is one
+more iteration, counted against `maxIterations` and `costBudget` like a tool call.
+
+## Choosing per run
+
+`show` is the widest mode a run may use. `choose` picks the mode once per
+request, at its start (a replayed request keeps the mode it chose):
+
+```ts
+Agent.create({ provider, model })
+  .findings()
+  .answerReview({
+    show: 'facts-and-claims',
+    choose: ({ message }) => (/refund|delete/.test(message) ? 'facts-and-claims' : 'off'),
+  });
+```
+
+`choose` must return `'off'`, `'facts'` or `'facts-and-claims'` synchronously. A
+promise, any other value, or a mode `show` did not enable throws before the
+first model call — it never falls back silently.
+
+## The record
+
+Each turn commits `AgentState.answerReview` — names and counts only, never the
+text of a fact, a reading or the draft:
+
+```ts
+{ mode: 'facts', fired: true, shownFacts: 1, shownClaims: 0 }
+{ mode: 'facts', fired: false, reason: 'no-reasons', shownFacts: 0, shownClaims: 0 }
+```
+
+`reason` says why it did not fire:
+
+- `off` — the run chose off;
+- `denied` — the output chain withheld the answer;
+- `stopped-early` — a limit cut the draft short, or the turn spent its wrap-up;
+- `no-budget` — the draft was a final answer, but no budget is left for one
+  more call;
+- `no-reasons` — the record held nothing to show;
+- `too-large` — the instruction with the quoted draft would exceed the
+  request-only limit.
+
+The same value rides `agentfootprint.answer.assessed`,
+`turn_end.answerAssessment` and `assessAnswer({ snapshot })` as `review` — only
+on an agent built with `.answerReview()`. The served request names the piece
+`answer-review` in receipts and `servedAt`.
+
+## Pause, crash and continuation
+
+A request's mode is chosen once: a crashed request replayed with
+`resumeOnError` restores it from the checkpoint's `answerReview` field instead of
+calling `choose` again. The one-per-turn latch survives a pause in the review
+turn (in the paused state) and a replay (in the same field, with the counts the
+review showed and any instruction not yet served), so the record always says what
+was shown. A new user turn starts unspent. An agent built without
+`.answerReview()` refuses to resume or replay a request whose review already
+re-asked the model; a request whose review never ran resumes on it.
+
+## Refused
+
+- turning the answer layer off (`.answerLayer(false)`) — the review needs it;
+- typed answers (`.outputSchema()`), whose limits already travel as data;
+- `show: 'facts-and-claims'` without `.findings()`;
+- configuring `.answerReview()` twice on one builder;
+- the message-API chart.

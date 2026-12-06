@@ -88,9 +88,10 @@ export interface AnswerStageDeps extends AnswerLayerArm {
  * The fold's record, read off the final branch's scope: each key in `reads`
  * that holds a value, as the committed object itself (`$getValue` — never a
  * live proxy; the fold only reads). A key no stage wrote is simply absent, as
- * it is from the snapshot a later reader folds.
+ * it is from the snapshot a later reader folds. The answer review's
+ * pre-answer fold reads through it too (`answerReview/fold.ts`).
  */
-function committedRecordOf(
+export function committedRecordOf(
   scope: TypedScope<AgentState>,
   reads: readonly string[],
 ): Record<string, unknown> {

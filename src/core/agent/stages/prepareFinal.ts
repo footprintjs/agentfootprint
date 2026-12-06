@@ -598,15 +598,15 @@ function copyAssessment(value: AnswerAssessmentData): AnswerAssessmentData {
     standing: value.standing,
     reasons: [...value.reasons],
     checked: value.checked.map((c) => ({ layer: c.layer, check: c.check, ran: c.ran, of: c.of })),
+    ...(value.review !== undefined && { review: { ...value.review } }),
   };
 }
 
 /**
- * PrepareFinal on an agent whose ANSWER LAYER is armed (honesty layer 4): the
- * same capture, plus the standing the layer's stage filed one stage earlier
- * (`assessment/stage.ts` · `assessAnswerStage`) — on `turn_end` as
- * `answerAssessment`, and, under `.answerLayer({ standingLine: true })`, as
- * one line appended to a PROSE answer.
+ * PrepareFinal under the ANSWER LAYER (honesty layer 4): the same capture,
+ * plus the standing its stage filed one stage earlier (`assessment/stage.ts` ·
+ * `assessAnswerStage`) — on `turn_end` as `answerAssessment`, and, under
+ * `.answerLayer({ standingLine: true })`, as one line appended to a PROSE answer.
  *
  * Every other arm keeps its own law: the validated door delivers exactly the
  * judged bytes (the line is refused beside `.answerValidation()` at build); a

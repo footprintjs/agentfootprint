@@ -247,6 +247,7 @@ export function decisionsShapes() {
             change: oneOf('added', 'changed', 'removed'),
             cause: oneOf('read-skill-result-middleware'),
             source: oneOf(
+              'answer-review',
               'assistant',
               'base',
               'custom',
