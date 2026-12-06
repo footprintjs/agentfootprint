@@ -19,7 +19,7 @@ composition.
 
 ### Constructor
 
-> **new Agent**(`opts`, `systemPromptValue`, `registry`, `voice`, `injections?`, `memories?`, `outputSchemaParser?`, `toolProvider?`, `systemPromptCachePolicy?`, `cachingDisabled?`, `cacheStrategy?`, `outputFallbackCfg?`, `reliabilityConfig?`, `thinkingHandlerValue?`, `thinkingBudgetValue?`, `skillGraphNextSkill?`, `skillGraphReachable?`, `skillGraphScoreEntries?`, `checkInOptions?`, `runConfigFn?`, `windowStrategy?`, `toolMiddleware?`, `messageMiddleware?`, `outputEnforcement?`, `skillGraphEdgeTargets?`, `skillGraphExplainNextSkill?`, `skillGraphIsTree?`, `skillGraphSupersededEntries?`, `skillGraphCascade?`, `skillBrains?`, `evidenceGate?`, `limitsTravelWithTheAnswer?`, `recipes?`, `skillGraphDeclared?`, `mapsPlan?`, `claimContract?`, `answerValidationConfig?`, `systemPromptCacheExplicit?`, `negativeClaimsConfig?`, `scriptTravel?`, `aroundTurn?`): `Agent`
+> **new Agent**(`opts`, `systemPromptValue`, `registry`, `voice`, `injections?`, `memories?`, `outputSchemaParser?`, `toolProvider?`, `systemPromptCachePolicy?`, `cachingDisabled?`, `cacheStrategy?`, `outputFallbackCfg?`, `reliabilityConfig?`, `thinkingHandlerValue?`, `thinkingBudgetValue?`, `skillGraphNextSkill?`, `skillGraphReachable?`, `skillGraphScoreEntries?`, `checkInOptions?`, `runConfigFn?`, `windowStrategy?`, `toolMiddleware?`, `messageMiddleware?`, `outputEnforcement?`, `skillGraphEdgeTargets?`, `skillGraphExplainNextSkill?`, `skillGraphIsTree?`, `skillGraphSupersededEntries?`, `skillGraphCascade?`, `skillBrains?`, `evidenceGate?`, `limitsTravelWithTheAnswer?`, `recipes?`, `skillGraphDeclared?`, `mapsPlan?`, `claimContract?`, `answerValidationConfig?`, `systemPromptCacheExplicit?`, `negativeClaimsConfig?`, `scriptTravel?`, `aroundTurn?`, `answerReview?`): `Agent`
 
 Defined in: [src/core/Agent.ts:96](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L96)
 
@@ -213,6 +213,10 @@ readonly `DeclaredClaim`[]
 
 [`AroundTurn`](/docs/api/interfaces/AroundTurn)
 
+##### answerReview?
+
+`AnswerReviewArm`
+
 #### Returns
 
 `Agent`
@@ -290,7 +294,7 @@ Defined in: [src/core/Agent.ts:95](https://github.com/footprintjs/agentfootprint
 
 > **abandonPause**(): `Promise`\<\{ `question?`: `string`; `toolCallId?`: `string`; `toolName?`: `string`; \} \| `undefined`\>
 
-Defined in: [src/core/Agent.ts:472](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L472)
+Defined in: [src/core/Agent.ts:474](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L474)
 
 Drop the question this agent's last run paused to ask. It emits no pause event and writes no
 run record, so the paused run's record keeps its pause request with no matching resume. It does
@@ -316,7 +320,7 @@ audit needs it. The saved checkpoint stays unchanged; normal resume admission st
 
 > **answerCoverage**(): [`AnswerCoverage`](/docs/api/interfaces/AnswerCoverage) \| `undefined`
 
-Defined in: [src/core/Agent.ts:874](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L874)
+Defined in: [src/core/Agent.ts:876](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L876)
 
 The limits of the last run's TYPED answer, as data — what its tools
 declared they `checked`, did not check (`notChecked`) and can never see
@@ -374,7 +378,7 @@ for (const item of limits?.cannotCover ?? []) {
 
 > **answerNegatives**(): `AnswerNegativesPayload` \| `undefined`
 
-Defined in: [src/core/Agent.ts:820](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L820)
+Defined in: [src/core/Agent.ts:822](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L822)
 
 The library-composed negative statements and their recorded limits.
 Detached, in-process data for the caller. Record redaction applies to the
@@ -390,7 +394,7 @@ snapshots and emitted events, not this caller-owned value.
 
 > **answerValidation**(): [`AnswerValidationReport`](/docs/api/interfaces/AnswerValidationReport) \| `undefined`
 
-Defined in: [src/core/Agent.ts:825](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L825)
+Defined in: [src/core/Agent.ts:827](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L827)
 
 The last run's answer checks, detached from its execution record.
 Undefined means no terminal validation ran, never an implicit pass.
@@ -405,7 +409,7 @@ Undefined means no terminal validation ran, never an implicit pass.
 
 > **assessment**(`declarations?`): `Promise`\<`AnswerAssessment` \| `undefined`\>
 
-Defined in: [src/core/Agent.ts:909](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L909)
+Defined in: [src/core/Agent.ts:911](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L911)
 
 How far the last run's answer stands — folded from its COMMITTED record,
 never from how sure the model sounded: `known` · `consistent` (checks ran,
@@ -506,7 +510,7 @@ that run and none of its beginning.
 
 > **canExplain**(): `boolean`
 
-Defined in: [src/core/Agent.ts:496](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L496)
+Defined in: [src/core/Agent.ts:498](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L498)
 
 Whether Agent.selfExplain's why-questions have a run to answer
 from right now.
@@ -535,7 +539,7 @@ the run served last.
 
 > **checkpoint**(): [`AgentRunCheckpoint`](/docs/api/interfaces/AgentRunCheckpoint) \| `undefined`
 
-Defined in: [src/core/Agent.ts:638](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L638)
+Defined in: [src/core/Agent.ts:640](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L640)
 
 During preparation before native origin this is undefined; capture before the next call.
 
@@ -611,7 +615,7 @@ host.onSessionEnd(async (sessionId) => {
 
 > `static` **create**(`opts`): [`AgentBuilder`](/docs/api/classes/AgentBuilder)
 
-Defined in: [src/core/Agent.ts:223](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L223)
+Defined in: [src/core/Agent.ts:225](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L225)
 
 #### Parameters
 
@@ -629,7 +633,7 @@ Defined in: [src/core/Agent.ts:223](https://github.com/footprintjs/agentfootprin
 
 > **drainObservers**(`opts?`): `Promise`\<`DrainResult`\>
 
-Defined in: [src/core/Agent.ts:674](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L674)
+Defined in: [src/core/Agent.ts:676](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L676)
 
 Flush the deferred-observer backlog of the most recent run's executor,
 then await async listener completions under a deadline (RFC-001 §11 —
@@ -704,7 +708,7 @@ minimal meta. Library events remain reserved under `agentfootprint.*`.
 
 > **endTurn**(`decision`, `input?`): `Promise`\<`string`\>
 
-Defined in: [src/core/Agent.ts:419](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L419)
+Defined in: [src/core/Agent.ts:421](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L421)
 
 End a native turn with an admitted host reply. Requires the hostEndedTurns construction option.
 
@@ -728,7 +732,7 @@ End a native turn with an admitted host reply. Requires the hostEndedTurns const
 
 > **findings**(): [`FindingsLedger`](/docs/api/type-aliases/FindingsLedger) \| `undefined`
 
-Defined in: [src/core/Agent.ts:814](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L814)
+Defined in: [src/core/Agent.ts:816](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L816)
 
 The last run's findings ledger (9.101.0) — the model's OWN standings on
 its tool results, as `.findings()` recorded them: `basis` rows (what a
@@ -775,7 +779,7 @@ for (const row of agent.findings() ?? []) {
 
 > **followUp**(`message`, `options?`): `Promise`\<`string` \| [`RunnerPauseOutcome`](/docs/api/interfaces/RunnerPauseOutcome)\>
 
-Defined in: [src/core/Agent.ts:454](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L454)
+Defined in: [src/core/Agent.ts:456](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L456)
 
 Continue this agent's own last completed conversation.
 
@@ -829,7 +833,7 @@ await agent.followUp('And move it to 8pm.');
 
 > **getArtifactStore**(): [`ArtifactStore`](/docs/api/interfaces/ArtifactStore) \| `undefined`
 
-Defined in: [src/core/Agent.ts:248](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L248)
+Defined in: [src/core/Agent.ts:250](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L250)
 
 The artifact store this agent was built with, or `undefined` when none
 was attached (9.23.0).
@@ -871,7 +875,7 @@ Zero during preparation before native origin; never the preceding run's count.
 
 > **getLastNarrativeEntries**(): readonly `CombinedNarrativeEntry`[]
 
-Defined in: [src/core/Agent.ts:301](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L301)
+Defined in: [src/core/Agent.ts:303](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L303)
 
 Empty during preparation before native origin; capture prior entries before the next call.
 
@@ -885,7 +889,7 @@ readonly `CombinedNarrativeEntry`[]
 
 > **getLastSnapshot**(`options?`): `RuntimeSnapshot` & `object` \| `undefined`
 
-Defined in: [src/core/Agent.ts:286](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L286)
+Defined in: [src/core/Agent.ts:288](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L288)
 
 The footprintjs `RuntimeSnapshot` from the most recent `run()` /
 `resume()`. Feeds Lens's Trace tab (ExplainableShell `runtimeSnapshot`
@@ -996,7 +1000,7 @@ instead; this getter must remain a thin cache-read.
 
 > **getSystemPromptCachePolicy**(): `CachePolicy`
 
-Defined in: [src/core/Agent.ts:232](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L232)
+Defined in: [src/core/Agent.ts:234](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L234)
 
 Cache policy for the base system prompt. Read by the CacheDecision
 subflow (v2.6 Phase 4) to know how to treat the SystemPrompt slot's
@@ -1312,7 +1316,7 @@ Defined in: [src/core/RunnerBase.ts:732](https://github.com/footprintjs/agentfoo
 
 > **outputContractUnmet**(): \{ `attempts`: `number`; `brokenBy?`: `string`; `error`: `string`; `fallbackConfigured`: `boolean`; `path?`: `string`; `retriesSpent`: `number`; `stage`: `"json-parse"` \| `"schema-validate"`; `stopReason?`: `NativeStopReason`; \} \| `undefined`
 
-Defined in: [src/core/Agent.ts:749](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L749)
+Defined in: [src/core/Agent.ts:751](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L751)
 
 Did the last turn's answer FAIL this agent's `outputSchema` — and how (8.18.0)?
 
@@ -1415,7 +1419,7 @@ if (unmet) {
 
 > **parseOutput**\<`T`\>(`raw`): `T`
 
-Defined in: [src/core/Agent.ts:341](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L341)
+Defined in: [src/core/Agent.ts:343](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L343)
 
 Parse + validate a raw agent answer against the agent's
 `outputSchema` parser. Throws `OutputSchemaError` on JSON parse
@@ -1449,7 +1453,7 @@ layer; otherwise prefer `agent.runTyped()`.
 
 > **parseOutputAsync**\<`T`\>(`raw`): `Promise`\<`T`\>
 
-Defined in: [src/core/Agent.ts:354](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L354)
+Defined in: [src/core/Agent.ts:356](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L356)
 
 Async sister of `parseOutput()`. When the agent is configured
 with `.outputFallback({...})`, this is the version that engages
@@ -1509,7 +1513,7 @@ calling if you still want them. Does NOT touch attached recorders
 
 > **resume**(`checkpoint`, `input?`, `options?`): `Promise`\<`string` \| [`RunnerPauseOutcome`](/docs/api/interfaces/RunnerPauseOutcome)\>
 
-Defined in: [src/core/Agent.ts:576](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L576)
+Defined in: [src/core/Agent.ts:578](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L578)
 
 Continue a run that paused to ask a person something, with their answer.
 
@@ -1577,7 +1581,7 @@ if (isPaused(outcome)) await agent.resume(outcome.checkpoint, 'yes', { identity,
 
 > **resumeOnError**(`checkpoint`, `options?`): `Promise`\<`string` \| [`RunnerPauseOutcome`](/docs/api/interfaces/RunnerPauseOutcome)\>
 
-Defined in: [src/core/Agent.ts:543](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L543)
+Defined in: [src/core/Agent.ts:545](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L545)
 
 Resume an agent run from a checkpoint produced by a prior
 `RunCheckpointError`. Unlike `agent.resume()` (which takes a
@@ -1643,7 +1647,7 @@ try {
 
 > **run**(`input`, `options?`): `Promise`\<`string` \| [`RunnerPauseOutcome`](/docs/api/interfaces/RunnerPauseOutcome)\>
 
-Defined in: [src/core/Agent.ts:412](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L412)
+Defined in: [src/core/Agent.ts:414](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L414)
 
 Answer one turn.
 
@@ -1708,7 +1712,7 @@ await agent.followUp('Make it three.');       // remembers the table
 
 > **runTyped**\<`T`\>(`input`, `options?`): `Promise`\<`T`\>
 
-Defined in: [src/core/Agent.ts:372](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L372)
+Defined in: [src/core/Agent.ts:374](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L374)
 
 Run the agent and return the schema-validated typed output.
 Convenience over `parseOutputAsync(await agent.run({...}))`.
@@ -1825,7 +1829,7 @@ Graceful exit for a script
 
 > **stoppedEarly**(): \{ `answerWasEmpty`: `boolean`; `iteration`: `number`; `pendingToolCalls`: `number`; `reason`: `"max-iterations"` \| `"cost-budget"`; `wrappedUp?`: `true`; \} \| `undefined`
 
-Defined in: [src/core/Agent.ts:713](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L713)
+Defined in: [src/core/Agent.ts:715](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L715)
 
 Did the last turn stop because a LIMIT cut it short — and if so, which?
 
@@ -1919,7 +1923,7 @@ if (cut) {
 
 > **unsupportedValues**(): \{ `candidates`: `number`; `posture`: `"assist"` \| `"guard"` \| `"rails"`; `refused`: `boolean`; `revised`: `boolean`; `values`: readonly [`UnsupportedValue`](/docs/api/interfaces/UnsupportedValue)[]; \} \| `undefined`
 
-Defined in: [src/core/Agent.ts:776](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L776)
+Defined in: [src/core/Agent.ts:778](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L778)
 
 Did the last turn's answer state names or numbers that appear in NO tool
 result (9.35.0)?
@@ -1992,7 +1996,7 @@ if (bad) log.warn({ values: bad.values.map((v) => v.value), revised: bad.revised
 
 > **whatWasNotRead**(`turn?`): `Promise`\<`Report`\>
 
-Defined in: [src/core/Agent.ts:917](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L917)
+Defined in: [src/core/Agent.ts:919](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L919)
 
 Read coverage and witnessed omissions for a host-authorized, completed turn.
 
@@ -2012,7 +2016,7 @@ Read coverage and witnessed omissions for a host-authorized, completed turn.
 
 > **why**(`node`, `turn?`): `Promise`\<`Report`\>
 
-Defined in: [src/core/Agent.ts:913](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L913)
+Defined in: [src/core/Agent.ts:915](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L915)
 
 Explain an evidence node from a host-authorized, completed turn.
 

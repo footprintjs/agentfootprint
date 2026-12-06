@@ -6,7 +6,7 @@ title: milestoneFor
 
 > **milestoneFor**(`id`): [`Milestone`](/docs/api/interfaces/Milestone) \| `null`
 
-Defined in: [src/lib/conventions.ts:535](https://github.com/footprintjs/agentfootprint/blob/main/src/lib/conventions.ts#L535)
+Defined in: [src/lib/conventions.ts:547](https://github.com/footprintjs/agentfootprint/blob/main/src/lib/conventions.ts#L547)
 
 Classify a stage id into a [Milestone](/docs/api/interfaces/Milestone), or `null` when the stage is NOT
 a milestone boundary (its commits fold into the surrounding milestone's

@@ -6,7 +6,7 @@ title: StageRole
 
 > **StageRole** = `"hero-slot"` \| `"hero-llm"` \| `"hero-action"` \| `"plumbing"` \| `"boundary"`
 
-Defined in: [src/lib/conventions.ts:344](https://github.com/footprintjs/agentfootprint/blob/main/src/lib/conventions.ts#L344)
+Defined in: [src/lib/conventions.ts:350](https://github.com/footprintjs/agentfootprint/blob/main/src/lib/conventions.ts#L350)
 
 Semantic role of a stage, used by renderers to decide visual emphasis.
 

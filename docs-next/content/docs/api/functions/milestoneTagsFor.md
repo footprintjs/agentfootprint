@@ -6,7 +6,7 @@ title: milestoneTagsFor
 
 > **milestoneTagsFor**(`localStageId`): readonly `string`[]
 
-Defined in: [src/lib/conventions.ts:589](https://github.com/footprintjs/agentfootprint/blob/main/src/lib/conventions.ts#L589)
+Defined in: [src/lib/conventions.ts:601](https://github.com/footprintjs/agentfootprint/blob/main/src/lib/conventions.ts#L601)
 
 The tags to declare on the stage with this LOCAL id, from the same table
 [milestoneFor](/docs/api/functions/milestoneFor) reads — so a chart-building site names the id it is
