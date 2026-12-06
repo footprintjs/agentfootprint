@@ -418,6 +418,54 @@ it.each([false, true])(
   },
 );
 
+describe('a disclosure counts on its admitted citations, not on its text values', () => {
+  async function disclose(text: string) {
+    const store = memoryLedgerStore();
+    const ledger = createLedger({ store, clock });
+    const opened = await ledger.host.open({ disclosedGaps: true, coverageOmissions: true });
+    const session = opened.session as string;
+    const agent = ledger.agentFor(session);
+    // A complete read that found nothing: a value its text does not hold is unsupported, not open.
+    await ledger.host.record(session, {
+      source: 'logs',
+      text: 'no rows matched',
+      nothingFound: true,
+    });
+    await agent.note({ kind: 'claim', text: 'no rows matched', cites: [2] });
+    expect(await agent.note({ kind: 'disclosed-gap', text, cites: [2] })).toMatchObject({
+      ok: true,
+    });
+    const draft = `No rows matched. ${text}`;
+    const submitted = await agent.submit({ draft, claims: [3, 4] });
+    const coverage = {
+      submit: submitted.submit,
+      standing: 'qualified',
+      disclosures: [{ note: 4, kind: 'nothing-found', receipts: [2] }],
+    };
+    const delivered = await ledger.host.deliver(session, { text: draft, coverage });
+    const checks = (await store.load(session)).entries.filter(
+      (e) => e.kind === 'check' && 'note' in e.subject && e.subject.note === 4,
+    );
+    return { delivered, checks };
+  }
+
+  it('an untraced value in its text does not void the disclosure; the value law still says so', async () => {
+    const { delivered, checks } = await disclose('The search for job 4600 found nothing.');
+    expect(delivered).toMatchObject({
+      coverageOmissions: { outcome: 'no-omission-found', assessed: 1, omissions: 0 },
+    });
+    // The value the text names is not in the receipt: the value law's own verdict says so.
+    expect(checks).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          rule: expect.stringMatching(/^traceable-values@/),
+          verdict: 'unsupported',
+        }),
+      ]),
+    );
+  });
+});
+
 it.each([
   { at: '2026-11-28T00:05:00Z', outcome: 'no-omission-found', omissions: 0 },
   // Outside every cited window: no receipt speaks to that second, so it is not assessed.

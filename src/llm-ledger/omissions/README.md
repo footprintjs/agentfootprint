@@ -24,6 +24,10 @@ window the reads do not cover (`window-gap`). A receipt's `cut` is not one: it
 counts what the ledger itself did not keep past its token and byte caps, while
 the agent read the whole text. The ledger's own cap never asks the answer for
 a disclosure. A `cut` disclosure is still accepted and answers no question.
+A bound disclosure counts once its citations are admitted (`cited@1` passes);
+its typed kind, receipts and window are what the questions match. Whether the
+values in its text trace is the value law's verdict on that note, reported
+with the claims, not a condition of coverage.
 The opt-in `time-window@3` follows the same rule; the older `time-window@2`,
 kept for saved sessions, still marks a sure note citing a cut receipt
 `unreachable`.
