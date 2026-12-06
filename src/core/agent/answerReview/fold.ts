@@ -30,29 +30,7 @@ import type { AnswerAssessment } from '../assessment/types.js';
 import type { AnswerFoldKey } from '../honesty/answerFoldReads.js';
 import type { AgentState } from '../types.js';
 
-/** The answer layer's keys whose reasons exist before an answer does. */
-const PRE_ANSWER_KEYS: ReadonlySet<AnswerFoldKey> = new Set<AnswerFoldKey>([
-  'history',
-  'turnNumber',
-  'findingsLedger',
-  'coverageDeclared',
-  'enteredToolCalls',
-  'enteredToolCallsComplete',
-  'settledToolCalls',
-  'settledToolCallsComplete',
-  'libraryResultLimits',
-  'libraryResultLimitsIncomplete',
-  'stoppedEarly',
-  'argumentAsk',
-]);
-
-/**
- * The pre-answer read list, from the answer layer's: only the keys this
- * agent's arms can write (honesty law 9 — no phantom reads), in that order.
- */
-export function preAnswerReads(answerReads: readonly AnswerFoldKey[]): readonly AnswerFoldKey[] {
-  return answerReads.filter((key) => PRE_ANSWER_KEYS.has(key));
-}
+export { preAnswerReads } from './reads.js';
 
 /** One reason the pre-answer fold found, as the answer layer folds it. */
 export type PreAnswerReason = AnswerAssessment['reasons'][number];
