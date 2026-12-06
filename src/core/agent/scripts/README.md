@@ -119,6 +119,26 @@ runner that reports `1.5` or `NaN` reported none. `exitCodeFits` is the same
 rule read back — `0` on `completed`, any other on `completed-with-failure`,
 none on the rest.
 
+
+**One exception to the words above: a host report on a `returned` call.** The
+library saw no runner facts, so the host's report (`reportScriptOutcome`) is
+the only word on how the program ended. The label line keeps "tool call
+returned", names the host as the source of the outcome and says the library
+recorded no outcome of its own (`hostOutcome.ts` · `hostReportClause`), never
+"execution not confirmed" beside "completed". A `returned` row may hold runner
+facts that report no outcome, so the line never says the library did not see
+the run. The row still records `outcome: 'returned'` and the host
+report apart from it. On any other label the host's sentence follows the
+library's words, as before.
+
+**A host heading and `nameCall: false`.** A `heading` closes the label line as
+inert plain text (`inert.ts` · `inertText`: Markdown escaped, hidden and
+line-ending characters written as code points). `nameCall: false` leaves the
+tool name and call id out of every label line, the withheld line and the
+over-bound line; the outcome and every cut and omission notice stay. It rides
+`turn_end.scripts.nameCall`, so the answer account rebuilds the same text from
+the record.
+
 ## Reading a saved record — one reader per shape
 
 A recording or a checkpoint comes back as JSON anyone could have edited. Each

@@ -40,6 +40,7 @@ export const boundShownScript = shapeOf<ShownScript>({
 export const boundScripts = shapeOf<TurnEndScripts>({
   shown: listOf(boundShownScript),
   heading: charsMarker,
+  nameCall: oneOf(false),
   omitted: num,
   closedFence: shapeOf<NonNullable<TurnEndScripts['closedFence']>>({
     char: oneOf('backtick', 'tilde'),

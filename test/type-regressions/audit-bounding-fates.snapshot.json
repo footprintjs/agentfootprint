@@ -214,6 +214,7 @@
     "scripts.closedFence.char": "kept",
     "scripts.closedFence.length": "kept",
     "scripts.heading": "chars",
+    "scripts.nameCall": "kept",
     "scripts.omitted": "kept",
     "scripts.shown[].bytes": "kept",
     "scripts.shown[].dispatch": "kept",

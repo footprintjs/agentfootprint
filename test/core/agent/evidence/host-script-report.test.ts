@@ -28,12 +28,27 @@ function hostTool(execute: (ctx: ToolExecutionContext) => string, approve = fals
 }
 
 const proposal = callCode('reused', 'αβγ', 'host_runner');
+const NO_OWN = '; the library recorded no outcome of its own.';
 const outcomes = [
-  [{ status: 'completed', exitCode: 0 }, 'Host runner reported completion, exit 0.'],
-  [{ status: 'completed', exitCode: 7 }, 'Host runner reported completion, exit 7.'],
-  [{ status: 'failed' }, 'Host runner reported failure without an exit code.'],
-  [{ status: 'service-error' }, 'Host runner reported a service error. Program outcome unknown.'],
+  [
+    { status: 'completed', exitCode: 0 },
+    `— tool call returned; the host runner reported completion, exit 0${NO_OWN}`,
+  ],
+  [
+    { status: 'completed', exitCode: 7 },
+    `— tool call returned; the host runner reported completion, exit 7${NO_OWN}`,
+  ],
+  [
+    { status: 'failed' },
+    `— tool call returned; the host runner reported failure without an exit code${NO_OWN}`,
+  ],
+  [
+    { status: 'service-error' },
+    `— tool call returned; the host runner reported a service error; program outcome unknown${NO_OWN}`,
+  ],
 ] as const;
+/** Any wording of a host report, so an absence check cannot pass on a wording change. */
+const HOST_REPORT = /host runner reported/i;
 
 describe('a host-reported script outcome', () => {
   it.each(outcomes)(
@@ -57,7 +72,10 @@ describe('a host-reported script outcome', () => {
       const saved = JSON.parse(JSON.stringify(recorder.toRecording()));
       recorder.stop();
       expect(result).toContain(words);
-      expect(result).toContain('`Submitted program`:');
+      // One attributed clause: never "not confirmed" beside the host's outcome.
+      expect(result).not.toContain('execution not confirmed');
+      expect(result).toContain(`${NO_OWN.slice(0, -1)}. Submitted program:`);
+      expect(result).not.toContain('`Submitted program`');
       expect(result).toContain('[incomplete: showing 2 of 6 bytes — not the whole program]');
       expect(scriptRows(agent)[0]).toMatchObject({ outcome: 'returned', hostReport: outcome });
       expect(scriptRows(agent)[0]).not.toHaveProperty('exitCode');
@@ -196,7 +214,7 @@ describe('a host-reported script outcome', () => {
       expect(changes).toBeGreaterThan(0);
       const resumed = scriptAgent({ tools: [tool], travel: true, replies: [answer('Done.')] });
       const result = await resumed.agent.resume(checkpoint, 'done');
-      expect(result).not.toContain('Host runner reported');
+      expect(result).not.toMatch(HOST_REPORT);
       expect(scriptRows(resumed.agent).at(-1)).toMatchObject({ outcome: 'returned', dispatch: 1 });
       expect(scriptRows(resumed.agent).at(-1)).not.toHaveProperty('hostReport');
       expect(resumed.codeRuns).toEqual([]);
@@ -218,8 +236,8 @@ describe('a host-reported script outcome', () => {
         JSON.parse(JSON.stringify(paused.checkpoint)),
         'done',
       );
-      if (key === 'pausedScriptPrograms') expect(result).not.toContain('Host runner reported');
-      else expect(result).toContain('Host runner reported completion, exit 7.');
+      if (key === 'pausedScriptPrograms') expect(result).not.toMatch(HOST_REPORT);
+      else expect(result).toContain(`the host runner reported completion, exit 7${NO_OWN}`);
     },
   );
 
@@ -240,7 +258,7 @@ describe('a host-reported script outcome', () => {
       .scriptTravelsWithTheAnswer()
       .build();
     const result = await resumed.resume(JSON.parse(JSON.stringify(paused.checkpoint)), 'done');
-    expect(result).not.toContain('Host runner reported');
+    expect(result).not.toMatch(HOST_REPORT);
   });
 
   it('keeps heading markup inert and renders the cut independently', async () => {
@@ -253,7 +271,7 @@ describe('a host-reported script outcome', () => {
     });
     const result = await agent.run('compute');
     expect(result).not.toContain(heading);
-    expect(result).toContain('First\\u{a}\\u{a}');
+    expect(result).toContain('First\\u{a}\\u{a}\\`\\`\\` \\<details\\>\\u{202e}:');
     expect(result).toContain('[incomplete: showing 2 of 6 bytes — not the whole program]');
   });
 

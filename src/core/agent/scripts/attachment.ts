@@ -53,8 +53,8 @@
 
 import { utf8Length, utf8Prefix } from '../../../lib/utf8.js';
 import { codeRegionsOf } from '../evidence/codeRegions.js';
-import { hostReportWords, readHostScriptOutcome } from './hostOutcome.js';
-import { inertCode } from './inert.js';
+import { hostReportClause, hostReportWords, readHostScriptOutcome } from './hostOutcome.js';
+import { inertCode, inertText } from './inert.js';
 import { exitCodeFits, labelWords, SCRIPT_LABELS } from './label.js';
 import { MAX_SCRIPT_BYTES } from './rows.js';
 import type {
@@ -83,15 +83,18 @@ const DOOR = 'AgentBuilder.scriptTravelsWithTheAnswer';
  */
 export function resolveScriptTravel(opts: ScriptTravelOptions = {}): ResolvedScriptTravel {
   if (opts === null || typeof opts !== 'object' || Array.isArray(opts)) {
-    throw new Error(`${DOOR}: options must be an object ({ which?, maxBytes?, heading? }).`);
+    throw new Error(
+      `${DOOR}: options must be an object ({ which?, maxBytes?, heading?, nameCall? }).`,
+    );
   }
   const unknown = Object.keys(opts).filter(
-    (k) => k !== 'which' && k !== 'maxBytes' && k !== 'heading',
+    (k) => k !== 'which' && k !== 'maxBytes' && k !== 'heading' && k !== 'nameCall',
   );
   if (unknown.length > 0) {
     throw new Error(
       `${DOOR}: unknown option(s) ${unknown.map((k) => `'${k}'`).join(', ')}. ` +
-        "The options are which ('last' | 'all'), maxBytes (UTF-8 bytes shown per program) and heading.",
+        "The options are which ('last' | 'all'), maxBytes (UTF-8 bytes shown per program), " +
+        'heading and nameCall.',
     );
   }
   const which = opts.which ?? 'last';
@@ -111,9 +114,24 @@ export function resolveScriptTravel(opts: ScriptTravelOptions = {}): ResolvedScr
     );
   }
   const heading = opts.heading;
-  if (heading !== undefined && !validHeading(heading))
-    throw new Error(`${DOOR}: heading must be 1 to 64 non-blank characters.`);
-  return { which, maxBytes, ...(heading !== undefined && { heading }) };
+  if (heading !== undefined && !validHeading(heading)) {
+    const raw: unknown = heading;
+    const given = typeof raw === 'string' ? ` — got ${raw.length}` : '';
+    throw new Error(`${DOOR}: heading must be 1 to 64 non-blank characters${given}.`);
+  }
+  const nameCall = opts.nameCall === undefined ? true : opts.nameCall;
+  if (typeof nameCall !== 'boolean') {
+    throw new Error(
+      `${DOOR}: nameCall must be true (the default: each label line names the tool and the ` +
+        `call) or false (they are left out) — got ${String(opts.nameCall)}.`,
+    );
+  }
+  return {
+    which,
+    maxBytes,
+    ...(heading !== undefined && { heading }),
+    ...(nameCall === false && { nameCall }),
+  };
 }
 
 /** A call that reached the tool — the attachment's candidates. */
@@ -170,41 +188,62 @@ export function scriptsOfAnswer(
     omitted,
     overSize,
     ...(travel.heading !== undefined && { heading: travel.heading }),
+    ...(travel.nameCall === false && { nameCall: false as const }),
   };
 }
 
-/** The call a line names, and what its record says — every dynamic value inert (`inert.ts`). */
-function callSaid(script: ShownScript): string {
+/**
+ * The call a line names, and what its record says — every dynamic value inert
+ * (`inert.ts`). `named: false` leaves the tool and the call id out; the
+ * outcome stays. A `returned` call with a host report says the host's outcome
+ * in one attributed clause (`hostOutcome.ts` · `hostReportClause`).
+ */
+function callSaid(script: ShownScript, named = true): string {
   const withheld =
     script.resultWithheld === 'over-ceiling'
       ? "; its result was withheld over the tool's ceiling"
       : '';
   const rewritten =
     script.rewritten === true ? '; a before-tool rule changed it before dispatch' : '';
+  const who = named
+    ? `Script submitted to ${inertCode(script.tool)} on call ${inertCode(script.toolCallId)}`
+    : 'Script';
+  if (script.label === 'returned' && script.hostReport !== undefined) {
+    return `${who} — ${hostReportClause(script.hostReport)}${withheld}${rewritten}.`;
+  }
   return (
-    `Script submitted to ${inertCode(script.tool)} on call ${inertCode(script.toolCallId)} — ` +
-    `${labelWords(script.label, script.exitCode)}${withheld}${rewritten}.` +
+    `${who} — ${labelWords(script.label, script.exitCode)}${withheld}${rewritten}.` +
     (script.hostReport === undefined ? '' : ` ${hostReportWords(script.hostReport)}`)
   );
 }
 
-/** The label line of one attached script — library words, past tense, the call named. */
-export function scriptLabelLine(script: ShownScript): string {
-  return `${callSaid(script)} Attached by the library from the run record:`;
+/** The label line of one attached script — library words, past tense, the call named unless `named` is false. */
+export function scriptLabelLine(script: ShownScript, named = true): string {
+  return `${callSaid(script, named)} Attached by the library from the run record:`;
 }
 
 /** The line that stands for a script whose program is kept out of the text (`withheldFromText`). */
-function scriptWithheldLine(script: ShownScript): string {
+function scriptWithheldLine(script: ShownScript, named: boolean): string {
   return (
-    `${callSaid(script)} The program is not shown here: the formatting above could display ` +
-    'part of it as ordinary text. It is kept on the run record.'
+    `${callSaid(script, named)} The program is not shown here: the formatting above could ` +
+    'display part of it as ordinary text. It is kept on the run record.'
   );
 }
 
-/** One attached script as text: its label line, then the program in the library's fence. */
-function shownScriptBlock(script: ShownScript, heading?: string): string {
+/**
+ * One attached script as text: its label line, then the program in the
+ * library's fence. A host heading closes the label line as inert plain text
+ * (`inert.ts` · `inertText`) in place of the library's own closing words.
+ */
+function shownScriptBlock(
+  script: ShownScript,
+  heading: string | undefined,
+  named: boolean,
+): string {
   const line =
-    heading === undefined ? scriptLabelLine(script) : `${callSaid(script)} ${inertCode(heading)}:`;
+    heading === undefined
+      ? scriptLabelLine(script, named)
+      : `${callSaid(script, named)} ${inertText(heading)}:`;
   const body = `${line}\n\n${wrapProgram(script.text, script.language)}`;
   if (script.truncated === undefined) return body;
   return (
@@ -369,6 +408,8 @@ export interface RecordedShown {
 /** A saved `turn_end.scripts`, read back. */
 export interface RecordedScripts {
   readonly heading?: string;
+  /** Present only when the record says the calls were not named. */
+  readonly nameCall?: false;
   /** The entries a writer of this library files, at their record position. */
   readonly shown: readonly RecordedShown[];
   /**
@@ -413,10 +454,13 @@ export function recordedScripts(
   if (boundary === undefined) unread += 1;
   const heading = value.heading;
   if (heading !== undefined && !validHeading(heading)) unread += 1;
+  const nameCall = value.nameCall;
+  if (nameCall !== undefined && nameCall !== false) unread += 1;
   return {
     shown,
     unread,
     ...(validHeading(heading) && { heading }),
+    ...(nameCall === false && { nameCall }),
     ...(omitted !== undefined && { omitted }),
     ...(boundary !== undefined && { boundary }),
   };
@@ -433,16 +477,19 @@ export function scriptsBlock(
   scripts: TurnEndScripts & { readonly overSize?: readonly ScriptRow[] },
   boundary: AttachmentBoundary = CLEAN,
 ): string {
+  const named = scripts.nameCall !== false;
   const parts =
     boundary.kind === 'unsettled'
-      ? scripts.shown.map(scriptWithheldLine)
-      : scripts.shown.map((script) => shownScriptBlock(script, scripts.heading));
+      ? scripts.shown.map((script) => scriptWithheldLine(script, named))
+      : scripts.shown.map((script) => shownScriptBlock(script, scripts.heading, named));
   const overSize = scripts.overSize ?? [];
   for (const row of overSize) {
     parts.push(
-      `One script of ${row.bytes} bytes (${inertCode(row.tool)}, call ${inertCode(
-        row.toolCallId,
-      )}) is over the bound and is not shown.`,
+      named
+        ? `One script of ${row.bytes} bytes (${inertCode(row.tool)}, call ${inertCode(
+            row.toolCallId,
+          )}) is over the bound and is not shown.`
+        : `One script of ${row.bytes} bytes is over the bound and is not shown.`,
     );
   }
   const others = scripts.omitted - overSize.length;
@@ -483,6 +530,7 @@ export function turnEndScriptsOf(
     })),
     omitted: scripts.omitted,
     ...(scripts.heading !== undefined && { heading: scripts.heading }),
+    ...(scripts.nameCall === false && { nameCall: false as const }),
     ...(boundary.kind === 'closed' && {
       closedFence: {
         char: boundary.fence.charCodeAt(0) === 0x7e ? ('tilde' as const) : ('backtick' as const),

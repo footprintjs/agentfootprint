@@ -87,8 +87,14 @@ export interface ScriptRow {
 
 /** `.scriptTravelsWithTheAnswer()` options. */
 export interface ScriptTravelOptions {
-  /** A static heading, up to 64 UTF-16 code units, displayed as inert text. */
+  /** A static heading, up to 64 UTF-16 code units, displayed as inert plain text. */
   readonly heading?: string;
+  /**
+   * `false` leaves the tool's name and the call id out of each label line,
+   * for a product that does not show them. The outcome words, the host's
+   * report and every cut and omission notice stay. Default `true`.
+   */
+  readonly nameCall?: boolean;
   /**
    * `'last'` (default) — the last call of the turn that reached the tool;
    * `'all'` — every call of the turn that reached it, at most
@@ -104,8 +110,10 @@ export interface ScriptTravelOptions {
 
 /** The resolved arm the chart carries. @internal */
 export interface ResolvedScriptTravel {
-  /** A static heading, up to 64 UTF-16 code units, displayed as inert text. */
+  /** A static heading, up to 64 UTF-16 code units, displayed as inert plain text. */
   readonly heading?: string;
+  /** Present only when the host turned call naming off. */
+  readonly nameCall?: false;
   readonly which: 'last' | 'all';
   readonly maxBytes: number;
 }

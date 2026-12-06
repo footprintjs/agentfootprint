@@ -14,7 +14,7 @@ Defined in: [src/lib/scriptRecord.ts:132](https://github.com/footprintjs/agentfo
 
 > `readonly` `optional` **closedFence?**: `object`
 
-Defined in: [src/lib/scriptRecord.ts:149](https://github.com/footprintjs/agentfootprint/blob/main/src/lib/scriptRecord.ts#L149)
+Defined in: [src/lib/scriptRecord.ts:155](https://github.com/footprintjs/agentfootprint/blob/main/src/lib/scriptRecord.ts#L155)
 
 The fence the library CLOSED before the attachment: the text before it
 (the model's answer, and any library block above) ended inside a fence a
@@ -42,11 +42,23 @@ Host-supplied heading for the attached programs.
 
 ***
 
+### nameCall?
+
+> `readonly` `optional` **nameCall?**: `false`
+
+Defined in: [src/lib/scriptRecord.ts:140](https://github.com/footprintjs/agentfootprint/blob/main/src/lib/scriptRecord.ts#L140)
+
+`false`: the label lines leave out the tool's name and the call id
+(`.scriptTravelsWithTheAnswer({ nameCall: false })`). The outcome words
+and every cut and omission notice stay. Absent: the call is named.
+
+***
+
 ### omitted
 
 > `readonly` **omitted**: `number`
 
-Defined in: [src/lib/scriptRecord.ts:141](https://github.com/footprintjs/agentfootprint/blob/main/src/lib/scriptRecord.ts#L141)
+Defined in: [src/lib/scriptRecord.ts:147](https://github.com/footprintjs/agentfootprint/blob/main/src/lib/scriptRecord.ts#L147)
 
 Calls of this turn not attached: past `MAX_ATTACHED_SCRIPTS`, a program
 over `MAX_SCRIPT_BYTES` (no text on its row), or a call past
@@ -58,7 +70,7 @@ over `MAX_SCRIPT_BYTES` (no text on its row), or a call past
 
 > `readonly` **shown**: readonly [`ShownScript`](/docs/api/interfaces/ShownScript)[]
 
-Defined in: [src/lib/scriptRecord.ts:135](https://github.com/footprintjs/agentfootprint/blob/main/src/lib/scriptRecord.ts#L135)
+Defined in: [src/lib/scriptRecord.ts:141](https://github.com/footprintjs/agentfootprint/blob/main/src/lib/scriptRecord.ts#L141)
 
 ***
 
@@ -66,7 +78,7 @@ Defined in: [src/lib/scriptRecord.ts:135](https://github.com/footprintjs/agentfo
 
 > `readonly` `optional` **withheldFromText?**: `true`
 
-Defined in: [src/lib/scriptRecord.ts:157](https://github.com/footprintjs/agentfootprint/blob/main/src/lib/scriptRecord.ts#L157)
+Defined in: [src/lib/scriptRecord.ts:163](https://github.com/footprintjs/agentfootprint/blob/main/src/lib/scriptRecord.ts#L163)
 
 `true`: the programs are NOT in the answer's text, only here. The text
 before the attachment holds a line after which a renderer could pair
