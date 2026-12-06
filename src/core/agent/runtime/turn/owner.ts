@@ -341,8 +341,9 @@ export async function runLeg(
         state?.placedTickets,
         state,
         citations?.citationSources,
-        // …and `.answerReview()`'s latch and unsent carrier — one reader, two carriers.
-        answerReviewCheckpointOf(state),
+        // …and `.answerReview()`'s mode, latch, counts and unsent carrier — one
+        // reader, two carriers; served only by an armed agent.
+        this.configuration.answerReview === undefined ? undefined : answerReviewCheckpointOf(state),
       );
       throw new RunCheckpointError(
         cause,

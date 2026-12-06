@@ -4,6 +4,7 @@ import type { FindingsLedger } from '../../findings/types.js';
 import type { AgentRunCheckpoint, EvidenceRecoveryCheckpoint } from '../../../runCheckpoint.js';
 import type { AnswerReviewCheckpoint } from '../../../runCheckpointTypes.js';
 import { MAX_EVIDENCE_RECOVERY_CHARS } from '../../evidence/recovery.js';
+import { answerReviewRecordOf, isAnswerReviewMode } from '../../answerReview/options.js';
 import { sourceEvidenceIndex } from '../../../../artifacts/sourceEvidence/guards.js';
 import type { SourceEvidenceIndex } from '../../../../artifacts/sourceEvidence/types.js';
 
@@ -118,18 +119,28 @@ export function findingsLedgerOf(state?: Partial<AgentState>): FindingsLedger | 
 
 /**
  * `.answerReview()`'s checkpoint field from live state — one reader for
- * `checkpoint()` and the crash carrier: the latch, and the review's carrier
- * when its request did not complete. Absent unless the latch is spent.
+ * `checkpoint()` and the crash carrier: the request's mode, and — once the
+ * re-ask is spent — what it showed and its carrier when that request did not
+ * complete. Absent unless the agent armed the review (seed committed a mode).
  *
  * @internal
  */
 export function answerReviewCheckpointOf(
   state?: Partial<AgentState>,
 ): AnswerReviewCheckpoint | undefined {
-  if (state?.answerReviewSpent !== true) return undefined;
+  const mode = state?.answerReviewMode;
+  if (!isAnswerReviewMode(mode)) return undefined;
+  if (state?.answerReviewSpent !== true) return { mode };
+  // The Route decider commits the fired record before the branch spends the
+  // latch, so a spent latch always has it; the zero counts are a floor only.
+  const record = answerReviewRecordOf(state.answerReview);
+  const fired = record?.fired === true ? record : undefined;
   const pending = state.evidenceRecovery;
   return {
+    mode,
     spent: true,
+    shownFacts: fired?.shownFacts ?? 0,
+    shownClaims: fired?.shownClaims ?? 0,
     ...(pending !== undefined &&
       pending.kind === 'answer-review' &&
       state.evidenceRecoveryUsed !== true && { pending: { instruction: pending.instruction } }),
@@ -137,16 +148,17 @@ export function answerReviewCheckpointOf(
 }
 
 /**
- * `.answerReview()`'s field read off a STORED checkpoint — own data only,
- * exactly `{ spent: true, pending?: { instruction } }` with a bounded
- * instruction. Throws a `TypeError` on anything else; `undefined` when absent.
+ * `.answerReview()`'s field read off a STORED checkpoint — own data only:
+ * `{ mode }`, or `{ mode, spent: true, shownFacts, shownClaims, pending? }`
+ * with a bounded instruction. Throws a `TypeError` on anything else;
+ * `undefined` when absent.
  *
  * @internal
  */
 export function answerReviewCheckpointFrom(value: object): AnswerReviewCheckpoint | undefined {
   const invalid = (): never => {
     throw new TypeError(
-      '[resumeOnError] checkpoint answerReview must be { spent: true } with an optional bounded pending instruction.',
+      '[resumeOnError] checkpoint answerReview must be { mode } or { mode, spent: true, shownFacts, shownClaims } with an optional bounded pending instruction.',
     );
   };
   const slot = Object.getOwnPropertyDescriptor(value, 'answerReview');
@@ -160,9 +172,19 @@ export function answerReviewCheckpointFrom(value: object): AnswerReviewCheckpoin
     if (prototype !== null && prototype !== Object.prototype) return false;
     return Reflect.ownKeys(v).every((k) => typeof k === 'string' && keys.includes(k));
   };
-  if (!plain(raw, ['spent', 'pending']) || raw.spent !== true) return invalid();
-  if (raw.pending === undefined) return { spent: true };
-  const pending = raw.pending;
+  const count = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
+  if (!plain(raw, ['mode', 'spent', 'shownFacts', 'shownClaims', 'pending'])) return invalid();
+  const { mode, spent, shownFacts, shownClaims, pending } = raw;
+  if (!isAnswerReviewMode(mode)) return invalid();
+  if (spent === undefined) {
+    if (shownFacts !== undefined || shownClaims !== undefined || pending !== undefined)
+      return invalid();
+    return { mode };
+  }
+  // A spent review fired, so its mode showed something.
+  if (spent !== true || mode === 'off' || !count(shownFacts) || !count(shownClaims))
+    return invalid();
+  if (pending === undefined) return { mode, spent: true, shownFacts, shownClaims };
   if (
     !plain(pending, ['instruction']) ||
     typeof pending.instruction !== 'string' ||
@@ -170,5 +192,11 @@ export function answerReviewCheckpointFrom(value: object): AnswerReviewCheckpoin
     pending.instruction.length > MAX_EVIDENCE_RECOVERY_CHARS
   )
     return invalid();
-  return { spent: true, pending: { instruction: pending.instruction } };
+  return {
+    mode,
+    spent: true,
+    shownFacts,
+    shownClaims,
+    pending: { instruction: pending.instruction },
+  };
 }

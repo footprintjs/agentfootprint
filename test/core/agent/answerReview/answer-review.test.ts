@@ -42,6 +42,9 @@ interface SetupOptions {
   readonly configure?: (builder: AgentBuilder) => AgentBuilder;
 }
 
+/** A scripted provider failure at this position — the request crashes. */
+const THROW: Partial<LLMResponse> = Object.freeze({});
+
 function setup(replies: readonly Partial<LLMResponse>[], options: SetupOptions = {}) {
   const requests: LLMRequest[] = [];
   const events: Array<{ name: string; payload: Record<string, unknown> }> = [];
@@ -51,6 +54,7 @@ function setup(replies: readonly Partial<LLMResponse>[], options: SetupOptions =
       const reply = replies[requests.length];
       requests.push(JSON.parse(JSON.stringify(request)) as LLMRequest);
       if (reply === undefined) throw new Error('Unexpected additional model call');
+      if (reply === THROW) throw new Error('provider down');
       return { content: '', toolCalls: [], usage: { input: 1, output: 1 }, ...reply };
     },
   };
@@ -215,12 +219,29 @@ describe('.answerReview(): when it fires', () => {
     });
   });
 
-  it('an early stop skips: no budget is left for another call', async () => {
+  it('a natural final answer with no budget left is recorded as no-budget, not stopped-early', async () => {
     const { agent, requests, state } = setup([lookup(), { content: 'Alice is in Paris.' }], {
       maxIterations: 2,
     });
     await agent.run({ message: 'where is alice?' });
     expect(requests).toHaveLength(2);
+    expect(state().answerReview).toEqual({
+      mode: 'facts',
+      fired: false,
+      reason: 'no-budget',
+      shownFacts: 0,
+      shownClaims: 0,
+    });
+  });
+
+  it('a draft cut short by a limit (the wrap-up) is recorded as stopped-early', async () => {
+    const { agent, requests, routes, state } = setup(
+      [lookup(), lookup('c2'), { content: 'Alice is in Paris.' }],
+      { maxIterations: 2 },
+    );
+    await agent.run({ message: 'where is alice?' });
+    expect(requests).toHaveLength(3);
+    expect(routes()).not.toContain('answer-review');
     expect(state().answerReview).toEqual({
       mode: 'facts',
       fired: false,
@@ -467,7 +488,12 @@ describe('.answerReview(): pause, crash and continuation', () => {
     const first = setup([lookup(), { content: draft }]);
     const error = await first.agent.run({ message: 'where is alice?' }).catch((e: unknown) => e);
     const checkpoint = JSON.parse(JSON.stringify((error as { checkpoint: unknown }).checkpoint));
-    expect(checkpoint.answerReview.spent).toBe(true);
+    expect(checkpoint.answerReview).toMatchObject({
+      mode: 'facts',
+      spent: true,
+      shownFacts: 1,
+      shownClaims: 0,
+    });
     expect(checkpoint.answerReview.pending.instruction).toContain(JSON.stringify(draft));
     // Never as the evidence revision: that would mark the evidence check spent.
     expect(checkpoint).not.toHaveProperty('evidenceRecovery');
@@ -477,12 +503,16 @@ describe('.answerReview(): pause, crash and continuation', () => {
     expect(replay.requests).toHaveLength(1);
     expect(replay.requests[0]!.systemPrompt).toContain(CARRIER_HEAD);
     expect(replay.requests[0]!.systemPrompt).toContain(JSON.stringify(draft));
+    // The record restored with the latch says what was shown.
     expect(replay.state().answerReview).toEqual({
       mode: 'facts',
       fired: true,
-      shownFacts: 0,
+      shownFacts: 1,
       shownClaims: 0,
     });
+    expect(replay.assessed()).toEqual([
+      { mode: 'facts', fired: true, shownFacts: 1, shownClaims: 0 },
+    ]);
 
     // An agent built without the review cannot replay the request it began.
     const unarmed = setup([{ content: 'x' }], { review: false });
@@ -496,11 +526,116 @@ describe('.answerReview(): pause, crash and continuation', () => {
     const first = setup([lookup(), { content: 'Alice is in Paris.' }, lookup('c2')]);
     const error = await first.agent.run({ message: 'where is alice?' }).catch((e: unknown) => e);
     const checkpoint = JSON.parse(JSON.stringify((error as { checkpoint: unknown }).checkpoint));
-    expect(checkpoint.answerReview).toEqual({ spent: true });
+    expect(checkpoint.answerReview).toEqual({
+      mode: 'facts',
+      spent: true,
+      shownFacts: 1,
+      shownClaims: 0,
+    });
     const replay = setup([{ content: 'Both lookups came back empty.' }]);
     await replay.agent.resumeOnError(checkpoint);
     expect(replay.requests).toHaveLength(1);
     expect(replay.requests[0]!.systemPrompt).not.toContain(CARRIER_HEAD);
+  });
+
+  it("a replay restores the request's mode and record: a runId-keyed choose runs once per request", async () => {
+    const seen: string[] = [];
+    // Facts for the first run id it sees, off for any other — a replay has a new run id.
+    const choose = ({ runId }: { runId: string }) => {
+      seen.push(runId);
+      return seen[0] === runId ? ('facts' as const) : ('off' as const);
+    };
+    const draft = 'Alice is in Paris.';
+    const { agent, requests, assessed, state } = setup(
+      [lookup(), { content: draft }, THROW, { content: 'The lookup came back empty.' }],
+      { review: { show: 'facts', choose } },
+    );
+    const error = await agent.run({ message: 'where is alice?' }).catch((e: unknown) => e);
+    const checkpoint = JSON.parse(JSON.stringify((error as { checkpoint: unknown }).checkpoint));
+    expect(checkpoint.answerReview).toMatchObject({ mode: 'facts', spent: true, shownFacts: 1 });
+
+    await agent.resumeOnError(checkpoint);
+    expect(seen).toHaveLength(1);
+    expect(requests).toHaveLength(4);
+    // The restored carrier is served, and the record says the review ran.
+    expect(requests[3]!.systemPrompt).toContain(JSON.stringify(draft));
+    expect(state().answerReviewMode).toBe('facts');
+    expect(state().answerReview).toEqual({
+      mode: 'facts',
+      fired: true,
+      shownFacts: 1,
+      shownClaims: 0,
+    });
+    expect(assessed().at(-1)).toEqual({
+      mode: 'facts',
+      fired: true,
+      shownFacts: 1,
+      shownClaims: 0,
+    });
+  });
+
+  it('a replay before the review ran restores the mode only, and an unarmed agent may replay it', async () => {
+    let calls = 0;
+    const choose = () => (++calls === 1 ? ('facts' as const) : ('off' as const));
+    const { agent, requests, routes } = setup(
+      [
+        lookup(),
+        THROW,
+        { content: 'Alice is in Paris.' },
+        { content: 'The lookup came back empty.' },
+      ],
+      { review: { show: 'facts', choose } },
+    );
+    const error = await agent.run({ message: 'where is alice?' }).catch((e: unknown) => e);
+    const checkpoint = JSON.parse(JSON.stringify((error as { checkpoint: unknown }).checkpoint));
+    expect(checkpoint.answerReview).toEqual({ mode: 'facts' });
+
+    const unarmed = setup([{ content: 'Alice is in Paris.' }], { review: false });
+    await expect(unarmed.agent.resumeOnError(checkpoint)).resolves.toBeDefined();
+
+    await agent.resumeOnError(checkpoint);
+    expect(calls).toBe(1);
+    expect(requests).toHaveLength(4);
+    expect(routes().slice(-2)).toEqual(['answer-review', 'final']);
+  });
+
+  it('refuses a replay whose mode this agent does not enable, and a malformed field', async () => {
+    const first = setup([lookup(), { content: 'Alice is in Paris.' }], {
+      review: { show: 'facts-and-claims' },
+      configure: (b) => b.findings(),
+    });
+    const error = await first.agent.run({ message: 'where is alice?' }).catch((e: unknown) => e);
+    const checkpoint = JSON.parse(JSON.stringify((error as { checkpoint: unknown }).checkpoint));
+    expect(checkpoint.answerReview.mode).toBe('facts-and-claims');
+    const narrower = setup([{ content: 'x' }]);
+    await expect(narrower.agent.resumeOnError(checkpoint)).rejects.toThrow(
+      /answer review setting used by this request/,
+    );
+    for (const answerReview of [
+      { spent: true },
+      { mode: 'off', spent: true, shownFacts: 0, shownClaims: 0 },
+      { mode: 'facts', shownFacts: 1 },
+      { mode: 'facts', spent: true, shownFacts: -1, shownClaims: 0 },
+      { mode: 'facts', spent: true, shownFacts: 1, shownClaims: 0, text: 'x' },
+    ]) {
+      const replay = setup([{ content: 'x' }]);
+      await expect(replay.agent.resumeOnError({ ...checkpoint, answerReview })).rejects.toThrow(
+        /checkpoint answerReview must be/,
+      );
+      expect(replay.requests).toHaveLength(0);
+    }
+    expect(narrower.requests).toHaveLength(0);
+  });
+
+  it('an unarmed agent resumes an armed pause whose review never ran', async () => {
+    const first = setup([{ toolCalls: [{ id: 'c1', name: 'confirm', args: {} }] }]);
+    const paused = await first.agent.run({ message: 'where is alice?' });
+    if (!isPaused(paused)) throw new Error('expected a pause');
+    const checkpoint = JSON.parse(JSON.stringify(paused.checkpoint));
+    expect(checkpoint.sharedState.answerReviewSpent).toBe(false);
+    const unarmed = setup([{ content: 'Confirmed.' }], { review: false });
+    expect(await unarmed.agent.resume(checkpoint, 'yes')).toBe('Confirmed.');
+    expect(unarmed.agent.checkpoint()).not.toHaveProperty('answerReview');
   });
 
   it('a new user turn from a checkpoint starts unspent', async () => {

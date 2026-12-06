@@ -122,6 +122,7 @@ export const words1 = {
   'negative-recheck': true,
   network: true,
   'next-call': true,
+  'no-budget': true,
   'no-earlier-turn': true,
   'no-identity': true,
   'no-read': true,
@@ -299,5 +300,4 @@ export const words1 = {
   'skill-brains': true,
   skill_activated: true,
   skill_deactivated: true,
-  skill_inactive: true,
 } as const;

@@ -420,7 +420,7 @@ export function buildCheckpoint(
   placed?: unknown,
   state?: unknown,
   citationSources?: AgentRunCheckpoint['citationSources'],
-  /** `.answerReview()`'s latch and unsent carrier (`answerReviewCheckpointOf`). */
+  /** `.answerReview()`'s mode, latch, counts and unsent carrier (`answerReviewCheckpointOf`). */
   answerReview?: AgentRunCheckpoint['answerReview'],
 ): AgentRunCheckpoint {
   const verification =

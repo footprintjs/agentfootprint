@@ -25,6 +25,7 @@
 import type { TypedScope } from 'footprintjs';
 
 import { assessLive } from '../assessment/assess.js';
+import { committedRecordOf } from '../assessment/stage.js';
 import type { AnswerAssessment } from '../assessment/types.js';
 import type { AnswerFoldKey } from '../honesty/answerFoldReads.js';
 import type { AgentState } from '../types.js';
@@ -49,35 +50,29 @@ const PRE_ANSWER_KEYS: ReadonlySet<AnswerFoldKey> = new Set<AnswerFoldKey>([
  * The pre-answer read list, from the answer layer's: only the keys this
  * agent's arms can write (honesty law 9 — no phantom reads), in that order.
  */
-export function preAnswerReads(answerReads: readonly string[]): readonly string[] {
-  return answerReads.filter((key) => PRE_ANSWER_KEYS.has(key as AnswerFoldKey));
+export function preAnswerReads(answerReads: readonly AnswerFoldKey[]): readonly AnswerFoldKey[] {
+  return answerReads.filter((key) => PRE_ANSWER_KEYS.has(key));
 }
 
 /** One reason the pre-answer fold found, as the answer layer folds it. */
 export type PreAnswerReason = AnswerAssessment['reasons'][number];
 
 /**
- * The committed record the pre-answer fold reads: each key in `reads` that
- * holds a value, as the committed object (`$getValue`); the findings ledger
- * cut to its `period` rows.
+ * The committed record the pre-answer fold reads: the answer layer's own
+ * reader (`assessment/stage.ts` · `committedRecordOf`) over `reads`, with the
+ * findings ledger cut to its `period` rows.
  */
 export function preAnswerRecordOf(
   scope: TypedScope<AgentState>,
-  reads: readonly string[],
+  reads: readonly AnswerFoldKey[],
 ): Record<string, unknown> {
-  const record: Record<string, unknown> = {};
-  for (const key of reads) {
-    const value = scope.$getValue(key);
-    if (value === undefined) continue;
-    record[key] =
-      key === 'findingsLedger' && Array.isArray(value)
-        ? value.filter(
-            (row: unknown) =>
-              typeof row === 'object' &&
-              row !== null &&
-              (row as { kind?: unknown }).kind === 'period',
-          )
-        : value;
+  const record = committedRecordOf(scope, reads);
+  const ledger = record.findingsLedger;
+  if (Array.isArray(ledger)) {
+    record.findingsLedger = ledger.filter(
+      (row: unknown) =>
+        typeof row === 'object' && row !== null && (row as { kind?: unknown }).kind === 'period',
+    );
   }
   return record;
 }

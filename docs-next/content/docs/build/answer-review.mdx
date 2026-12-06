@@ -42,8 +42,11 @@ its standing line stays the deterministic floor.
 
 ## When it fires
 
-- the draft is a final answer: no tool calls, no limit reached (`maxIterations`,
-  a halting `costBudget`, a wrap-up), and not withheld by the output chain;
+- the draft is a final answer: no tool calls, not cut short by a limit
+  (`maxIterations`, a halting `costBudget`, a wrap-up), and not withheld by the
+  output chain;
+- budget is left for one more call: the iteration budget is not used up and no
+  halting `costBudget` was hit;
 - the evidence check (`.namesAndNumbersFromEvidence()`) did not ask for its own
   revision of this draft — when it did, that recheck runs first and the review
   looks at the next draft;
@@ -56,8 +59,8 @@ more iteration, counted against `maxIterations` and `costBudget` like a tool cal
 
 ## Choosing per run
 
-`show` is the widest mode a run may use. `choose` picks this run's mode, once,
-at the start of the run:
+`show` is the widest mode a run may use. `choose` picks the mode once per
+request, at its start (a replayed request keeps the mode it chose):
 
 ```ts
 Agent.create({ provider, model })
@@ -82,18 +85,32 @@ text of a fact, a reading or the draft:
 { mode: 'facts', fired: false, reason: 'no-reasons', shownFacts: 0, shownClaims: 0 }
 ```
 
-`reason` is one of `off`, `denied`, `stopped-early`, `no-reasons` or
-`too-large`. The same value rides `agentfootprint.answer.assessed`,
+`reason` says why it did not fire:
+
+- `off` — the run chose off;
+- `denied` — the output chain withheld the answer;
+- `stopped-early` — a limit cut the draft short, or the turn spent its wrap-up;
+- `no-budget` — the draft was a final answer, but no budget is left for one
+  more call;
+- `no-reasons` — the record held nothing to show;
+- `too-large` — the instruction with the quoted draft would exceed the
+  request-only limit.
+
+ The same value rides `agentfootprint.answer.assessed`,
 `turn_end.answerAssessment` and `assessAnswer({ snapshot })` as `review` — only
 on an agent built with `.answerReview()`. The served request names the piece
 `answer-review` in receipts and `servedAt`.
 
 ## Pause, crash and continuation
 
-The one-per-turn latch survives a pause in the review turn and a crashed request
-replayed with `resumeOnError` (the checkpoint's `answerReview` field, which also
-carries an unserved carrier). A new user turn starts unspent. An agent built
-without `.answerReview()` refuses to resume or replay a request whose review already ran.
+A request's mode is chosen once: a crashed request replayed with
+`resumeOnError` restores it from the checkpoint's `answerReview` field instead of
+calling `choose` again. The one-per-turn latch survives a pause in the review
+turn (in the paused state) and a replay (in the same field, with the counts the
+review showed and any instruction not yet served), so the record always says what
+was shown. A new user turn starts unspent. An agent built without
+`.answerReview()` refuses to resume or replay a request whose review already
+re-asked the model; a request whose review never ran resumes on it.
 
 ## Refused
 

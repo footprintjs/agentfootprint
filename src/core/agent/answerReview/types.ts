@@ -54,14 +54,24 @@ export interface AnswerReviewArm {
  *
  * - `off` — the run's mode is `'off'`;
  * - `denied` — the output chain withheld the answer, so it is not re-asked;
- * - `stopped-early` — a limit ended the turn (`maxIterations`, `costBudget`,
- *   a wrap-up), so no re-ask is allowed;
+ * - `stopped-early` — a limit cut the draft short (`maxIterations` or
+ *   `costBudget` ended the loop while the model still asked for tools, or the
+ *   turn already spent its wrap-up), so no re-ask is allowed;
+ * - `no-budget` — the draft was a natural final answer, but no budget is left
+ *   for one more call: the iteration budget is used up, or a halting
+ *   `costBudget` was hit;
  * - `no-reasons` — the pre-answer fold found nothing to show, so nothing was
  *   shown and no call was made;
  * - `too-large` — the carrier, with the quoted draft, would exceed the
  *   request-only ceiling, so nothing was shown.
  */
-export type AnswerReviewSkip = 'off' | 'denied' | 'stopped-early' | 'no-reasons' | 'too-large';
+export type AnswerReviewSkip =
+  | 'off'
+  | 'denied'
+  | 'stopped-early'
+  | 'no-budget'
+  | 'no-reasons'
+  | 'too-large';
 
 /**
  * `AgentState.answerReview` — one turn's review, as names and counts.

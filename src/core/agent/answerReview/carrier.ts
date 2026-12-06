@@ -34,14 +34,14 @@ const MAX_READINGS = 40;
 /** How much of one reading's own text (`settles`, `line`) is quoted. */
 const MAX_READING_TEXT = 300;
 
-/** Clauses whose person-facing words say "you": said here of the person. */
+/**
+ * Clauses whose person-facing words say "you": said here of the person. Only
+ * reasons the pre-answer fold can return (`fold.ts`) — no reason that rests
+ * on the answer, and no argument row (the fold keeps `period` rows only).
+ */
 const MODEL_FACING_WORDS: Partial<Record<PreAnswerReason['reason'], string>> = {
   'argument-asked':
     'the run asked the person for values its calls need, and the answer has not come yet',
-  'argument-read':
-    "a value a call ran with was read into the person's words: the quoted words are on the record, the value is not in them",
-  'derived-from-reading':
-    "a time in the answer is the library's own spelling of the person's words, not something the person said or a tool returned",
 };
 
 /** One reading of the model's, with the library's verdict on it. */

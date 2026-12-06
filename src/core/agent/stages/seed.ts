@@ -93,15 +93,20 @@ export interface SeedStageDeps {
   readonly sourceDeclarationCorrection?: 'once';
   readonly consumePendingSourceDeclarationCorrection?: () => AgentRunCheckpoint['sourceDeclarationCorrection'];
   /**
-   * `.answerReview()` is armed: this run's mode, resolved ONCE here from the
-   * run's input (the builder's `show`, or `choose`'s answer — which throws on
-   * an unknown or un-enabled mode). Present only on an armed agent, which is
-   * the widened gate for the review's per-turn latch reset below.
+   * `.answerReview()` is armed: this request's mode, resolved ONCE per
+   * request here from the run's input (the builder's `show`, or `choose`'s
+   * answer — which throws on an unknown or un-enabled mode). A replayed
+   * request restores the mode instead (`consumePendingAnswerReview`).
+   * Present only on an armed agent, which is the widened gate for the
+   * review's per-turn latch reset below.
    */
   readonly resolveAnswerReviewMode?: (
     input: AgentInput,
   ) => import('../answerReview/types.js').AnswerReviewMode;
-  /** Same-request recovery only: the review's spent latch and unsent carrier. */
+  /**
+   * Same-request recovery only: the request's mode, the spent latch and its
+   * record, and the unsent carrier.
+   */
   readonly consumePendingAnswerReview?: () => AgentRunCheckpoint['answerReview'];
   /**
    * The agent keeps a tool-call ledger for `answerValidation`
@@ -796,24 +801,39 @@ function seedFrom(
     }
   }
 
-  // `.answerReview()` — the run's mode, resolved ONCE here and committed as
-  // a string, and the review's own one-per-turn latch, reset here under the
-  // review's arm (separate from the evidence revision's). A replayed request
-  // (`resumeOnError`, no new user turn) restores the latch and, when the
-  // request that carried the review never completed, the review's carrier —
-  // from the checkpoint's own `answerReview` field, never `evidenceRecovery`.
+  // `.answerReview()` — the request's mode, chosen ONCE per request and
+  // committed as a string, and the review's own one-per-turn latch, reset
+  // here under the review's arm (separate from the evidence revision's). A
+  // replayed request (`resumeOnError`, no new user turn) restores the mode
+  // without asking `choose` again, and — when the review already re-asked —
+  // the latch, the turn's record and, when the request that carried the
+  // review never completed, its carrier: all from the checkpoint's own
+  // `answerReview` field, never `evidenceRecovery`.
   if (deps.resolveAnswerReviewMode !== undefined) {
-    scope.answerReviewMode = deps.resolveAnswerReviewMode(args);
     const restored = mounted ? undefined : deps.consumePendingAnswerReview?.();
-    const sameRequest = resume !== undefined && !resume.appendsUserTurn;
-    scope.answerReviewSpent = sameRequest && restored?.spent === true;
-    if (sameRequest && restored?.pending !== undefined) {
-      scope.evidenceRecovery = {
-        kind: 'answer-review',
-        instruction: restored.pending.instruction,
-        iteration: 1,
-      };
-      scope.evidenceRecoveryUsed = false;
+    const replayed = resume !== undefined && !resume.appendsUserTurn ? restored : undefined;
+    if (replayed === undefined) {
+      scope.answerReviewMode = deps.resolveAnswerReviewMode(args);
+      scope.answerReviewSpent = false;
+    } else {
+      scope.answerReviewMode = replayed.mode;
+      scope.answerReviewSpent = replayed.spent === true;
+      if (replayed.spent === true) {
+        scope.answerReview = {
+          mode: replayed.mode,
+          fired: true,
+          shownFacts: replayed.shownFacts ?? 0,
+          shownClaims: replayed.shownClaims ?? 0,
+        };
+      }
+      if (replayed.pending !== undefined) {
+        scope.evidenceRecovery = {
+          kind: 'answer-review',
+          instruction: replayed.pending.instruction,
+          iteration: 1,
+        };
+        scope.evidenceRecoveryUsed = false;
+      }
     }
   }
 

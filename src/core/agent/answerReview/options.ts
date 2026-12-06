@@ -24,6 +24,7 @@ const SKIPS: readonly AnswerReviewSkip[] = [
   'off',
   'denied',
   'stopped-early',
+  'no-budget',
   'no-reasons',
   'too-large',
 ];

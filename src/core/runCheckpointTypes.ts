@@ -25,14 +25,23 @@ export interface EvidenceRecoveryCheckpoint {
 
 /**
  * `.answerReview()`'s state for the same request, kept apart from the
- * evidence repair (`EvidenceRecoveryCheckpoint`): the review's one re-ask was
- * spent, and — when the request that carried the review did not complete —
- * the review's unsent carrier. Restored only when retrying the same failed
- * request (`resumeOnError`), never on a new turn.
+ * evidence repair (`EvidenceRecoveryCheckpoint`): the mode the request chose
+ * (`choose` runs once per request, so a replay restores it rather than asking
+ * again), and — when the review's one re-ask was spent — what it showed and,
+ * when the request that carried the review did not complete, its unsent
+ * carrier. Restored only when retrying the same failed request
+ * (`resumeOnError`), never on a new turn. Names, counts and the carrier only.
  */
 export interface AnswerReviewCheckpoint {
-  readonly spent: true;
-  /** Present only when the request carrying the review did not complete. */
+  /** The mode this request chose. */
+  readonly mode: import('./agent/answerReview/types.js').AnswerReviewMode;
+  /** Present when the review re-asked the model on this request. */
+  readonly spent?: true;
+  /** With `spent`: how many recorded facts the review showed. */
+  readonly shownFacts?: number;
+  /** With `spent`: how many of the model's readings it showed. */
+  readonly shownClaims?: number;
+  /** With `spent`, only when the request carrying the review did not complete. */
   readonly pending?: { readonly instruction: string };
 }
 
@@ -86,10 +95,10 @@ export interface AgentRunCheckpoint {
   /** One source-declaration correction was spent on this request. Same-request
    * recovery retains it; a new human turn resets it. Contains no source values. */
   readonly sourceDeclarationCorrection?: { readonly spent: true };
-  /** `.answerReview()`'s re-ask was spent on this request, and its unsent
-   * carrier when that request did not complete. Same-request recovery
-   * retains it; a new human turn resets it. Never under `evidenceRecovery`,
-   * whose `revisionSpent` would spend the evidence revision. */
+  /** `.answerReview()`'s mode for this request and, when its re-ask was spent,
+   * what it showed and its unsent carrier when that request did not complete.
+   * Same-request recovery retains it; a new human turn resets it. Never under
+   * `evidenceRecovery`, whose `revisionSpent` would spend the evidence revision. */
   readonly answerReview?: AnswerReviewCheckpoint;
   /** Bounded, private tool proof from the failed request, used only by `resumeOnError`. */
   readonly toolTurnEvidence?: import('./agent/recordedCalls/toolTurnCheckpoint.js').ToolTurnEvidence;

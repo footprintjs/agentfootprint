@@ -1340,12 +1340,19 @@ function routeDeciderFor(
  * that asks for its own revision routes there first, and the review looks at
  * the next draft. Otherwise the review runs (`answerReview/judge.ts`): when it
  * fires, the draft is replaced and the held effects are DROPPED — a replaced
- * draft files nothing, not even the step judge's witness row; when it does
- * not, they are filed, then the step judge's row, in the order an unarmed
- * agent files them. A draft the EVIDENCE check sends back keeps today's
- * filing (its recency and contingent rows, before the hand-off), because
- * changing that would change the bytes of existing evidence agents — the
- * difference is deliberate.
+ * draft files none of the judges' rows, not even the step judge's witness
+ * row; when it does not, they are filed, then the step judge's row, in the
+ * order an unarmed agent files them. A draft the EVIDENCE check sends back
+ * keeps today's filing (its recency and contingent rows, before the
+ * hand-off), because changing that would change the bytes of existing
+ * evidence agents — the difference is deliberate.
+ *
+ * What runs BEFORE the verdict stays, as it does on the step-nudge and
+ * evidence-recheck paths: the output chain's decisions (`recordDecisions`)
+ * and the model's own readings peeled off the draft (`peelAnswerStandings`).
+ * They are the model's and the chain's acts on that draft, not the judges'
+ * description of it; under `show: 'facts-and-claims'` the peeled readings
+ * are among those the review shows.
  */
 function buildJudgingDecider(
   chain: readonly MessageMiddleware[],

@@ -1,6 +1,7 @@
 # Answer review: show the model the record's facts and its own claims before it answers
 
-Status: design, revision 4 (2026-12-06). The independent reviewer cleared it with changes; these are applied below. The owner delegated the design and the build.
+Status: design, revision 5 (2026-12-06). Revision 5 amends the design to match the slice-1 build and its
+review (see "Amended to match the build" at the end). The owner delegated the design and the build.
 Revision 1 was blocked by an independent review. Revision 2 rebuilt the feature on what the library
 already has. Revision 3 answered the second review, which found that a replaced draft's witness rows would
 stay in the record, along with seven should-fix points. Revision 4 applies the third review's five
@@ -74,7 +75,11 @@ anything.
 **An unarmed agent files at once, in today's order, with every scope read in its current order** (reads
 emit recorder events), so its bytes do not change. A byte-identity test pins this.
 
-**The law for the new path:** a draft the review replaces files nothing. A draft the evidence check revises
+**The law for the new path:** a draft the review replaces files none of the judges' rows (the effects listed
+above). What runs before the verdict stays, as it does on the step-nudge and evidence-recheck paths: the
+output chain's decisions (`recordDecisions`) and the model's readings peeled off the draft
+(`peelAnswerStandings`). They are the model's and the chain's acts on the draft, not a description of it, and
+under `facts-and-claims` the peeled readings are among those the review shows. A draft the evidence check revises
 keeps today's behaviour (it files its recency and contingent rows), because changing that would change the
 bytes of existing evidence agents. The difference is deliberate and written in the stage's comment. The
 prose negative-claims observer (`withNegativeProse`, the outermost wrapper) sees only the delivered answer.
@@ -82,7 +87,8 @@ prose negative-claims observer (`withNegativeProse`, the outermost wrapper) sees
 **When it fires:**
 
 1. The draft is a final answer: no tool calls, no early stop (`maxIterations`, cost budget, wrap-up), and
-   not a denied or schema-exhausted answer.
+   not a denied or schema-exhausted answer. Budget is left for one more call: the iteration budget is not
+   used up and no halting `costBudget` was hit.
 2. The evidence verdict did not ask for its own revision. If it did, the recheck runs first and the review
    looks at the next draft.
 3. The review's own latch (`answerReviewSpent`, one per turn) is unspent. It is separate from
@@ -93,12 +99,20 @@ prose negative-claims observer (`withNegativeProse`, the outermost wrapper) sees
      reviewed draft. When the evidence recheck fired first, its latch is spent. The review then revises the
      next draft, and new values in the draft after that are flagged under `guard` or refused under `rails`.
      Slice 2 measures how often this happens.
-   - **Reset and resume.** The latch resets each turn in seed, under a widened gate that includes
-     `.answerReview()`. It rides the checkpoint in its own optional field,
-     `answerReview: { spent: true, pending? }`, following the `sourceDeclarationCorrection` precedent
-     (`core/runCheckpointTypes.ts`, the decoder in `runCheckpoint.ts`, the seed consumer). A pending review
-     carrier, for a request that did not complete and is replayed by `resumeOnError`, is carried under the
-     review's field, never as `evidenceRecovery.revisionSpent`, which would mark the evidence revision spent.
+   - **Reset, pause and replay.** The latch resets each turn in seed, under a widened gate that includes
+     `.answerReview()`.
+     - A pause keeps the whole paused state, so the latch rides it (`answerReviewSpent`) and a resume
+       continues from it.
+     - A crashed request replayed by `resumeOnError` restores from the checkpoint's own optional field,
+       `answerReview: { mode, spent?, shownFacts?, shownClaims?, pending? }`, following the
+       `sourceDeclarationCorrection` precedent (`core/runCheckpointTypes.ts`, the decoder in
+       `runCheckpoint.ts`, the seed consumer). `mode` is the request's chosen mode: `choose` runs once per
+       request, so a replay restores it instead of asking again. Once the review re-asked, `spent` and the
+       counts restore the latch and the turn's record, so the record never contradicts what was served.
+     - A pending review carrier, for a request that did not complete, is carried under the review's field,
+       never as `evidenceRecovery.revisionSpent`, which would mark the evidence revision spent.
+     - An agent built without `.answerReview()` refuses to resume or replay a request whose review already
+       re-asked. A request whose review never ran carries nothing that agent must account for.
 4. The pre-answer fold has at least one reason. If it has none, nothing is shown and no call is made, by
    construction. The pre-answer fold is the answer-independent part of the standing, read through
    `assessLive` over the committed record. Its reasons come from:
@@ -127,7 +141,8 @@ The text is model-facing, so it is registered in `modelFacingScan` and as a conv
 
 The shared slot serves the two judges in sequence, never on the same draft. `evidenceRecoveryPiece` serves
 only an unused piece of the current iteration. Each piece carries its kind: `PendingEvidenceRecovery.kind`
-and the piece's `source` become `'evidence-recovery' | 'answer-review'`. Receipts, the request record and
+and the piece's `source` become `'evidence-recovery' | 'answer-review'`. An evidence carrier omits `kind`
+(absent means `'evidence-recovery'`), so the bytes of existing evidence agents do not change. Receipts, the request record and
 time travel then name a review a review. Its readers follow: prepareCall, requestOnly,
 `time-travel/servedView/system.ts` and `redaction/conversation.ts`.
 
@@ -138,7 +153,11 @@ deterministic floor.
 ## The record
 
 - **A committed key, `AgentState.answerReview`.** It holds `{ mode, fired, reason?, shownFacts, shownClaims }`
-  for each turn: names and counts only, never text (the redaction law). Route commits it, and
+  for each turn: names and counts only, never text (the redaction law). `reason` says why it did not fire:
+  `off` (the run chose off), `denied` (the output chain withheld the answer), `stopped-early` (a limit cut
+  the draft short, or the turn spent its wrap-up), `no-budget` (a natural final answer with no budget left
+  for one more call), `no-reasons` (nothing to show) or `too-large` (the carrier with the quoted draft would
+  exceed the request-only ceiling). Route commits it, and
   `honesty/answerFoldReads.ts` reads it under the arm, so the read-after `assessAnswer` rebuilds the same
   value (the equality law).
 - **The `review` field.** `agentfootprint.answer.assessed` and `turn_end.answerAssessment` carry it ONLY
@@ -156,7 +175,7 @@ deterministic floor.
   answer-validation and typed negative-claims paths exist only there. Because of that refusal, no rule
   here depends on `.answerValidation`.
 - **The message-API chart.** Refused.
-- **Pause.** A pause during the review turn keeps the review's own checkpoint field (see above). A test pins
+- **Pause.** A pause during the review turn keeps the latch in the paused state (see above). A test pins
   this.
 - **The LLM Ledger** (`src/llm-ledger/`). It stays closed and doorless. Inside the agent, `.findings()` is
   the native claim record. The Ledger is the framework-independent version, and its door comes when it is
@@ -189,10 +208,11 @@ deterministic floor.
    - no reasons means no call;
    - a replaced draft leaves no witness row;
    - one re-ask per mechanism per turn;
-   - the review's checkpoint field survives a pause and a replayed request;
+   - the latch survives a pause (in the paused state) and a replayed request (the checkpoint field, with
+     the mode and counts);
    - the carrier's kind is recorded as `answer-review`;
    - evidence first, then the review;
-   - early stop skips;
+   - early stop skips, and an exhausted budget is recorded as `no-budget`;
    - pause/resume keeps the latch;
    - `choose` is recorded, and an unknown mode throws;
    - an unarmed agent's bytes are unchanged;
@@ -212,3 +232,15 @@ deterministic floor.
    - a port;
    - failure semantics (a throw or hang is recorded and the answer delivered, never passed silently);
    - recorded cost.
+
+## Amended to match the build (revision 5)
+
+The slice-1 build and its independent review changed these points; the sections above now say them:
+
+- The pause latch rides the paused state; the checkpoint field serves a crash replayed by `resumeOnError`,
+  and carries the request's mode and the review's counts.
+- Skip reasons beyond revision 4: `denied` and `too-large`; and `no-budget`, split from `stopped-early`, so
+  a natural final answer is never recorded as cut short.
+- An evidence carrier omits `kind`.
+- Resume and replay are refused on an agent built without `.answerReview()` when the review already re-asked.
+- A replaced draft files none of the judges' rows; the output chain's decisions and the peeled readings stay.

@@ -28,11 +28,12 @@ import { answerReviewCarrier, composeAnswerReview, readingsOf } from './carrier.
 import { preAnswerReasons, preAnswerRecordOf } from './fold.js';
 import { isAnswerReviewMode } from './options.js';
 import type { AnswerReviewRecord, AnswerReviewSkip } from './types.js';
+import type { AnswerFoldKey } from '../honesty/answerFoldReads.js';
 
 /** What the Route decider is handed for the review — build-time facts only. */
 export interface AnswerReviewRouteArm {
   /** The pre-answer fold's read list (`fold.ts` · `preAnswerReads`). */
-  readonly reads: readonly string[];
+  readonly reads: readonly AnswerFoldKey[];
 }
 
 /**
@@ -52,22 +53,23 @@ export function judgeAnswerReview(
   // Seed writes the mode on every run of an armed agent; a hand-built chart
   // that skipped seed reads as off — it never asks.
   const mode = isAnswerReviewMode(recorded) ? recorded : 'off';
-  const skip = (reason: AnswerReviewSkip): false => {
-    scope.answerReview = { mode, fired: false, reason, shownFacts: 0, shownClaims: 0 };
-    return false;
-  };
-  if (mode === 'off') return skip('off');
   if (scope.answerReviewSpent === true) {
-    // The draft after the review: the record of the re-ask stands. A request
-    // replayed after the re-ask (`resumeOnError`) restored only the latch, so
-    // it records that the review fired, without the counts it no longer holds.
+    // The draft after the review: the record of the re-ask stands (a replayed
+    // request restored it from the checkpoint with the latch). Tested BEFORE
+    // the mode, so a spent review is never recorded as one that did not run.
     if (scope.answerReview === undefined) {
       scope.answerReview = { mode, fired: true, shownFacts: 0, shownClaims: 0 };
     }
     return false;
   }
+  const skip = (reason: AnswerReviewSkip): false => {
+    scope.answerReview = { mode, fired: false, reason, shownFacts: 0, shownClaims: 0 };
+    return false;
+  };
+  if (mode === 'off') return skip('off');
   if (denied) return skip('denied');
-  if (stoppedEarly(scope, earlyStop)) return skip('stopped-early');
+  if (earlyStop !== undefined || scope.wrapUpAsked === true) return skip('stopped-early');
+  if (noBudget(scope)) return skip('no-budget');
 
   const facts = preAnswerReasons(preAnswerRecordOf(scope, arm.reads));
   if (facts.length === 0) return skip('no-reasons');
@@ -94,15 +96,11 @@ export function judgeAnswerReview(
 }
 
 /**
- * A limit ended the turn, or no budget is left for one more call: a limit
- * cut the draft short (`maxIterations`, a halting `costBudget`), the turn
- * already spent its wrap-up, or the iteration budget is used up.
+ * No budget is left for one more call, though the draft itself was a natural
+ * final answer: the iteration budget is used up (`maxIterations`), or a
+ * halting `costBudget` was hit.
  */
-function stoppedEarly(
-  scope: TypedScope<AgentState>,
-  earlyStop: 'max-iterations' | 'cost-budget' | undefined,
-): boolean {
-  if (earlyStop !== undefined || scope.wrapUpAsked === true) return true;
+function noBudget(scope: TypedScope<AgentState>): boolean {
   if ((scope.iteration as number) >= (scope.maxIterations as number)) return true;
   return scope.costBudgetHit === true && scope.costBudgetOnExceed === 'halt';
 }
