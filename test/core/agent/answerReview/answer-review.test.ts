@@ -252,6 +252,77 @@ describe('.answerReview(): when it fires', () => {
   });
 });
 
+describe('.answerReview({ reasons }): only the selected kinds count', () => {
+  const failing = (builder: AgentBuilder) =>
+    builder.tool(
+      defineTool({
+        name: 'history',
+        description: 'Read the person’s history',
+        inputSchema: { type: 'object', properties: {} },
+        execute: () => {
+          throw new Error('history store unavailable');
+        },
+      }),
+    );
+  const both: Partial<LLMResponse> = {
+    toolCalls: [
+      { id: 'c1', name: 'lookup', args: { id: 'alice' } },
+      { id: 'h1', name: 'history', args: {} },
+    ],
+  };
+
+  it('a record holding only other kinds → no call, recorded as not-selected', async () => {
+    const { agent, requests, routes, assessed, state } = setup(
+      [lookup(), { content: 'Alice is in Paris.' }],
+      { review: { show: 'facts', reasons: ['result-cut', 'placed-unread'] } },
+    );
+    expect(await agent.run({ message: 'where is alice?' })).toContain('Alice is in Paris.');
+    expect(requests).toHaveLength(2);
+    expect(routes()).toEqual(['tool-calls', 'final']);
+    const record = {
+      mode: 'facts',
+      fired: false,
+      reason: 'not-selected',
+      shownFacts: 0,
+      shownClaims: 0,
+    };
+    expect(state().answerReview).toEqual(record);
+    expect(assessed()).toEqual([record]);
+    expect(state().evidenceRecovery).toBeUndefined();
+  });
+
+  it('a selected kind fires the review, and only the selected facts are shown', async () => {
+    const { agent, requests, routes, state } = setup(
+      [both, { content: 'Alice is in Paris.' }, { content: 'I could not read her history.' }],
+      { review: { show: 'facts', reasons: ['call-not-completed'] }, configure: failing },
+    );
+    await agent.run({ message: 'where is alice?' });
+    expect(requests).toHaveLength(3);
+    expect(routes()).toEqual(['tool-calls', 'answer-review', 'final']);
+    const carrier = requests[2]!.systemPrompt!;
+    expect(carrier).toContain(CARRIER_HEAD);
+    expect(carrier).toContain('history call "h1"');
+    expect(carrier).not.toContain(EMPTY_FACT);
+    expect(state().answerReview).toEqual({
+      mode: 'facts',
+      fired: true,
+      shownFacts: 1,
+      shownClaims: 0,
+    });
+  });
+
+  it('without the option every kind counts (the same run shows both facts)', async () => {
+    const { agent, requests } = setup(
+      [both, { content: 'Alice is in Paris.' }, { content: 'Unsure: the lookup was empty.' }],
+      { configure: failing },
+    );
+    await agent.run({ message: 'where is alice?' });
+    const carrier = requests[2]!.systemPrompt!;
+    expect(carrier).toContain(EMPTY_FACT);
+    expect(carrier).toContain('history call "h1"');
+  });
+});
+
 describe('.answerReview() beside the evidence check', () => {
   const evidence = (posture: 'assist' | 'guard') => (b: AgentBuilder) =>
     b.namesAndNumbersFromEvidence({ posture });

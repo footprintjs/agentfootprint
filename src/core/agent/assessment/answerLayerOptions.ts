@@ -36,21 +36,30 @@ const STANDING_LINE_MODES: { readonly [W in StandingLineWhen]: true } = Object.f
 
 const REASON_IDS: ReadonlySet<string> = new Set(REASONS.map(({ reason }) => reason));
 
-function raiseOnReasons(value: unknown, door: string): readonly AssessmentReason[] {
+/**
+ * A list of known assessment reasons, checked by ONE rule for every option
+ * that names reasons — the line's `standingLine.raiseOn` and
+ * `.answerReview({ reasons })` (`answerReview/options.ts`). `field` names the
+ * option in the refusal, and `Refusal` the error its door throws.
+ */
+export function knownReasons(
+  value: unknown,
+  door: string,
+  field = 'standingLine.raiseOn',
+  Refusal: ErrorConstructor | TypeErrorConstructor = Error,
+): readonly AssessmentReason[] {
   if (!Array.isArray(value)) {
-    throw new Error(`${door}: standingLine.raiseOn must be an array of known assessment reasons.`);
+    throw new Refusal(`${door}: ${field} must be an array of known assessment reasons.`);
   }
   const length = value.length;
   if (!Number.isSafeInteger(length) || length < 0 || length > REASON_IDS.size) {
-    throw new Error(`${door}: standingLine.raiseOn exceeds the bounds of the reason table.`);
+    throw new Refusal(`${door}: ${field} exceeds the bounds of the reason table.`);
   }
   const reasons: AssessmentReason[] = [];
   for (let index = 0; index < length; index++) {
     const reason: unknown = value[index];
     if (typeof reason !== 'string' || !REASON_IDS.has(reason)) {
-      throw new Error(
-        `${door}: standingLine.raiseOn[${index}] must name a known assessment reason.`,
-      );
+      throw new Refusal(`${door}: ${field}[${index}] must name a known assessment reason.`);
     }
     reasons.push(reason as AssessmentReason);
   }
@@ -118,7 +127,7 @@ export function answerLayerArm(
   return {
     ...choiceArm,
     standingLine: when as StandingLineWhen,
-    ...(raiseOn !== undefined && { standingLineRaiseOn: raiseOnReasons(raiseOn, door) }),
+    ...(raiseOn !== undefined && { standingLineRaiseOn: knownReasons(raiseOn, door) }),
   };
 }
 

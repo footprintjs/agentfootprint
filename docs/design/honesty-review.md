@@ -9,10 +9,12 @@ corrections: the deferred effects, the review's own checkpoint field, the carrie
 and the order hazard.
 
 Evidence:
+
 - truth-bench messy-logs (the ledger-v3 run, and the review arms rerun with `followUp`);
 - `research-honest-answers.md` (review exchange).
 
 The research says three things that matter here:
+
 - outside facts help a model revise (CRITIC);
 - self-review without them does not (Huang 2023; Kamoi 2024);
 - a check that reads the draft as evidence repeats the draft's mistakes (Chain-of-Verification).
@@ -43,11 +45,10 @@ from its own readings, and let it revise once.
 ## The feature
 
 ```ts
-Agent.create({ provider, model })
-  .answerReview({
-    show: 'facts',                                     // or 'facts-and-claims' (needs .findings())
-    choose: ({ message }) => (/refund|delete/.test(message) ? 'facts-and-claims' : 'off'), // optional, per run
-  })
+Agent.create({ provider, model }).answerReview({
+  show: 'facts', // or 'facts-and-claims' (needs .findings())
+  choose: ({ message }) => (/refund|delete/.test(message) ? 'facts-and-claims' : 'off'), // optional, per run
+});
 ```
 
 - **Modes.** The modes are names: `'off' | 'facts' | 'facts-and-claims'`.
@@ -64,6 +65,7 @@ then filing. `judgeEvidence` already computes its verdict (`judge`, `answerCarri
 anything.
 
 **The split moves past the review every effect that would describe a draft the review replaces:**
+
 - the witness rows (`grounded`, `script-shown`, time-derived);
 - the recency read (`integrityLedger.current.note` and `fileIntegrityFindings`);
 - the contingent rows (`contingentRowsOf`);
@@ -116,6 +118,7 @@ prose negative-claims observer (`withNegativeProse`, the outermost wrapper) sees
 4. The pre-answer fold has at least one reason. If it has none, nothing is shown and no call is made, by
    construction. The pre-answer fold is the answer-independent part of the standing, read through
    `assessLive` over the committed record. Its reasons come from:
+
    - `coverageDeclared` and emptiness;
    - `libraryResultLimits`;
    - entered and settled calls;
@@ -131,6 +134,7 @@ evidence law forbids. It always shows them and asks the model to make sure its a
 to repeat the answer if it already does.
 
 **What the model sees:** one request-only system carrier, through the shared slot. It contains:
+
 - "Recorded by the host (facts, not your reading)": each reason with its source call;
 - under `facts-and-claims`, "Your readings of the results (written by you; the library's verdict on each)":
   the findings rows (fact, open, ruled-out) with their check result;
@@ -220,8 +224,15 @@ deterministic floor.
    - no fact or reading text is in the record;
    - build refusals;
    - in-run equals read-after.
+     1b. **`reasons`: which facts count.** The first bench runs (review-arms-results, 2026-12-06) showed the
+     facts-only review helping where a result was cut or left unread, and adding hedging where clocks
+     disagreed or records shared no ID. `choose` runs at seed, before the record exists, so it cannot pick on
+     that. `.answerReview({ reasons })` is the record-time selector: a non-empty list of `AssessmentReason`
+     kinds, checked at build by the answer layer's own reason rule (`knownReasons`, shared with
+     `standingLine.raiseOn`). Only the selected kinds count and are shown; a record holding other kinds alone
+     is recorded as `not-selected`, with no call. Plain code, no model.
 2. **The bench's native arm.** `.findings()` + `.answerReview()` on messy-logs, measured against the
-   current arms.
+   current arms, with and without `reasons`.
 3. **Lens.** A helper derives the basis from `AccountSource`: tool and library are recorded, model is model
    said, person is said by the person, app is not on the record. No answer-account field is added, so the
    goldens and the template version stay put. Lens draws recorded facts solid and model claims outlined,

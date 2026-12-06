@@ -74,7 +74,12 @@ export function routeFactory(
       environment.answerArmed ? true : undefined,
       // `.answerReview()` — the same value-conditional trailing positional.
       environment.answerReviewReads !== undefined
-        ? { reads: environment.answerReviewReads }
+        ? {
+            reads: environment.answerReviewReads,
+            ...(this.configuration.answerReview?.reasons !== undefined && {
+              reasons: this.configuration.answerReview.reasons,
+            }),
+          }
         : undefined,
     );
 

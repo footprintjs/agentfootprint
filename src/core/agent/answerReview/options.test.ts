@@ -25,6 +25,9 @@ describe('answerReviewArmOf — the options, checked and frozen', () => {
       show: 'facts-and-claims',
       choose,
     });
+    const selected = answerReviewArmOf({ show: 'facts', reasons: ['result-cut'] });
+    expect(selected).toEqual({ show: 'facts', reasons: ['result-cut'] });
+    expect(Object.isFrozen(selected.reasons)).toBe(true);
   });
 
   it.each([
@@ -34,6 +37,9 @@ describe('answerReviewArmOf — the options, checked and frozen', () => {
     [{ show: 'everything' }, /show must be/],
     [{ show: 'facts', extra: true }, /unknown option 'extra'/],
     [{ show: 'facts', choose: 'off' }, /choose must be a function/],
+    [{ show: 'facts', reasons: 'result-cut' }, /reasons must be an array/],
+    [{ show: 'facts', reasons: ['result-cut', 'nope'] }, /reasons\[1\] must name a known/],
+    [{ show: 'facts', reasons: [] }, /at least one reason/],
   ])('refuses %j', (options, message) => {
     expect(() => answerReviewArmOf(options as unknown as AnswerReviewOptions)).toThrow(TypeError);
     expect(() => answerReviewArmOf(options as unknown as AnswerReviewOptions)).toThrow(message);
