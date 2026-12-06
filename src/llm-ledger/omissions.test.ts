@@ -172,6 +172,29 @@ it.each([
   },
 );
 
+it('still accepts a rendered cut disclosure, which answers no question', async () => {
+  const ledger = createLedger({ store: memoryLedgerStore(), clock });
+  const opened = await ledger.host.open({ disclosedGaps: true, coverageOmissions: true });
+  const session = opened.session as string;
+  const agent = ledger.agentFor(session);
+  await ledger.host.record(session, { source: 'logs', text: 'ready' });
+  await agent.note({ kind: 'claim', text: 'ready', cites: [2] });
+  await agent.note({ kind: 'disclosed-gap', text: 'Part of the read was cut.', cites: [2] });
+  const draft = 'ready. Part of the read was cut.';
+  const submitted = await agent.submit({ draft, claims: [3, 4] });
+  const disclosures = [{ note: 4, kind: 'cut', receipts: [2] }];
+  const coverage = { submit: submitted.submit, standing: 'qualified', disclosures };
+  expect(await ledger.host.deliver(session, { text: draft, coverage })).toMatchObject({
+    coverageOmissions: {
+      outcome: 'no-omission-found',
+      assessment: 'full',
+      assessed: 0,
+      omissions: 0,
+      unassessed: 0,
+    },
+  });
+});
+
 it('keeps an existing delivery snapshot after withdrawal and refuses reuse on the next submit', async () => {
   const ledger = createLedger({ store: memoryLedgerStore(), clock });
   const opened = await ledger.host.open({ disclosedGaps: true, coverageOmissions: true });

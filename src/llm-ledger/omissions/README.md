@@ -24,3 +24,6 @@ window the reads do not cover (`window-gap`). A receipt's `cut` is not one: it
 counts what the ledger itself did not keep past its token and byte caps, while
 the agent read the whole text. The ledger's own cap never asks the answer for
 a disclosure. A `cut` disclosure is still accepted and answers no question.
+Known disagreement: the opt-in `time-window@2` rule still marks a sure note
+citing a cut receipt `unreachable`; saved sessions pin that version, so the fix
+there is a new rule version.
