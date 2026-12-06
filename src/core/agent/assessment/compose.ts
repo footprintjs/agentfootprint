@@ -332,12 +332,7 @@ const REASON_WORDS: Readonly<Record<Exclude<AssessmentReason, 'argument-assumed'
   'check-unreachable': "the app's answer checks could not reach a verdict on this answer",
 };
 
-/**
- * One reason's clause, as the standing line words it — for a reader that
- * names a reason outside the line (`answerReview/carrier.ts`). An assumed
- * value has no clause of its own here (the line names it with its value), so
- * it is said in fixed words.
- */
+/** One reason's clause, as the line words it (`answerReview/carrier.ts`); an assumed value in fixed words. */
 export function reasonWordsOf(reason: AssessmentReason): string {
   return reason === 'argument-assumed'
     ? 'a value a call ran with was assumed by a rule, not given'

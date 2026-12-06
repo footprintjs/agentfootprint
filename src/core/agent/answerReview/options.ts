@@ -33,6 +33,24 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
+ * `AgentBuilder.answerReview` — the arm for `options`, refused when the
+ * builder already holds one (`current`): call it once, and use `choose` to
+ * pick a mode per run.
+ */
+export function setAnswerReview(
+  current: AnswerReviewArm | undefined,
+  options: AnswerReviewOptions,
+): AnswerReviewArm {
+  if (current !== undefined) {
+    throw new Error(
+      'AgentBuilder.answerReview() is already configured on this builder. Call it once; ' +
+        'use `choose` to pick a mode per run.',
+    );
+  }
+  return answerReviewArmOf(options);
+}
+
+/**
  * Check `.answerReview()`'s options and freeze them into the arm. Throws a
  * `TypeError` naming the field on anything outside the declared shape.
  */

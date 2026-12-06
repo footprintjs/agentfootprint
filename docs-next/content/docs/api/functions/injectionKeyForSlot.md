@@ -6,7 +6,7 @@ title: injectionKeyForSlot
 
 > **injectionKeyForSlot**(`slot`): [`InjectionKey`](/docs/api/type-aliases/InjectionKey)
 
-Defined in: [src/lib/conventions.ts:666](https://github.com/footprintjs/agentfootprint/blob/main/src/lib/conventions.ts#L666)
+Defined in: [src/lib/conventions.ts:654](https://github.com/footprintjs/agentfootprint/blob/main/src/lib/conventions.ts#L654)
 
 Map a slot to its injection scope key.
 

@@ -423,15 +423,8 @@ const LEDGER: Readonly<Record<string, readonly Entry[]>> = {
   'src/core/agent/answerReview/options.ts': [
     {
       kind: 'not-model-facing',
-      count: 1,
-      why: 'the `choose` refusal (a mode `show` did not enable) thrown to the developer at seed, before any model call; no model reads it',
-    },
-  ],
-  'src/core/agent/AgentBuilder.ts': [
-    {
-      kind: 'not-model-facing',
-      count: 1,
-      why: 'the second `.answerReview()` call refusal thrown to the developer at build; no model reads it',
+      count: 2,
+      why: 'the `choose` refusal (a mode `show` did not enable) thrown to the developer at seed, and the second `.answerReview()` call refusal thrown at build (`setAnswerReview`) — both before any model call; no model reads them',
     },
   ],
   'src/core/agent/evidence/figures.ts': [
@@ -1526,7 +1519,7 @@ describe('every model-facing-shaped literal in src/ is accounted for', () => {
         // Both catalog checks retain the same host diagnostic in the cause.
         // Answer review: one request-only system instruction (ephemeral 30→31)
         // and two developer refusals (notModelFacing 168→170), three new files.
-        files: 140,
+        files: 139,
         total: 244,
         registry: 7,
         ephemeral: 31,

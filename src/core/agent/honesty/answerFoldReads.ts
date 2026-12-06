@@ -35,7 +35,7 @@ export type AnswerFoldKey =
  *   `findingsLedger` (the witness rows, and any rows a continued conversation
  *   restores — the restore is wired while a layer is armed) and
  *   `stoppedEarly` — the Route decider writes it on EVERY agent
- *   (`stages/route.ts` · `recordEarlyStop`): a limit cuts a turn short
+ *   (`stages/routeEarlyStop.ts` · `recordEarlyStop`): a limit cuts a turn short
  *   whenever the model asked for calls, whether or not this agent registered
  *   a tool that could answer them. The call stage can commit `llmLatestStopReason`
  *   when the provider reports a cutoff or served a native format. The stage

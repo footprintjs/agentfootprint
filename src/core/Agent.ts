@@ -399,11 +399,9 @@ export class Agent extends RunnerBase<AgentInput, AgentOutput, AgentRunValues> {
    * memory adds is *recall* of prior turns into the system-prompt slot, which
    * is a different thing from the conversation itself.
    *
-   * Two refusals guard the per-instance state this agent keeps; both replace
-   * behavior that used to succeed while quietly being wrong (9.2.0):
+   * Two refusals guard this agent's per-instance state (9.2.0):
    * {@link RunInFlightError} when a run is already in flight, and
-   * {@link PendingQuestionError} when the last run paused to ask a person
-   * something that nobody has answered.
+   * {@link PendingQuestionError} when the last run's question to a person is unanswered.
    *
    * @example  One turn, then a follow-up
    * ```ts

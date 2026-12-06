@@ -102,11 +102,8 @@ import {
 
 // ─── Public types ────────────────────────────────────────────────────
 
-export type {
-  AgentRunCheckpoint,
-  AnswerReviewCheckpoint,
-  EvidenceRecoveryCheckpoint,
-} from './runCheckpointTypes.js';
+export type { AgentRunCheckpoint, EvidenceRecoveryCheckpoint } from './runCheckpointTypes.js';
+export type { AnswerReviewCheckpoint } from './runCheckpointTypes.js';
 export { classifyFailurePhase } from './checkpointFailurePhase.js';
 
 /**

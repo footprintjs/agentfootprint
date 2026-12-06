@@ -1,4 +1,5 @@
 import { canQualifyProvenWindow } from '../provenWindow.js';
+import { preAnswerReads } from '../../answerReview/reads.js';
 import { hostWriters } from '../../hostEnd/projection.js';
 import { chooseHostTurn } from '../../hostEnd/settle.js';
 import type { NativeMappingBinding } from 'footprintjs';
@@ -56,6 +57,16 @@ export function answerLayerReadsFor(
     sourceNotConsulted: configuration.answerLayerOption?.sourceNotConsulted === true,
     answerReview: configuration.answerReview !== undefined,
   });
+}
+
+/** `.answerReview()`'s pre-answer read list (`answerReview/reads.ts`), or `undefined` when unarmed. */
+export function answerReviewReadsFor(
+  configuration: AgentContext['configuration'],
+  environment: Parameters<typeof answerLayerReadsFor>[1],
+): readonly AnswerFoldKey[] | undefined {
+  return configuration.answerReview === undefined
+    ? undefined
+    : preAnswerReads(answerLayerReadsFor(configuration, environment));
 }
 
 export interface ChartDependenciesEnvironment {
