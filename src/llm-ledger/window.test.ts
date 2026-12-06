@@ -98,6 +98,19 @@ describe('readWindow — half-open, from before to, exactly two keys', () => {
     expect(from).toBe(Date.parse(at));
   });
 
+  it('an instant written two ways spans the finer unit, in either order', () => {
+    const second = '2026-11-25T10:00:00Z';
+    const milli = '2026-11-25T11:00:00.000+01:00';
+    expect(spanOf({ from: second, to: milli })).toEqual([
+      Date.parse(second),
+      Date.parse(second) + 1,
+    ]);
+    expect(spanOf({ from: milli, to: second })).toEqual([
+      Date.parse(second),
+      Date.parse(second) + 1,
+    ]);
+  });
+
   it('a window with distinct ends keeps its own span', () => {
     expect(spanOf({ from: FROM, to: '2026-11-25T10:00:00.001Z' })).toEqual([
       Date.parse(FROM),
