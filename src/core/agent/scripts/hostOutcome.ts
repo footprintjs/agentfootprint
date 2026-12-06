@@ -31,10 +31,11 @@ export function hostReportWords(report: HostScriptOutcome): string {
 
 /**
  * The host's report in place of the library's own `returned` label: the tool
- * returned and no runner facts reached the library, so the host's statement
- * is the only word on the outcome. One clause names the host as its source
- * and says the library did not see the run, never "not confirmed" beside
- * "completed".
+ * returned and the library holds no runner OUTCOME (no facts were filed, or
+ * the facts filed report none), so the host's statement is the only word on
+ * how the program ended. One clause keeps the settlement, names the host as
+ * the source of the outcome and says the library recorded none of its own,
+ * never "not confirmed" beside "completed".
  */
 export function hostReportClause(report: HostScriptOutcome): string {
   const said =
@@ -43,5 +44,5 @@ export function hostReportClause(report: HostScriptOutcome): string {
       : report.status === 'failed'
       ? 'reported failure without an exit code'
       : 'reported a service error; program outcome unknown';
-  return `the host runner ${said}; the library did not see the run itself`;
+  return `tool call returned; the host runner ${said}; the library recorded no outcome of its own`;
 }

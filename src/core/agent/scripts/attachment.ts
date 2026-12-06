@@ -119,7 +119,7 @@ export function resolveScriptTravel(opts: ScriptTravelOptions = {}): ResolvedScr
     const given = typeof raw === 'string' ? ` — got ${raw.length}` : '';
     throw new Error(`${DOOR}: heading must be 1 to 64 non-blank characters${given}.`);
   }
-  const nameCall = opts.nameCall ?? true;
+  const nameCall = opts.nameCall === undefined ? true : opts.nameCall;
   if (typeof nameCall !== 'boolean') {
     throw new Error(
       `${DOOR}: nameCall must be true (the default: each label line names the tool and the ` +

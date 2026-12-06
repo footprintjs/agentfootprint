@@ -122,10 +122,12 @@ none on the rest.
 
 **One exception to the words above: a host report on a `returned` call.** The
 library saw no runner facts, so the host's report (`reportScriptOutcome`) is
-the only word on the outcome. The label line says it in one clause that names
-the host as the source and says the library did not see the run
-(`hostOutcome.ts` · `hostReportClause`), never "execution not confirmed"
-beside "completed". The row still records `outcome: 'returned'` and the host
+the only word on how the program ended. The label line keeps "tool call
+returned", names the host as the source of the outcome and says the library
+recorded no outcome of its own (`hostOutcome.ts` · `hostReportClause`), never
+"execution not confirmed" beside "completed". A `returned` row may hold runner
+facts that report no outcome, so the line never says the library did not see
+the run. The row still records `outcome: 'returned'` and the host
 report apart from it. On any other label the host's sentence follows the
 library's words, as before.
 

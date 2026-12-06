@@ -28,20 +28,23 @@ function hostTool(execute: (ctx: ToolExecutionContext) => string, approve = fals
 }
 
 const proposal = callCode('reused', 'αβγ', 'host_runner');
-const NOT_SEEN = '; the library did not see the run itself.';
+const NO_OWN = '; the library recorded no outcome of its own.';
 const outcomes = [
   [
     { status: 'completed', exitCode: 0 },
-    `— the host runner reported completion, exit 0${NOT_SEEN}`,
+    `— tool call returned; the host runner reported completion, exit 0${NO_OWN}`,
   ],
   [
     { status: 'completed', exitCode: 7 },
-    `— the host runner reported completion, exit 7${NOT_SEEN}`,
+    `— tool call returned; the host runner reported completion, exit 7${NO_OWN}`,
   ],
-  [{ status: 'failed' }, `— the host runner reported failure without an exit code${NOT_SEEN}`],
+  [
+    { status: 'failed' },
+    `— tool call returned; the host runner reported failure without an exit code${NO_OWN}`,
+  ],
   [
     { status: 'service-error' },
-    `— the host runner reported a service error; program outcome unknown${NOT_SEEN}`,
+    `— tool call returned; the host runner reported a service error; program outcome unknown${NO_OWN}`,
   ],
 ] as const;
 /** Any wording of a host report, so an absence check cannot pass on a wording change. */
@@ -71,7 +74,7 @@ describe('a host-reported script outcome', () => {
       expect(result).toContain(words);
       // One attributed clause: never "not confirmed" beside the host's outcome.
       expect(result).not.toContain('execution not confirmed');
-      expect(result).toContain(`${NOT_SEEN.slice(0, -1)}. Submitted program:`);
+      expect(result).toContain(`${NO_OWN.slice(0, -1)}. Submitted program:`);
       expect(result).not.toContain('`Submitted program`');
       expect(result).toContain('[incomplete: showing 2 of 6 bytes — not the whole program]');
       expect(scriptRows(agent)[0]).toMatchObject({ outcome: 'returned', hostReport: outcome });
@@ -234,7 +237,7 @@ describe('a host-reported script outcome', () => {
         'done',
       );
       if (key === 'pausedScriptPrograms') expect(result).not.toMatch(HOST_REPORT);
-      else expect(result).toContain(`the host runner reported completion, exit 7${NOT_SEEN}`);
+      else expect(result).toContain(`the host runner reported completion, exit 7${NO_OWN}`);
     },
   );
 

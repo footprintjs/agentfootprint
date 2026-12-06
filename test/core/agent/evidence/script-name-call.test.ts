@@ -49,7 +49,7 @@ describe('scriptTravelsWithTheAnswer({ nameCall: false })', () => {
     recorder.stop();
     expect(result.startsWith('The total is 1.\n\n---\n\nScript — ')).toBe(true);
     expect(result).toContain(
-      'Script — the host runner reported completion, exit 0; the library did not see the run itself. Code used:',
+      'Script — tool call returned; the host runner reported completion, exit 0; the library recorded no outcome of its own. Code used:',
     );
     expect(result).not.toContain('host_runner');
     expect(result).not.toContain('call_9');
@@ -61,6 +61,28 @@ describe('scriptTravelsWithTheAnswer({ nameCall: false })', () => {
     // The account rebuilds the unnamed block from the record and keeps it out of the answer.
     const account = accountForAnswer(saved);
     expect(account.answer.value).toBe('The total is 1.');
+  });
+
+  it.each([
+    ['an over-bound program (the omitted-only rebuild)', 'x'.repeat(40_000), 'The total is 1.'],
+    [
+      'an answer that leaves a fence open (the closed-fence rebuild)',
+      'print(1)',
+      'The total is 1.\n\n```',
+    ],
+  ])('rebuilds the unnamed block from the record for %s', async (_case, program, reply) => {
+    const { agent } = scriptAgent({
+      tools: [hostTool],
+      travel: { nameCall: false },
+      replies: [callCode('call_9', program, 'host_runner'), answer(reply)],
+    });
+    const recorder = recordRun(agent);
+    const result = await agent.run('compute');
+    const saved = JSON.parse(JSON.stringify(recorder.toRecording()));
+    recorder.stop();
+    expect(result).not.toContain('host_runner');
+    expect(result).not.toContain('call_9');
+    expect(accountForAnswer(saved).answer.value).toBe(reply);
   });
 
   it('names the call by default, byte for byte as before', async () => {
@@ -93,6 +115,7 @@ describe('scriptTravelsWithTheAnswer({ nameCall: false })', () => {
     expect(() => resolveScriptTravel({ nameCall: 'no' as unknown as boolean })).toThrow(
       /nameCall must be true .* or false .* got no/,
     );
+    expect(() => resolveScriptTravel({ nameCall: null as unknown as boolean })).toThrow(/got null/);
     expect(resolveScriptTravel({ nameCall: true })).not.toHaveProperty('nameCall');
     expect(resolveScriptTravel({ nameCall: false })).toMatchObject({ nameCall: false });
     const record = { shown: [], omitted: 0 };
