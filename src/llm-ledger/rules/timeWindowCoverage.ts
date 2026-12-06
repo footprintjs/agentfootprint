@@ -3,7 +3,8 @@
  *
  * Version 2 also opens a sure note on a cited receipt's `cut`. That counts what the LEDGER did not keep (its own
  * `maxTokens` / `maxTextBytes` caps, `tokens.ts`), never what the agent was not shown, so v2 flags large honest
- * reads. Saved sessions pin v2, so it stays byte-identical; version 3 reads only limits on the agent's read.
+ * reads. Saved sessions pin v2, so it stays byte-identical. Version 3's sure-note rows read only limits on the
+agent's read; the inherited window table (qualified and unstamped notes) still reads `isIncomplete`.
  */
 import { isCut, isLimited } from '../entries.js';
 import type { LedgerReceipt } from '../types.js';
