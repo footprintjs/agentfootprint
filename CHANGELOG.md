@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [20.19.0] - 2026-12-06
+
+### Added
+
+- **Leave tool names and call ids out of an attached script's label, and read a host report as one sentence.** `.scriptTravelsWithTheAnswer({ nameCall: false })` starts each label line with "Script —" instead of naming the tool and the call; the outcome, the host's report and every cut or omission notice stay, and the record carries `nameCall: false` so the answer account rebuilds the same text. When the library holds no runner outcome and the host reported one, the label line now says it in one attributed sentence ("tool call returned; the host runner reported completion, exit 0; the library recorded no outcome of its own") instead of "execution not confirmed" followed by "Host runner reported completion". A custom `heading` is now plain text with its Markdown escaped, no longer a code span, and a heading over 64 characters names the length it was given in the error. The answer account rebuilds the attached block from the record with the current wording, so a recording made on an earlier release with a heading or a host report no longer has its attached block split off the answer by `accountForAnswer`.
+
 ## [20.18.1] - 2026-12-04
 
 ### Fixed
