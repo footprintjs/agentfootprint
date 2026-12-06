@@ -1821,12 +1821,6 @@ export class AgentBuilder {
    * `turn_end.scripts.omitted`. The attached text is part of the answer the
    * app chose to show: `run()` returns it and memory keeps it.
    *
-   * `heading` (1–64 characters) closes each label line as plain text, its
-   * Markdown escaped. `nameCall: false` leaves the tool name and the call id
-   * out of every label line ("Script — completed, exit 0."), keeping the
-   * outcome, a host's report and every cut or omission notice; it is recorded
-   * as `turn_end.scripts.nameCall`.
-   *
    * Refused at build when no registered tool declares `script` (and no
    * `ToolProvider` could serve one): an arm that could never attach anything
    * is a misconfiguration, not a no-op.
