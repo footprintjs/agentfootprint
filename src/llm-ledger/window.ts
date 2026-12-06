@@ -21,7 +21,10 @@
  *   - a day that exists in its month; hours 0–23; an offset of at most ±23:59.
  *
  * Anything else is refused. A window is `{ from, to }`, half-open, with
- * `from` strictly before `to`; the strings are kept as written.
+ * `from` not after `to`; the strings are kept as written. An INSTANT window
+ * (`from` equal to `to`: one event at one time) stands for that instant's own
+ * unit, its second or its last fraction digit, so it can be covered and cited
+ * like any other window (`spanOf`).
  */
 import type { LedgerWindow } from './types.js';
 import { instantOf } from './instantParser.js';
@@ -55,7 +58,7 @@ export function readWindow(value: unknown): LedgerWindow | undefined {
   const toField = Object.getOwnPropertyDescriptor(value, 'to');
   const from = instantMs(fromField?.value);
   const to = instantMs(toField?.value);
-  if (from === undefined || to === undefined || from >= to) return undefined;
+  if (from === undefined || to === undefined || from > to) return undefined;
   return Object.freeze({ from: fromField?.value as string, to: toField?.value as string });
 }
 
@@ -66,9 +69,17 @@ interface CitedSpan {
   readonly seq: number;
 }
 
-/** Convert an admitted typed window to a half-open interval. */
+/** The unit an instant is written to: a second, or its last fraction digit (100, 10 or 1 ms). */
+function unitMs(value: string): number {
+  const digits = /\.(\d{1,3})/.exec(value)?.[1].length ?? 0;
+  return 1000 / 10 ** digits;
+}
+
+/** Convert an admitted typed window to a half-open interval; an instant window spans its own unit. */
 export function spanOf(window: LedgerWindow): TimeSpan {
-  return [instantMs(window.from) as number, instantMs(window.to) as number];
+  const from = instantMs(window.from) as number;
+  const to = instantMs(window.to) as number;
+  return [from, from === to ? from + unitMs(window.from) : to];
 }
 
 /** Missing ranges in order, with one deterministic receipt for each witnessed side. */
