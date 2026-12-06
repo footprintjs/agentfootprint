@@ -1,6 +1,6 @@
 import { decideFromFacts, decisionRecord } from 'footprintjs';
 
-import { isCut, isLimited } from '../entries.js';
+import { isLimited } from '../entries.js';
 import type { LedgerReader } from '../reader.js';
 import { isValueLaw } from '../rules/traceableValues.js';
 import type {
@@ -54,7 +54,11 @@ function questionsFor(reader: LedgerReader, notes: readonly LedgerNote[]) {
         claim === undefined || extent === undefined ? extent : intersection(claim, extent);
       if (claim !== undefined && extent !== undefined && relevant === undefined) continue;
       if (relevant !== undefined) covered.push({ span: relevant, seq: receipt.seq });
-      if (isCut(receipt)) recordQuestion(questions, 'cut', [receipt.seq], relevant);
+      // No `cut` question: a receipt's `cut` counts what the LEDGER did not keep (its own
+      // `maxTokens` / `maxTextBytes` caps, `tokens.ts`), never what the agent was not shown —
+      // the agent read the whole text the host recorded. Asking the answer to disclose the
+      // ledger's own storage cap flagged every large honest read. A limit on the agent's read
+      // is the host's typed `limit`, `nothingFound` or a window gap, asked below.
       if (isLimited(receipt)) recordQuestion(questions, 'row-limit', [receipt.seq], relevant);
       if (receipt.nothingFound) recordQuestion(questions, 'nothing-found', [receipt.seq], relevant);
     }

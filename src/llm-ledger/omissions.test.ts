@@ -124,15 +124,16 @@ it('keeps a known omission alongside an unassessed extent and rejects a stale sa
   });
 });
 
-it('does not let a rendered row-limit disclosure satisfy the cut on the same receipt', async () => {
+it('does not let a rendered row-limit disclosure satisfy nothing-found on the same receipt', async () => {
   const ledger = createLedger({ store: memoryLedgerStore(), clock });
   const opened = await ledger.host.open({ disclosedGaps: true, coverageOmissions: true });
   const session = opened.session as string;
   const agent = ledger.agentFor(session);
   await ledger.host.record(session, {
     source: 'logs',
-    text: Array.from({ length: 2_060 }, (_, i) => `id-${i}`).join(' '),
-    limit: { rows: 2_060, hit: true },
+    text: 'id-1',
+    limit: { rows: 1, hit: true },
+    nothingFound: true,
   });
   await agent.note({ kind: 'claim', text: 'id-1', cites: [2] });
   await agent.note({ kind: 'disclosed-gap', text: 'Read limited.', cites: [2] });
@@ -144,6 +145,32 @@ it('does not let a rendered row-limit disclosure satisfy the cut on the same rec
     coverageOmissions: { outcome: 'omitted', assessed: 2, omissions: 1 },
   });
 });
+
+it.each([
+  ['past the distinct-token cap', Array.from({ length: 2_060 }, (_, i) => `id-${i}`).join(' ')],
+  ['past the byte cap', `id-1 ${'x '.repeat(600_000)}`],
+])(
+  'never asks the answer to disclose the ledger’s own cap (%s): the agent read the whole text',
+  async (_case, text) => {
+    const store = memoryLedgerStore();
+    const ledger = createLedger({ store, clock });
+    const opened = await ledger.host.open({ disclosedGaps: true, coverageOmissions: true });
+    const session = opened.session as string;
+    const agent = ledger.agentFor(session);
+    const recorded = await ledger.host.record(session, { source: 'logs', text });
+    expect(recorded).toMatchObject({ ok: true });
+    // The ledger kept only part of this text: the receipt is cut by the ledger's own cap.
+    const receipt = (await store.load(session)).entries[1] as { cut?: unknown };
+    expect(receipt.cut).toBeDefined();
+    await agent.note({ kind: 'claim', text: 'id-1', cites: [2] });
+    const draft = 'id-1 is present.';
+    const submitted = await agent.submit({ draft, claims: [3] });
+    const coverage = { submit: submitted.submit, standing: 'sure', disclosures: [] };
+    expect(await ledger.host.deliver(session, { text: draft, coverage })).toMatchObject({
+      coverageOmissions: { outcome: 'no-omission-found', omissions: 0 },
+    });
+  },
+);
 
 it('keeps an existing delivery snapshot after withdrawal and refuses reuse on the next submit', async () => {
   const ledger = createLedger({ store: memoryLedgerStore(), clock });

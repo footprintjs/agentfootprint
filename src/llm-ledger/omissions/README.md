@@ -17,3 +17,10 @@ refuses the input even when two drafts had identical bytes. A mismatched
 digest keeps the normal delivery comparison and contributes no assessment.
 The answer assessment counts omissions and unassessed parts independently
 of claim-level values. A clean assessment does not verify an answer.
+
+The limits asked about are the ones on the agent's read, as the host typed
+them: `limit.hit` (`row-limit`), `nothingFound` (`nothing-found`) and a cited
+window the reads do not cover (`window-gap`). A receipt's `cut` is not one: it
+counts what the ledger itself did not keep past its token and byte caps, while
+the agent read the whole text. The ledger's own cap never asks the answer for
+a disclosure. A `cut` disclosure is still accepted and answers no question.
