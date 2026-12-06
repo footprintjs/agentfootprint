@@ -138,7 +138,7 @@ describe('the ledger validator against the time layer’s strict profile', () =>
 });
 
 describe('the window on it', () => {
-  it('a window is accepted exactly when both ends are and from is strictly before to', () => {
+  it('a window is accepted exactly when both ends are and from is not after to', () => {
     const next = seeded(7);
     let windows = 0;
     for (let i = 0; i < 20_000; i++) {
@@ -149,7 +149,7 @@ describe('the window on it', () => {
       const expected =
         a !== undefined &&
         b !== undefined &&
-        instantOf(from, 'strict')!.ms < instantOf(to, 'strict')!.ms;
+        instantOf(from, 'strict')!.ms <= instantOf(to, 'strict')!.ms;
       expect(readWindow({ from, to }) !== undefined, `${from} → ${to}`).toBe(expected);
       if (expected) windows++;
     }

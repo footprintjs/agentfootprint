@@ -465,3 +465,32 @@ describe('a disclosure counts on its admitted citations, not on its text values'
     );
   });
 });
+
+it.each([
+  { at: '2026-11-28T00:05:00Z', outcome: 'no-omission-found', omissions: 0 },
+  // Outside every cited window: no receipt speaks to that second, so it is not assessed.
+  { at: '2026-11-28T00:12:00Z', outcome: 'not-assessed', omissions: 0 },
+])(
+  'reads an instant claim at $at against the cited window: $outcome',
+  async ({ at, outcome, omissions }) => {
+    const ledger = createLedger({ store: memoryLedgerStore(), clock });
+    const opened = await ledger.host.open({ disclosedGaps: true, coverageOmissions: true });
+    const session = opened.session as string;
+    const agent = ledger.agentFor(session);
+    await ledger.host.record(session, {
+      source: 'logs',
+      text: 'ready',
+      window: window('00', '10'),
+    });
+    // One event at one time: the window's ends are equal, and it stands for that second.
+    expect(
+      await agent.note({ kind: 'claim', text: 'ready', cites: [2], window: { from: at, to: at } }),
+    ).toMatchObject({ ok: true });
+    const draft = 'ready';
+    const submitted = await agent.submit({ draft, claims: [3] });
+    const coverage = { submit: submitted.submit, standing: 'qualified', disclosures: [] };
+    expect(await ledger.host.deliver(session, { text: draft, coverage })).toMatchObject({
+      coverageOmissions: { outcome, omissions },
+    });
+  },
+);

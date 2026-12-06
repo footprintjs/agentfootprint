@@ -266,8 +266,11 @@ What the rule cannot see: all-letter names; numbers under 4 digits; respellings 
 `1200ms`); numbers written with thousands separators; and a piece right after a backslash that may
 open an escape (`\node1234.log`, `\t5678`), or right before `\/`.
 
-A window is `{ from, to }`, half-open, `from < to`, both RFC 3339 instants with an upper-case `T`,
-`Z` or `±hh:mm`, seconds required, 0–3 fraction digits and no leap second (`window.ts`). It is a
+A window is `{ from, to }`, half-open, `from <= to`, both RFC 3339 instants with an upper-case `T`,
+`Z` or `±hh:mm`, seconds required, 0–3 fraction digits and no leap second (`window.ts`). An instant
+window (`from` equal to `to`: one event at one time) stands for its own unit, its second or its
+last fraction digit (the finer end when the two are written differently), when it is covered or
+cited. It is a
 validator, not a second grammar: `test/llm-ledger/window-differential.test.ts` pins that every
 string it accepts, `time/instant.ts` · `instantOf` accepts in its strict profile, with the same
 epoch milliseconds.

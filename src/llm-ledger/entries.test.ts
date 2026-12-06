@@ -334,7 +334,10 @@ describe('entryFault — the shapes', () => {
       entryFault(withField('receipt', 'cut', { tokensDropped: 1, bytesUnread: 0, x: 0 })),
     ).toBe('cut');
     expect(entryFault(withField('receipt', 'ref', { uri: 'u', digest: DIGEST, x: 1 }))).toBe('ref');
-    expect(entryFault(withField('receipt', 'window', { from: AT, to: AT }))).toBe('window');
+    expect(
+      entryFault(withField('receipt', 'window', { from: AT, to: '2000-01-01T00:00:00Z' })),
+    ).toBe('window');
+    expect(entryFault(withField('receipt', 'window', { from: AT, to: AT }))).toBeUndefined();
     expect(entryFault(withField('receipt', 'ref', { uri: 'x', digest: 'md5:00' }))).toBe('ref');
     expect(entryFault(withField('receipt', 'externalId', 'e'.repeat(257)))).toBe('externalId');
     expect(entryFault(withField('receipt', 'bytes', -1))).toBe('bytes');
