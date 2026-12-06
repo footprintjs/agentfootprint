@@ -1,0 +1,4 @@
+---
+type: added
+---
+**Leave tool names and call ids out of an attached script's label, and read a host report as one sentence.** `.scriptTravelsWithTheAnswer({ nameCall: false })` starts each label line with "Script —" instead of naming the tool and the call; the outcome, the host's report and every cut or omission notice stay, and the record carries `nameCall: false` so the answer account rebuilds the same text. When the library saw no runner facts and the host reported an outcome, the label line now gives it in one attributed clause ("the host runner reported completion, exit 0; the library did not see the run itself") instead of "execution not confirmed" followed by "Host runner reported completion". A custom `heading` is now plain text with its Markdown escaped, no longer a code span, and a heading over 64 characters names the length it was given in the error.

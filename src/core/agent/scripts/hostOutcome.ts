@@ -28,3 +28,20 @@ export function hostReportWords(report: HostScriptOutcome): string {
   if (report.status === 'failed') return 'Host runner reported failure without an exit code.';
   return 'Host runner reported a service error. Program outcome unknown.';
 }
+
+/**
+ * The host's report in place of the library's own `returned` label: the tool
+ * returned and no runner facts reached the library, so the host's statement
+ * is the only word on the outcome. One clause names the host as its source
+ * and says the library did not see the run, never "not confirmed" beside
+ * "completed".
+ */
+export function hostReportClause(report: HostScriptOutcome): string {
+  const said =
+    report.status === 'completed'
+      ? `reported completion, exit ${report.exitCode}`
+      : report.status === 'failed'
+      ? 'reported failure without an exit code'
+      : 'reported a service error; program outcome unknown';
+  return `the host runner ${said}; the library did not see the run itself`;
+}

@@ -80,3 +80,36 @@ export function inertCode(value: string): string {
   const pad = edge(shown[0]) || edge(shown[shown.length - 1]) ? ' ' : '';
   return `${fence}${pad}${shown}${pad}${fence}`;
 }
+
+const ASCII_PUNCTUATION = /[!-/:-@[-`{-~]/;
+
+/**
+ * `value` as plain text that stays on its line and is never read as Markdown:
+ * the same hidden and line-ending characters written as `\u{…}`, the same
+ * {@link MAX_INERT_POINTS} cap, and every ASCII punctuation character
+ * backslash-escaped (CommonMark lets any of them be escaped, and an escaped
+ * one is always literal), so no emphasis, link, code span or HTML can open.
+ * For host-supplied words such as a heading, which read as prose, not as a
+ * name.
+ *
+ * @example
+ * ```ts
+ * inertText('Code used');        // 'Code used'
+ * inertText('*Code* [x](y)');    // '\\*Code\\* \\[x\\]\\(y\\)'
+ * ```
+ */
+export function inertText(value: string): string {
+  let shown = '';
+  let points = 0;
+  for (const char of value) {
+    if (points === MAX_INERT_POINTS) {
+      shown += '…';
+      break;
+    }
+    points += 1;
+    const point = char.codePointAt(0) as number;
+    if (escapes(point, char)) shown += `\\u{${point.toString(16)}}`;
+    else shown += ASCII_PUNCTUATION.test(char) ? `\\${char}` : char;
+  }
+  return shown.length === 0 ? '(empty)' : shown;
+}

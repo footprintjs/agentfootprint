@@ -169,14 +169,22 @@ report includes a whole exit code. Use
 `failed` for a failure without an exit code and `service-error` when the
 service failed and the program's outcome is unknown. The first valid report
 appears under `hostReport` in the attached script. The framework records its
-own execution label separately. A host report alone cannot verify an execution
-claim in the answer. If the tool then asks for human input, the report stays
+own execution label separately. When the framework saw no runner facts (label
+`returned`), the label line gives the host's outcome in one sentence that names
+the host as its source, for example "the host runner reported completion, exit
+0; the library did not see the run itself". A host report alone cannot verify
+an execution claim in the answer. If the tool then asks for human input, the report stays
 with that dispatch through JSON resume. It appears when the call settles,
 subject to the redaction policy on both legs.
 
-Set `heading` to display a short host label with the attachment. The library
-continues to render the call, its outcome and the incomplete-program notice.
-A typed answer carries the same attachment as data.
+Set `heading` to display a short host label with the attachment, up to 64
+characters. It closes the label line as plain text; any Markdown in it is
+escaped. The library continues to render the call, its outcome and the
+incomplete-program notice. Set `nameCall: false` when your product does not
+show tool names or call ids: each label line then starts with "Script —" and
+keeps the outcome, the host's report and every cut or omission notice. The
+choice is recorded as `nameCall: false` beside the attachment. A typed answer
+carries the same attachment as data.
 
 <CodeFile
   path="examples/features/121-script-artifact.ts"

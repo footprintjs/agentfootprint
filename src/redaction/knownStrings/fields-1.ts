@@ -57,6 +57,7 @@ export const fields1 = {
   moment: true,
   naiveCount: true,
   name: true,
+  nameCall: true,
   namespace: true,
   narrowBy: true,
   narrowed: true,
@@ -299,5 +300,4 @@ export const fields1 = {
   stay: true,
   stayOffered: true,
   steering: true,
-  step: true,
 } as const;

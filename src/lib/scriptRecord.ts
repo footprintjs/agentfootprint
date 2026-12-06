@@ -132,6 +132,12 @@ export interface ShownScript {
 export interface TurnEndScripts {
   /** Host-supplied heading for the attached programs. */
   readonly heading?: string;
+  /**
+   * `false`: the label lines leave out the tool's name and the call id
+   * (`.scriptTravelsWithTheAnswer({ nameCall: false })`). The outcome words
+   * and every cut and omission notice stay. Absent: the call is named.
+   */
+  readonly nameCall?: false;
   readonly shown: readonly ShownScript[];
   /**
    * Calls of this turn not attached: past `MAX_ATTACHED_SCRIPTS`, a program

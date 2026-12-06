@@ -95,6 +95,6 @@ describe.each(['initial', 'approved'] as const)('script report on %s execution',
     if (route === 'initial' && !isPaused(result)) throw new Error('Expected an input pause');
     const answer = isPaused(result) ? await agent.resume(result.checkpoint, 'yes') : result;
     expect(answer).toContain('Done.');
-    expect(answer).not.toContain('Host runner reported');
+    expect(answer).not.toMatch(/host runner reported/i);
   });
 });

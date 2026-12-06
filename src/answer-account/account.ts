@@ -162,7 +162,12 @@ function appendedScriptsOpenings(
   if (boundary === undefined) return [];
   const first = read.shown[0];
   if (first !== undefined) {
-    const only = { shown: [first.script], omitted: 0, heading: read.heading };
+    const only = {
+      shown: [first.script],
+      omitted: 0,
+      heading: read.heading,
+      ...(read.nameCall === false && { nameCall: false as const }),
+    };
     // Up to and including the first label line: the closed fence, if any, then it.
     const lines = scriptsBlock(only, boundary).split('\n');
     return [lines.slice(0, boundary.kind === 'closed' ? 3 : 1).join('\n')];
@@ -178,8 +183,9 @@ function appendedScriptsOpenings(
   }
   const reached = current.filter((row) => row.outcome !== 'submitted');
   const overSizeOf = (rows: readonly ScriptRow[]) => rows.filter((row) => row.text === undefined);
+  const nameCall = read.nameCall === false ? { nameCall: false as const } : {};
   return [overSizeOf(reached.slice(-1)), overSizeOf(reached)].map((overSize) =>
-    scriptsBlock({ shown: [], omitted, overSize }, boundary),
+    scriptsBlock({ shown: [], omitted, overSize, ...nameCall }, boundary),
   );
 }
 
