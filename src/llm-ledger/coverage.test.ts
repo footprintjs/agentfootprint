@@ -247,3 +247,89 @@ it('cannot replace a pinned coverage rule through the host registry', async () =
     }),
   ).toThrow('bad-id');
 });
+
+// time-window@3: the same coverage law without v2's `cut` row. A receipt's `cut` counts what the ledger did not
+// keep (its own token and byte caps), never what the agent was not shown.
+const v3 = ['cited@1', 'traceable-values@2', 'time-window@3'];
+
+async function sureRuledOut(
+  pinned: readonly string[],
+  input: Record<string, unknown>,
+  window?: { from: string; to: string },
+) {
+  const store = memoryLedgerStore();
+  const ledger = createLedger({ store, clock });
+  const opened = await ledger.host.open({ rules: [...pinned] });
+  expect(opened.ok).toBe(true);
+  const session = opened.session as string;
+  expect(await ledger.host.record(session, { source: 'logs', ...input })).toMatchObject({
+    ok: true,
+  });
+  const agent = ledger.agentFor(session);
+  expect(
+    await agent.note({
+      kind: 'ruled-out',
+      text: 'None found.',
+      claimStanding: 'sure',
+      cites: [2],
+      ...(window === undefined ? {} : { window }),
+    }),
+  ).toMatchObject({ ok: true });
+  expect(await agent.submit({ draft: 'None found.', claims: [3] })).toMatchObject({ ok: true });
+  const { entries } = await store.load(session);
+  const receipt = entries[1] as { cut?: unknown };
+  const check = entries.find((e) => e.kind === 'check' && e.rule.startsWith('time-window@'));
+  return { receipt, check: check as Extract<LedgerEntry, { kind: 'check' }> };
+}
+
+const capped = { text: Array.from({ length: 2_060 }, (_, i) => `id-${i}`).join(' ') };
+
+it('time-window@3 does not open a sure note on the ledger’s own cap; v2 still does', async () => {
+  const three = await sureRuledOut(v3, capped);
+  expect(three.receipt.cut).toBeDefined();
+  expect(three.check).toMatchObject({
+    rule: 'time-window@3',
+    disposition: 'not-applicable',
+    decision: expect.objectContaining({
+      label: 'coverage: no gap shown in the relevant citations',
+    }),
+  });
+  expect(three.check.verdict).toBeUndefined();
+  const two = await sureRuledOut(rules, capped);
+  expect(two.check).toMatchObject({
+    rule: 'time-window@2',
+    verdict: 'open',
+    decision: expect.objectContaining({ label: 'coverage: a cited receipt was cut' }),
+  });
+});
+
+it.each([
+  { input: { text: '', nothingFound: true }, label: 'coverage: a cited search reported no result' },
+  {
+    input: { text: 'id-1234', limit: { rows: 1, hit: true } },
+    label: 'coverage: a cited receipt hit its row limit',
+  },
+  {
+    input: { text: 'id-1234' },
+    window: { from: '2026-11-27T10:00:00Z', to: '2026-11-27T11:00:00Z' },
+    label: 'coverage: cited windows do not establish the claimed extent',
+  },
+])('time-window@3 still records $label', async ({ input, window, label }) => {
+  const { check } = await sureRuledOut(v3, input, window);
+  expect(check).toMatchObject({
+    rule: 'time-window@3',
+    verdict: 'open',
+    decision: expect.objectContaining({ label }),
+  });
+});
+
+it.each([
+  ['time-window@2', 'time-window@3'],
+  ['time-window@1', 'time-window@3'],
+])('refuses a session pinning %s and %s together', async (a, b) => {
+  const ledger = createLedger({ store: memoryLedgerStore(), clock });
+  expect(await ledger.host.open({ rules: ['cited@1', a, b] })).toMatchObject({
+    ok: false,
+    refused: 'bad-input',
+  });
+});

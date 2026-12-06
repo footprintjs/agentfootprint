@@ -1,28 +1,41 @@
-/** The opt-in time rule limits what a sure note can say about incomplete cited reads. */
+/**
+ * The opt-in time rule limits what a sure note can say about incomplete cited reads.
+ *
+ * Version 2 also opens a sure note on a cited receipt's `cut`. That counts what the LEDGER did not keep (its own
+ * `maxTokens` / `maxTextBytes` caps, `tokens.ts`), never what the agent was not shown, so v2 flags large honest
+ * reads. Saved sessions pin v2, so it stays byte-identical. Version 3's sure-note rows read only limits on the
+agent's read; the inherited window table (qualified and unstamped notes) still reads `isIncomplete`.
+ */
 import { isCut, isLimited } from '../entries.js';
 import type { LedgerReceipt } from '../types.js';
 import { timeWindow } from './timeWindow.js';
 import type { LedgerTableRule } from './port.js';
 
-function coverageFacts(receipts: readonly LedgerReceipt[]) {
+function coverageFacts(receipts: readonly LedgerReceipt[], version: 2 | 3) {
   return {
-    cut: receipts.filter(isCut).length,
+    ...(version === 2 ? { cut: receipts.filter(isCut).length } : {}),
     limited: receipts.filter(isLimited).length,
     nothingFound: receipts.filter((receipt) => receipt.nothingFound).length,
   };
 }
 
-export function createTimeWindowCoverage(): LedgerTableRule {
+const CUT_ROW = {
+  when: { sure: { eq: true }, cut: { gt: 0 } },
+  then: 'unreachable',
+  label: 'coverage: a cited receipt was cut',
+} as const;
+
+export function createTimeWindowCoverage(version: 2 | 3 = 2): LedgerTableRule {
   return {
     ...timeWindow,
-    version: 2,
+    version,
     facts: (input) => {
       const window = timeWindow.facts(input);
       const note = input.subject.kind === 'draft' ? undefined : input.subject.note;
       if (note?.claimStanding !== 'sure' || input.receipts.length === 0)
         return {
           ...window,
-          facts: { ...window.facts, sure: false, gap: false, ...coverageFacts([]) },
+          facts: { ...window.facts, sure: false, gap: false, ...coverageFacts([], version) },
         };
 
       // The pinned v1 projection already computes the half-open overlap and interval union.
@@ -35,16 +48,12 @@ export function createTimeWindowCoverage(): LedgerTableRule {
             );
       const gap = note.window !== undefined && window.facts.uncoveredMs > 0;
       return {
-        facts: { ...window.facts, sure: true, gap, ...coverageFacts(relevant) },
+        facts: { ...window.facts, sure: true, gap, ...coverageFacts(relevant, version) },
         restsOn: relevant.map((receipt) => receipt.seq),
       };
     },
     table: [
-      {
-        when: { sure: { eq: true }, cut: { gt: 0 } },
-        then: 'unreachable',
-        label: 'coverage: a cited receipt was cut',
-      },
+      ...(version === 2 ? [CUT_ROW] : []),
       {
         when: { sure: { eq: true }, limited: { gt: 0 } },
         then: 'unreachable',

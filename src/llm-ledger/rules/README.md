@@ -74,10 +74,13 @@ independent oracle in `test/llm-ledger/rules-oracle.test.ts`.
 
 ### Opt-in cited coverage
 
-A preview session may pin `time-window@2` in place of `time-window@1`. Only an
-LP2-capable session accepts `claimStanding: 'sure' | 'qualified'` on claim
+A preview session may pin `time-window@3` (or the older `time-window@2`) in
+place of `time-window@1`; a session pins at most one version. Only such a session accepts `claimStanding: 'sure' | 'qualified'` on claim
 and ruled-out notes. The default pins and unstamped v1 records are unchanged.
 A stamped v1 log is refused as malformed. In v2 a sure note can read open for
 a relevant cut, hit row limit, empty result or a gap in the union of cited
 windows. The decision's label names the cause. A complete read alone supplies
 no verification. Unstamped and qualified notes use the original window table.
+Version 3 is v2 without the cut row: a receipt's `cut` counts what the ledger
+itself did not keep past its token and byte caps, not what the agent was not
+shown, so v2 opens large honest reads. Saved v2 sessions keep v2's verdicts.

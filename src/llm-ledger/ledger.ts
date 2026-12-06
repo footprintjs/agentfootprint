@@ -75,7 +75,10 @@ export const BUILT_IN_RULES: readonly LedgerRule[] = Object.freeze([
 
 /** A ledger over `options.store`. */
 export function createLedger(options: LedgerOptions): Ledger {
-  const rules = registerRules([...BUILT_IN_RULES, createTimeWindowCoverage()], options.rules ?? []);
+  const rules = registerRules(
+    [...BUILT_IN_RULES, createTimeWindowCoverage(2), createTimeWindowCoverage(3)],
+    options.rules ?? [],
+  );
   const ctx = {
     store: options.store,
     rules,

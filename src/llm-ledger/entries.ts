@@ -93,11 +93,12 @@ const tokenList = (v: unknown, max: number): boolean =>
 /** A rule name as a check record and `opened.rules` store it: `id@version`. */
 export const isRuleName = (v: unknown): v is string =>
   typeof v === 'string' && (BUILT_IN_RULE.test(v) || HOST_RULE.test(v));
-export const COVERAGE_RULE_KEY = 'time-window@2';
+/** The time-window versions that read cited coverage, and so admit a note's `claimStanding`. */
+export const COVERAGE_RULE_KEYS: readonly string[] = ['time-window@2', 'time-window@3'];
 
 /** A session may run only one version of the time-window rule. */
 export const mixesTimeWindowVersions = (rules: readonly string[]): boolean =>
-  rules.includes('time-window@1') && rules.includes(COVERAGE_RULE_KEY);
+  ['time-window@1', ...COVERAGE_RULE_KEYS].filter((key) => rules.includes(key)).length > 1;
 
 const exactly = (v: unknown, keys: readonly string[]): v is Record<string, unknown> =>
   isObject(v) && Object.keys(v).length === keys.length && keys.every((k) => Object.hasOwn(v, k));
