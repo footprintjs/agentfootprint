@@ -9,7 +9,7 @@
  * Emits:   N/A.
  */
 import {
-  COVERAGE_RULE_KEY,
+  COVERAGE_RULE_KEYS,
   entryFault,
   gapNoteAllowed,
   mixesTimeWindowVersions,
@@ -85,7 +85,9 @@ export function readerOf(log: LedgerLog): LedgerReader {
     )
       throw new LedgerStoreError('malformed', 'coverageOmissions');
   }
-  const admitsClaimStanding = opened?.rules.includes(COVERAGE_RULE_KEY) === true;
+  const admitsClaimStanding = COVERAGE_RULE_KEYS.some(
+    (key) => opened?.rules.includes(key) === true,
+  );
   function noteAdmissionFault(note: LedgerNote): 'noteKind' | 'claimStanding' | undefined {
     if (!gapNoteAllowed(opened, note)) return 'noteKind';
     if (note.claimStanding !== undefined && !admitsClaimStanding) return 'claimStanding';
