@@ -173,7 +173,13 @@ describe('the refusal words (§6.4)', () => {
       [() => agent.note({ kind: 'claim', text: 'x', cites: [], extra: 1 }), 'bad-input'],
       [() => agent.note({ kind: 'claim', text: 'x'.repeat(2_001), cites: [] }), 'too-large'],
       [
-        () => agent.note({ kind: 'claim', text: 'x', window: { from: AT, to: AT }, cites: [] }),
+        () =>
+          agent.note({
+            kind: 'claim',
+            text: 'x',
+            window: { from: AT, to: '2000-01-01T00:00:00Z' },
+            cites: [],
+          }),
         'bad-window',
       ],
       [() => agent.note({ kind: 'claim', text: 'x', cites: [99] }), 'unknown-receipt'],

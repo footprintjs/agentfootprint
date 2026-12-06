@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { instantMs, isUtcInstant, readWindow } from './window.js';
+import { instantMs, isUtcInstant, readWindow, spanOf } from './window.js';
 
 describe('instantMs — the grammar', () => {
   it.each([
@@ -83,8 +83,39 @@ describe('readWindow — half-open, from before to, exactly two keys', () => {
     expect(Object.isFrozen(window)).toBe(true);
   });
 
-  it('refuses an empty window (from equal to to, in another offset)', () => {
-    expect(readWindow({ from: FROM, to: TO })).toBeUndefined();
+  it('admits an instant window (from equal to to, in another offset), the strings as written', () => {
+    expect(readWindow({ from: FROM, to: TO })).toEqual({ from: FROM, to: TO });
+  });
+
+  it.each([
+    ['a second', '2026-11-25T10:00:00Z', 1000],
+    ['a tenth', '2026-11-25T10:00:00.5Z', 100],
+    ['a hundredth', '2026-11-25T10:00:00.50Z', 10],
+    ['a millisecond', '2026-11-25T10:00:00.500Z', 1],
+  ])('an instant window spans its own unit: %s', (_unit, at, ms) => {
+    const [from, to] = spanOf({ from: at, to: at });
+    expect(to - from).toBe(ms);
+    expect(from).toBe(Date.parse(at));
+  });
+
+  it('an instant written two ways spans the finer unit, in either order', () => {
+    const second = '2026-11-25T10:00:00Z';
+    const milli = '2026-11-25T11:00:00.000+01:00';
+    expect(spanOf({ from: second, to: milli })).toEqual([
+      Date.parse(second),
+      Date.parse(second) + 1,
+    ]);
+    expect(spanOf({ from: milli, to: second })).toEqual([
+      Date.parse(second),
+      Date.parse(second) + 1,
+    ]);
+  });
+
+  it('a window with distinct ends keeps its own span', () => {
+    expect(spanOf({ from: FROM, to: '2026-11-25T10:00:00.001Z' })).toEqual([
+      Date.parse(FROM),
+      Date.parse(FROM) + 1,
+    ]);
   });
 
   it('refuses a window that runs backwards', () => {

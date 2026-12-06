@@ -85,7 +85,10 @@ export type LedgerRefusal =
 /** `sha256:` and 64 lower-case hex digits. */
 export type LedgerDigest = string;
 
-/** A half-open time window `[from, to)`, both ends RFC 3339 instants with an offset. */
+/**
+ * A half-open time window `[from, to)`, both ends RFC 3339 instants with an offset. Equal ends name
+ * one instant, read as its own unit (`window.ts` · `spanOf`).
+ */
 export interface LedgerWindow {
   readonly from: string;
   readonly to: string;

@@ -129,7 +129,11 @@ describe('receiptEntry — tokens at record time, never the text', () => {
     ['no text', { source: 's' }, 'bad-input'],
     ['a text that is not a string', { source: 's', text: 42 }, 'bad-input'],
     ['a query past 1,024', { source: 's', text: 'x', query: 'q'.repeat(1_025) }, 'too-large'],
-    ['a bad window', { source: 's', text: 'x', window: { from: AT, to: AT } }, 'bad-window'],
+    [
+      'a backwards window',
+      { source: 's', text: 'x', window: { from: AT, to: '2000-01-01T00:00:00Z' } },
+      'bad-window',
+    ],
     ['a window that is a string', { source: 's', text: 'x', window: AT }, 'bad-window'],
     ['a limit of 0 rows', { source: 's', text: 'x', limit: { rows: 0, hit: true } }, 'bad-input'],
     ['a negative hidden', { source: 's', text: 'x', hidden: -1 }, 'bad-input'],
