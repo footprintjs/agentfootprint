@@ -109,6 +109,8 @@ import type { WindowStrategy } from './window/strategy.js';
 import type { LLMProvider } from '../../provider-contract/types.js';
 import type { MessageMiddleware, ToolMiddleware } from './middleware/types.js';
 import { admitAroundTurn } from './aroundTurn/guards.js';
+import { answerReviewArmOf } from './answerReview/options.js';
+import type { AnswerReviewArm, AnswerReviewOptions } from './answerReview/types.js';
 import type { AroundTurn } from './aroundTurn/types.js';
 import { type ActOptions } from './act.js';
 import type { ResolvedScriptTravel, ScriptTravelOptions } from './scripts/types.js';
@@ -358,6 +360,8 @@ export class AgentBuilder {
   /** The message chain, in call order. Empty = no chain, no ledger. */
   private messageMiddlewareList: readonly MessageMiddleware[] = [];
   private aroundTurnPort: AroundTurn | undefined;
+  /** `.answerReview()`'s arm — absent until it is called. */
+  private answerReviewValue?: AnswerReviewArm;
   /** `.act()` is the posture block: one per agent. See the method. */
   private actCalled = false;
   /** The recipes applied, in DECLARATION ORDER — the order `.recipe()` was
@@ -3029,6 +3033,47 @@ export class AgentBuilder {
     return this;
   }
 
+  /**
+   * Before the answer is delivered, show the model the record's facts — the
+   * reasons the answer layer folds from what the run recorded, each with the
+   * calls it rests on — kept apart from its own readings, and let it revise
+   * ONCE per turn. It never judges whether the draft said them (that would
+   * need a model); it asks the model to make sure its answer reflects them,
+   * or to repeat the answer if it already does. When the record holds no such
+   * reason, nothing is shown and no call is made.
+   *
+   * `show: 'facts-and-claims'` also shows the model's own readings
+   * (`.findings()`, required) with the library's verdict on each. `choose`
+   * picks a run's mode — `'off'`, `'facts'` or one `show` enabled — once,
+   * at seed; an unknown or un-enabled mode throws there.
+   *
+   * Refused at build beside `.outputSchema()`, without the answer layer
+   * (`.answerLayer(false)`), and when called twice. The record keeps names
+   * and counts only (`AgentState.answerReview`, and `review` on
+   * `turn_end.answerAssessment` and `agentfootprint.answer.assessed`).
+   *
+   * @example
+   * ```ts
+   * Agent.create({ provider, model })
+   *   .findings()
+   *   .answerReview({
+   *     show: 'facts-and-claims',
+   *     choose: ({ message }) => (/refund/.test(message) ? 'facts-and-claims' : 'facts'),
+   *   })
+   *   .build();
+   * ```
+   */
+  answerReview(options: AnswerReviewOptions): this {
+    if (this.answerReviewValue !== undefined) {
+      throw new Error(
+        'AgentBuilder.answerReview() is already configured on this builder. Call it once; ' +
+          'use `choose` to pick a mode per run.',
+      );
+    }
+    this.answerReviewValue = answerReviewArmOf(options);
+    return this;
+  }
+
   /** Retain exact governed source observations in native artifacts, with fresh read admission. */
   sourceEvidence(options: SourceEvidenceOptions): this {
     this.sourceEvidenceValue = setSourceEvidence(this.sourceEvidenceValue, options);
@@ -3160,6 +3205,7 @@ export class AgentBuilder {
         outputSchemaJson: { get: () => this.outputSchemaJson },
         answerValidationConfig: { get: () => this.answerValidationConfig },
         answerLayerValue: { get: () => this.answerLayerValue },
+        answerReviewValue: { get: () => this.answerReviewValue },
         skillGraphIsTree: { get: () => this.skillGraphIsTree },
         skillGraphEdgeTargets: { get: () => this.skillGraphEdgeTargets },
         skillGraphDeferredBodyContract: { get: () => this.skillGraphDeferredBodyContract },
@@ -3222,6 +3268,7 @@ export class AgentBuilder {
           negativeClaims,
           this.scriptTravelValue,
           this.aroundTurnPort,
+          this.answerReviewValue,
         ),
     );
   }

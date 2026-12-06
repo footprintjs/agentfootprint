@@ -706,6 +706,9 @@ const REFUSES_A_SECOND_CALL = [
   // The answer layer (honesty layer 4) — one standing per answer; a second
   // call would let a later `standingLine` silently win.
   'answerLayer',
+  // The answer review — one mode set per agent; a second call would let a
+  // later `show` or `choose` silently win.
+  'answerReview',
   // The time layer's clock — one clock configuration per agent; a second call
   // would let a later fallback zone silently win.
   'time',
@@ -872,6 +875,7 @@ describe('silent success — the doctrine sweep', () => {
       inputsLayer: () => base().inputsLayer().inputsLayer(),
       resultsLayer: () => base().resultsLayer().resultsLayer(),
       answerLayer: () => base().answerLayer().answerLayer({ standingLine: true }),
+      answerReview: () => base().answerReview({ show: 'facts' }).answerReview({ show: 'facts' }),
       time: () => base().time().time({ zone: 'UTC' }),
       limitsTravelWithTheAnswer: () =>
         base().limitsTravelWithTheAnswer().limitsTravelWithTheAnswer(),

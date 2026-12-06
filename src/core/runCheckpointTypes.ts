@@ -24,6 +24,19 @@ export interface EvidenceRecoveryCheckpoint {
 }
 
 /**
+ * `.answerReview()`'s state for the same request, kept apart from the
+ * evidence repair (`EvidenceRecoveryCheckpoint`): the review's one re-ask was
+ * spent, and — when the request that carried the review did not complete —
+ * the review's unsent carrier. Restored only when retrying the same failed
+ * request (`resumeOnError`), never on a new turn.
+ */
+export interface AnswerReviewCheckpoint {
+  readonly spent: true;
+  /** Present only when the request carrying the review did not complete. */
+  readonly pending?: { readonly instruction: string };
+}
+
+/**
  * JSON-serializable checkpoint of an in-progress agent run. Persist
  * to ANY durable store (Redis / Postgres / S3 / disk / queue) and
  * resume hours / days / deploys later via `agent.resumeOnError(...)`.
@@ -73,6 +86,11 @@ export interface AgentRunCheckpoint {
   /** One source-declaration correction was spent on this request. Same-request
    * recovery retains it; a new human turn resets it. Contains no source values. */
   readonly sourceDeclarationCorrection?: { readonly spent: true };
+  /** `.answerReview()`'s re-ask was spent on this request, and its unsent
+   * carrier when that request did not complete. Same-request recovery
+   * retains it; a new human turn resets it. Never under `evidenceRecovery`,
+   * whose `revisionSpent` would spend the evidence revision. */
+  readonly answerReview?: AnswerReviewCheckpoint;
   /** Bounded, private tool proof from the failed request, used only by `resumeOnError`. */
   readonly toolTurnEvidence?: import('./agent/recordedCalls/toolTurnCheckpoint.js').ToolTurnEvidence;
   /** Private request context for a signed, unfinished tool turn. It belongs in

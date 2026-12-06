@@ -144,6 +144,7 @@ export class Agent extends RunnerBase<AgentInput, AgentOutput, AgentRunValues> {
     negativeClaimsConfig?: ResolvedNegativeClaims,
     scriptTravel?: ResolvedScriptTravel,
     aroundTurn?: AroundTurn,
+    answerReview?: import('./agent/answerReview/types.js').AnswerReviewArm,
   ) {
     super();
     const readSessions = () => this.toolSessionTier;
@@ -217,6 +218,7 @@ export class Agent extends RunnerBase<AgentInput, AgentOutput, AgentRunValues> {
       negativeClaimsConfig,
       scriptTravel,
       aroundTurn,
+      answerReview,
     );
   }
 

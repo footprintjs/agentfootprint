@@ -29,6 +29,7 @@ export const fields0 = {
   allowed: true,
   alsoMatches: true,
   anchor: true,
+  'answer-review': true,
   answerAssessment: true,
   answerCoverage: true,
   answerNegatives: true,
@@ -236,6 +237,7 @@ export const fields0 = {
   filter_note: true,
   finalContent: true,
   findings: true,
+  fired: true,
   firstAgrees: true,
   fixed: true,
   flavor: true,
@@ -298,6 +300,4 @@ export const fields0 = {
   k: true,
   kept: true,
   key: true,
-  keyHash: true,
-  keyword: true,
 } as const;

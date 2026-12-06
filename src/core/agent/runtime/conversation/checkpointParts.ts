@@ -2,6 +2,8 @@ import type { AgentState } from '../../types.js';
 import type { FoldedSpan } from '../../window/types.js';
 import type { FindingsLedger } from '../../findings/types.js';
 import type { AgentRunCheckpoint, EvidenceRecoveryCheckpoint } from '../../../runCheckpoint.js';
+import type { AnswerReviewCheckpoint } from '../../../runCheckpointTypes.js';
+import { MAX_EVIDENCE_RECOVERY_CHARS } from '../../evidence/recovery.js';
 import { sourceEvidenceIndex } from '../../../../artifacts/sourceEvidence/guards.js';
 import type { SourceEvidenceIndex } from '../../../../artifacts/sourceEvidence/types.js';
 
@@ -70,7 +72,10 @@ export function evidenceRecoveryOf(
   const pending = state.evidenceRecovery;
   return {
     revisionSpent: true,
+    // The shared slot may hold the review's carrier: that one rides the
+    // review's own field (`answerReviewCheckpointOf`), never this one.
     ...(pending !== undefined &&
+      pending.kind !== 'answer-review' &&
       state.evidenceRecoveryUsed !== true && {
         pending: {
           instruction: pending.instruction,
@@ -109,4 +114,61 @@ export function findingsLedgerOf(state?: Partial<AgentState>): FindingsLedger | 
   const ledger = state?.findingsLedger;
   if (ledger === undefined || ledger.length === 0) return undefined;
   return structuredClone(ledger) as FindingsLedger;
+}
+
+/**
+ * `.answerReview()`'s checkpoint field from live state — one reader for
+ * `checkpoint()` and the crash carrier: the latch, and the review's carrier
+ * when its request did not complete. Absent unless the latch is spent.
+ *
+ * @internal
+ */
+export function answerReviewCheckpointOf(
+  state?: Partial<AgentState>,
+): AnswerReviewCheckpoint | undefined {
+  if (state?.answerReviewSpent !== true) return undefined;
+  const pending = state.evidenceRecovery;
+  return {
+    spent: true,
+    ...(pending !== undefined &&
+      pending.kind === 'answer-review' &&
+      state.evidenceRecoveryUsed !== true && { pending: { instruction: pending.instruction } }),
+  };
+}
+
+/**
+ * `.answerReview()`'s field read off a STORED checkpoint — own data only,
+ * exactly `{ spent: true, pending?: { instruction } }` with a bounded
+ * instruction. Throws a `TypeError` on anything else; `undefined` when absent.
+ *
+ * @internal
+ */
+export function answerReviewCheckpointFrom(value: object): AnswerReviewCheckpoint | undefined {
+  const invalid = (): never => {
+    throw new TypeError(
+      '[resumeOnError] checkpoint answerReview must be { spent: true } with an optional bounded pending instruction.',
+    );
+  };
+  const slot = Object.getOwnPropertyDescriptor(value, 'answerReview');
+  if (slot === undefined) return undefined;
+  if (!slot.enumerable || !('value' in slot)) return invalid();
+  const raw: unknown = slot.value;
+  if (raw === undefined) return undefined;
+  const plain = (v: unknown, keys: readonly string[]): v is Record<string, unknown> => {
+    if (v === null || typeof v !== 'object' || Array.isArray(v)) return false;
+    const prototype = Object.getPrototypeOf(v);
+    if (prototype !== null && prototype !== Object.prototype) return false;
+    return Reflect.ownKeys(v).every((k) => typeof k === 'string' && keys.includes(k));
+  };
+  if (!plain(raw, ['spent', 'pending']) || raw.spent !== true) return invalid();
+  if (raw.pending === undefined) return { spent: true };
+  const pending = raw.pending;
+  if (
+    !plain(pending, ['instruction']) ||
+    typeof pending.instruction !== 'string' ||
+    pending.instruction.length === 0 ||
+    pending.instruction.length > MAX_EVIDENCE_RECOVERY_CHARS
+  )
+    return invalid();
+  return { spent: true, pending: { instruction: pending.instruction } };
 }

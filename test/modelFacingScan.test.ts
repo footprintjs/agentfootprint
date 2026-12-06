@@ -413,6 +413,27 @@ const LEDGER: Readonly<Record<string, readonly Entry[]>> = {
       why: 'one internal evidence-recovery system instruction, composed for the next attempt and never inserted into conversation history or trusted evidence',
     },
   ],
+  'src/core/agent/answerReview/carrier.ts': [
+    {
+      kind: 'ephemeral',
+      count: 1,
+      why: "the answer review's one system instruction, served on the next request through the shared request-only slot (`evidenceRecoveryPiece`) and never inserted into conversation history or trusted evidence",
+    },
+  ],
+  'src/core/agent/answerReview/options.ts': [
+    {
+      kind: 'not-model-facing',
+      count: 1,
+      why: 'the `choose` refusal (a mode `show` did not enable) thrown to the developer at seed, before any model call; no model reads it',
+    },
+  ],
+  'src/core/agent/AgentBuilder.ts': [
+    {
+      kind: 'not-model-facing',
+      count: 1,
+      why: 'the second `.answerReview()` call refusal thrown to the developer at build; no model reads it',
+    },
+  ],
   'src/core/agent/evidence/figures.ts': [
     {
       kind: 'ephemeral',
@@ -1503,12 +1524,14 @@ describe('every model-facing-shaped literal in src/ is accounted for', () => {
         // Skills listed on a bound model: one read_skill description tail (ephemeral 29→30).
         // The staging capability error moved to localFiles.ts. The literal count is unchanged.
         // Both catalog checks retain the same host diagnostic in the cause.
-        files: 137,
-        total: 241,
+        // Answer review: one request-only system instruction (ephemeral 30→31)
+        // and two developer refusals (notModelFacing 168→170), three new files.
+        files: 140,
+        total: 244,
         registry: 7,
-        ephemeral: 30,
+        ephemeral: 31,
         unrepaired: 36,
-        notModelFacing: 168,
+        notModelFacing: 170,
         unrepairedEntries: 21,
       });
       // And the ledger's own total is the number of literals the scan flagged —

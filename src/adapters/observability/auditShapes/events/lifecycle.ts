@@ -126,6 +126,7 @@ export function lifecycleShapes() {
       turnIndex: num,
       iterIndex: num,
       chosen: oneOf(
+        'answer-review',
         'evidence-recheck',
         'final',
         'negative-recheck',

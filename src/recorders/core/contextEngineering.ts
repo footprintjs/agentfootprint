@@ -70,6 +70,7 @@ export const ENGINEERED_SOURCES: ReadonlySet<ContextSource> = new Set<ContextSou
   'memory',
   'instructions',
   'evidence-recovery',
+  'answer-review',
   'steering',
   'fact',
   'custom',

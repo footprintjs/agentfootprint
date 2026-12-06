@@ -130,8 +130,19 @@ export function evidenceRecoveryPiece(
   pending: PendingEvidenceRecovery | undefined,
   used: boolean | undefined,
   iteration: number,
-): { rawContent: string; slot: 'system-prompt'; source: 'evidence-recovery' } | undefined {
+):
+  | {
+      rawContent: string;
+      slot: 'system-prompt';
+      source: 'evidence-recovery' | 'answer-review';
+    }
+  | undefined {
   return pending !== undefined && used !== true && pending.iteration === iteration
-    ? { rawContent: pending.instruction, slot: 'system-prompt', source: 'evidence-recovery' }
+    ? {
+        rawContent: pending.instruction,
+        slot: 'system-prompt',
+        // The carrier's kind names the judge: a review is served as a review.
+        source: pending.kind === 'answer-review' ? 'answer-review' : 'evidence-recovery',
+      }
     : undefined;
 }

@@ -161,6 +161,7 @@ export const words0 = {
   'answer-check-failed': true,
   'answer-checks': true,
   'answer-output-limit': true,
+  'answer-review': true,
   answered: true,
   anthropic: true,
   'anthropic-messages': true,
@@ -301,5 +302,4 @@ export const words0 = {
   explicit: true,
   exploratory: true,
   external_net: true,
-  extract: true,
 } as const;

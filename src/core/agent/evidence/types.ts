@@ -73,6 +73,13 @@ export type EvidenceRecoveryInstruction =
 
 /** The committed request-only carrier. @internal */
 export interface PendingEvidenceRecovery {
+  /**
+   * Which judge wrote the carrier. Absent → `'evidence-recovery'` (the
+   * evidence recheck and the negative-claims recheck, byte-identical to every
+   * earlier release); `'answer-review'` → `.answerReview()`'s carrier
+   * (`answerReview/carrier.ts`). The served piece's `source` says the same.
+   */
+  readonly kind?: 'evidence-recovery' | 'answer-review';
   readonly instruction: string;
   readonly iteration: number;
   /**

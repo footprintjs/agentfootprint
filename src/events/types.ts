@@ -28,6 +28,8 @@ export type ContextSlot = 'system-prompt' | 'messages' | 'tools';
  *   - `custom`       → consumer-defined (anything bespoke)
  *   - `findings`     → the model's own declared standings on its tool results,
  *                       served back as one system piece (9.101.0, `.findings()`)
+ *   - `answer-review` → `.answerReview()`'s one request-only carrier: the
+ *                       record's facts and the quoted draft, before delivery
  *
  * Adding a new source is NOT a breaking change; removing one IS.
  */
@@ -38,6 +40,7 @@ export type ContextSource =
   | 'memory'
   | 'instructions'
   | 'evidence-recovery'
+  | 'answer-review'
   | 'findings'
   | 'ontology'
   | 'steering'

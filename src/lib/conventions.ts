@@ -185,6 +185,12 @@ export const STAGE_IDS = {
    *  mode). At most once per turn. */
   EVIDENCE_RECHECK: 'evidence-recheck',
   NEGATIVE_RECHECK: 'negative-recheck',
+  /** The Route decider's review branch, mounted ONLY on an agent built with
+   *  `.answerReview()`. When a would-be-final answer rests on a record that
+   *  holds facts to show, the model is shown them — kept apart from its own
+   *  readings — and the loop turns once more, the SchemaRetry mechanism
+   *  verbatim. At most once per turn. */
+  ANSWER_REVIEW: 'answer-review',
   /** The Route decider's out-of-budget branch (9.56.0), mounted on any agent
    *  that can call tools unless `wrapUpAtMaxIterations: false` turned it off.
    *  When `maxIterations` runs out while the model is still asking for tools,
@@ -398,6 +404,9 @@ const BOUNDARY_LOCAL_IDS: ReadonlySet<string> = new Set([
   // a value up is the single most interesting stop a reader can find.
   STAGE_IDS.EVIDENCE_RECHECK,
   STAGE_IDS.NEGATIVE_RECHECK,
+  // And for the answer review: the run showing the model the record's facts
+  // before it answers is why the answer that follows may differ from the draft.
+  STAGE_IDS.ANSWER_REVIEW,
   // And for the wrap-up (9.56.0): the run telling the model its action budget
   // is gone is exactly why the answer that follows reads like a summary
   // instead of the next step. Muting it would hide the reason.
@@ -499,6 +508,9 @@ const MILESTONES: ReadonlyMap<string, Milestone> = new Map<string, Milestone>([
   // went back (9.35.0) — everything after it is the model's second try.
   [STAGE_IDS.EVIDENCE_RECHECK, milestone('decision', 'Evidence recheck')],
   [STAGE_IDS.NEGATIVE_RECHECK, milestone('decision', 'Negative citation correction')],
+  // The record held facts to show and the one review went back — everything
+  // after it is the model's answer with those facts in view.
+  [STAGE_IDS.ANSWER_REVIEW, milestone('decision', 'Answer review')],
   // The action budget ran out and the turn was wrapped up (9.56.0) —
   // everything after it is the model summarizing with no tools to call.
   [STAGE_IDS.WRAP_UP, milestone('decision', 'Wrap up')],

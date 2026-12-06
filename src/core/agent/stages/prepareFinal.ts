@@ -598,6 +598,8 @@ function copyAssessment(value: AnswerAssessmentData): AnswerAssessmentData {
     standing: value.standing,
     reasons: [...value.reasons],
     checked: value.checked.map((c) => ({ layer: c.layer, check: c.check, ran: c.ran, of: c.of })),
+    // `.answerReview()`'s record — present only on an agent that armed it.
+    ...(value.review !== undefined && { review: { ...value.review } }),
   };
 }
 

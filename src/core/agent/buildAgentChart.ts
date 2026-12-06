@@ -659,6 +659,20 @@ export function buildAgentChart(deps: AgentChartDeps): FlowChart {
     );
   }
 
+  // ── The answer review — conditional mount (`.answerReview()`) ───────
+  // The SchemaRetry mechanism once more: same loop target, same "a re-ask is
+  // one more ordinary turn" reasoning. Absent for every agent that did not
+  // arm the review. Its own latch bounds it to one re-ask per turn.
+  if (deps.answerReviewStage) {
+    decider = decider.addFunctionBranch(
+      STAGE_IDS.ANSWER_REVIEW,
+      'AnswerReview',
+      deps.answerReviewStage as never,
+      'Answer rests on recorded facts — showing them to the model for one review',
+      { loopTo: loopTarget, tags: milestoneTagsFor(STAGE_IDS.ANSWER_REVIEW) },
+    );
+  }
+
   // ── The out-of-budget wrap-up — conditional mount (9.56.0) ─────────
   // The SchemaRetry mechanism a fourth time: same loop target, same "a last
   // ask is one more ordinary turn" reasoning. What is different is WHY it

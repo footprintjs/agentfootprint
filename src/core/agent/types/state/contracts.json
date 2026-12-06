@@ -144,6 +144,9 @@
       "pausedScriptPrograms": ["6b01939cb92259d8a4bddf41230c40ad8700dc88152c5169e5369961171394d4",true,false],
       "argumentSourceOmissionRows": ["e1f9e31de68b92c2f1575234d2feeb8a0e6d9ebf7c3b32be69a84b033bf7112a",true,false],
       "sourceDeclarationCorrectionSpent": ["44b845f61c46910592484d0514819a5f1c33403ace6266e3a5d5ef62b5df9d33",true,false],
+      "answerReviewMode": ["ffe9a14411324f51de2b1cc802fbecc8073a977aa741bbc8531ec68d23d32157",true,false],
+      "answerReviewSpent": ["3b4c223ff55b39025cefdafb25bd0e5131735182688da0b3f11f896a28ac6357",true,false],
+      "answerReview": ["5a18edf08b2fd6374641094fd1850a2b1f26c1365ec404e8375ab59e2b8d6765",true,false],
       "honestyLayers": ["f9d56ccb0fc51ed7324de8f94de1edfb1c4bb6facaae6d467febac9c093a1c1a",true,false],
       "answerAssessment": ["85365f037d801e1da9a9e30e618420c8e09e2cbcc98508e8ff826182d82ad6cb",true,false],
       "answerStandingLine": ["8a77582ff19aa66b62f6add9bf629519548a815112e647f2889e4c30bd5d94e1",true,false],
@@ -420,7 +423,10 @@
       "66bb407173f5dd72e96c7075b0ec19cf60858e417d670b946a29d3e4ea55b63e": 1,
       "f177c1b76999e89e1ba16c7bf7c79c3c922915f56e99cdbd0a806eda44115585": 1,
       "dc798679b2e7c2296f9c03f50118cd312726dcb089d0dfc6cf447ad3e3860be6": 1,
-      "3dd04bd67362ed8e9ef33c65ff52daa029d51655e045c225642d943fa20d146a": 1
+      "3dd04bd67362ed8e9ef33c65ff52daa029d51655e045c225642d943fa20d146a": 1,
+      "8f4e3817bc00f678ce397eb9b827700738105bf6f637942bc008e03572997742": 1,
+      "df3676fdfec319eaf0740dfba7410d620ce4075eeae89bdbdd7a5423145ac336": 1,
+      "48de56a42fc3c15a922ccb6e1ae66402bebfa4fe5f5ceb914705d39b5b7e76a6": 1
     }
   }
 }

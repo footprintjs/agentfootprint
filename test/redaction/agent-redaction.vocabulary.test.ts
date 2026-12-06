@@ -329,6 +329,29 @@ const CASES: readonly FeatureCase[] = [
     drive: (agent) => agent.run({ message: 'count them' }),
   },
   {
+    // `.answerReview()`: the quoted draft and the facts ride the shared
+    // request-only carrier (`evidenceRecovery`) and the served system piece
+    // (`rawContent`); the review's own record holds names and counts only.
+    feature: 'the answer review (the record’s facts shown before the answer)',
+    canaries: ['CANARY-REVIEW-ARG', 'CANARY-REVIEW-DRAFT'],
+    build: (redact) =>
+      create(
+        mock({
+          chunkDelayMs: 0,
+          replies: [
+            { toolCalls: [{ id: 'c1', name: 'lookup', args: { id: 'CANARY-REVIEW-ARG' } }] },
+            { content: 'Found CANARY-REVIEW-DRAFT.' },
+            { content: 'The lookup came back empty.' },
+          ],
+        }),
+        redact,
+      )
+        .tool(lookup(() => []))
+        .answerReview({ show: 'facts' })
+        .build(),
+    drive: (agent) => agent.run({ message: 'find them' }),
+  },
+  {
     // A code-running call's program rides `script` rows (`findingsLedger`), the
     // matched block on the answer, and the attached copy on `turn_end.scripts`
     // and in the answer itself.

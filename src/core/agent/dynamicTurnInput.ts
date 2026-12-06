@@ -12,6 +12,7 @@ type TurnInputDeps = Pick<
   | 'memories'
   | 'evidenceRecheckStage'
   | 'negativeRecheckStage'
+  | 'answerReviewStage'
   | 'hasSteps'
   | 'engagementPlan'
   | 'hasOntology'
@@ -34,7 +35,9 @@ export function dynamicTurnInput(p: Readonly<Record<string, unknown>>, deps: Tur
   return {
     // Read-only working inputs (stages read, never write these).
     userMessage: p.userMessage,
-    ...((deps.evidenceRecheckStage !== undefined || deps.negativeRecheckStage !== undefined) &&
+    ...((deps.evidenceRecheckStage !== undefined ||
+      deps.negativeRecheckStage !== undefined ||
+      deps.answerReviewStage !== undefined) &&
       p.evidenceRecovery !== undefined && {
         evidenceRecovery: p.evidenceRecovery,
         priorEvidenceRecoveryUsed: p.evidenceRecoveryUsed,

@@ -64,6 +64,8 @@ export interface AgentRunValues extends RunnerCoreValues {
   pendingResumeSourceEvidence?: SourceEvidenceIndex;
   pendingEvidenceRecovery?: EvidenceRecoveryCheckpoint;
   pendingSourceDeclarationCorrection?: AgentRunCheckpoint['sourceDeclarationCorrection'];
+  /** `.answerReview()`'s latch and unsent carrier, for seed on a replayed request. */
+  pendingAnswerReview?: AgentRunCheckpoint['answerReview'];
   pendingResumeFolded?: readonly FoldedSpan[];
   pendingResumeFindingsLedger?: FindingsLedger;
   pendingResumeSkillCursor?: string;

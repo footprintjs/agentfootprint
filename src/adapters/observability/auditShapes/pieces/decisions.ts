@@ -73,6 +73,17 @@ export const boundAssessmentChecks = listOf(
   }),
 );
 
+/** `.answerReview()`'s record: the mode, whether it fired, why not, and two counts. */
+export const boundAnswerReview = shapeOf<
+  NonNullable<PayloadOf<'agentfootprint.answer.assessed'>['review']>
+>({
+  mode: oneOf('facts', 'facts-and-claims', 'off'),
+  fired: bool,
+  reason: oneOf('denied', 'no-reasons', 'off', 'stopped-early', 'too-large'),
+  shownFacts: num,
+  shownClaims: num,
+});
+
 /** A turn's answer assessment: verdict words, reason codes and check counts. */
 export const boundAnswerAssessment = shapeOf<
   At<PayloadOf<'agentfootprint.agent.turn_end'>, 'answerAssessment'>
@@ -81,6 +92,7 @@ export const boundAnswerAssessment = shapeOf<
   standing: oneOf('ask', 'consistent', 'known', 'not-assessed', 'not-sure'),
   reasons: boundAssessmentReasons,
   checked: boundAssessmentChecks,
+  review: boundAnswerReview,
 });
 
 /** One context source's share of a slot: characters and pieces. */
@@ -92,6 +104,7 @@ export const boundSourceShare = shapeOf<
 export const boundSourceBreakdown = shapeOf<
   PayloadOf<'agentfootprint.context.slot_composed'>['sourceBreakdown']
 >({
+  'answer-review': boundSourceShare,
   assistant: boundSourceShare,
   base: boundSourceShare,
   custom: boundSourceShare,

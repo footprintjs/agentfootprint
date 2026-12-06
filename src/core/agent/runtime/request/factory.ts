@@ -93,6 +93,7 @@ export function requestFactory(environment: RequestEnvironment) {
           retainReplayRetirements(run.value.checkpointTracker, preparation);
       },
       ...((environment.configuration.typedNegativeClaimsConfig !== undefined ||
+        environment.configuration.answerReview !== undefined ||
         (environment.configuration.evidenceGate !== undefined &&
           environment.configuration.evidenceGate.posture !== 'assist')) && {
         hasEvidenceRecovery: true,

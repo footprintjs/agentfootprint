@@ -1,6 +1,8 @@
 import { needsSignedReplay } from '../../turnResourceCatalog/signed.js';
 import type { AgentRunOptions } from '../runOptions/options.js';
 import {
+  answerReviewCheckpointFrom,
+  answerReviewCheckpointOf,
   evidenceRecoveryOf,
   foldedSpansOf,
   findingsLedgerOf,
@@ -121,6 +123,7 @@ export function checkpointFor(
   const owner = this.conversationOwner(selected!.value);
   const skillCursor = this.continuityCursorOf(state);
   const evidenceRecovery = evidenceRecoveryOf(state);
+  const answerReview = answerReviewCheckpointOf(state);
   const sourceDeclarationCorrection = sourceDeclarationCorrectionOf(
     state,
     'sourceDeclarationCorrectionSpent',
@@ -166,6 +169,8 @@ export function checkpointFor(
     // exact byte shape.
     ...(skillCursor !== undefined && { skillCursor }),
     ...(evidenceRecovery !== undefined && { evidenceRecovery }),
+    // `.answerReview()`'s latch and unsent carrier — its own field, never `evidenceRecovery`.
+    ...(answerReview !== undefined && { answerReview }),
     ...(sourceDeclarationCorrection !== undefined && { sourceDeclarationCorrection }),
     // The model's standings (9.101.0) — absent unless the run recorded any,
     // by the `folded` rule: an optional key, never a format change.
@@ -342,6 +347,15 @@ export function applyContinuation(
   );
   const negatives = negativeCheckpointOf(cp, citations?.claimVerification);
   const sourceDeclarationCorrection = sourceDeclarationCorrectionOf(cp);
+  const answerReview = answerReviewCheckpointFrom(cp);
+  if (
+    !appendsUserTurn &&
+    answerReview !== undefined &&
+    this.configuration.answerReview === undefined
+  )
+    throw new TypeError(
+      'Continuation requires the answer review setting used by this request (.answerReview()).',
+    );
   if (
     !appendsUserTurn &&
     sourceDeclarationCorrection !== undefined &&
@@ -420,6 +434,9 @@ export function applyContinuation(
   values.pendingSourceDeclarationCorrection = appendsUserTurn
     ? undefined
     : sourceDeclarationCorrection;
+  // The same request keeps the review's spent re-ask (and its unsent carrier);
+  // a new human turn starts with neither.
+  values.pendingAnswerReview = appendsUserTurn ? undefined : answerReview;
 }
 
 /** A person's unanswered question outranks a new message — see

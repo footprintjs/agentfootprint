@@ -174,6 +174,15 @@ export interface AgentChartDeps {
   readonly negativeRecheckStage?: (scope: never) => void;
 
   /**
+   * The answer review branch (`.answerReview()`). Present ONLY on an agent
+   * that armed the review. One more branch of the Route decider carrying the
+   * same `{ loopTo }` the tool branch does — the SchemaRetry mechanism
+   * verbatim. In the grouped chart it also carries the shared request-only
+   * carrier across the `sf-llm-call` boundary. Absent → no branch, no stage.
+   */
+  readonly answerReviewStage?: (scope: never) => void;
+
+  /**
    * The out-of-budget wrap-up branch (9.56.0). Present on any agent that can
    * CALL a tool — a registered tool, or a `ToolProvider` that might list one —
    * unless `wrapUpAtMaxIterations: false` turned it off. An agent with no tool

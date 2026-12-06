@@ -120,6 +120,7 @@ export function streamingShapes() {
       position: num,
       sectionTag: str,
       source: oneOf(
+        'answer-review',
         'assistant',
         'base',
         'custom',

@@ -93,6 +93,17 @@ export interface SeedStageDeps {
   readonly sourceDeclarationCorrection?: 'once';
   readonly consumePendingSourceDeclarationCorrection?: () => AgentRunCheckpoint['sourceDeclarationCorrection'];
   /**
+   * `.answerReview()` is armed: this run's mode, resolved ONCE here from the
+   * run's input (the builder's `show`, or `choose`'s answer — which throws on
+   * an unknown or un-enabled mode). Present only on an armed agent, which is
+   * the widened gate for the review's per-turn latch reset below.
+   */
+  readonly resolveAnswerReviewMode?: (
+    input: AgentInput,
+  ) => import('../answerReview/types.js').AnswerReviewMode;
+  /** Same-request recovery only: the review's spent latch and unsent carrier. */
+  readonly consumePendingAnswerReview?: () => AgentRunCheckpoint['answerReview'];
+  /**
    * The agent keeps a tool-call ledger for `answerValidation`
    * (`AgentState.toolCallLedger`). Seed starts it on every run: a `resumeOnError` leg
    * continues a failed turn whose earlier calls this run never observed, so
@@ -780,6 +791,27 @@ function seedFrom(
         ...(recovery.pending.conclusion !== undefined && {
           conclusion: recovery.pending.conclusion,
         }),
+      };
+      scope.evidenceRecoveryUsed = false;
+    }
+  }
+
+  // `.answerReview()` — the run's mode, resolved ONCE here and committed as
+  // a string, and the review's own one-per-turn latch, reset here under the
+  // review's arm (separate from the evidence revision's). A replayed request
+  // (`resumeOnError`, no new user turn) restores the latch and, when the
+  // request that carried the review never completed, the review's carrier —
+  // from the checkpoint's own `answerReview` field, never `evidenceRecovery`.
+  if (deps.resolveAnswerReviewMode !== undefined) {
+    scope.answerReviewMode = deps.resolveAnswerReviewMode(args);
+    const restored = mounted ? undefined : deps.consumePendingAnswerReview?.();
+    const sameRequest = resume !== undefined && !resume.appendsUserTurn;
+    scope.answerReviewSpent = sameRequest && restored?.spent === true;
+    if (sameRequest && restored?.pending !== undefined) {
+      scope.evidenceRecovery = {
+        kind: 'answer-review',
+        instruction: restored.pending.instruction,
+        iteration: 1,
       };
       scope.evidenceRecoveryUsed = false;
     }

@@ -29,6 +29,7 @@ export type {
   ArgumentSource,
 } from '../../core/agent/arguments/rows.js';
 export type {
+  AnswerReviewRecord,
   AssessmentCheck,
   AssessmentReason,
   HonestyLayer,

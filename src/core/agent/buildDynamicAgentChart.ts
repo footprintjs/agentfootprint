@@ -465,6 +465,19 @@ export function buildDynamicAgentChart(deps: AgentChartDeps): FlowChart {
     );
   }
 
+  // ── The answer review — conditional mount (`.answerReview()`) ───────
+  // Byte-twin of the flat chart's mount: same loop target, absent on every
+  // agent that did not arm the review.
+  if (deps.answerReviewStage) {
+    decider = decider.addFunctionBranch(
+      STAGE_IDS.ANSWER_REVIEW,
+      'AnswerReview',
+      deps.answerReviewStage as never,
+      'Answer rests on recorded facts — showing them to the model for one review',
+      { loopTo: loopTarget, tags: milestoneTagsFor(STAGE_IDS.ANSWER_REVIEW) },
+    );
+  }
+
   // ── The out-of-budget wrap-up — conditional mount (9.56.0) ─────────
   // Byte-twin of the flat chart's mount: same loop target, same "one more
   // ordinary turn" mechanism, absent on an agent with no tool surface and on

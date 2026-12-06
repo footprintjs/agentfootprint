@@ -5,7 +5,8 @@ import { buildCatalog } from '../catalog/buildCatalog.js';
 import { buildSlots } from '../slots/buildSlots.js';
 import { skillBodiesOf } from '../../skillContext/bodies.js';
 import { routeFactory } from '../routing/routeFactory.js';
-import { chartDependencies } from '../chart/chartDependencies.js';
+import { answerLayerReadsFor, chartDependencies } from '../chart/chartDependencies.js';
+import { preAnswerReads } from '../../answerReview/fold.js';
 import { seedFactory } from '../seed/factory.js';
 import { requestFactory } from '../request/factory.js';
 import { toolCallsFactory } from '../toolCalls/factory.js';
@@ -480,6 +481,14 @@ export function buildChart(
     this.configuration.limitsTravelWithTheAnswerValue &&
     this.configuration.outputSchemaParser !== undefined;
 
+  // `.answerReview()`'s pre-answer fold reads the answer layer's own list,
+  // cut to the keys whose reasons exist before an answer does.
+  const answerReviewReads =
+    this.configuration.answerReview === undefined
+      ? undefined
+      : preAnswerReads(
+          answerLayerReadsFor(this.configuration, { canCallTools, inputsArmed, windowStage }),
+        );
   const routeFor = routeFactory.call(this, {
     resolverForValues,
     governsOutput,
@@ -491,6 +500,7 @@ export function buildChart(
     resultsArmed,
     answerArmed,
     artifactStore,
+    ...(answerReviewReads !== undefined && { answerReviewReads }),
   });
   const terminalRouteDecider = bindRunnerStage(
     (scope: TypedScope<AgentState>) => this.native.runExecution().forScope(scope),

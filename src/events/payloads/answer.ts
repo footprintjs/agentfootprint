@@ -1,4 +1,9 @@
-import type { AssessmentCheck, AssessmentReason, HonestyLayer } from './dependencyTypes.js';
+import type {
+  AnswerReviewRecord,
+  AssessmentCheck,
+  AssessmentReason,
+  HonestyLayer,
+} from './dependencyTypes.js';
 
 // ─── answer (the answer layer — honesty layer 4) ────────────────────────
 
@@ -26,6 +31,14 @@ export interface AnswerAssessmentPayload {
     readonly ran: number;
     readonly of: number;
   }[];
+  /**
+   * `.answerReview()`'s record for the turn — the mode, whether it re-asked
+   * the model, why not, and how many recorded facts and readings it showed.
+   * Names and counts only, never a fact's or a reading's text. Present ONLY
+   * when the agent armed `.answerReview()`; then `mode: 'off'` means the run
+   * chose off. Every other agent emits the payload it always did.
+   */
+  readonly review?: AnswerReviewRecord;
 }
 
 /**

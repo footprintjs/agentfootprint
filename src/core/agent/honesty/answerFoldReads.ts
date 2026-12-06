@@ -20,7 +20,8 @@ export type AnswerFoldKey =
   | 'answerCitations'
   | 'answerExecutionClaims'
   | 'argumentAsk'
-  | 'middlewareDecisions';
+  | 'middlewareDecisions'
+  | 'answerReview';
 
 /**
  * THE READ LIST — which committed keys the answer layer's fold reads, from
@@ -48,7 +49,9 @@ export type AnswerFoldKey =
  * - `.answerValidation()`: `answerValidation`;
  * - the inputs layer: `argumentAsk`;
  * - tool middleware: `middlewareDecisions` holds argument rewrites and
- *   after-tool decisions on older records kept across a pause.
+ *   after-tool decisions on older records kept across a pause;
+ * - `.answerReview()`: `answerReview` — the Route decider commits it on every
+ *   final answer of an armed agent; the fold copies it onto the standing.
  *
  * Every key's writers were checked against this list: a writer that no arm
  * gates puts its key in the always group — decide by the writer, never by the
@@ -71,6 +74,7 @@ export function answerFoldReads(arms: {
   readonly inputs: boolean;
   readonly toolMiddleware: boolean;
   readonly sourceNotConsulted?: boolean;
+  readonly answerReview?: boolean;
 }): readonly AnswerFoldKey[] {
   return [
     'history',
@@ -101,5 +105,6 @@ export function answerFoldReads(arms: {
     ...(arms.toolMiddleware && (arms.tools || arms.inputs)
       ? (['middlewareDecisions'] as const)
       : []),
+    ...(arms.answerReview === true ? (['answerReview'] as const) : []),
   ];
 }

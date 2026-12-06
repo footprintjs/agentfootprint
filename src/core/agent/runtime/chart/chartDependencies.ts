@@ -15,8 +15,9 @@ import { makePickEntryStage } from '../../stages/pickEntry.js';
 import { makeRouteTurnStage } from '../../stages/routeTurn.js';
 import { buildOutputRetryStage } from '../../stages/outputRetry.js';
 import { negativeRecheckStage } from '../../negativeClaims/recheck.js';
+import { answerReviewStage } from '../../answerReview/stage.js';
 import { buildToolResolver } from '../../stages/toolResolver.js';
-import { answerFoldReads } from '../../honesty/answerFoldReads.js';
+import { answerFoldReads, type AnswerFoldKey } from '../../honesty/answerFoldReads.js';
 import { carriesArgumentView } from '../../../toolShownArgs.js';
 import { buildAgentChart } from '../../buildAgentChart.js';
 import { buildToolRegistry } from '../../buildToolRegistry.js';
@@ -25,6 +26,37 @@ import type { AgentContext } from '../contracts.js';
 import type { StepPlanFor } from '../../../../injection-engine/skillSteps.js';
 
 type ChartArguments = Parameters<typeof buildAgentChart>[0];
+
+/**
+ * The answer layer's read list for this agent (`honesty/answerFoldReads.ts`),
+ * from its configuration and the build-time facts the chart owner holds —
+ * one helper, so the answer layer's stage and `.answerReview()`'s pre-answer
+ * fold read from the same list.
+ */
+export function answerLayerReadsFor(
+  configuration: AgentContext['configuration'],
+  environment: {
+    readonly canCallTools: boolean;
+    readonly inputsArmed: boolean;
+    readonly windowStage: ChartArguments['windowStage'];
+  },
+): readonly AnswerFoldKey[] {
+  return answerFoldReads({
+    tools: environment.canCallTools,
+    retrieval: configuration.memories.length > 0,
+    resultLimits:
+      configuration.maxToolResultChars !== undefined ||
+      configuration.artifactStore !== undefined ||
+      environment.windowStage !== undefined,
+    evidenceGate: configuration.evidenceGate !== undefined,
+    answerValidation: configuration.answerValidationConfig !== undefined,
+    citations: configuration.citationOptions !== undefined,
+    inputs: environment.inputsArmed,
+    toolMiddleware: configuration.toolMiddleware.length > 0,
+    sourceNotConsulted: configuration.answerLayerOption?.sourceNotConsulted === true,
+    answerReview: configuration.answerReview !== undefined,
+  });
+}
 
 export interface ChartDependenciesEnvironment {
   readonly systemPromptCachePolicy: ChartArguments['systemPromptCachePolicy'];
@@ -210,20 +242,7 @@ export function chartDependencies(
     // this agent's arms can write; absent → the branch is untouched.
     ...(this.configuration.answerLayerOption !== undefined && {
       answerLayer: {
-        reads: answerFoldReads({
-          tools: environment.canCallTools,
-          retrieval: this.configuration.memories.length > 0,
-          resultLimits:
-            this.configuration.maxToolResultChars !== undefined ||
-            this.configuration.artifactStore !== undefined ||
-            environment.windowStage !== undefined,
-          evidenceGate: this.configuration.evidenceGate !== undefined,
-          answerValidation: this.configuration.answerValidationConfig !== undefined,
-          citations: this.configuration.citationOptions !== undefined,
-          inputs: environment.inputsArmed,
-          toolMiddleware: this.configuration.toolMiddleware.length > 0,
-          sourceNotConsulted: this.configuration.answerLayerOption.sourceNotConsulted === true,
-        }),
+        reads: answerLayerReadsFor(this.configuration, environment),
         ...this.configuration.answerLayerOption,
         ...(this.configuration.citationOptions !== undefined && {
           retainedCitationsFor: (scope: object) => {
@@ -288,6 +307,10 @@ export function chartDependencies(
     ...(this.configuration.answerValidationConfig !== undefined && { hasAnswerValidation: true }),
     ...(this.configuration.typedNegativeClaimsConfig !== undefined && {
       negativeRecheckStage: negativeRecheckStage as (scope: never) => void,
+    }),
+    // `.answerReview()` — the review's branch, the conditional-mount law above.
+    ...(this.configuration.answerReview !== undefined && {
+      answerReviewStage: answerReviewStage as (scope: never) => void,
     }),
     ...(environment.governsOutput && { releaseOutputTokens: true as const }),
     ...(this.configuration.hostEndedTurns && { hostEndedTurns: true as const }),

@@ -95,13 +95,18 @@ import {
 } from '../redaction/innerCallPolicyCarrier.js';
 import type { SourceEvidenceIndex } from '../artifacts/sourceEvidence/types.js';
 import {
+  answerReviewCheckpointFrom,
   sourceDeclarationCorrectionOf,
   sourceEvidenceOf,
 } from './agent/runtime/conversation/checkpointParts.js';
 
 // ─── Public types ────────────────────────────────────────────────────
 
-export type { AgentRunCheckpoint, EvidenceRecoveryCheckpoint } from './runCheckpointTypes.js';
+export type {
+  AgentRunCheckpoint,
+  AnswerReviewCheckpoint,
+  EvidenceRecoveryCheckpoint,
+} from './runCheckpointTypes.js';
 export { classifyFailurePhase } from './checkpointFailurePhase.js';
 
 /**
@@ -415,6 +420,8 @@ export function buildCheckpoint(
   placed?: unknown,
   state?: unknown,
   citationSources?: AgentRunCheckpoint['citationSources'],
+  /** `.answerReview()`'s latch and unsent carrier (`answerReviewCheckpointOf`). */
+  answerReview?: AgentRunCheckpoint['answerReview'],
 ): AgentRunCheckpoint {
   const verification =
     claimVerification === undefined
@@ -452,6 +459,7 @@ export function buildCheckpoint(
             sourceDeclarationCorrection,
           }),
         }),
+    ...(answerReview !== undefined && { answerReview }),
     ...(findingsLedger !== undefined && findingsLedger.length > 0 && { findingsLedger }),
     ...(turnNumber !== undefined && { turnNumber }),
     ...(placedTickets !== undefined && { placedTickets }),
@@ -503,6 +511,7 @@ export function validateCheckpoint(value: unknown): AgentRunCheckpoint {
   const toolTurnEvidence = admitToolTurnEvidence(c);
   const sourceEvidence = sourceEvidenceOf(c);
   const sourceDeclarationCorrection = sourceDeclarationCorrectionOf(c);
+  const answerReview = answerReviewCheckpointFrom(c);
   // Optional fields are validated only when PRESENT — absence is the ordinary
   // pre-SG-C checkpoint and must keep deserializing byte-identically.
   if (c.skillCursor !== undefined && typeof c.skillCursor !== 'string') {
@@ -575,6 +584,7 @@ export function validateCheckpoint(value: unknown): AgentRunCheckpoint {
     sourceEvidence,
   );
   return sourceDeclarationCorrection === undefined &&
+    answerReview === undefined &&
     innerCallPolicyArgs === undefined &&
     toolTurnEvidence === undefined &&
     requestReplay === undefined &&
@@ -583,6 +593,7 @@ export function validateCheckpoint(value: unknown): AgentRunCheckpoint {
     : {
         ...checkpoint,
         ...(sourceDeclarationCorrection !== undefined && { sourceDeclarationCorrection }),
+        ...(answerReview !== undefined && { answerReview }),
         ...(innerCallPolicyArgs !== undefined && { innerCallPolicyArgs }),
         ...(toolTurnEvidence !== undefined && { toolTurnEvidence }),
         ...(requestReplay !== undefined && { requestReplay }),

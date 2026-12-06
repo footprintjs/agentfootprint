@@ -118,6 +118,7 @@ export function configureAgent(
   negativeClaimsConfig?: ResolvedNegativeClaims,
   scriptTravel?: ResolvedScriptTravel,
   aroundTurn?: AroundTurn,
+  answerReview?: import('../../answerReview/types.js').AnswerReviewArm,
 ): void {
   if (opts.hostEndedTurns !== undefined && typeof opts.hostEndedTurns !== 'boolean')
     throw new TypeError('Agent: hostEndedTurns must be a boolean');
@@ -336,6 +337,8 @@ export function configureAgent(
   registerConsentLedger(runner, config.decisionLedger);
   config.messageMiddleware = messageMiddleware ?? [];
   config.aroundTurnPort = aroundTurn;
+  // `.answerReview()` — absent on every agent that never armed it.
+  config.answerReview = answerReview;
   // Default 'summary' — measurement-gated (#18): stageReads values have
   // zero consumers across af/lens/eui, and 'full' clones ~18MB of unread
   // data per 200 iterations. Consumers opt into 'full' explicitly.

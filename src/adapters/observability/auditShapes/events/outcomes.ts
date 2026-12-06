@@ -9,7 +9,11 @@ import {
   shapeOf,
   str,
 } from '../../auditBounding.js';
-import { boundAssessmentChecks, boundAssessmentReasons } from '../pieces/decisions.js';
+import {
+  boundAnswerReview,
+  boundAssessmentChecks,
+  boundAssessmentReasons,
+} from '../pieces/decisions.js';
 import { eventShape } from '../vocabulary.js';
 
 export function outcomesShapes() {
@@ -281,6 +285,7 @@ export function outcomesShapes() {
       standing: oneOf('ask', 'consistent', 'known', 'not-assessed', 'not-sure'),
       reasons: boundAssessmentReasons,
       checked: boundAssessmentChecks,
+      review: boundAnswerReview,
     }),
 
     'agentfootprint.embedding.generated': eventShape<'agentfootprint.embedding.generated'>({

@@ -2,6 +2,7 @@ import { deliverHostReply } from '../../hostEnd/delivery.js';
 import { startRunRecording } from '../recording/recording.js';
 import type { AgentRunOptions } from '../runOptions/options.js';
 import {
+  answerReviewCheckpointOf,
   evidenceRecoveryOf,
   foldedSpansOf,
   findingsLedgerOf,
@@ -340,6 +341,8 @@ export async function runLeg(
         state?.placedTickets,
         state,
         citations?.citationSources,
+        // …and `.answerReview()`'s latch and unsent carrier — one reader, two carriers.
+        answerReviewCheckpointOf(state),
       );
       throw new RunCheckpointError(
         cause,
@@ -374,6 +377,7 @@ export async function runLeg(
     invocation.value.pendingResumeSkillCursor = undefined;
     invocation.value.pendingEvidenceRecovery = undefined;
     invocation.value.pendingSourceDeclarationCorrection = undefined;
+    invocation.value.pendingAnswerReview = undefined;
     invocation.value.pendingResumeSourceEvidence = undefined;
   }
 }

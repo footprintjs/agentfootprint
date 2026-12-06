@@ -51,6 +51,8 @@ import { windowDropClause } from './results/window/stage.js';
 import { recordedStandingNameVariants, type StandingNames } from './standingFacts.js';
 import { LIBRARY_LIMIT_WORDS, INCOMPLETE_LIMIT_WORDS } from './results/library-did/stage.js';
 import type { AnswerAssessment, AssessmentCheck, AssessmentReason } from './types.js';
+import { answerReviewRecordOf } from '../answerReview/options.js';
+import type { AnswerReviewRecord } from '../answerReview/types.js';
 
 export { standingDisplayNames } from './compose/displayNames.js';
 
@@ -169,6 +171,8 @@ export interface AnswerAssessmentData {
     readonly ran: number;
     readonly of: number;
   }[];
+  /** `.answerReview()`'s record — present only when the agent armed the review. */
+  readonly review?: AnswerReviewRecord;
 }
 
 /**
@@ -182,6 +186,7 @@ export function assessmentDataOf(a: AnswerAssessment): AnswerAssessmentData {
     standing: a.standing,
     reasons: a.reasons.map((r) => r.reason),
     checked: a.checked.map((c) => ({ layer: c.layer, check: c.check, ran: c.ran, of: c.of })),
+    ...(a.review !== undefined && { review: { ...a.review } }),
   };
 }
 
@@ -209,6 +214,8 @@ const ASSESSMENTS: readonly AnswerAssessment['assessment'][] = [
 export function assessmentDataFrom(value: unknown): AnswerAssessmentData | undefined {
   if (!isRecord(value)) return undefined;
   const { assessment, standing, reasons, checked } = value;
+  const review = value.review === undefined ? undefined : answerReviewRecordOf(value.review);
+  if (value.review !== undefined && review === undefined) return undefined;
   if (!ASSESSMENTS.includes(assessment as AnswerAssessment['assessment'])) return undefined;
   if (!owns(STANDING_LINE_OPENINGS, standing)) return undefined;
   if (!Array.isArray(reasons)) return undefined;
@@ -233,6 +240,7 @@ export function assessmentDataFrom(value: unknown): AnswerAssessmentData | undef
     standing: standing as AnswerAssessment['standing'],
     reasons: [...(reasons as readonly AssessmentReason[])],
     checked: ran,
+    ...(review !== undefined && { review }),
   };
 }
 
@@ -323,6 +331,18 @@ const REASON_WORDS: Readonly<Record<Exclude<AssessmentReason, 'argument-assumed'
   'answer-check-failed': "the app's answer checks failed this answer",
   'check-unreachable': "the app's answer checks could not reach a verdict on this answer",
 };
+
+/**
+ * One reason's clause, as the standing line words it — for a reader that
+ * names a reason outside the line (`answerReview/carrier.ts`). An assumed
+ * value has no clause of its own here (the line names it with its value), so
+ * it is said in fixed words.
+ */
+export function reasonWordsOf(reason: AssessmentReason): string {
+  return reason === 'argument-assumed'
+    ? 'a value a call ran with was assumed by a rule, not given'
+    : REASON_WORDS[reason];
+}
 
 /**
  * The same clauses with their calls NAMED — one per reason that rests on
