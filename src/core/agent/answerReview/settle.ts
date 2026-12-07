@@ -59,7 +59,7 @@ export const SETTLES: Readonly<Record<ShownKind, string>> = {
   'period-partly-held': 'data for the rest of that time',
   'period-unknown': 'what time the data covers',
   'period-undeclared': 'what time the result covers',
-  'period-differs-from-asked': 'data for the time that was asked about',
+  'period-differs-from-asked': 'which part of what was read falls in the time asked about',
   'period-beyond-retention': 'an older source that still holds that time',
   'check-unreachable': 'the complete record of calls and result limits',
 };
