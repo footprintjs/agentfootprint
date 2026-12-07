@@ -44,6 +44,16 @@ describe('composeAnswerReview', () => {
     expect(text).toContain('and 4 other call(s)');
   });
 
+  it('words an incomplete record as one, never as an answer check that failed', () => {
+    const fact = {
+      reason: 'check-unreachable',
+      source: { kind: 'run', calls: [] },
+    } as unknown as PreAnswerReason;
+    const text = composeAnswerReview({ draft: 'd', facts: [fact] })!.instruction;
+    expect(text).toContain('the record of tool calls or result limits for this turn is incomplete');
+    expect(text).not.toContain('could not reach a verdict on this answer');
+  });
+
   it('shows the readings section only when handed readings, with each verdict', () => {
     const none = composeAnswerReview({ draft: 'd', facts: [emptyFact], readings: [] })!;
     expect(none.instruction).toContain('you recorded no reading');

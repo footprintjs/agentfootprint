@@ -35,13 +35,15 @@ const MAX_READINGS = 40;
 const MAX_READING_TEXT = 300;
 
 /**
- * Clauses whose person-facing words say "you": said here of the person. Only
- * reasons the pre-answer fold can return (`fold.ts`) — no reason that rests
- * on the answer, and no argument row (the fold keeps `period` rows only).
+ * Words for the model where the answer layer's person-facing clause would
+ * mislead before an answer exists. `check-unreachable` reads "the app's
+ * answer checks could not reach a verdict on this answer" — but before the
+ * answer, the pre-answer fold finds it only from an incomplete record of calls
+ * or result limits (`reads.ts` · `PRE_ANSWER_REASONS`).
  */
 const MODEL_FACING_WORDS: Partial<Record<PreAnswerReason['reason'], string>> = {
-  'argument-asked':
-    'the run asked the person for values its calls need, and the answer has not come yet',
+  'check-unreachable':
+    'the record of tool calls or result limits for this turn is incomplete, so some checks could not be made',
 };
 
 /** One reading of the model's, with the library's verdict on it. */
