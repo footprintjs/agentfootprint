@@ -238,6 +238,15 @@ deterministic floor.
    and are shown; a record holding other kinds alone is recorded as `not-selected`, with no call. Plain
    code, no model.
 
+   **1c. The honest "not sure" answer.** Research names the parts (abstention and partial abstention,
+   linguistic calibration, labelled hedging, information seeking) and finds that models notice missing
+   information but rarely know which information would close the gap. The carrier now asks, when the
+   facts leave the question open, for: what was checked, what is missing, a best guess labelled as a guess
+   with its basis (or none), and what would settle it. Each fact carries the last part from the record
+   (`answerReview/settle.ts` · `SETTLES`, one row per review-visible kind, held equal to
+   `PRE_ANSWER_REASONS` by a test), marked when the model can still do it with its tools. The answer is
+   still the model's; no model judges it.
+
 2. **The bench's native arm.** `.findings()` + `.answerReview()` on messy-logs, measured against the
    current arms, with and without `reasons`.
 3. **Lens.** A helper derives the basis from `AccountSource`: tool and library are recorded, model is model
