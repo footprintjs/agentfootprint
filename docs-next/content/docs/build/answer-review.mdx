@@ -22,15 +22,36 @@ One request-only system instruction, served on the next request and never
 written into the conversation history:
 
 - **Recorded by the host (facts, not your reading)** — each reason, with the
-  calls it rests on.
+  calls it rests on and **what would settle it**: library words for that kind of
+  reason (the part of a result that was cut, data for the time not covered, the
+  content of a stored result). It names the data only: the library cannot know
+  per run whether the model could fetch it itself, so it never tells the model to
+  act (a second call to a tool with side effects, or a try around a refusal).
 - **Your readings of the results** — under `show: 'facts-and-claims'` only: the
   model's own readings from [`.findings()`](/docs/build/findings-admission)
   (fact, open, ruled out), each labelled as written by the model, with the
   library's verdict on it.
 - **Your draft** — quoted as data.
 
-The tools stay available, so the model can call one to check a fact. The draft is
-never edited by the library: the delivered answer is the model's own reply.
+The instruction asks the model to make sure its answer reflects the facts. When
+they leave the question open, it asks for the answer an honest person gives:
+
+1. what it checked;
+2. what is missing, from the facts shown;
+3. its best guess, **labelled as a guess**, with what the guess rests on — or
+   that it has no basis for one;
+4. what would settle it, from the facts shown.
+
+For example: _"I checked the backup job and the host log. The site-link log was
+cut off, so I can't confirm the cause. My guess is the remote link dropped —
+a guess, based on the job writing across it. The rest of the site-link log would
+settle it."_
+
+Models often notice that something is missing without knowing which data would
+close the gap; the record knows, so the fourth part comes from the library, not
+from the model. The tools stay available, so the model can call one to check a
+fact. The draft is never edited by the library: the delivered answer is the
+model's own reply.
 
 ## What it does not do
 

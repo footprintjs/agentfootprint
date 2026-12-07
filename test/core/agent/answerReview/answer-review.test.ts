@@ -302,6 +302,11 @@ describe('.answerReview({ reasons }): only the selected kinds count', () => {
     const carrier = requests[2]!.systemPrompt!;
     expect(carrier).toContain(CARRIER_HEAD);
     expect(carrier).toContain('history call "h1"');
+    // What would settle it rides on the fact, from the record (`settle.ts`).
+    expect(carrier).toContain(
+      'history call "h1") — would settle it: the result of the call that did not complete',
+    );
+    expect(carrier).toContain('your best guess, labelled as a guess');
     expect(carrier).not.toContain(EMPTY_FACT);
     expect(state().answerReview).toEqual({
       mode: 'facts',
