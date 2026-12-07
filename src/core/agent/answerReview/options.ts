@@ -10,6 +10,8 @@
  * Emits:   N/A.
  */
 
+import { knownReasons } from '../assessment/answerLayerOptions.js';
+import { PRE_ANSWER_REASONS } from './reads.js';
 import type {
   AnswerReviewArm,
   AnswerReviewContext,
@@ -26,6 +28,7 @@ const SKIPS: readonly AnswerReviewSkip[] = [
   'stopped-early',
   'no-budget',
   'no-reasons',
+  'not-selected',
   'too-large',
 ];
 
@@ -61,20 +64,46 @@ export function answerReviewArmOf(options: AnswerReviewOptions): AnswerReviewArm
     );
   }
   for (const key of Object.keys(options)) {
-    if (key !== 'show' && key !== 'choose') {
+    if (key !== 'show' && key !== 'choose' && key !== 'reasons') {
       throw new TypeError(
-        `.answerReview(options): unknown option '${key}'. Allowed options are 'show' and 'choose'.`,
+        `.answerReview(options): unknown option '${key}'. ` +
+          "Allowed options are 'show', 'choose' and 'reasons'.",
       );
     }
   }
-  const { show, choose } = options;
+  const { show, choose, reasons } = options;
   if (show !== 'facts' && show !== 'facts-and-claims') {
     throw new TypeError(".answerReview(options): show must be 'facts' or 'facts-and-claims'.");
   }
   if (choose !== undefined && typeof choose !== 'function') {
     throw new TypeError('.answerReview(options): choose must be a function when given.');
   }
-  return Object.freeze({ show, ...(choose !== undefined && { choose }) });
+  const selected =
+    reasons === undefined
+      ? undefined
+      : knownReasons(reasons, '.answerReview(options)', 'reasons', TypeError);
+  if (selected !== undefined && selected.length === 0) {
+    throw new TypeError(
+      '.answerReview(options): reasons must name at least one reason; leave it out to count every reason.',
+    );
+  }
+  // A kind the pre-answer fold never finds would make the review never fire —
+  // refused at build, never a silent `not-selected` on every turn.
+  selected?.forEach((reason, index) => {
+    if (!PRE_ANSWER_REASONS.has(reason)) {
+      throw new TypeError(
+        `.answerReview(options): reasons[${index}] '${reason}' is not known before the answer ` +
+          `exists, so the review could never show it. It can show: ${[...PRE_ANSWER_REASONS].join(
+            ', ',
+          )}.`,
+      );
+    }
+  });
+  return Object.freeze({
+    show,
+    ...(choose !== undefined && { choose }),
+    ...(selected !== undefined && { reasons: selected }),
+  });
 }
 
 /** The modes an arm enables: `'off'` and `'facts'` always; `'facts-and-claims'` under that `show`. */

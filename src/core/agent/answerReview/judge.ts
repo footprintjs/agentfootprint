@@ -16,8 +16,9 @@
  * The draft is a final answer that no limit cut short and no rule withheld;
  * the evidence verdict did not ask for its own revision (the decider returns
  * before this step when it did); the review's own latch (`answerReviewSpent`)
- * is unspent; and the pre-answer fold (`fold.ts`) has at least one reason.
- * With no reason, nothing is shown and no call is made, by construction.
+ * is unspent; and the pre-answer fold (`fold.ts`) has at least one reason —
+ * of a kind `reasons` selects, when the option is given. With no such reason,
+ * nothing is shown and no call is made, by construction.
  */
 
 import type { TypedScope } from 'footprintjs';
@@ -29,11 +30,14 @@ import { preAnswerReasons, preAnswerRecordOf } from './fold.js';
 import { isAnswerReviewMode } from './options.js';
 import type { AnswerReviewRecord, AnswerReviewSkip } from './types.js';
 import type { AnswerFoldKey } from '../honesty/answerFoldReads.js';
+import type { AssessmentReason } from '../assessment/types.js';
 
 /** What the Route decider is handed for the review — build-time facts only. */
 export interface AnswerReviewRouteArm {
   /** The pre-answer fold's read list (`fold.ts` · `preAnswerReads`). */
   readonly reads: readonly AnswerFoldKey[];
+  /** `.answerReview({ reasons })`: the only reason kinds that count. Absent: every kind. */
+  readonly reasons?: readonly AssessmentReason[];
 }
 
 /**
@@ -71,8 +75,13 @@ export function judgeAnswerReview(
   if (earlyStop !== undefined || scope.wrapUpAsked === true) return skip('stopped-early');
   if (noBudget(scope)) return skip('no-budget');
 
-  const facts = preAnswerReasons(preAnswerRecordOf(scope, arm.reads));
-  if (facts.length === 0) return skip('no-reasons');
+  const found = preAnswerReasons(preAnswerRecordOf(scope, arm.reads));
+  if (found.length === 0) return skip('no-reasons');
+  // `reasons`: only the selected kinds count, and only they are shown.
+  const selected = arm.reasons;
+  const facts =
+    selected === undefined ? found : found.filter((fact) => selected.includes(fact.reason));
+  if (facts.length === 0) return skip('not-selected');
   const readings =
     mode === 'facts-and-claims'
       ? readingsOf([...((scope.findingsLedger as FindingsLedger | undefined) ?? [])])

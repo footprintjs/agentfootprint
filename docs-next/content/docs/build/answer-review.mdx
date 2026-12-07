@@ -51,8 +51,8 @@ its standing line stays the deterministic floor.
   revision of this draft — when it did, that recheck runs first and the review
   looks at the next draft;
 - the review has not already run this turn;
-- the record holds at least one reason. **With no reason, nothing is shown and
-  no extra call is made.**
+- the record holds at least one reason — of a kind `reasons` selects, when you
+  give it. **With no such reason, nothing is shown and no extra call is made.**
 
 Each mechanism keeps its own single re-ask per turn. A review re-ask is one
 more iteration, counted against `maxIterations` and `costBudget` like a tool call.
@@ -75,6 +75,33 @@ Agent.create({ provider, model })
 promise, any other value, or a mode `show` did not enable throws before the
 first model call — it never falls back silently.
 
+## Choosing which facts count
+
+`reasons` names the kinds of recorded fact the review steps in for. Only those
+count: the review fires when the record holds at least one of them, and shows
+only those. A record that holds other kinds alone is recorded as
+`not-selected`, and no call is made.
+
+```ts
+Agent.create({ provider, model }).answerReview({
+  show: 'facts',
+  // A result was cut, or was placed where the model could read it and it did not.
+  reasons: ['result-cut', 'placed-unread'],
+});
+```
+
+The check is plain code over the record — no model decides. Leave `reasons` out
+to count every kind.
+
+The review runs before the answer exists, so it can only see the facts the run
+recorded before that: `call-not-completed`, `result-withheld`, `result-cut`, `placed-unread`, `times-without-zone`, `result-dropped-from-window`, `work-not-finished`, `coverage-gap`, `declared-absent`, `empty-undeclared`, `check-unreachable` (the record of calls or limits is incomplete) and the six `period-*` kinds (for `period-beyond-retention`, only a period row that says so; a refused call window is not seen). Any other name — including reasons that are about
+the answer itself, such as `value-unsupported` or `sources-conflict` — is
+refused at build, and so is an empty list.
+
+Pick the kinds where your measurements show the review helps. On our
+log-triage benchmark it helped when a result was cut or left unread, and it
+made honest answers more hedged when clocks disagreed or records shared no ID.
+
 ## The record
 
 Each turn commits `AgentState.answerReview` — names and counts only, never the
@@ -93,6 +120,7 @@ text of a fact, a reading or the draft:
 - `no-budget` — the draft was a final answer, but no budget is left for one
   more call;
 - `no-reasons` — the record held nothing to show;
+- `not-selected` — the record held facts, but none of the kinds `reasons` selects;
 - `too-large` — the instruction with the quoted draft would exceed the
   request-only limit.
 

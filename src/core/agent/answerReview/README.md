@@ -35,11 +35,12 @@ agent files at once, byte-identical to before.
 
 ## Files
 
-| File | Role |
-|---|---|
-| `types.ts` | options, the arm, the committed record (`AgentState.answerReview`) |
-| `options.ts` | build-time checks, the per-run mode (`choose`), the record reader |
-| `fold.ts` | the pre-answer read list and fold |
-| `carrier.ts` | the carrier's text: facts, readings, the quoted draft |
-| `judge.ts` | when it fires, and the record it writes |
-| `stage.ts` | the `answer-review` branch: latch, iteration bracket, loop |
+| File         | Role                                                                                             |
+| ------------ | ------------------------------------------------------------------------------------------------ |
+| `types.ts`   | options, the arm, the committed record (`AgentState.answerReview`)                               |
+| `options.ts` | build-time checks (incl. the `reasons` selector), the per-run mode (`choose`), the record reader |
+| `fold.ts`    | the pre-answer read list and fold                                                                |
+| `reads.ts`   | leaf: the pre-answer read keys and the reason kinds the fold can find (`PRE_ANSWER_REASONS`)     |
+| `carrier.ts` | the carrier's text: facts, readings, the quoted draft                                            |
+| `judge.ts`   | when it fires, and the record it writes                                                          |
+| `stage.ts`   | the `answer-review` branch: latch, iteration bracket, loop                                       |

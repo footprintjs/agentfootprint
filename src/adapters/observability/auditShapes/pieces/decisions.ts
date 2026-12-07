@@ -79,7 +79,15 @@ export const boundAnswerReview = shapeOf<
 >({
   mode: oneOf('facts', 'facts-and-claims', 'off'),
   fired: bool,
-  reason: oneOf('denied', 'no-budget', 'no-reasons', 'off', 'stopped-early', 'too-large'),
+  reason: oneOf(
+    'denied',
+    'no-budget',
+    'no-reasons',
+    'not-selected',
+    'off',
+    'stopped-early',
+    'too-large',
+  ),
   shownFacts: num,
   shownClaims: num,
 });

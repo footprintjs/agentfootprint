@@ -10,6 +10,7 @@
  */
 
 import type { MemoryIdentity } from '../../../memory/identity/types.js';
+import type { AssessmentReason } from '../assessment/types.js';
 
 /** What a run shows the model before it answers. `'off'` shows nothing. */
 export type AnswerReviewMode = 'off' | 'facts' | 'facts-and-claims';
@@ -41,12 +42,30 @@ export interface AnswerReviewOptions {
    * not enable, throws at seed — never a silent fallback.
    */
   readonly choose?: (context: AnswerReviewContext) => AnswerReviewMode;
+  /**
+   * Optional: the reason kinds the review steps in for. Only these count —
+   * the review fires when the record holds at least one of them, and shows
+   * only those. A run whose record holds reasons of other kinds alone is
+   * recorded as `not-selected` and no call is made. Absent: every reason the
+   * pre-answer fold finds counts. A non-empty list, checked at build: each
+   * name must be a kind the pre-answer fold can find (`reads.ts` ·
+   * `PRE_ANSWER_REASONS`) — results cut, unread or dropped, calls not
+   * completed, declared coverage and absence, emptiness, and the period
+   * verdicts, and an incomplete record of calls or limits. A reason that exists only once the answer does (an unsupported
+   * value, a conflict between sources) is refused, never a silent
+   * `not-selected`.
+   *
+   * @example `reasons: ['result-cut', 'placed-unread']` — step in only when a
+   * result was cut, or was placed where the model could read it and it did not.
+   */
+  readonly reasons?: readonly AssessmentReason[];
 }
 
 /** The builder's resolved arm — the options, checked and frozen. @internal */
 export interface AnswerReviewArm {
   readonly show: AnswerReviewShow;
   readonly choose?: (context: AnswerReviewContext) => AnswerReviewMode;
+  readonly reasons?: readonly AssessmentReason[];
 }
 
 /**
@@ -62,6 +81,8 @@ export interface AnswerReviewArm {
  *   `costBudget` was hit;
  * - `no-reasons` — the pre-answer fold found nothing to show, so nothing was
  *   shown and no call was made;
+ * - `not-selected` — the fold found reasons, but none of the kinds the
+ *   `reasons` option selects, so nothing was shown and no call was made;
  * - `too-large` — the carrier, with the quoted draft, would exceed the
  *   request-only ceiling, so nothing was shown.
  */
@@ -71,6 +92,7 @@ export type AnswerReviewSkip =
   | 'stopped-early'
   | 'no-budget'
   | 'no-reasons'
+  | 'not-selected'
   | 'too-large';
 
 /**

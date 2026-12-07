@@ -150,6 +150,7 @@ export const words1 = {
   'not-reported': true,
   'not-retryable': true,
   'not-run': true,
+  'not-selected': true,
   'not-sure': true,
   notIn: true,
   nothing_found: true,
