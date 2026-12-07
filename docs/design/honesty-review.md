@@ -160,7 +160,8 @@ deterministic floor.
   for each turn: names and counts only, never text (the redaction law). `reason` says why it did not fire:
   `off` (the run chose off), `denied` (the output chain withheld the answer), `stopped-early` (a limit cut
   the draft short, or the turn spent its wrap-up), `no-budget` (a natural final answer with no budget left
-  for one more call), `no-reasons` (nothing to show) or `too-large` (the carrier with the quoted draft would
+  for one more call), `no-reasons` (nothing to show), `not-selected` (reasons found, none of the kinds
+  `reasons` selects) or `too-large` (the carrier with the quoted draft would
   exceed the request-only ceiling). Route commits it, and
   `honesty/answerFoldReads.ts` reads it under the arm, so the read-after `assessAnswer` rebuilds the same
   value (the equality law).
@@ -209,6 +210,7 @@ deterministic floor.
    review, then filing), the own latch and its seed reset and restore, the shared carrier, the committed key
    and the `review` field, refusals, docs, an example, a `.changes` fragment and a `.capabilities` row.
    Tests:
+
    - no reasons means no call;
    - a replaced draft leaves no witness row;
    - one re-ask per mechanism per turn;
@@ -224,13 +226,18 @@ deterministic floor.
    - no fact or reading text is in the record;
    - build refusals;
    - in-run equals read-after.
-     1b. **`reasons`: which facts count.** The first bench runs (review-arms-results, 2026-12-06) showed the
-     facts-only review helping where a result was cut or left unread, and adding hedging where clocks
-     disagreed or records shared no ID. `choose` runs at seed, before the record exists, so it cannot pick on
-     that. `.answerReview({ reasons })` is the record-time selector: a non-empty list of `AssessmentReason`
-     kinds, checked at build by the answer layer's own reason rule (`knownReasons`, shared with
-     `standingLine.raiseOn`). Only the selected kinds count and are shown; a record holding other kinds alone
-     is recorded as `not-selected`, with no call. Plain code, no model.
+
+   **1b. `reasons`: which facts count.** The first bench runs (review-arms-results, 2026-12-06) showed the
+   facts-only review helping where a result was cut or left unread, and adding hedging where clocks
+   disagreed or records shared no ID. `choose` runs at seed, before the record exists, so it cannot pick on
+   that. `.answerReview({ reasons })` is the record-time selector: a non-empty list of `AssessmentReason`
+   kinds, checked at build by the answer layer's own reason rule (`knownReasons`, shared with
+   `standingLine.raiseOn`) and then against the kinds the pre-answer fold can find
+   (`answerReview/reads.ts` · `PRE_ANSWER_REASONS`, derived from the reason table by a test). A kind the
+   fold never finds is refused, because it would make the review never fire. Only the selected kinds count
+   and are shown; a record holding other kinds alone is recorded as `not-selected`, with no call. Plain
+   code, no model.
+
 2. **The bench's native arm.** `.findings()` + `.answerReview()` on messy-logs, measured against the
    current arms, with and without `reasons`.
 3. **Lens.** A helper derives the basis from `AccountSource`: tool and library are recorded, model is model

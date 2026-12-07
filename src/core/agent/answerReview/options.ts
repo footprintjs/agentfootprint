@@ -11,6 +11,7 @@
  */
 
 import { knownReasons } from '../assessment/answerLayerOptions.js';
+import { PRE_ANSWER_REASONS } from './reads.js';
 import type {
   AnswerReviewArm,
   AnswerReviewContext,
@@ -86,6 +87,18 @@ export function answerReviewArmOf(options: AnswerReviewOptions): AnswerReviewArm
       '.answerReview(options): reasons must name at least one reason; leave it out to count every reason.',
     );
   }
+  // A kind the pre-answer fold never finds would make the review never fire —
+  // refused at build, never a silent `not-selected` on every turn.
+  selected?.forEach((reason, index) => {
+    if (!PRE_ANSWER_REASONS.has(reason)) {
+      throw new TypeError(
+        `.answerReview(options): reasons[${index}] '${reason}' is not known before the answer ` +
+          `exists, so the review could never show it. It can show: ${[...PRE_ANSWER_REASONS].join(
+            ', ',
+          )}.`,
+      );
+    }
+  });
   return Object.freeze({
     show,
     ...(choose !== undefined && { choose }),

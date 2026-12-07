@@ -91,8 +91,12 @@ Agent.create({ provider, model }).answerReview({
 ```
 
 The check is plain code over the record — no model decides. Leave `reasons` out
-to count every kind. An empty list, or a name that is not an assessment reason,
-is refused at build.
+to count every kind.
+
+The review runs before the answer exists, so it can only see the facts the run
+recorded before that: `argument-asked`, `call-not-completed`, `result-cut`, `placed-unread`, `times-without-zone`, `result-dropped-from-window`, `work-not-finished`, `coverage-gap`, `declared-absent`, `empty-undeclared` and the six `period-*` kinds. Any other name — including reasons that are about
+the answer itself, such as `value-unsupported` or `sources-conflict` — is
+refused at build, and so is an empty list.
 
 Pick the kinds where your measurements show the review helps. On our
 log-triage benchmark it helped when a result was cut or left unread, and it

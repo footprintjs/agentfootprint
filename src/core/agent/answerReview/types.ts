@@ -47,8 +47,13 @@ export interface AnswerReviewOptions {
    * the review fires when the record holds at least one of them, and shows
    * only those. A run whose record holds reasons of other kinds alone is
    * recorded as `not-selected` and no call is made. Absent: every reason the
-   * pre-answer fold finds counts. A non-empty list of known reasons
-   * (`AssessmentReason`), checked at build.
+   * pre-answer fold finds counts. A non-empty list, checked at build: each
+   * name must be a kind the pre-answer fold can find (`reads.ts` ·
+   * `PRE_ANSWER_REASONS`) — results cut, unread or dropped, calls not
+   * completed, declared coverage and absence, emptiness, and the period
+   * verdicts. A reason that exists only once the answer does (an unsupported
+   * value, a conflict between sources) is refused, never a silent
+   * `not-selected`.
    *
    * @example `reasons: ['result-cut', 'placed-unread']` — step in only when a
    * result was cut, or was placed where the model could read it and it did not.

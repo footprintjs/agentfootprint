@@ -28,6 +28,11 @@ describe('answerReviewArmOf — the options, checked and frozen', () => {
     const selected = answerReviewArmOf({ show: 'facts', reasons: ['result-cut'] });
     expect(selected).toEqual({ show: 'facts', reasons: ['result-cut'] });
     expect(Object.isFrozen(selected.reasons)).toBe(true);
+    // The arm keeps its own copy: the caller's array changing later changes nothing.
+    const mine: AnswerReviewOptions['reasons'] & string[] = ['result-cut'];
+    const kept = answerReviewArmOf({ show: 'facts', reasons: mine });
+    mine.push('coverage-gap');
+    expect(kept.reasons).toEqual(['result-cut']);
   });
 
   it.each([
@@ -40,6 +45,13 @@ describe('answerReviewArmOf — the options, checked and frozen', () => {
     [{ show: 'facts', reasons: 'result-cut' }, /reasons must be an array/],
     [{ show: 'facts', reasons: ['result-cut', 'nope'] }, /reasons\[1\] must name a known/],
     [{ show: 'facts', reasons: [] }, /at least one reason/],
+    // Known reasons the pre-answer fold never finds: refused, not a silent `not-selected`.
+    [
+      { show: 'facts', reasons: ['result-cut', 'sources-conflict'] },
+      /reasons\[1\] 'sources-conflict' is not known before/,
+    ],
+    [{ show: 'facts', reasons: ['value-unsupported'] }, /could never show it/],
+    [{ show: 'facts', reasons: ['stopped-early'] }, /is not known before/],
   ])('refuses %j', (options, message) => {
     expect(() => answerReviewArmOf(options as unknown as AnswerReviewOptions)).toThrow(TypeError);
     expect(() => answerReviewArmOf(options as unknown as AnswerReviewOptions)).toThrow(message);
