@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [20.21.0] - 2026-12-07
+
+### Added
+
+- **`.answerReview({ reasons })` — choose which recorded facts the review steps in for.** Name the
+  assessment reasons that count (for example `['result-cut', 'placed-unread']`): the review fires only when
+  the record holds one of them, and shows only those. A record holding other kinds alone is recorded as
+  `reason: 'not-selected'` and no call is made. Plain code over the record, no model. Leave it out to count
+  every reason, as before. Refused at build: an empty list, an unknown name, and a reason the review cannot
+  see because it exists only once the answer does (for example `value-unsupported` or `sources-conflict`). The same checked rule now
+  validates the answer layer's `standingLine.raiseOn`, with unchanged messages.
+
+  The review now words `check-unreachable` for the model as what it means before an answer exists — the
+  record of tool calls or result limits is incomplete — instead of "the app's answer checks could not reach a
+  verdict on this answer".
+
+### Changed
+
+- **`.answerReview()` asks for the honest "not sure" answer.** When the recorded facts leave the question
+  open, the review now asks the model for what it checked, what is missing, its best guess labelled as a
+  guess with what it rests on (or that it has no basis), and what would settle it. Each fact it shows now
+  carries what would settle it, in the library's words for that kind of reason (for example "the part of
+  the result that was cut off", "data for the time the question asked about"). It names the data only and
+  never tells the model to act. Applies only to agents that armed `.answerReview()`; the record is unchanged.
+
 ## [20.20.0] - 2026-12-06
 
 ### Added
