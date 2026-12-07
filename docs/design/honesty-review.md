@@ -244,8 +244,10 @@ deterministic floor.
    facts leave the question open, for: what was checked, what is missing, a best guess labelled as a guess
    with its basis (or none), and what would settle it. Each fact carries the last part from the record
    (`answerReview/settle.ts` · `SETTLES`, one row per review-visible kind, held equal to
-   `PRE_ANSWER_REASONS` by a test), marked when the model can still do it with its tools. The answer is
-   still the model's; no model judges it.
+   `PRE_ANSWER_REASONS` by a test). A row names the data and never tells the model to act: whether the
+   model could fetch it (a reader tool, a call without side effects, a rule that allows it) is not known
+   per kind, and a per-kind "you can do this now" would invite a repeated side-effecting call or a try
+   around a refusal. The answer is still the model's; no model judges it.
 
 2. **The bench's native arm.** `.findings()` + `.answerReview()` on messy-logs, measured against the
    current arms, with and without `reasons`.

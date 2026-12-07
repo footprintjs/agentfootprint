@@ -2,8 +2,8 @@
  * answerReview/settle — for each fact the review shows, what would settle it.
  *
  * Pattern: Lookup table, one row per reason kind the pre-answer fold can
- *          find (`reads.ts` · `PRE_ANSWER_REASONS`); the compiler holds it
- *          exhaustive. Read by the carrier (`carrier.ts` · `factLine`).
+ *          find (`reads.ts` · `PRE_ANSWER_REASONS`); `settle.test.ts` holds
+ *          the two equal. Read by the carrier (`carrier.ts` · `factLine`).
  * Role:    core/ layer, loaded only on an armed agent.
  * Emits:   N/A.
  *
@@ -15,8 +15,11 @@
  * library words keyed by the recorded reason — never the model's guess —
  * and the model only has to carry it into its answer.
  *
- * `you` rows are things the model can still do with its tools in this turn;
- * the rest name data only the person or the app can supply.
+ * Each row NAMES the data, and never tells the model to act: whether the
+ * model could fetch it itself (a reader tool, a call without side effects, a
+ * rule that would allow it) is not known per kind, so the library does not
+ * say so — a "you can do this now" would invite a repeated side-effecting
+ * call or an attempt around a refusal.
  */
 
 import type { PreAnswerReason } from './fold.js';
@@ -41,48 +44,27 @@ type ShownKind =
   | 'period-beyond-retention'
   | 'check-unreachable';
 
-/** What would settle one fact, and who can supply it. */
-export interface Settle {
-  readonly by: 'you' | 'person-or-app';
-  readonly what: string;
-}
-
-export const SETTLES: Readonly<Record<ShownKind, Settle>> = {
-  'call-not-completed': { by: 'you', what: 'a completed call, if you can make one' },
-  'result-withheld': { by: 'person-or-app', what: 'the result a rule kept out' },
-  'result-cut': { by: 'person-or-app', what: 'the part of the result that was cut off' },
-  'placed-unread': { by: 'you', what: 'reading the stored result with the tools you have' },
-  'times-without-zone': { by: 'person-or-app', what: 'the time zone of those times' },
-  'result-dropped-from-window': {
-    by: 'you',
-    what: 'the result again, read before you answer',
-  },
-  'work-not-finished': {
-    by: 'you',
-    what: 'the finished result, if the tool can give it in this turn',
-  },
-  'coverage-gap': { by: 'person-or-app', what: 'data for what the tool did not check' },
-  'declared-absent': {
-    by: 'person-or-app',
-    what: 'another source, if the answer may lie outside what was searched',
-  },
-  'empty-undeclared': { by: 'person-or-app', what: 'what the empty lookup searched' },
-  'period-not-held': { by: 'person-or-app', what: 'data for the time the question asked about' },
-  'period-partly-held': { by: 'person-or-app', what: 'data for the rest of that time' },
-  'period-unknown': { by: 'person-or-app', what: 'what time the data covers' },
-  'period-undeclared': { by: 'person-or-app', what: 'what time the result covers' },
-  'period-differs-from-asked': { by: 'you', what: 'a read of the time that was asked about' },
-  'period-beyond-retention': {
-    by: 'person-or-app',
-    what: 'an older source that still holds that time',
-  },
-  'check-unreachable': {
-    by: 'person-or-app',
-    what: 'the complete record of calls and result limits',
-  },
+export const SETTLES: Readonly<Record<ShownKind, string>> = {
+  'call-not-completed': 'the result of the call that did not complete',
+  'result-withheld': 'the result a rule kept out',
+  'result-cut': 'the part of the result that was cut off',
+  'placed-unread': 'the content of the stored result',
+  'times-without-zone': 'the time zone of those times',
+  'result-dropped-from-window': 'the result that was dropped from the conversation window',
+  'work-not-finished': 'the finished result of that work',
+  'coverage-gap': 'data for what the tool did not check',
+  'declared-absent': 'another source, if the answer may lie outside what was searched',
+  'empty-undeclared': 'what the empty lookup searched',
+  'period-not-held': 'data for the time the question asked about',
+  'period-partly-held': 'data for the rest of that time',
+  'period-unknown': 'what time the data covers',
+  'period-undeclared': 'what time the result covers',
+  'period-differs-from-asked': 'data for the time that was asked about',
+  'period-beyond-retention': 'an older source that still holds that time',
+  'check-unreachable': 'the complete record of calls and result limits',
 };
 
 /** What would settle a fact, or `undefined` for a kind the review cannot show. */
-export function settleOf(reason: PreAnswerReason['reason']): Settle | undefined {
-  return (SETTLES as Readonly<Record<string, Settle>>)[reason];
+export function settleOf(reason: PreAnswerReason['reason']): string | undefined {
+  return (SETTLES as Readonly<Record<string, string>>)[reason];
 }

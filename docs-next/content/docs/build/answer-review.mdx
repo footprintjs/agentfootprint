@@ -24,7 +24,9 @@ written into the conversation history:
 - **Recorded by the host (facts, not your reading)** — each reason, with the
   calls it rests on and **what would settle it**: library words for that kind of
   reason (the part of a result that was cut, data for the time not covered, the
-  stored result to read), marked when the model can still do it with its tools.
+  content of a stored result). It names the data only: the library cannot know
+  per run whether the model could fetch it itself, so it never tells the model to
+  act (a second call to a tool with side effects, or a try around a refusal).
 - **Your readings of the results** — under `show: 'facts-and-claims'` only: the
   model's own readings from [`.findings()`](/docs/build/findings-admission)
   (fact, open, ruled out), each labelled as written by the model, with the
