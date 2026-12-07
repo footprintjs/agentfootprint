@@ -36,16 +36,17 @@ export function preAnswerReads(answerReads: readonly AnswerFoldKey[]): readonly 
 
 /**
  * The reason kinds the pre-answer fold can find — the only names
- * `.answerReview({ reasons })` accepts. A kind is here when its row in the
- * reason table (`assessment/reasons.ts` · `REASONS`) reads a key above, is not
- * an `answer` reason, and — from the findings ledger — comes from a `period`
- * row (`fold.ts` · `preAnswerRecordOf` keeps only those). `stopped-early` is
- * out: the review skips a stopped turn before it folds. A test derives this
- * list from the table, so the two cannot drift.
+ * `.answerReview({ reasons })` accepts. Each is produced by the answer
+ * layer's own fold over the keys above (`fold.ts` keeps only the findings
+ * ledger's `period` rows); `reads.test.ts` proves it per kind by running the
+ * fold. Left out on purpose: reasons that exist only once the answer does,
+ * the ledger's non-period rows, `argument-asked` (a waiting ask pauses the
+ * turn, so no draft is judged) and `stopped-early` (the review skips a
+ * stopped turn before it folds).
  */
 export const PRE_ANSWER_REASONS: ReadonlySet<AssessmentReason> = new Set<AssessmentReason>([
-  'argument-asked',
   'call-not-completed',
+  'result-withheld',
   'result-cut',
   'placed-unread',
   'times-without-zone',
@@ -60,4 +61,5 @@ export const PRE_ANSWER_REASONS: ReadonlySet<AssessmentReason> = new Set<Assessm
   'period-undeclared',
   'period-differs-from-asked',
   'period-beyond-retention',
+  'check-unreachable',
 ]);

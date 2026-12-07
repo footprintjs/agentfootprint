@@ -233,7 +233,7 @@ deterministic floor.
    that. `.answerReview({ reasons })` is the record-time selector: a non-empty list of `AssessmentReason`
    kinds, checked at build by the answer layer's own reason rule (`knownReasons`, shared with
    `standingLine.raiseOn`) and then against the kinds the pre-answer fold can find
-   (`answerReview/reads.ts` · `PRE_ANSWER_REASONS`, derived from the reason table by a test). A kind the
+   (`answerReview/reads.ts` · `PRE_ANSWER_REASONS`, each kind proved by a test that runs the fold). A kind the
    fold never finds is refused, because it would make the review never fire. Only the selected kinds count
    and are shown; a record holding other kinds alone is recorded as `not-selected`, with no call. Plain
    code, no model.

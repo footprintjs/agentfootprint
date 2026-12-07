@@ -94,7 +94,7 @@ The check is plain code over the record — no model decides. Leave `reasons` ou
 to count every kind.
 
 The review runs before the answer exists, so it can only see the facts the run
-recorded before that: `argument-asked`, `call-not-completed`, `result-cut`, `placed-unread`, `times-without-zone`, `result-dropped-from-window`, `work-not-finished`, `coverage-gap`, `declared-absent`, `empty-undeclared` and the six `period-*` kinds. Any other name — including reasons that are about
+recorded before that: `call-not-completed`, `result-withheld`, `result-cut`, `placed-unread`, `times-without-zone`, `result-dropped-from-window`, `work-not-finished`, `coverage-gap`, `declared-absent`, `empty-undeclared`, `check-unreachable` (the record of calls or limits is incomplete) and the six `period-*` kinds (for `period-beyond-retention`, only a period row that says so; a refused call window is not seen). Any other name — including reasons that are about
 the answer itself, such as `value-unsupported` or `sources-conflict` — is
 refused at build, and so is an empty list.
 

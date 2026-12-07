@@ -51,7 +51,7 @@ export interface AnswerReviewOptions {
    * name must be a kind the pre-answer fold can find (`reads.ts` ·
    * `PRE_ANSWER_REASONS`) — results cut, unread or dropped, calls not
    * completed, declared coverage and absence, emptiness, and the period
-   * verdicts. A reason that exists only once the answer does (an unsupported
+   * verdicts, and an incomplete record of calls or limits. A reason that exists only once the answer does (an unsupported
    * value, a conflict between sources) is refused, never a silent
    * `not-selected`.
    *
