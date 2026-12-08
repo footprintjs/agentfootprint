@@ -22,11 +22,11 @@ import {
   FINDINGS_ARGUMENT_SCHEMA,
   FINDINGS_INSTRUCTION,
   FINDINGS_OFFER_CAP,
-  MAX_DECLARATION_FAULTS,
   splitFindings,
   withFindingsArgument,
   withoutFindingsArgument,
 } from '../../../../src/core/agent/findings/reserved.js';
+import { MAX_DECLARATION_FAULTS } from '../../../../src/core/agent/findings/declaration.js';
 import { peelAnswerFindings } from '../../../../src/core/agent/findings/peel.js';
 import {
   BASIS_VALUES,

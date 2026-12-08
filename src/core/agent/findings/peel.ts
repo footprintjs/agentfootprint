@@ -18,7 +18,7 @@ import {
   readDeclaration,
   type DeclarationFault,
   type ReadDeclaration,
-} from './reserved.js';
+} from './declaration.js';
 import { withoutReservedMembers, type RemovedMember } from './answerText.js';
 
 export { reservedMemberFilter, withoutReservedMembers } from './answerText.js';

@@ -249,7 +249,7 @@ function bucket(field: Field, lines: readonly string[]): string | undefined {
  * `label: N results<note> (tool:a, tool:b, +K more)`; `undefined` when there
  * are none. Each id goes through `clipId`: the id is the model's own string
  * (`_findings.previous[].toolCallId`, accepted as any string by
- * `reserved.ts · readPrevious`), so it is folded and bounded like every other
+ * `declaration.ts · readPrevious`), so it is folded and bounded like every other
  * model-chosen text before it joins a library-authored line.
  */
 function countLine(label: string, ids: readonly string[], note: string): string | undefined {

@@ -8,7 +8,7 @@
  * a result through `findings/offer.ts` · `isResultMessage` and its TOOL bytes
  * through `lib/toolBytes.ts` · `toolBytesOf`, the model's current standing
  * through `findings/ledger.ts` · `foldLedger`, this batch's own standings
- * through `findings/reserved.ts` · `readDeclaration`.
+ * through `findings/declaration.ts` · `readDeclaration`.
  * Role:    core/agent/honesty — the one module on the layer's side that may
  *          import BOTH `findings/` and `arguments/` (the one-way law keeps
  *          `arguments/` a leaf). Loaded through `import()` by the mount's
@@ -60,11 +60,8 @@ import type { CallSources } from '../arguments/sources.js';
 import type { SourceInputs } from '../arguments/subflow.js';
 import { foldLedger } from '../findings/ledger.js';
 import { isResultMessage } from '../findings/offer.js';
-import {
-  FINDINGS_INSTRUCTION_ID,
-  ownsReservedArgument,
-  readDeclaration,
-} from '../findings/reserved.js';
+import { readDeclaration } from '../findings/declaration.js';
+import { FINDINGS_INSTRUCTION_ID, ownsReservedArgument } from '../findings/reserved.js';
 import {
   RESERVED_ARGUMENT,
   type FindingsRow,
@@ -260,7 +257,7 @@ function answersOf(ledger: readonly unknown[] | undefined, toolOf: ToolOf): Earl
 
 /**
  * Each call's declared sources, through the ONE reader of `_findings`
- * (`findings/reserved.ts` · `readDeclaration`, under the sources arm), judged
+ * (`findings/declaration.ts` · `readDeclaration`, under the sources arm), judged
  * against the call's own arguments. A call whose tool OWNS the reserved
  * argument declares nothing and gets no entry; a call with no `_findings`
  * declares an empty `from`. The dropped entries' count rides only when the

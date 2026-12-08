@@ -1102,6 +1102,12 @@ ledger writer.
   `FINDINGS_INSTRUCTION`, `FINDINGS_CONTINGENT_LINE` /
   `findingsInstructionFor`, `FINDINGS_ANSWER_ASK`; declared sources' `FINDINGS_FROM_PROPERTY`,
   `FINDINGS_SOURCES_SCHEMA` / `withSourcesArgument` and `carriesFindingsDecoration`.
+- `declaration.ts` — `readDeclaration`, the ONE reader of a `_findings`
+  value (both peels and the declared-sources corpus call it): a field that
+  fails its check is dropped and counted, and named as a `DeclarationFault`
+  (at most `MAX_DECLARATION_FAULTS` kept) so a refusal names what to correct.
+- `plainJson.ts` — `isPlainObject`, `hasOwn`, `isOneOf`: the checks both
+  `reserved.ts` and `declaration.ts` make on a value the model wrote.
 - `peel.ts` — `peelAnswerFindings`, plus `answerText.ts`'s
   `reservedMemberFilter` / `withoutReservedMembers` re-exported: the ONE
   module that statically imports the scanner, loaded through `import()` by

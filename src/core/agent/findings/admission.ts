@@ -3,7 +3,7 @@ import type { LLMMessage, LLMRequest } from '../../../provider-contract/types.js
 import { parseMaybeJson } from '../emptiness.js';
 import { readPlacement, type IssuedPairs } from '../placedTickets.js';
 import type { FindingsDeclaration } from './types.js';
-import type { DeclarationFault } from './reserved.js';
+import type { DeclarationFault } from './declaration.js';
 import { isCollapsedToolResult } from './ticket.js';
 import { callOccurrenceField, type CallOccurrenceKey } from '../../../lib/callOccurrence.js';
 

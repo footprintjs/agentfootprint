@@ -25,7 +25,7 @@
  * ## Declared sources (`.inputsLayer({ argumentSources: true })`, `.findings({ argumentSources: true })`)
  *
  * Present only under the arm: `deps.sources` reads each call's `from` entries
- * through the ONE reader of `_findings` (`findings/reserved.ts` ·
+ * through the ONE reader of `_findings` (`findings/declaration.ts` ·
  * `readDeclaration`, handed in as a closure, so this folder still never
  * imports `findings/`), and Verify builds the corpora the checks read from the
  * raw pieces the mount handed in (`sourceInputs`) — loaded on first use, never

@@ -211,7 +211,7 @@ describe.skipIf(!built)('the default browser graph of the root entry', () => {
     // the checks (`arguments/checks.ts`, reached through `resolve.ts`) over the
     // corpora the mount builds on first use (`honesty/sourceCorpus.ts`). The
     // reader of `from` stays static: the one reader of `_findings`
-    // (`findings/reserved.ts` · `readDeclaration`) is synchronous and on every
+    // (`findings/declaration.ts` · `readDeclaration`) is synchronous and on every
     // armed agent's graph (`arguments/README.md`, "What a plain agent carries").
     const graph = await splitGraph(resolve(DIST, 'index.js'));
     expect(graph.syncInputs.has('dist/esm/core/agent/arguments/sources.js')).toBe(true);
