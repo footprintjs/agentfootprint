@@ -115,8 +115,7 @@ export interface CacheDecisionState {
    * policy is cacheable this iteration, and stops at the
    * first `other` tool — a tool provider re-lists per call, a step banner
    * re-describes, the framework's step door comes and goes, so none is
-   * known to repeat (fail-closed). Absent, the wire is taken to be the active injections'
-   * tools in activation order.
+   * known to repeat (fail-closed). Absent, no tools marker is placed.
    */
   readonly toolSources?: readonly CacheToolSource[];
   // ── Output ────────────────────────────────────────────────────
@@ -263,7 +262,6 @@ export function computeCacheMarkers(
   }
 
   const toolsMarker = toolsMarkerFor(
-    state.activeInjections,
     cacheableById,
     perSlot.system[0]!.cacheable,
     state.toolSources,
@@ -294,19 +292,14 @@ export function computeCacheMarkers(
  * stable prefix of the served list (see {@link CacheDecisionState.toolSources}).
  */
 function toolsMarkerFor(
-  activeInjections: readonly Injection[],
   cacheableById: ReadonlyMap<string, boolean>,
   registryCacheable: boolean,
   toolSources: readonly CacheToolSource[] | undefined,
 ): CacheMarker | undefined {
-  const sources: readonly CacheToolSource[] =
-    toolSources ??
-    activeInjections.flatMap((inj) =>
-      Array.from({ length: inj.inject.tools?.length ?? 0 }, () => ({
-        channel: 'skill' as const,
-        id: inj.id,
-      })),
-    );
+  // No wire to index into → no tools marker (fail-closed). The old fallback
+  // counted injection tools, which is exactly the index space this replaced.
+  if (toolSources === undefined) return undefined;
+  const sources = toolSources;
   let boundary = -1;
   for (const source of sources) {
     const stable =

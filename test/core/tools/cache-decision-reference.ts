@@ -51,8 +51,25 @@ function writeAt(record: unknown, path: Path, value: unknown): void {
   else owner[key] = structuredClone(value);
 }
 
+/** The three families an edit may touch — checked on every load, not only at update. */
+function assertFamily(path: Path): void {
+  const [log, n, a, b, i, c] = path;
+  const commit = log === 'commitLog' && typeof n === 'number';
+  const ok =
+    commit &&
+    ((path.length === 4 && a === 'overwrite' && b === 'cacheMarkers') ||
+      (path.length === 3 && a === 'trace') ||
+      (path.length === 6 &&
+        a === 'overwrite' &&
+        b === 'activeInjections' &&
+        typeof i === 'number' &&
+        c === 'cache'));
+  expect(ok, `cache-decision edit outside its families: ${path.join('/')}`).toBe(true);
+}
+
 function edit<T>(record: T, edits: readonly CacheDecisionEdit[], forward: boolean): T {
   for (const e of edits) {
+    assertFamily(e.path);
     const [from, to] = forward ? [e.before, e.after] : [e.after, e.before];
     expect(readAt(record, e.path), e.path.join('/')).toEqual(from);
     writeAt(record, e.path, to);

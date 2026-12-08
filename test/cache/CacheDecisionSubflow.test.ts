@@ -239,6 +239,10 @@ describe('CacheDecision subflow — scenario', () => {
       cumulativeInputTokens: 0,
       systemPromptCachePolicy: 'always',
       cachingDisabled: false,
+      toolSources: [
+        { channel: 'skill', id: 'port-error-triage' },
+        { channel: 'skill', id: 'port-error-triage' },
+      ],
     });
     expect(markers.find((m) => m.field === 'system')).toBeDefined();
     expect(markers.find((m) => m.field === 'tools')).toBeDefined();
@@ -393,6 +397,7 @@ describe('CacheDecision subflow — ROI', () => {
       cumulativeInputTokens: 5000,
       systemPromptCachePolicy: 'always',
       cachingDisabled: false,
+      toolSources: [{ channel: 'skill', id: 'triage' }],
     });
 
     // System slot: base(0) + safety(1) + tone(2) + triage(3)
@@ -400,7 +405,7 @@ describe('CacheDecision subflow — ROI', () => {
     expect(sysMarker?.boundaryIndex).toBe(3);
     expect(sysMarker?.reason).toContain('skill:triage');
 
-    // Tools slot: triage's tools (idx 0 only)
+    // Tools slot: the wire holds triage's one tool (idx 0)
     const toolsMarker = markers.find((m) => m.field === 'tools');
     expect(toolsMarker?.boundaryIndex).toBe(0);
     expect(toolsMarker?.reason).toContain('skill:triage');
@@ -568,10 +573,20 @@ describe('CacheDecision subflow — the tools breakpoint in wire coordinates', (
       computeCacheMarkers({
         ...base,
         activeInjections: [skill('triage', 'always', ['a', 'b', 'c'])],
+        toolSources: Array.from({ length: 3 }, () => ({ channel: 'skill' as const, id: 'triage' })),
       }),
     );
     expect(marker?.boundaryIndex).toBe(2);
     expect(marker?.reason).toBe('tools stable prefix (3 of 3 tools, ending at skill:triage)');
+  });
+
+  it('boundary: no wire sources → no tools marker (fail-closed, never an injection count)', () => {
+    const markers = computeCacheMarkers({
+      ...base,
+      activeInjections: [skill('triage', 'always', ['a', 'b', 'c'])],
+    });
+    expect(toolsOf(markers)).toBeUndefined();
+    expect(markers.find((m) => m.field === 'system')).toBeDefined();
   });
 
   it('unit: registry tools then a cacheable skill — the breakpoint is the skill’s last wire tool', () => {
