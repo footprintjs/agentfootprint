@@ -13,14 +13,34 @@
     ["events", 14, "payload", "history", 2, "callOccurrenceKey"],
     ["events", 19, "payload", "callOccurrenceKey"]
   ],
+  "toolsMarkers": [
+    {
+      "path": ["commitLog", 13, "overwrite", "cacheMarkers", 1],
+      "marker": {
+        "field": "tools",
+        "boundaryIndex": 0,
+        "ttl": "short",
+        "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)"
+      }
+    },
+    {
+      "path": ["commitLog", 32, "overwrite", "cacheMarkers", 1],
+      "marker": {
+        "field": "tools",
+        "boundaryIndex": 0,
+        "ttl": "short",
+        "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)"
+      }
+    }
+  ],
   "capture": {
     "events": {
       "bytes": 15571,
       "sha256": "360346218312ac70bcaf5b414a44bb07036c50d95cdec421984f6df1e2360234"
     },
     "commitLog": {
-      "bytes": 14418,
-      "sha256": "7429376a428acc87a7002988cdb409e0d0e8d9ff567908063e0ef040858dd99d"
+      "bytes": 14668,
+      "sha256": "8ea581b632729c8e247ce78ce32e213297b40fc32aa8fd2c0b4d40665136976f"
     }
   }
 }

@@ -28,6 +28,11 @@ export interface AgentChartDeps {
    *  CacheDecision's inputMapper so its decision rules can match. */
   readonly systemPromptCachePolicy: CachePolicy;
 
+  /** The tool registry's schemas as built (late-bound), threaded into
+   *  CacheDecision's inputMapper: a served tool byte-equal to its registry
+   *  schema is part of the stable tools prefix. Absent → none is. */
+  readonly registryToolsAtBuild?: () => readonly import('../../provider-contract/types.js').LLMToolSchema[];
+
   /** Hard ReAct iteration cap, threaded into CacheDecision's
    *  inputMapper for max-iteration policies. */
   readonly maxIterations: number;

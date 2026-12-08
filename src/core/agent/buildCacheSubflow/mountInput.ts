@@ -1,17 +1,23 @@
-import { cacheHistoryFor, type CacheDecisionState } from '../../../cache/CacheDecisionSubflow.js';
+import {
+  cacheHistoryFor,
+  type CacheDecisionState,
+  type CacheToolSource,
+} from '../../../cache/CacheDecisionSubflow.js';
 import type { CacheGateState } from '../../../cache/CacheGateDecider.js';
 import type { Injection } from '../../../injection-engine/types.js';
-import type { LLMMessage } from '../../../provider-contract/types.js';
+import type { LLMMessage, LLMToolSchema } from '../../../provider-contract/types.js';
 import type { AgentChartDeps } from '../chartContract.js';
 import type { AgentState } from '../types.js';
 
 /** Map the same post-window cache inputs for the flat and grouped charts. */
 export function cacheMountInput(
   parent: Readonly<Partial<AgentState>>,
-  deps: Pick<AgentChartDeps, 'maxIterations' | 'systemPromptCachePolicy'>,
+  deps: Pick<AgentChartDeps, 'maxIterations' | 'systemPromptCachePolicy' | 'registryToolsAtBuild'>,
 ): Omit<CacheDecisionState, 'cacheMarkers'> & CacheGateState {
+  const activeInjections = (parent.activeInjections as readonly Injection[] | undefined) ?? [];
+  const served = parent.dynamicToolSchemas as readonly LLMToolSchema[] | undefined;
   return {
-    activeInjections: (parent.activeInjections as readonly Injection[] | undefined) ?? [],
+    activeInjections,
     iteration: (parent.iteration as number | undefined) ?? 1,
     maxIterations: (parent.maxIterations as number | undefined) ?? deps.maxIterations,
     userMessage: (parent.userMessage as string | undefined) ?? '',
@@ -26,9 +32,42 @@ export function cacheMountInput(
     // computed against that array — post-window, post-delivery — and not
     // against a count of injections, which used to point at the wrong message.
     cacheHistory: cacheHistoryFor((parent.history as readonly LLMMessage[] | undefined) ?? []),
+    // The served tool list's sources, in wire order: the tools breakpoint is a
+    // position in that list, so it is computed against it.
+    ...(served !== undefined && {
+      toolSources: toolSourcesOf(served, deps.registryToolsAtBuild?.() ?? [], activeInjections),
+    }),
     // CacheGate reads these values. The main loop updates skillHistory and
     // does not map it back out of the cache subflow.
     recentHitRate: parent.recentHitRate as number | undefined,
     skillHistory: (parent.skillHistory as readonly (string | undefined)[] | undefined) ?? [],
   };
+}
+
+/**
+ * Where each served tool came from, judged by its bytes — no new state.
+ *
+ * A tool is `registry` when its name and description equal the registry's
+ * schema as built, and `skill` when they equal a tool of an active injection
+ * (that injection's id). Anything else is `other`: a tool provider's (which
+ * also wins a shared name), a step banner's re-description, the skill
+ * catalog's per-turn `read_skill` text, the framework's step door. Comparing
+ * the description, not just the name, is what keeps a re-described tool out
+ * of the cached prefix.
+ */
+export function toolSourcesOf(
+  served: readonly LLMToolSchema[],
+  registry: readonly LLMToolSchema[],
+  activeInjections: readonly Injection[],
+): CacheToolSource[] {
+  const registryDescription = new Map(registry.map((t) => [t.name, t.description]));
+  return served.map((schema) => {
+    if (registryDescription.get(schema.name) === schema.description) return { channel: 'registry' };
+    const owner = activeInjections.find((inj) =>
+      (inj.inject.tools ?? []).some(
+        (t) => t.schema.name === schema.name && t.schema.description === schema.description,
+      ),
+    );
+    return owner !== undefined ? { channel: 'skill', id: owner.id } : { channel: 'other' };
+  });
 }

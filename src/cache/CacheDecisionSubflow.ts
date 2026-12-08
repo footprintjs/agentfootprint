@@ -105,9 +105,32 @@ export interface CacheDecisionState {
    * time (`cacheDecisionStage`), never through scope.
    */
   readonly toolsVaryPerCall?: boolean;
+  /**
+   * Who put each tool on the wire, in WIRE order — one entry per tool the
+   * request will carry (the tools slot's served list, classified by
+   * `buildCacheSubflow/mountInput.ts · toolSourcesOf`). The `tools` marker's
+   * `boundaryIndex` is a position in that list, so it is computed against
+   * it: the stable prefix runs through registry tools (the agent's own, under
+   * the base system prompt's policy) and tools of an active injection whose
+   * policy is cacheable this iteration, and stops at the
+   * first `other` tool — a tool provider re-lists per call, a step banner
+   * re-describes, the framework's step door comes and goes, so none is
+   * known to repeat (fail-closed). Absent, no tools marker is placed.
+   */
+  readonly toolSources?: readonly CacheToolSource[];
   // ── Output ────────────────────────────────────────────────────
   cacheMarkers: readonly CacheMarker[];
 }
+
+/**
+ * The source of one served tool: the agent's registry, an active injection
+ * (its id), or anything else — a tool provider, a re-described tool, the
+ * framework's step door — none of which is known to repeat.
+ */
+export type CacheToolSource =
+  | { readonly channel: 'registry' }
+  | { readonly channel: 'skill'; readonly id: string }
+  | { readonly channel: 'other' };
 
 /**
  * Evaluate a `CachePolicy` against the current context.
@@ -219,7 +242,7 @@ export function computeCacheMarkers(
   // Find per-slot last-contiguous-cacheable boundary; emit a marker per
   // slot that has at least one cacheable entry from index 0.
   const markers: CacheMarker[] = [];
-  for (const slot of ['system', 'tools'] as const) {
+  for (const slot of ['system'] as const) {
     const entries = perSlot[slot];
     let boundary = -1;
     let lastReason = '';
@@ -238,6 +261,13 @@ export function computeCacheMarkers(
     }
   }
 
+  const toolsMarker = toolsMarkerFor(
+    cacheableById,
+    perSlot.system[0]!.cacheable,
+    state.toolSources,
+  );
+  if (toolsMarker) markers.push(toolsMarker);
+
   const history = state.cacheHistory;
   if (history === undefined) return markers;
   const messagesMarker = messagesMarkerFor(history, cacheableById);
@@ -249,6 +279,45 @@ export function computeCacheMarkers(
   if (tail && tail.boundaryIndex !== messagesMarker?.boundaryIndex) markers.push(tail);
 
   return markers;
+}
+
+/**
+ * The `tools` marker, computed against the WIRE tool list.
+ *
+ * It used to be the count of tool-contributing injections, handed to the
+ * provider as a position in `body.tools` — two index spaces under one name
+ * (the messages marker's 7.21 bug, in the tools slot). With one skill
+ * contributing tools the count was 0, so the breakpoint sat on the FIRST
+ * tool however many followed it. The boundary is now the last tool of the
+ * stable prefix of the served list (see {@link CacheDecisionState.toolSources}).
+ */
+function toolsMarkerFor(
+  cacheableById: ReadonlyMap<string, boolean>,
+  registryCacheable: boolean,
+  toolSources: readonly CacheToolSource[] | undefined,
+): CacheMarker | undefined {
+  // No wire to index into → no tools marker (fail-closed). The old fallback
+  // counted injection tools, which is exactly the index space this replaced.
+  if (toolSources === undefined) return undefined;
+  const sources = toolSources;
+  let boundary = -1;
+  for (const source of sources) {
+    const stable =
+      (source.channel === 'registry' && registryCacheable) ||
+      (source.channel === 'skill' && cacheableById.get(source.id) === true);
+    if (!stable) break;
+    boundary++;
+  }
+  if (boundary < 0) return undefined;
+  const last = sources[boundary]!;
+  return {
+    field: 'tools',
+    boundaryIndex: boundary,
+    ttl: 'short',
+    reason:
+      `tools stable prefix (${boundary + 1} of ${sources.length} tools, ending at ` +
+      `${last.channel === 'skill' ? `skill:${last.id}` : 'the tool registry'})`,
+  };
 }
 
 /**
@@ -362,6 +431,7 @@ export function cacheDecisionStage(
 ): (scope: TypedScope<CacheDecisionState>) => void {
   const toolsVaryPerCall = options.toolsVaryPerCall === true;
   return (scope) => {
+    const toolSources = scope.toolSources; // one tracked read
     scope.cacheMarkers = computeCacheMarkers({
       activeInjections: scope.activeInjections,
       iteration: scope.iteration,
@@ -372,6 +442,7 @@ export function cacheDecisionStage(
       systemPromptCachePolicy: scope.systemPromptCachePolicy,
       cachingDisabled: scope.cachingDisabled,
       cacheHistory: scope.cacheHistory,
+      ...(toolSources !== undefined && { toolSources }),
       ...(toolsVaryPerCall && { toolsVaryPerCall: true }),
     });
   };

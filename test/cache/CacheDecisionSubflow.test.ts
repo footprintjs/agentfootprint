@@ -239,6 +239,10 @@ describe('CacheDecision subflow — scenario', () => {
       cumulativeInputTokens: 0,
       systemPromptCachePolicy: 'always',
       cachingDisabled: false,
+      toolSources: [
+        { channel: 'skill', id: 'port-error-triage' },
+        { channel: 'skill', id: 'port-error-triage' },
+      ],
     });
     expect(markers.find((m) => m.field === 'system')).toBeDefined();
     expect(markers.find((m) => m.field === 'tools')).toBeDefined();
@@ -393,6 +397,7 @@ describe('CacheDecision subflow — ROI', () => {
       cumulativeInputTokens: 5000,
       systemPromptCachePolicy: 'always',
       cachingDisabled: false,
+      toolSources: [{ channel: 'skill', id: 'triage' }],
     });
 
     // System slot: base(0) + safety(1) + tone(2) + triage(3)
@@ -400,7 +405,7 @@ describe('CacheDecision subflow — ROI', () => {
     expect(sysMarker?.boundaryIndex).toBe(3);
     expect(sysMarker?.reason).toContain('skill:triage');
 
-    // Tools slot: triage's tools (idx 0 only)
+    // Tools slot: the wire holds triage's one tool (idx 0)
     const toolsMarker = markers.find((m) => m.field === 'tools');
     expect(toolsMarker?.boundaryIndex).toBe(0);
     expect(toolsMarker?.reason).toContain('skill:triage');
@@ -533,6 +538,170 @@ describe('CacheDecision subflow — the moving breakpoint on the conversation ta
         runSubflow({ ...base, activeInjections: [], cacheHistory: cacheHistoryFor(history) }),
       );
       expect(tail?.boundaryIndex).toBe(n - 1);
+    }
+  });
+});
+
+// ─── The tools breakpoint — a position in the WIRE tool list ──────
+//
+// It used to count tool-contributing injections and hand that count to the
+// provider as a `body.tools` index, so one skill's tools put the breakpoint
+// on the FIRST tool. It is now the last tool of the stable prefix of the
+// served list (`toolSources`, from the tools slot's wire merge).
+
+describe('CacheDecision subflow — the tools breakpoint in wire coordinates', () => {
+  const base = {
+    iteration: 2,
+    maxIterations: 5,
+    userMessage: 'go',
+    cumulativeInputTokens: 0,
+    systemPromptCachePolicy: 'always' as const,
+    cachingDisabled: false,
+  };
+  const toolsOf = (markers: readonly CacheMarker[]) => markers.find((m) => m.field === 'tools');
+  const skill = (id: string, cache: CachePolicy, names: readonly string[]) =>
+    makeInjection({
+      id,
+      flavor: 'skill',
+      cache,
+      systemPrompt: `${id} procedure`,
+      tools: names.map((name) => ({ name })),
+    });
+
+  it('unit: one skill with three tools marks the LAST of them, not the first', () => {
+    const marker = toolsOf(
+      computeCacheMarkers({
+        ...base,
+        activeInjections: [skill('triage', 'always', ['a', 'b', 'c'])],
+        toolSources: Array.from({ length: 3 }, () => ({ channel: 'skill' as const, id: 'triage' })),
+      }),
+    );
+    expect(marker?.boundaryIndex).toBe(2);
+    expect(marker?.reason).toBe('tools stable prefix (3 of 3 tools, ending at skill:triage)');
+  });
+
+  it('boundary: no wire sources → no tools marker (fail-closed, never an injection count)', () => {
+    const markers = computeCacheMarkers({
+      ...base,
+      activeInjections: [skill('triage', 'always', ['a', 'b', 'c'])],
+    });
+    expect(toolsOf(markers)).toBeUndefined();
+    expect(markers.find((m) => m.field === 'system')).toBeDefined();
+  });
+
+  it('unit: registry tools then a cacheable skill — the breakpoint is the skill’s last wire tool', () => {
+    const marker = toolsOf(
+      computeCacheMarkers({
+        ...base,
+        activeInjections: [skill('triage', 'always', ['t1', 't2'])],
+        toolSources: [
+          { channel: 'registry' },
+          { channel: 'registry' },
+          { channel: 'registry' },
+          { channel: 'skill', id: 'triage' },
+          { channel: 'skill', id: 'triage' },
+        ],
+      }),
+    );
+    expect(marker?.boundaryIndex).toBe(4);
+  });
+
+  it('scenario: a tool provider stops the prefix (it re-lists per call) — registry tools before it stay marked', () => {
+    const marker = toolsOf(
+      computeCacheMarkers({
+        ...base,
+        activeInjections: [skill('triage', 'always', ['t1'])],
+        toolSources: [
+          { channel: 'registry' },
+          { channel: 'registry' },
+          { channel: 'other' },
+          { channel: 'skill', id: 'triage' },
+        ],
+      }),
+    );
+    expect(marker?.boundaryIndex).toBe(1);
+    expect(marker?.reason).toContain('ending at the tool registry');
+  });
+
+  it('scenario: a skill whose policy is not cacheable stops the prefix', () => {
+    const marker = toolsOf(
+      computeCacheMarkers({
+        ...base,
+        activeInjections: [skill('a', 'always', ['x']), skill('b', 'never', ['y'])],
+        toolSources: [
+          { channel: 'registry' },
+          { channel: 'skill', id: 'a' },
+          { channel: 'skill', id: 'b' },
+        ],
+      }),
+    );
+    expect(marker?.boundaryIndex).toBe(1);
+  });
+
+  it('scenario: the framework step door stops the prefix', () => {
+    const marker = toolsOf(
+      computeCacheMarkers({
+        ...base,
+        activeInjections: [],
+        toolSources: [{ channel: 'registry' }, { channel: 'other' }, { channel: 'registry' }],
+      }),
+    );
+    expect(marker?.boundaryIndex).toBe(0);
+  });
+
+  it('boundary: registry tools follow the base policy — base `never` places no tools marker', () => {
+    const markers = computeCacheMarkers({
+      ...base,
+      systemPromptCachePolicy: 'never',
+      activeInjections: [],
+      toolSources: [{ channel: 'registry' }, { channel: 'registry' }],
+    });
+    expect(toolsOf(markers)).toBeUndefined();
+  });
+
+  it('boundary: a first tool that is not stable places no tools marker; an empty wire places none', () => {
+    expect(
+      toolsOf(
+        computeCacheMarkers({
+          ...base,
+          activeInjections: [],
+          toolSources: [{ channel: 'other' }, { channel: 'registry' }],
+        }),
+      ),
+    ).toBeUndefined();
+    expect(
+      toolsOf(computeCacheMarkers({ ...base, activeInjections: [], toolSources: [] })),
+    ).toBeUndefined();
+  });
+
+  it('property: the boundary is always a valid wire index and every tool up to it is stable', () => {
+    const channels = ['registry', 'other', 'skill', 'other'] as const;
+    for (let seed = 0; seed < 200; seed++) {
+      const len = seed % 9;
+      const sources = Array.from({ length: len }, (_, i) => {
+        const channel = channels[(seed * 7 + i * 3) % 4]!;
+        return channel === 'skill'
+          ? { channel, id: (seed + i) % 2 === 0 ? 'on' : 'off' }
+          : { channel };
+      });
+      const marker = toolsOf(
+        computeCacheMarkers({
+          ...base,
+          activeInjections: [skill('on', 'always', ['p']), skill('off', 'never', ['q'])],
+          toolSources: sources,
+        }),
+      );
+      if (marker === undefined) continue;
+      expect(marker.boundaryIndex).toBeGreaterThanOrEqual(0);
+      expect(marker.boundaryIndex).toBeLessThan(len);
+      for (const s of sources.slice(0, marker.boundaryIndex + 1)) {
+        expect(s.channel === 'registry' || (s.channel === 'skill' && s.id === 'on')).toBe(true);
+      }
+      const next = sources[marker.boundaryIndex + 1];
+      if (next)
+        expect(next.channel === 'registry' || (next.channel === 'skill' && next.id === 'on')).toBe(
+          false,
+        );
     }
   });
 });

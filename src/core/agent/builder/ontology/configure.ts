@@ -57,11 +57,19 @@ export function configureOntology(
   // The always-on ask — the `outputSchema()` twin: a system-slot instruction
   // that activates every iteration, so a long run keeps the vocabulary
   // present, and a system PIECE on the receipt (never an injected turn).
+  // Its text is fixed for the run, so it is cacheable by default (the
+  // findings frame's rule): left at 'never' it kept the conversation marker
+  // off for every agent with an ontology. A default, not an app cache request.
+  const instruction = defineInstruction({
+    id: ONTOLOGY_INSTRUCTION_ID,
+    activeWhen: () => true,
+    cache: 'always',
+    prompt: ONTOLOGY_INSTRUCTION,
+  });
   self.injectionList.push(
-    defineInstruction({
-      id: ONTOLOGY_INSTRUCTION_ID,
-      activeWhen: () => true,
-      prompt: ONTOLOGY_INSTRUCTION,
+    Object.freeze({
+      ...instruction,
+      metadata: Object.freeze({ ...instruction.metadata, cachePolicySource: 'default' as const }),
     }),
   );
   self.injectionSources.set(ONTOLOGY_INSTRUCTION_ID, self.currentSource());

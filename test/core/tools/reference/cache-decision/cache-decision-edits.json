@@ -1,0 +1,2539 @@
+{
+  "agent-answer-layer": [
+    {
+      "path": [
+        "commitLog",
+        14,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:refund)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 entries, ending at skill:refund)",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:refund)",
+          "ttl": "short"
+        }
+      ]
+    }
+  ],
+  "agent-arguments-ask": [
+    {
+      "path": [
+        "commitLog",
+        15,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    }
+  ],
+  "agent-arguments-ask-resumed": [
+    {
+      "path": [
+        "commitLog",
+        15,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    }
+  ],
+  "agent-arguments-assume": [
+    {
+      "path": [
+        "commitLog",
+        15,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        36,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    }
+  ],
+  "agent-arguments-assume-limits": [
+    {
+      "path": [
+        "commitLog",
+        15,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        36,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    }
+  ],
+  "agent-arguments-sources": [
+    {
+      "path": [
+        "commitLog",
+        15,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at instructions:findings-ledger)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at instructions:findings-ledger)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        36,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at instructions:findings-ledger)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at instructions:findings-ledger)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    }
+  ],
+  "agent-arguments-sources-only": [
+    {
+      "path": [
+        "commitLog",
+        15,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        36,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    }
+  ],
+  "agent-dynamic-graph-hop": [
+    {
+      "path": [
+        "commitLog",
+        14,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:alpha)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 entries, ending at skill:alpha)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:alpha)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        32,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 2,
+          "field": "system",
+          "reason": "system stable prefix (3 entries, ending at skill:beta)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 1,
+          "field": "tools",
+          "reason": "tools stable prefix (2 entries, ending at skill:beta)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 2,
+          "field": "system",
+          "reason": "system stable prefix (3 entries, ending at skill:beta)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    }
+  ],
+  "agent-dynamic-static-tool": [
+    {
+      "path": [
+        "commitLog",
+        13,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        30,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    }
+  ],
+  "agent-findings": [
+    {
+      "path": [
+        "commitLog",
+        13,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at instructions:findings-ledger)",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at instructions:findings-ledger)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        }
+      ]
+    }
+  ],
+  "agent-findings-contingent": [
+    {
+      "path": [
+        "commitLog",
+        13,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at instructions:findings-ledger)",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at instructions:findings-ledger)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        }
+      ]
+    }
+  ],
+  "agent-findings-judge": [
+    {
+      "path": [
+        "commitLog",
+        13,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at instructions:findings-ledger)",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at instructions:findings-ledger)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        }
+      ]
+    }
+  ],
+  "agent-findings-window": [
+    {
+      "path": [
+        "commitLog",
+        14,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at instructions:findings-ledger)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at instructions:findings-ledger)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        32,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at instructions:findings-ledger)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at instructions:findings-ledger)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        50,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at instructions:findings-ledger)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 4,
+          "field": "messages",
+          "reason": "conversation tail through wire index 4 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at instructions:findings-ledger)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 4,
+          "field": "messages",
+          "reason": "conversation tail through wire index 4 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        68,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at instructions:findings-ledger)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 6,
+          "field": "messages",
+          "reason": "conversation tail through wire index 6 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at instructions:findings-ledger)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 6,
+          "field": "messages",
+          "reason": "conversation tail through wire index 6 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        104,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at instructions:findings-ledger)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 8,
+          "field": "messages",
+          "reason": "conversation tail through wire index 8 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at instructions:findings-ledger)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 8,
+          "field": "messages",
+          "reason": "conversation tail through wire index 8 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    }
+  ],
+  "agent-from-active-skill": [
+    {
+      "path": [
+        "commitLog",
+        14,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        32,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:desk)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 entries, ending at skill:desk)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:desk)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 1,
+          "field": "tools",
+          "reason": "tools stable prefix (2 of 2 tools, ending at skill:desk)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        50,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:desk)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 entries, ending at skill:desk)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 4,
+          "field": "messages",
+          "reason": "conversation tail through wire index 4 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:desk)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 1,
+          "field": "tools",
+          "reason": "tools stable prefix (2 of 2 tools, ending at skill:desk)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 4,
+          "field": "messages",
+          "reason": "conversation tail through wire index 4 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    }
+  ],
+  "agent-ontology": [
+    {
+      "path": [
+        "commitLog",
+        1,
+        "overwrite",
+        "activeInjections",
+        0,
+        "cache"
+      ],
+      "before": "never",
+      "after": "always"
+    },
+    {
+      "path": [
+        "commitLog",
+        13,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at instructions:ontology)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        30,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": {
+        "$absent": true
+      },
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at instructions:ontology)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        30,
+        "trace"
+      ],
+      "before": [],
+      "after": [
+        {
+          "path": "cacheMarkers",
+          "verb": "set"
+        }
+      ]
+    }
+  ],
+  "agent-parked-map": [
+    {
+      "path": [
+        "commitLog",
+        14,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:alpha)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 entries, ending at skill:alpha)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:alpha)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        32,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 2,
+          "field": "system",
+          "reason": "system stable prefix (3 entries, ending at skill:beta)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 1,
+          "field": "tools",
+          "reason": "tools stable prefix (2 entries, ending at skill:beta)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 2,
+          "field": "system",
+          "reason": "system stable prefix (3 entries, ending at skill:beta)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    }
+  ],
+  "agent-provider-three-sources": [
+    {
+      "path": [
+        "commitLog",
+        14,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:alpha)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 entries, ending at skill:alpha)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:alpha)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 5 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        32,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:alpha)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 entries, ending at skill:alpha)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:alpha)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 5 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        50,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:alpha)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 entries, ending at skill:alpha)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 4,
+          "field": "messages",
+          "reason": "conversation tail through wire index 4 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:alpha)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 5 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 4,
+          "field": "messages",
+          "reason": "conversation tail through wire index 4 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        68,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:alpha)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 entries, ending at skill:alpha)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 6,
+          "field": "messages",
+          "reason": "conversation tail through wire index 6 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:alpha)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 5 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 6,
+          "field": "messages",
+          "reason": "conversation tail through wire index 6 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    }
+  ],
+  "agent-results-period": [
+    {
+      "path": [
+        "commitLog",
+        15,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        34,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        53,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 4,
+          "field": "messages",
+          "reason": "conversation tail through wire index 4 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 4,
+          "field": "messages",
+          "reason": "conversation tail through wire index 4 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    }
+  ],
+  "agent-scoped-provider": [
+    {
+      "path": [
+        "commitLog",
+        14,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        32,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        50,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:billing)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 4,
+          "field": "messages",
+          "reason": "conversation tail through wire index 4 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:billing)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 2 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 4,
+          "field": "messages",
+          "reason": "conversation tail through wire index 4 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        68,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:billing)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 6,
+          "field": "messages",
+          "reason": "conversation tail through wire index 6 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:billing)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 2 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 6,
+          "field": "messages",
+          "reason": "conversation tail through wire index 6 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    }
+  ],
+  "agent-script-artifact": [
+    {
+      "path": [
+        "commitLog",
+        13,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        30,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    }
+  ],
+  "agent-shared-tool-reference": [
+    {
+      "path": [
+        "commitLog",
+        14,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 1,
+          "field": "tools",
+          "reason": "tools stable prefix (2 of 2 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        32,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:desk-a)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 entries, ending at skill:desk-a)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:desk-a)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 1,
+          "field": "tools",
+          "reason": "tools stable prefix (2 of 2 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        50,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:desk-a)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 entries, ending at skill:desk-a)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 4,
+          "field": "messages",
+          "reason": "conversation tail through wire index 4 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:desk-a)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 1,
+          "field": "tools",
+          "reason": "tools stable prefix (2 of 2 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 4,
+          "field": "messages",
+          "reason": "conversation tail through wire index 4 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        68,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 2,
+          "field": "system",
+          "reason": "system stable prefix (3 entries, ending at skill:desk-b)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 1,
+          "field": "tools",
+          "reason": "tools stable prefix (2 entries, ending at skill:desk-b)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 6,
+          "field": "messages",
+          "reason": "conversation tail through wire index 6 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 2,
+          "field": "system",
+          "reason": "system stable prefix (3 entries, ending at skill:desk-b)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 1,
+          "field": "tools",
+          "reason": "tools stable prefix (2 of 2 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 6,
+          "field": "messages",
+          "reason": "conversation tail through wire index 6 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        86,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 2,
+          "field": "system",
+          "reason": "system stable prefix (3 entries, ending at skill:desk-b)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 1,
+          "field": "tools",
+          "reason": "tools stable prefix (2 entries, ending at skill:desk-b)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 8,
+          "field": "messages",
+          "reason": "conversation tail through wire index 8 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 2,
+          "field": "system",
+          "reason": "system stable prefix (3 entries, ending at skill:desk-b)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 1,
+          "field": "tools",
+          "reason": "tools stable prefix (2 of 2 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 8,
+          "field": "messages",
+          "reason": "conversation tail through wire index 8 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    }
+  ],
+  "agent-stepped-skill": [
+    {
+      "path": [
+        "commitLog",
+        14,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:refund)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 entries, ending at skill:refund)",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 1,
+          "field": "system",
+          "reason": "system stable prefix (2 entries, ending at skill:refund)",
+          "ttl": "short"
+        }
+      ]
+    }
+  ],
+  "agent-time-clock": [
+    {
+      "path": [
+        "commitLog",
+        13,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        30,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        47,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 4,
+          "field": "messages",
+          "reason": "conversation tail through wire index 4 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 4,
+          "field": "messages",
+          "reason": "conversation tail through wire index 4 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    }
+  ],
+  "agent-tool-choice": [
+    {
+      "path": [
+        "commitLog",
+        14,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "tools",
+          "reason": "tools stable prefix (3 of 3 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        32,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "tools",
+          "reason": "tools stable prefix (3 of 3 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        50,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 4,
+          "field": "messages",
+          "reason": "conversation tail through wire index 4 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 4,
+          "field": "tools",
+          "reason": "tools stable prefix (5 of 5 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 4,
+          "field": "messages",
+          "reason": "conversation tail through wire index 4 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        68,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 6,
+          "field": "messages",
+          "reason": "conversation tail through wire index 6 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "tools",
+          "reason": "tools stable prefix (3 of 3 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 6,
+          "field": "messages",
+          "reason": "conversation tail through wire index 6 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    }
+  ],
+  "agent-wrap-up": [
+    {
+      "path": [
+        "commitLog",
+        13,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "messages",
+          "reason": "conversation tail through wire index 0 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        30,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 2,
+          "field": "messages",
+          "reason": "conversation tail through wire index 2 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    },
+    {
+      "path": [
+        "commitLog",
+        47,
+        "overwrite",
+        "cacheMarkers"
+      ],
+      "before": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 3,
+          "field": "messages",
+          "reason": "conversation tail through wire index 3 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ],
+      "after": [
+        {
+          "boundaryIndex": 0,
+          "field": "system",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 0,
+          "field": "tools",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)",
+          "ttl": "short"
+        },
+        {
+          "boundaryIndex": 3,
+          "field": "messages",
+          "reason": "conversation tail through wire index 3 — the moving breakpoint: the next call repeats this prefix and appends after it",
+          "ttl": "short"
+        }
+      ]
+    }
+  ]
+}
