@@ -103,7 +103,7 @@ export function buildToolResume(
               declaration?.findings,
               scope.findingsRequest?.[0],
               scope.iteration,
-              declaration?.malformed,
+              declaration,
             )
           : JSON.stringify({
               refused: 'findings-reference',

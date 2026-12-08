@@ -37,7 +37,7 @@ export function buildFindingsAdmission(
         peeled.findings,
         scope.findingsRequest?.[0],
         iteration,
-        peeled.malformed,
+        peeled,
       );
       return deps.sourceEvidenceConfig === undefined
         ? refusal

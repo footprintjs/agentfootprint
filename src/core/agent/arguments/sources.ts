@@ -74,24 +74,33 @@ const isPrimitive = (value: unknown): boolean =>
   typeof value === 'boolean' ||
   (typeof value === 'number' && Number.isFinite(value));
 
-/** One entry, judged against the call's own arguments — `undefined` when malformed. */
-function readEntry(raw: unknown, args: PlainObject): DeclaredSource | undefined {
-  if (!isPlainObject(raw)) return undefined;
+/**
+ * One entry, judged against the call's own arguments — the entry, or WHY it
+ * cannot be read. The reason is fixed text: it names the rule, never a value
+ * the model wrote (the argument name included), so it can go back to the model.
+ */
+function readEntry(raw: unknown, args: PlainObject): DeclaredSource | string {
+  if (!isPlainObject(raw)) return 'must be an object';
   const { argument, source } = raw;
-  if (typeof argument !== 'string') return undefined;
+  if (typeof argument !== 'string') return 'argument must be a string';
   if (
     typeof source !== 'string' ||
     !(DECLARED_SOURCE_KINDS as readonly string[]).includes(source)
   ) {
-    return undefined;
+    return `source must be one of: ${DECLARED_SOURCE_KINDS.join(', ')}`;
   }
-  if (isMissing(args, argument) || !isPrimitive(args[argument])) return undefined;
+  if (isMissing(args, argument) || !isPrimitive(args[argument]))
+    return 'argument must name a string, number or boolean argument the call carries';
   const kind = source as DeclaredSourceKind;
   if (kind === 'user') {
-    return typeof raw.quote === 'string' ? { argument, source: kind, quote: raw.quote } : undefined;
+    return typeof raw.quote === 'string'
+      ? { argument, source: kind, quote: raw.quote }
+      : "a 'user' source needs quote (a string)";
   }
   if (kind === 'result') {
-    return typeof raw.id === 'string' ? { argument, source: kind, id: raw.id } : undefined;
+    return typeof raw.id === 'string'
+      ? { argument, source: kind, id: raw.id }
+      : "a 'result' source needs id (a string)";
   }
   return { argument, source: kind };
 }
@@ -101,7 +110,8 @@ function readEntry(raw: unknown, args: PlainObject): DeclaredSource | undefined 
  * call carries (`args` — the call's own arguments, `_findings` taken off).
  * Each entry that cannot be read is dropped and counted; nothing is defaulted
  * and nothing is inferred. A `from` that is not an array reads as nothing,
- * one malformed.
+ * one malformed. `onDropped` is told each drop — the entry's index (none for
+ * a `from` that is not an array) and the fixed reason.
  *
  * @example
  * ```ts
@@ -111,15 +121,23 @@ function readEntry(raw: unknown, args: PlainObject): DeclaredSource | undefined 
  * // { from: [], malformed: 1 }
  * ```
  */
-export function readSources(raw: unknown, args: PlainObject): ReadSources {
-  if (!Array.isArray(raw)) return { from: [], malformed: 1 };
+export function readSources(
+  raw: unknown,
+  args: PlainObject,
+  onDropped?: (index: number | undefined, problem: string) => void,
+): ReadSources {
+  if (!Array.isArray(raw)) {
+    onDropped?.(undefined, 'must be an array');
+    return { from: [], malformed: 1 };
+  }
   const from: DeclaredSource[] = [];
   const named = new Set<string>();
   let malformed = 0;
-  for (const item of raw) {
+  for (const [index, item] of raw.entries()) {
     const entry = readEntry(item, args);
-    if (entry === undefined || named.has(entry.argument)) {
+    if (typeof entry === 'string' || named.has(entry.argument)) {
       malformed += 1;
+      onDropped?.(index, typeof entry === 'string' ? entry : 'names an argument already named');
       continue;
     }
     named.add(entry.argument);

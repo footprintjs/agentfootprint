@@ -137,7 +137,7 @@ export function mountInputsLayer<B extends FlowChartBuilder>(
                     declaration.findings,
                     (parent.findingsRequest as readonly [FindingsRequest] | undefined)?.[0],
                     parent.iteration as number,
-                    declaration.malformed,
+                    declaration,
                   ) === undefined
                 );
               })

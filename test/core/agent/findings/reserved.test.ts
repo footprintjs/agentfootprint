@@ -22,6 +22,7 @@ import {
   FINDINGS_ARGUMENT_SCHEMA,
   FINDINGS_INSTRUCTION,
   FINDINGS_OFFER_CAP,
+  MAX_DECLARATION_FAULTS,
   splitFindings,
   withFindingsArgument,
   withoutFindingsArgument,
@@ -736,5 +737,99 @@ describe('the model-facing strings', () => {
       expect(texts.length).toBeGreaterThanOrEqual(9);
       for (const text of texts) expect(unprovable(text, TOOL_DESCRIPTION), text).toEqual([]);
     }
+  });
+});
+
+// ── Edge: every drop is NAMED — where, and what it must be ────────────────
+
+describe('a malformed declaration names its faults', () => {
+  it('unit: each counted drop has a fault with the library’s path and rule, in read order', () => {
+    const split = splitFindings({
+      _findings: {
+        basis: 'guess',
+        proposition: 7,
+        previous: [
+          { toolCallId: 'call_1', standing: 'open', sought: 'yes', assertions: [{ bad: 1 }] },
+          { standing: 'fact' },
+          { toolCallId: 'call_3', standing: 'noise-ish' },
+        ],
+      },
+    });
+    expect(split.faults).toEqual([
+      { field: 'basis', problem: `must be one of: ${BASIS_VALUES.join(', ')}` },
+      { field: 'proposition', problem: 'must be a string' },
+      { field: 'previous[0].sought', problem: 'must be a boolean' },
+      {
+        field: 'previous[0].assertions[0]',
+        problem: 'must be { subject: { kind, id } (strings), predicate (a string), value }',
+      },
+      { field: 'previous[1]', problem: 'must be an object with toolCallId (a string)' },
+      { field: 'previous[2].standing', problem: `must be one of: ${STANDING_VALUES.join(', ')}` },
+    ]);
+    expect(split.malformed).toBe(split.faults!.length);
+  });
+
+  it('boundary: a clean declaration carries no faults; a non-object one names the reserved key', () => {
+    expect(splitFindings({ _findings: { basis: 'direct' } }).faults).toBeUndefined();
+    expect(splitFindings({ _findings: 'direct' }).faults).toEqual([
+      { field: RESERVED_ARGUMENT, problem: 'must be an object' },
+    ]);
+  });
+
+  it('boundary: faults are capped; the count is not', () => {
+    const previous = Array.from({ length: 20 }, () => ({ standing: 'fact' }));
+    const split = splitFindings({ _findings: { previous } });
+    expect(split.malformed).toBe(20);
+    expect(split.faults).toHaveLength(MAX_DECLARATION_FAULTS);
+    expect(split.faults![MAX_DECLARATION_FAULTS - 1]!.field).toBe(
+      `previous[${MAX_DECLARATION_FAULTS - 1}]`,
+    );
+  });
+
+  it('scenario: declared sources name the entry and the rule, never the argument the model named', () => {
+    const split = splitFindings(
+      {
+        window: '7d',
+        _findings: {
+          from: [
+            { argument: 'window', source: 'user' },
+            { argument: 'SECRET-ARG', source: 'user', quote: 'q' },
+            { argument: 'window', source: 'rumour' },
+          ],
+        },
+      },
+      { argumentSources: true },
+    );
+    expect(split.faults).toEqual([
+      { field: 'from[0]', problem: "a 'user' source needs quote (a string)" },
+      {
+        field: 'from[1]',
+        problem: 'argument must name a string, number or boolean argument the call carries',
+      },
+      { field: 'from[2]', problem: expect.stringMatching(/^source must be one of: /) },
+    ]);
+    expect(JSON.stringify(split.faults)).not.toContain('SECRET-ARG');
+    expect(split.malformed).toBe(3);
+  });
+
+  it('property: for any mix of good and bad fields, faults.length = min(malformed, cap) and every path is ours', () => {
+    const bad = [{ basis: 'x' }, { expect: 1 }, { predicts: {} }, { previous: 'no' }];
+    for (let mask = 0; mask < 16; mask++) {
+      const raw = Object.assign({ basis: 'direct' }, ...bad.filter((_, i) => mask & (1 << i)));
+      const split = splitFindings({ _findings: raw });
+      const malformed = split.malformed ?? 0;
+      expect(split.faults?.length ?? 0).toBe(Math.min(malformed, MAX_DECLARATION_FAULTS));
+      for (const fault of split.faults ?? [])
+        expect(['basis', 'expect', 'predicts', 'previous']).toContain(fault.field);
+    }
+  });
+
+  it('the answer peel names a value that is not complete JSON, and passes faults through', () => {
+    const cut = peelAnswerFindings('{"answer":"a","_findings":{"basis":');
+    expect(cut.faults).toEqual([{ field: RESERVED_ANSWER_KEY, problem: 'must be complete JSON' }]);
+    const bad = peelAnswerFindings(JSON.stringify({ answer: 'a', _findings: { expect: 'huge' } }));
+    expect(bad.faults).toEqual([
+      { field: 'expect', problem: `must be one of: ${EXPECT_VALUES.join(', ')}` },
+    ]);
   });
 });

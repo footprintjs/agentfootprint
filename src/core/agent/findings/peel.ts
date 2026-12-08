@@ -13,7 +13,12 @@
 
 import type { FindingsDeclaration } from './types.js';
 import { RESERVED_ANSWER_KEY } from './types.js';
-import { readDeclaration, type ReadDeclaration } from './reserved.js';
+import {
+  MAX_DECLARATION_FAULTS,
+  readDeclaration,
+  type DeclarationFault,
+  type ReadDeclaration,
+} from './reserved.js';
 import { withoutReservedMembers, type RemovedMember } from './answerText.js';
 
 export { reservedMemberFilter, withoutReservedMembers } from './answerText.js';
@@ -23,6 +28,8 @@ export interface PeeledAnswer {
   readonly content: string;
   readonly findings?: FindingsDeclaration;
   readonly malformed?: number;
+  /** Which parts were dropped and why (bounded) — present with `malformed`. */
+  readonly faults?: readonly DeclarationFault[];
   /** Opt-in bounded malformed-frame diagnostic, not a parsed declaration. */
   readonly attemptedMalformed?: string;
   readonly attemptedTruncated?: true;
@@ -54,11 +61,14 @@ export function peelAnswerFindings(
   for (const member of removed) lastPerObject.set(member.object, member);
   let findings: FindingsDeclaration | undefined;
   let malformed = 0;
+  const faults: DeclarationFault[] = [];
   let attempted = '';
   let attemptedTruncated = false;
   for (const member of lastPerObject.values()) {
     const read = readRemovedValue(member);
     malformed += read.malformed;
+    for (const fault of read.faults ?? [])
+      if (faults.length < MAX_DECLARATION_FAULTS) faults.push(fault);
     if (options?.captureMalformed === true && read.malformed > 0) {
       const remaining = 8192 - attempted.length;
       if (member.valueText.length > remaining) attemptedTruncated = true;
@@ -70,6 +80,7 @@ export function peelAnswerFindings(
     content: text,
     ...(findings !== undefined && { findings }),
     ...(malformed > 0 && { malformed }),
+    ...(faults.length > 0 && { faults }),
     ...(attempted.length > 0 && { attemptedMalformed: attempted }),
     ...(attemptedTruncated && { attemptedTruncated: true as const }),
   };
@@ -77,12 +88,16 @@ export function peelAnswerFindings(
 
 /** One removed value, read as a declaration — or counted, when it cannot be read. */
 function readRemovedValue(member: RemovedMember): ReadDeclaration {
-  if (!member.complete) return { malformed: 1 };
+  const unreadable: ReadDeclaration = {
+    malformed: 1,
+    faults: [{ field: RESERVED_ANSWER_KEY, problem: 'must be complete JSON' }],
+  };
+  if (!member.complete) return unreadable;
   let value: unknown;
   try {
     value = JSON.parse(member.valueText);
   } catch {
-    return { malformed: 1 };
+    return unreadable;
   }
   return readDeclaration(value);
 }

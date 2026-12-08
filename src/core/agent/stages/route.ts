@@ -406,7 +406,7 @@ async function peelAnswerStandings(
       peeled.findings,
       scope.findingsRequest?.[0],
       scope.iteration,
-      peeled.malformed,
+      peeled,
     ) !== undefined
   ) {
     const row = referenceRefusalRow(
@@ -421,7 +421,7 @@ async function peelAnswerStandings(
       turnStampOf(scope, inputs, answer),
     );
   }
-  assertAnswerReferences(scope, peeled.findings, peeled.malformed);
+  assertAnswerReferences(scope, peeled.findings, peeled);
   if (peeled.content === raw) return undefined;
   scope.llmLatestContent = peeled.content;
   return raw;
