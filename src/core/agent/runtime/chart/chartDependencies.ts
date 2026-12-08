@@ -114,6 +114,10 @@ export function chartDependencies(
         componentEvidence(this.native.runExecution().forScope(binding).value, binding),
     }),
     systemPromptCachePolicy: environment.systemPromptCachePolicy,
+    // The build-time tool registry, read late (it is harvested after the
+    // chart's stages are made): the cache decision's tools breakpoint
+    // compares each served tool against it.
+    registryToolsAtBuild: () => environment.toolSchemasResolved,
     maxIterations: environment.maxIterations,
     ...(writers && {
       chooseHostTurn: (
