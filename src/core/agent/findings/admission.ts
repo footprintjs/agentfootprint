@@ -200,7 +200,7 @@ export function findingsReferenceRefusal(
     ...(faults.length > 0 && { fields: faults }),
     instruction:
       malformed > 0
-        ? 'Correct or omit the named reserved findings fields and make the call again; a previous entry names an unambiguous tool_result id served to this response. No tool was invoked for this refused proposal.'
+        ? 'Correct or omit the named reserved findings fields and make the call again; each previous entry must name an unambiguous tool_result id served to this response. No tool was invoked for this refused proposal.'
         : 'Copy an unambiguous tool_result id served to this response, or read the source again on a later call. No tool was invoked for this refused proposal.',
   });
 }
