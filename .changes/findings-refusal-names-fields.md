@@ -1,0 +1,7 @@
+---
+type: fixed
+---
+**A findings refusal now names the field that failed; the cache decision records why it left the conversation marker off.**
+When a tool call's (or an answer's) reserved `_findings` metadata could not be read, the refusal said only "The reserved findings metadata was malformed.", so the model, and anyone reading the run, had to guess what to fix. The refusal now names each dropped part and what it must be, for example `basis must be one of: direct, exploratory; expect must be one of: low, medium, high`. They are also listed under a new `fields` array (`{ field, problem }`) and its instruction says to correct or omit them. Paths use only the library's own field names and array indices (`previous[1].standing`, `from[0]`), never a value or argument name the model wrote. At most 8 are listed, plus "and N more"; `count` still counts every drop. The peels expose the same list as `faults`.
+
+When the cache decision withholds the conversation-tail marker, its own record (`sf-cache`) now carries `cacheTailWithheld` with the rule that withheld it. It names either the first prefix entry that is not cacheable this iteration (e.g. `system entry instructions:clock`) or the delivered message whose policy is not cacheable (its wire index and injection id). The key is written only then. A run whose tail is placed, that has no conversation, has caching off, or whose tool schemas vary per call writes nothing new.

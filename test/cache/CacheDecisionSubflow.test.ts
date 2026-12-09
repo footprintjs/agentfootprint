@@ -23,6 +23,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cacheHistoryFor,
   computeCacheMarkers,
+  decideCache,
   evaluateCachePolicy,
   injectionTargetSlots,
   type CacheDecisionState,
@@ -703,5 +704,110 @@ describe('CacheDecision subflow — the tools breakpoint in wire coordinates', (
           false,
         );
     }
+  });
+});
+
+// ─── Why the conversation-tail marker was left off ───────────────
+//
+// The decision records the rule that withheld the tail, so a run whose
+// request carries no `messages` tail marker explains itself.
+
+describe('CacheDecision — the tail’s withheld reason', () => {
+  const base = {
+    iteration: 2,
+    maxIterations: 5,
+    userMessage: 'go',
+    cumulativeInputTokens: 0,
+    systemPromptCachePolicy: 'always' as const,
+    cachingDisabled: false,
+  };
+  const turn = [
+    { role: 'user' as const, content: 'go' },
+    { role: 'assistant' as const, content: 'ok' },
+  ];
+
+  it("unit: a system piece declared 'never' is named, with its slot", () => {
+    const volatile = makeInjection({ id: 'clock', flavor: 'instructions', systemPrompt: 'now' });
+    const decision = decideCache({
+      ...base,
+      activeInjections: [volatile],
+      cacheHistory: cacheHistoryFor(turn),
+    });
+    expect(decision.tailWithheld).toBe(
+      'the prefix is not cacheable: system entry instructions:clock is not cacheable this iteration',
+    );
+    expect(decision.markers.some((m) => m.reason.startsWith('conversation tail'))).toBe(false);
+  });
+
+  it('unit: the base prompt is named when it is the volatile one', () => {
+    expect(
+      decideCache({
+        ...base,
+        systemPromptCachePolicy: 'never',
+        activeInjections: [],
+        cacheHistory: cacheHistoryFor(turn),
+      }).tailWithheld,
+    ).toBe(
+      'the prefix is not cacheable: system entry base system prompt is not cacheable this iteration',
+    );
+  });
+
+  it('scenario: a delivered message with no cacheable policy is named by wire index and id', () => {
+    const history = [
+      { ...turn[0]!, injectedBy: { injectionId: 'gone', flavor: 'steering' } },
+      turn[1]!,
+    ];
+    expect(
+      decideCache({
+        ...base,
+        activeInjections: [],
+        cacheHistory: cacheHistoryFor(history as never),
+      }).tailWithheld,
+    ).toBe('delivered message at wire index 0 (steering:gone) is not cacheable this iteration');
+  });
+
+  it('boundary: placed, no conversation, caching off, tools varying — no reason is recorded', () => {
+    const cases = [
+      { ...base, activeInjections: [], cacheHistory: cacheHistoryFor(turn) },
+      { ...base, activeInjections: [], cacheHistory: cacheHistoryFor([]) },
+      { ...base, activeInjections: [] },
+      { ...base, cachingDisabled: true, activeInjections: [], cacheHistory: cacheHistoryFor(turn) },
+      {
+        ...base,
+        toolsVaryPerCall: true,
+        activeInjections: [],
+        cacheHistory: cacheHistoryFor(turn),
+      },
+    ];
+    for (const state of cases) expect(decideCache(state).tailWithheld).toBeUndefined();
+  });
+
+  it('property: exactly one of — a tail marker, a withheld reason, or an empty conversation', () => {
+    const policies = ['always', 'never', 'while-active'] as const;
+    for (const sys of policies)
+      for (const inj of policies)
+        for (const length of [0, 1, 3]) {
+          const history = Array.from({ length }, (_, i) => ({
+            role: 'user' as const,
+            content: String(i),
+          }));
+          const decision = decideCache({
+            ...base,
+            systemPromptCachePolicy: sys,
+            activeInjections: [makeInjection({ id: 'x', cache: inj, systemPrompt: 'p' })],
+            cacheHistory: cacheHistoryFor(history),
+          });
+          const tail = decision.markers.some((m) => m.reason.startsWith('conversation tail'));
+          const outcomes = [tail, decision.tailWithheld !== undefined, length === 0];
+          expect(outcomes.filter(Boolean)).toHaveLength(1);
+          expect(
+            computeCacheMarkers({
+              ...base,
+              systemPromptCachePolicy: sys,
+              activeInjections: [makeInjection({ id: 'x', cache: inj, systemPrompt: 'p' })],
+              cacheHistory: cacheHistoryFor(history),
+            }),
+          ).toEqual(decision.markers);
+        }
   });
 });

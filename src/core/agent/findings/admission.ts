@@ -3,6 +3,7 @@ import type { LLMMessage, LLMRequest } from '../../../provider-contract/types.js
 import { parseMaybeJson } from '../emptiness.js';
 import { readPlacement, type IssuedPairs } from '../placedTickets.js';
 import type { FindingsDeclaration } from './types.js';
+import type { DeclarationFault } from './declaration.js';
 import { isCollapsedToolResult } from './ticket.js';
 import { callOccurrenceField, type CallOccurrenceKey } from '../../../lib/callOccurrence.js';
 
@@ -149,13 +150,33 @@ export function referenceObservation(
   return entry;
 }
 
-/** Fixed teaching words contain no untrusted IDs or foreign-run existence signal. */
+/** What a peel dropped from `_findings`: how many parts, and the first few by name. */
+export interface DroppedFindings {
+  readonly malformed?: number;
+  readonly faults?: readonly DeclarationFault[];
+}
+
+/** "basis must be one of: …; expect must be …" — field names are the library's, never the model's. */
+function malformedReason(faults: readonly DeclarationFault[], malformed: number): string {
+  if (faults.length === 0) return 'The reserved findings metadata was malformed.';
+  const named = faults.map((f) => `${f.field} ${f.problem}`).join('; ');
+  const more = malformed > faults.length ? ` (and ${malformed - faults.length} more)` : '';
+  return `The reserved findings metadata was malformed: ${named}${more}.`;
+}
+
+/**
+ * Fixed teaching words contain no untrusted IDs or foreign-run existence
+ * signal. A malformed declaration names each dropped field and what it must
+ * be (`DeclarationFault` — library field names and indices only).
+ */
 export function findingsReferenceRefusal(
   declaration: FindingsDeclaration | undefined,
   request: FindingsRequest | undefined,
   iteration: number,
-  malformed = 0,
+  dropped: DroppedFindings = {},
 ): string | undefined {
+  const malformed = dropped.malformed ?? 0;
+  const faults = dropped.faults ?? [];
   const observations = (declaration?.previous ?? []).map((entry) =>
     referenceObservation(request, iteration, entry.toolCallId),
   );
@@ -170,13 +191,16 @@ export function findingsReferenceRefusal(
     count: refused + malformed,
     reason:
       malformed > 0
-        ? 'The reserved findings metadata was malformed.'
+        ? malformedReason(faults, malformed)
         : notDispatched
         ? 'A referenced notice was shown, but its tool was not dispatched; it is not executed-result evidence.'
         : notice
         ? 'A referenced notice was shown, but it is not a completed tool result.'
         : 'A findings reference could not be identified in the request that produced this response.',
+    ...(faults.length > 0 && { fields: faults }),
     instruction:
-      'Copy an unambiguous tool_result id served to this response, or read the source again on a later call. No tool was invoked for this refused proposal.',
+      malformed > 0
+        ? 'Correct or omit the named reserved findings fields and make the call again; each previous entry must name an unambiguous tool_result id served to this response. No tool was invoked for this refused proposal.'
+        : 'Copy an unambiguous tool_result id served to this response, or read the source again on a later call. No tool was invoked for this refused proposal.',
   });
 }

@@ -192,3 +192,30 @@ it('a byte-identical executed body shaped like a ticket remains body data, inclu
     expect(findingsReferenceRefusal(declaration('c1'), witness, 1)).toBeUndefined();
   }
 });
+
+describe('findingsReferenceRefusal — a malformed declaration, by name', () => {
+  it('names each kept fault, says how many more were dropped, and lists them under `fields`', () => {
+    const faults = [
+      { field: 'basis', problem: 'must be one of: direct, exploratory' },
+      { field: 'expect', problem: 'must be one of: low, medium, high' },
+    ];
+    const refusal = JSON.parse(
+      findingsReferenceRefusal(undefined, undefined, 1, { malformed: 5, faults })!,
+    );
+    expect(refusal.count).toBe(5);
+    expect(refusal.reason).toBe(
+      'The reserved findings metadata was malformed: basis must be one of: direct, exploratory; ' +
+        'expect must be one of: low, medium, high (and 3 more).',
+    );
+    expect(refusal.fields).toEqual(faults);
+    expect(refusal.instruction).toMatch(/^Correct or omit the named reserved findings fields/);
+  });
+
+  it('boundary: a count without faults keeps the plain sentence and adds no `fields`', () => {
+    const refusal = JSON.parse(
+      findingsReferenceRefusal(undefined, undefined, 1, { malformed: 1 })!,
+    );
+    expect(refusal.reason).toBe('The reserved findings metadata was malformed.');
+    expect(refusal).not.toHaveProperty('fields');
+  });
+});

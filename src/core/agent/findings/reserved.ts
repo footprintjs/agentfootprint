@@ -42,7 +42,6 @@
  */
 
 import type { LLMToolSchema } from '../../../provider-contract/types.js';
-import { readSources } from '../arguments/sources.js';
 import {
   FINDINGS_FROM_PROPERTY,
   FINDINGS_MARKER,
@@ -52,34 +51,17 @@ import {
   type SourceDecorationOptions,
 } from '../sourceContract.js';
 export { FINDINGS_FROM_PROPERTY, FINDINGS_INSTRUCTION_ID } from '../sourceContract.js';
+import { readDeclaration, type DeclarationArms, type DeclarationFault } from './declaration.js';
+import { hasOwn, isPlainObject, type PlainObject } from './plainJson.js';
 import {
   BASIS_VALUES,
   EXPECT_VALUES,
   RESERVED_ARGUMENT,
   STANDING_VALUES,
-  type Basis,
-  type DeclaredAssertion,
-  type Expect,
   type FindingsDeclaration,
-  type PreviousStanding,
-  type Standing,
 } from './types.js';
 
 // ─── Helpers ───────────────────────────────────────────────────────────
-
-type PlainObject = Readonly<Record<string, unknown>>;
-
-function isPlainObject(value: unknown): value is PlainObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function hasOwn(value: PlainObject, key: string): boolean {
-  return Object.prototype.hasOwnProperty.call(value, key);
-}
-
-function isOneOf<T extends string>(value: unknown, vocabulary: readonly T[]): value is T {
-  return typeof value === 'string' && (vocabulary as readonly string[]).includes(value);
-}
 
 /** Freeze a JSON tree in place and return it — the schema is served, never edited. */
 function deepFreeze<T>(value: T): T {
@@ -519,161 +501,6 @@ export function carriesFindingsDecoration(inputSchema: unknown): boolean {
   return isPlainObject(properties) && isFindingsDecoration(properties[RESERVED_ARGUMENT]);
 }
 
-// ─── Reading a declaration ─────────────────────────────────────────────
-
-/** @internal — shared with `peel.ts`. */
-export interface ReadDeclaration {
-  readonly declaration?: FindingsDeclaration;
-  /** Entries and fields dropped as malformed. */
-  readonly malformed: number;
-  /**
-   * Of `malformed`, the `from` entries dropped — set only when `from` was read
-   * (the declared-sources arm), so the inputs layer can carry the count on an
-   * argument row when the call files no basis row.
-   */
-  readonly sourcesMalformed?: number;
-}
-
-/** Which optional parts of `_findings` a reader reads. Absent → none (the declaration as it always was). */
-export interface DeclarationArms {
-  /** `_findings.from` — the declared-sources arm (honesty layer 2): `.findings({ argumentSources:
-   *  true })` or `.inputsLayer({ argumentSources: true })`. */
-  readonly argumentSources?: boolean;
-}
-
-function isDeclaredAssertion(value: unknown): value is DeclaredAssertion {
-  if (!isPlainObject(value) || !hasOwn(value, 'value')) return false;
-  const subject = value.subject;
-  return (
-    isPlainObject(subject) &&
-    typeof subject.kind === 'string' &&
-    typeof subject.id === 'string' &&
-    typeof value.predicate === 'string'
-  );
-}
-
-/** One `previous[]` entry: the identity and the standing are required; the rest is checked per field. */
-function readPrevious(raw: unknown): { entry?: PreviousStanding; malformed: number } {
-  if (!isPlainObject(raw) || typeof raw.toolCallId !== 'string') return { malformed: 1 };
-  if (!isOneOf<Standing>(raw.standing, STANDING_VALUES)) return { malformed: 1 };
-  let malformed = 0;
-  const entry: {
-    toolCallId: string;
-    standing: Standing;
-    sought?: boolean;
-    assertions?: DeclaredAssertion[];
-    settles?: string;
-    line?: string;
-  } = { toolCallId: raw.toolCallId, standing: raw.standing };
-  if (raw.sought !== undefined) {
-    if (typeof raw.sought === 'boolean') entry.sought = raw.sought;
-    else malformed += 1;
-  }
-  if (raw.settles !== undefined) {
-    if (typeof raw.settles === 'string') entry.settles = raw.settles;
-    else malformed += 1;
-  }
-  if (raw.line !== undefined) {
-    if (typeof raw.line === 'string') entry.line = raw.line;
-    else malformed += 1;
-  }
-  if (raw.assertions !== undefined) {
-    if (!Array.isArray(raw.assertions)) malformed += 1;
-    else {
-      const assertions: DeclaredAssertion[] = [];
-      for (const a of raw.assertions) {
-        if (isDeclaredAssertion(a)) {
-          assertions.push({
-            subject: { kind: a.subject.kind, id: a.subject.id },
-            predicate: a.predicate,
-            value: a.value,
-          });
-        } else malformed += 1;
-      }
-      entry.assertions = assertions;
-    }
-  }
-  return { entry, malformed };
-}
-
-/**
- * The one validator both peels share. Enum-checks every field; a field that
- * fails is dropped and counted; nothing is defaulted. No `declaration` comes
- * back when nothing readable survived.
- *
- * `arms.argumentSources` (honesty layer 2) also reads `from` — judged against
- * the call's own arguments (`args`, `_findings` taken off) by
- * `arguments/sources.ts` · `readSources` — and counts a `from`-only
- * declaration as readable. Unarmed, `from` is ignored exactly as any unknown
- * key is, so a `.findings()`-only agent reads the bytes it always read.
- */
-/** @internal — shared with `peel.ts`. */
-export function readDeclaration(
-  raw: unknown,
-  arms?: DeclarationArms,
-  args?: PlainObject,
-): ReadDeclaration {
-  if (!isPlainObject(raw)) return { malformed: 1 };
-  let malformed = 0;
-  const out: {
-    basis?: Basis;
-    expect?: Expect;
-    proposition?: string;
-    predicts?: string;
-    previous?: PreviousStanding[];
-    from?: FindingsDeclaration['from'];
-  } = {};
-  if (raw.basis !== undefined) {
-    if (isOneOf<Basis>(raw.basis, BASIS_VALUES)) out.basis = raw.basis;
-    else malformed += 1;
-  }
-  if (raw.expect !== undefined) {
-    if (isOneOf<Expect>(raw.expect, EXPECT_VALUES)) out.expect = raw.expect;
-    else malformed += 1;
-  }
-  // The two one-line texts: a string is kept as written (the ROW clips, not
-  // the peel — `ledger.ts · basisRowFrom`); anything else is dropped and counted.
-  if (raw.proposition !== undefined) {
-    if (typeof raw.proposition === 'string') out.proposition = raw.proposition;
-    else malformed += 1;
-  }
-  if (raw.predicts !== undefined) {
-    if (typeof raw.predicts === 'string') out.predicts = raw.predicts;
-    else malformed += 1;
-  }
-  if (raw.previous !== undefined) {
-    if (!Array.isArray(raw.previous)) malformed += 1;
-    else {
-      const previous: PreviousStanding[] = [];
-      for (const item of raw.previous) {
-        const read = readPrevious(item);
-        malformed += read.malformed;
-        if (read.entry !== undefined) previous.push(read.entry);
-      }
-      out.previous = previous;
-    }
-  }
-  let sourcesMalformed: number | undefined;
-  if (arms?.argumentSources === true && raw.from !== undefined) {
-    const read = readSources(raw.from, args ?? {});
-    sourcesMalformed = read.malformed;
-    malformed += read.malformed;
-    if (Array.isArray(raw.from)) out.from = read.from;
-  }
-  const readable =
-    out.basis !== undefined ||
-    out.expect !== undefined ||
-    out.proposition !== undefined ||
-    out.predicts !== undefined ||
-    out.previous !== undefined ||
-    out.from !== undefined;
-  return {
-    ...(readable && { declaration: out }),
-    malformed,
-    ...(sourcesMalformed !== undefined && { sourcesMalformed }),
-  };
-}
-
 // ─── The two peels ─────────────────────────────────────────────────────
 
 export interface SplitFindings {
@@ -682,6 +509,8 @@ export interface SplitFindings {
   readonly findings?: FindingsDeclaration;
   /** Present only when something was dropped. */
   readonly malformed?: number;
+  /** Which parts were dropped and why (bounded) — present with `malformed`. */
+  readonly faults?: readonly DeclarationFault[];
 }
 
 /**
@@ -695,10 +524,11 @@ export interface SplitFindings {
 export function splitFindings(args: PlainObject, arms?: DeclarationArms): SplitFindings {
   if (!isPlainObject(args) || !hasOwn(args, RESERVED_ARGUMENT)) return { args };
   const { [RESERVED_ARGUMENT]: raw, ...rest } = args;
-  const { declaration, malformed } = readDeclaration(raw, arms, rest);
+  const { declaration, malformed, faults } = readDeclaration(raw, arms, rest);
   return {
     args: rest,
     ...(declaration !== undefined && { findings: declaration }),
     ...(malformed > 0 && { malformed }),
+    ...(faults !== undefined && { faults }),
   };
 }

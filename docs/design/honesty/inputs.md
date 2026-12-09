@@ -397,7 +397,7 @@ this is narrower than the architecture note's wording).
 
 ### 2.2 How it is read
 
-- **One reader.** `findings/reserved.ts` · `readDeclaration(raw, arms)` gains `from`, read through
+- **One reader.** `findings/declaration.ts` · `readDeclaration(raw, arms)` gains `from`, read through
   `arguments/sources.ts` · `readSources`, only when `arms.argumentSources` is on. Unarmed, `from` is
   ignored exactly as unknown keys are today, so a `.findings()`-only agent is byte-identical. The
   arm is threaded through `splitFindings` and ToolCalls' `peelCall`, so both reads of one

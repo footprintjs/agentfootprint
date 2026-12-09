@@ -46,7 +46,7 @@ import { ownsReservedArgument, splitFindings } from '../findings/reserved.js';
  * `honesty/sourceCorpus.ts` (loaded on the first armed batch): the calls'
  * `from` entries through the ONE reader of
  * `_findings` (`sourceCorpus.ts` · `declaredSourcesOf`, over
- * `findings/reserved.ts` · `readDeclaration`), and the corpora
+ * `findings/declaration.ts` · `readDeclaration`), and the corpora
  * (`sourceCorpus.ts` · `sourceCorpusOf`).
  *
  * ## The answer layer — the head of the final branch
@@ -137,7 +137,7 @@ export function mountInputsLayer<B extends FlowChartBuilder>(
                     declaration.findings,
                     (parent.findingsRequest as readonly [FindingsRequest] | undefined)?.[0],
                     parent.iteration as number,
-                    declaration.malformed,
+                    declaration,
                   ) === undefined
                 );
               })

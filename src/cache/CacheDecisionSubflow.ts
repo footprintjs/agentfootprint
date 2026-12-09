@@ -120,6 +120,16 @@ export interface CacheDecisionState {
   readonly toolSources?: readonly CacheToolSource[];
   // ── Output ────────────────────────────────────────────────────
   cacheMarkers: readonly CacheMarker[];
+  /**
+   * Why the decision left the conversation-tail marker off this iteration —
+   * written ONLY when it did, on the decision's own (`sf-cache`) record, so a
+   * reader of a run with no `messages` tail marker can see the rule that
+   * withheld it instead of guessing. Fixed text naming the entry that failed
+   * (its flavor and id, or the base prompt), never content. Not written when
+   * caching is off, when the tool schemas vary per call (both run-wide facts
+   * already on the record), or when there is no conversation to mark.
+   */
+  cacheTailWithheld?: string;
 }
 
 /**
@@ -190,11 +200,23 @@ export function injectionTargetSlots(
  * The subflow body (`decide` below) is a thin wrapper that pulls
  * state from scope and delegates here.
  */
-export function computeCacheMarkers(
-  state: Omit<CacheDecisionState, 'cacheMarkers'>,
-): readonly CacheMarker[] {
+export function computeCacheMarkers(state: CacheDecisionInput): readonly CacheMarker[] {
+  return decideCache(state).markers;
+}
+
+/** The decision's inputs — its state without the outputs it writes. */
+export type CacheDecisionInput = Omit<CacheDecisionState, 'cacheMarkers' | 'cacheTailWithheld'>;
+
+/** The markers, and — when the conversation-tail marker was left off — why. */
+export interface CacheDecision {
+  readonly markers: readonly CacheMarker[];
+  readonly tailWithheld?: string;
+}
+
+/** Pure transform: state → markers + the tail's withheld reason. */
+export function decideCache(state: CacheDecisionInput): CacheDecision {
   // Kill switch short-circuits immediately
-  if (state.cachingDisabled || state.toolsVaryPerCall === true) return [];
+  if (state.cachingDisabled || state.toolsVaryPerCall === true) return { markers: [] };
 
   const ctx: CachePolicyContext = {
     iteration: state.iteration,
@@ -269,16 +291,29 @@ export function computeCacheMarkers(
   if (toolsMarker) markers.push(toolsMarker);
 
   const history = state.cacheHistory;
-  if (history === undefined) return markers;
+  if (history === undefined) return { markers };
   const messagesMarker = messagesMarkerFor(history, cacheableById);
   if (messagesMarker) markers.push(messagesMarker);
 
-  const prefixCacheable =
-    perSlot.system.every((e) => e.cacheable) && perSlot.tools.every((e) => e.cacheable);
-  const tail = conversationTailMarker(history, cacheableById, prefixCacheable);
-  if (tail && tail.boundaryIndex !== messagesMarker?.boundaryIndex) markers.push(tail);
-
-  return markers;
+  const firstVolatile =
+    perSlot.system.find((e) => !e.cacheable) ?? perSlot.tools.find((e) => !e.cacheable);
+  const firstVolatileSlot =
+    firstVolatile === undefined
+      ? undefined
+      : perSlot.system.includes(firstVolatile)
+      ? 'system'
+      : 'tools';
+  const tail = conversationTailMarker(
+    history,
+    cacheableById,
+    firstVolatile === undefined
+      ? undefined
+      : `the prefix is not cacheable: ${firstVolatileSlot} entry ${firstVolatile.reason} is not cacheable this iteration`,
+  );
+  if ('withheld' in tail) return { markers, tailWithheld: tail.withheld };
+  if (tail.marker && tail.marker.boundaryIndex !== messagesMarker?.boundaryIndex)
+    markers.push(tail.marker);
+  return { markers };
 }
 
 /**
@@ -343,20 +378,29 @@ function toolsMarkerFor(
 function conversationTailMarker(
   history: CacheHistory,
   cacheableById: ReadonlyMap<string, boolean>,
-  prefixCacheable: boolean,
-): CacheMarker | undefined {
-  if (!prefixCacheable || history.length === 0) return undefined;
-  for (const { injectionId } of history.deliveries) {
-    if (cacheableById.get(injectionId) !== true) return undefined;
+  prefixVolatile: string | undefined,
+): { readonly marker?: CacheMarker } | { readonly withheld: string } {
+  // No conversation: nothing to mark, so nothing was withheld.
+  if (history.length === 0) return {};
+  if (prefixVolatile !== undefined) return { withheld: prefixVolatile };
+  for (const { index, injectionId, flavor } of history.deliveries) {
+    if (cacheableById.get(injectionId) !== true)
+      return {
+        withheld:
+          `delivered message at wire index ${index} (${flavor}:${injectionId}) ` +
+          'is not cacheable this iteration',
+      };
   }
   const boundary = history.length - 1;
   return {
-    field: 'messages',
-    boundaryIndex: boundary,
-    ttl: 'short',
-    reason:
-      `conversation tail through wire index ${boundary} — the moving breakpoint: the next ` +
-      'call repeats this prefix and appends after it',
+    marker: {
+      field: 'messages',
+      boundaryIndex: boundary,
+      ttl: 'short',
+      reason:
+        `conversation tail through wire index ${boundary} — the moving breakpoint: the next ` +
+        'call repeats this prefix and appends after it',
+    },
   };
 }
 
@@ -432,7 +476,7 @@ export function cacheDecisionStage(
   const toolsVaryPerCall = options.toolsVaryPerCall === true;
   return (scope) => {
     const toolSources = scope.toolSources; // one tracked read
-    scope.cacheMarkers = computeCacheMarkers({
+    const decision = decideCache({
       activeInjections: scope.activeInjections,
       iteration: scope.iteration,
       maxIterations: scope.maxIterations,
@@ -445,6 +489,10 @@ export function cacheDecisionStage(
       ...(toolSources !== undefined && { toolSources }),
       ...(toolsVaryPerCall && { toolsVaryPerCall: true }),
     });
+    scope.cacheMarkers = decision.markers;
+    // Value-conditional: a decision that placed the tail (or had none to
+    // place) writes no key, so its record is what it always was.
+    if (decision.tailWithheld !== undefined) scope.cacheTailWithheld = decision.tailWithheld;
   };
 }
 

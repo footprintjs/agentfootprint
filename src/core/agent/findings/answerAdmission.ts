@@ -3,7 +3,7 @@ import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../types.js';
 import type { RouteBranch } from '../stages/route.js';
 import type { ResolvedOutputEnforcement } from '../outputEnforcement.js';
-import { findingsReferenceRefusal } from './admission.js';
+import { findingsReferenceRefusal, type DroppedFindings } from './admission.js';
 
 export class FindingsAnswerRefusal extends Error {
   constructor(readonly teaching: string) {
@@ -15,13 +15,13 @@ export class FindingsAnswerRefusal extends Error {
 export function assertAnswerReferences(
   scope: TypedScope<AgentState>,
   declaration: Parameters<typeof findingsReferenceRefusal>[0],
-  malformed = 0,
+  dropped: DroppedFindings = {},
 ): void {
   const refusal = findingsReferenceRefusal(
     declaration,
     scope.findingsRequest?.[0],
     scope.iteration,
-    malformed,
+    dropped,
   );
   if (refusal !== undefined) throw new FindingsAnswerRefusal(refusal);
 }
@@ -46,7 +46,7 @@ export function withFindingsAdmission(
             peeled.findings,
             scope.findingsRequest?.[0],
             scope.iteration,
-            peeled.malformed,
+            peeled,
           ) !== undefined
         )
           await recordStandings(scope); // records, then throws the same refusal

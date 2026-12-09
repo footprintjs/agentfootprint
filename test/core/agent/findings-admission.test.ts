@@ -504,6 +504,35 @@ describe('malformed reserved metadata cannot erase an attempted citation', () =>
   }
 });
 
+describe('a malformed declaration is refused BY NAME', () => {
+  it('names each dropped field and what it must be, and echoes none of the values the model wrote', async () => {
+    // The shape seen in stored runs: `basis` and `expect` outside their
+    // enums. The refusal used to say only "malformed".
+    const proposed = {
+      ...call('bad'),
+      args: { q: 'bad', _findings: { basis: 'OBSERVED-CANARY', expect: 'CERTAIN-CANARY' } },
+    };
+    const f = fixture([turn(proposed), 'done']);
+    await f.builder.build().run({ message: 'read' });
+    expect(f.execute).not.toHaveBeenCalled();
+    const toolTurn = f.requests[1]!.messages.find((m) => m.role === 'tool')!;
+    const refusal = JSON.parse(String(toolTurn.content)) as Record<string, unknown>;
+    expect(refusal).toMatchObject({
+      refused: 'findings-reference',
+      count: 2,
+      reason:
+        'The reserved findings metadata was malformed: basis must be one of: direct, exploratory; ' +
+        'expect must be one of: low, medium, high.',
+      fields: [
+        { field: 'basis', problem: 'must be one of: direct, exploratory' },
+        { field: 'expect', problem: 'must be one of: low, medium, high' },
+      ],
+    });
+    expect(String(refusal.instruction)).toContain('Correct or omit the named');
+    expect(JSON.stringify(refusal)).not.toContain('CANARY');
+  });
+});
+
 it('forced final with pending calls validates original JSON before output middleware can erase it', async () => {
   const output = vi.fn(() => allow('REWRITTEN-ANSWER', 'fixture rewrite'));
   const f = fixture(

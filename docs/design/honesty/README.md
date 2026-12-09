@@ -328,7 +328,7 @@ object map:
   schema at about 611 characters, so planting it on every tool would cost thousands of tokens per
   call before any benefit is measured. The step-5 bench sets a token ceiling before the arm can be
   recommended.
-- **Read by the one reader.** `findings/reserved.ts` · `readDeclaration` gains `from` and counts a
+- **Read by the one reader.** `findings/declaration.ts` · `readDeclaration` gains `from` and counts a
   `from`-only `_findings` as readable. Today `readable` covers basis, expect, proposition, predicts
   and previous only, so a `from`-only declaration would be dropped. When no basis row exists, the
   malformed count is filed on the argument rows.
