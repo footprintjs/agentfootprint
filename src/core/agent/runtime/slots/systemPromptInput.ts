@@ -15,6 +15,9 @@ export function systemPromptInput(
     ...(parent.resolvedInstructions !== undefined && {
       instructions: parent.resolvedInstructions as string,
     }),
+    ...(parent.resolvedAppendedInstructions !== undefined && {
+      appendedInstructions: parent.resolvedAppendedInstructions as string,
+    }),
     ...(priorSystemSkillBodies !== undefined && {
       priorSystemSkillBodies,
       hiddenSkillIds: parent.hiddenSkillIds,

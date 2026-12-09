@@ -767,19 +767,17 @@ function seedFrom(
     }
   }
 
-  // `.configure()` — resolved ONCE here (seed runs exactly once per run)
-  // and written to scope, which means the run's commit log records the
-  // model and instructions the run actually used. A run that changed its
-  // own model without committing that fact would produce a trace that
-  // reads as if the built-in default answered.
-  //
-  // Only what the resolver actually returned is written: an agent with no
-  // `.configure()`, or one whose resolver returned `{}`, commits nothing
-  // extra and behaves exactly as before.
+  // `.configure()` — resolved ONCE here (seed runs once per run) and written
+  // to scope, so the commit log records the model and instructions the run
+  // actually used; a changed model left uncommitted would read as if the
+  // built-in default answered. Only what the resolver returned is written:
+  // no `.configure()`, or a resolver returning `{}`, commits nothing extra.
   if (deps.resolveRunConfig) {
     const resolved = deps.resolveRunConfig(args);
     if (resolved?.model !== undefined) scope.resolvedModel = resolved.model;
     if (resolved?.instructions !== undefined) scope.resolvedInstructions = resolved.instructions;
+    if (typeof resolved?.appendedInstructions === 'string')
+      scope.resolvedAppendedInstructions = resolved.appendedInstructions;
   }
 
   typedEmit(scope, 'agentfootprint.agent.turn_start', {

@@ -17,7 +17,7 @@ export function setRunConfiguration(
   }
   if (typeof fn !== 'function') {
     throw new Error(
-      `AgentBuilder.configure: expected a function (ctx) => ({ model?, instructions? }), got ` +
+      `AgentBuilder.configure: expected a function (ctx) => ({ model?, instructions?, appendedInstructions? }), got ` +
         `${typeof fn}.`,
     );
   }

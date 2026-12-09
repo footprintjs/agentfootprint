@@ -158,6 +158,9 @@ export function dynamicTurnInput(p: Readonly<Record<string, unknown>>, deps: Tur
     ...(p.resolvedInstructions !== undefined && {
       resolvedInstructions: p.resolvedInstructions,
     }),
+    ...(p.resolvedAppendedInstructions !== undefined && {
+      resolvedAppendedInstructions: p.resolvedAppendedInstructions,
+    }),
     ...((deps.memories.length > 0 || p.turnCatalogCapture !== undefined) && {
       turnNumber: p.turnNumber,
     }),

@@ -13,6 +13,17 @@ export interface RunConfig {
   readonly model?: string;
   /** Replaces the base system prompt set by `.system(...)` for this run. */
   readonly instructions?: string;
+  /**
+   * Text for THIS run only, placed at the END of the system prompt — after
+   * the base prompt and every injected piece. Use it for what changes from
+   * one run to the next but not within a run (the request being answered, a
+   * routing decision, the viewer's state): the stable text in front of it
+   * stays cached across runs, and the run's own calls still reuse the whole
+   * prompt through the conversation breakpoint. Putting such text in
+   * `instructions` instead puts it at the FRONT, so every run rewrites the
+   * whole prompt.
+   */
+  readonly appendedInstructions?: string;
 }
 
 /** What a `.configure(fn)` resolver is given. */

@@ -97,6 +97,30 @@ describe('systemSourcesOf', () => {
     ).toEqual([{ channel: 'other' }, { channel: 'other' }]);
   });
 
+  it('scenario: the run’s appended text is base text with a name — `other`, never the base', () => {
+    expect(
+      systemSourcesOf(
+        [
+          { source: 'base', rawContent: 'You are a bot.' },
+          { source: 'base', sourceId: 'appendedInstructions', rawContent: 'Viewer: page 3.' },
+        ],
+        active,
+      ),
+    ).toEqual([{ channel: 'base' }, { channel: 'other' }]);
+  });
+
+  it('security: an injection whose id equals the appended piece’s name does not claim it', () => {
+    const clash = [
+      { id: 'appendedInstructions', flavor: 'instructions', inject: {} },
+    ] as unknown as Injection[];
+    expect(
+      systemSourcesOf(
+        [{ source: 'base', sourceId: 'appendedInstructions', rawContent: 'Viewer: page 3.' }],
+        clash,
+      ),
+    ).toEqual([{ channel: 'other' }]);
+  });
+
   it('boundary: no pieces classify nothing', () => {
     expect(systemSourcesOf([], active)).toEqual([]);
   });

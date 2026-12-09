@@ -59,7 +59,8 @@ type SystemPieceRecord = SystemPromptPiece & {
 /**
  * Who wrote each piece of the joined system prompt, in join order — the
  * records `joinSystemPrompt` keeps (`contributingPieces`), read by the names
- * the system-prompt slot stamped on them: `source: 'base'` is the base prompt,
+ * the system-prompt slot stamped on them: `source: 'base'` with no `sourceId`
+ * is the base prompt (the run's appended text names itself, and is `other`),
  * a `sourceId` naming an active injection is that injection, and anything
  * else (a retained body of a skill no longer active, a piece nothing active
  * answers for) is `other`.
@@ -70,9 +71,14 @@ export function systemSourcesOf(
 ): CacheSystemSource[] {
   const flavorById = new Map(activeInjections.map((inj) => [inj.id, inj.flavor]));
   return contributingPieces(pieces).map((piece) => {
-    if (piece.source === 'base') return { channel: 'base' };
+    // The base prompt carries no sourceId; the run's appended text is base
+    // text too, but it changes between runs, so it is `other`.
+    if (piece.source === 'base' && piece.sourceId === undefined) return { channel: 'base' };
     const flavor = piece.sourceId === undefined ? undefined : flavorById.get(piece.sourceId);
-    return flavor === undefined || piece.sourceId === undefined
+    // The record's source must BE that injection's flavor: an id alone could
+    // be shared by a piece the injection did not write (the run's appended
+    // text names itself `appendedInstructions`, which an app may also use).
+    return flavor === undefined || piece.sourceId === undefined || piece.source !== flavor
       ? { channel: 'other' }
       : { channel: 'injection', id: piece.sourceId, flavor };
   });
