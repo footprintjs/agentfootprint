@@ -75,7 +75,10 @@ export function systemSourcesOf(
     // text too, but it changes between runs, so it is `other`.
     if (piece.source === 'base' && piece.sourceId === undefined) return { channel: 'base' };
     const flavor = piece.sourceId === undefined ? undefined : flavorById.get(piece.sourceId);
-    return flavor === undefined || piece.sourceId === undefined
+    // The record's source must BE that injection's flavor: an id alone could
+    // be shared by a piece the injection did not write (the run's appended
+    // text names itself `appendedInstructions`, which an app may also use).
+    return flavor === undefined || piece.sourceId === undefined || piece.source !== flavor
       ? { channel: 'other' }
       : { channel: 'injection', id: piece.sourceId, flavor };
   });
