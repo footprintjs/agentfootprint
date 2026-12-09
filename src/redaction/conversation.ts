@@ -113,6 +113,7 @@ const NAMES = {
     'messagesInjections',
     'activeInjections',
     'resolvedInstructions',
+    'resolvedAppendedInstructions',
     'slotCompositions',
     'droppedSummaries',
   ],

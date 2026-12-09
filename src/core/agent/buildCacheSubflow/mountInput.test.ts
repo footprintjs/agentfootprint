@@ -97,6 +97,18 @@ describe('systemSourcesOf', () => {
     ).toEqual([{ channel: 'other' }, { channel: 'other' }]);
   });
 
+  it('scenario: the run’s appended text is base text with a name — `other`, never the base', () => {
+    expect(
+      systemSourcesOf(
+        [
+          { source: 'base', rawContent: 'You are a bot.' },
+          { source: 'base', sourceId: 'appendedInstructions', rawContent: 'Viewer: page 3.' },
+        ],
+        active,
+      ),
+    ).toEqual([{ channel: 'base' }, { channel: 'other' }]);
+  });
+
   it('boundary: no pieces classify nothing', () => {
     expect(systemSourcesOf([], active)).toEqual([]);
   });

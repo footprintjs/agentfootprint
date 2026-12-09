@@ -780,6 +780,8 @@ function seedFrom(
     const resolved = deps.resolveRunConfig(args);
     if (resolved?.model !== undefined) scope.resolvedModel = resolved.model;
     if (resolved?.instructions !== undefined) scope.resolvedInstructions = resolved.instructions;
+    if (typeof resolved?.appendedInstructions === 'string')
+      scope.resolvedAppendedInstructions = resolved.appendedInstructions;
   }
 
   typedEmit(scope, 'agentfootprint.agent.turn_start', {

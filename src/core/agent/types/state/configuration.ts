@@ -28,4 +28,8 @@ export interface ConfigurationState {
   /** The base system prompt `.configure()` resolved for THIS run, replacing
    *  `.system(...)`. Same rule: absent unless a resolver returned one. */
   resolvedInstructions?: string;
+  /** The text `.configure()` asked to append to the system prompt for THIS
+   *  run (`RunConfig.appendedInstructions`). Same rule: absent unless a
+   *  resolver returned it. */
+  resolvedAppendedInstructions?: string;
 }
