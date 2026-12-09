@@ -148,6 +148,15 @@ export interface CacheMarker {
    */
   readonly boundaryIndex: number;
   /**
+   * `field: 'system'` only — how much of `LLMRequest.systemPrompt` the cached
+   * prefix covers, in characters (UTF-16 code units) from the start. The
+   * provider is handed ONE string, so the piece position in `boundaryIndex`
+   * means nothing to it; the request stage sets this when a piece follows the
+   * boundary, and the adapter then sends the prompt as two blocks with the
+   * cache boundary between them. Absent: the whole prompt is the prefix.
+   */
+  readonly prefixChars?: number;
+  /**
    * Suggested TTL for this marker. Strategies map to provider-specific
    * values (Anthropic: `'short'` → 5min ephemeral, `'long'` → 1h beta).
    */

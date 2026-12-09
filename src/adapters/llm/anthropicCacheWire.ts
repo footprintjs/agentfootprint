@@ -30,6 +30,7 @@
  */
 
 import type { PromptCaching } from '../../cache/types.js';
+import { splitSystemPrompt } from './systemPromptSplit.js';
 
 // ─── The declaration ────────────────────────────────────────────────
 
@@ -83,9 +84,11 @@ interface MarkableBody {
  * Apply `CacheMarker[]` to an Anthropic request body in-place.
  *
  * Per-field positional rules (Anthropic API):
- *   - `system`: convert from `string` → array of text blocks; mark the block
- *     with `cache_control`. The body carries the whole system prompt in ONE
- *     block today, so any system marker caches the whole prompt.
+ *   - `system`: convert from `string` → array of text blocks. A marker with
+ *     `prefixChars` cuts the prompt there (`systemPromptSplit.ts`) and marks
+ *     the FIRST block, so only the stable prefix is cached and a change after
+ *     it rewrites nothing before it. Without one, the whole prompt is one
+ *     marked block.
  *   - `tools`: mark the tool at `boundaryIndex` (clamped to last tool).
  *   - `messages`: mark the LAST content block of the LAST message in the
  *     cacheable prefix. Anthropic only honors `cache_control` there.
@@ -101,7 +104,12 @@ interface MarkableBody {
  */
 export function applyCacheMarkers(
   body: MarkableBody,
-  markers: readonly { field: string; boundaryIndex: number; ttl: 'short' | 'long' }[],
+  markers: readonly {
+    field: string;
+    boundaryIndex: number;
+    ttl: 'short' | 'long';
+    prefixChars?: number;
+  }[],
   messageIndexMap?: MessageIndexMap,
 ): void {
   for (const m of markers) {
@@ -110,7 +118,14 @@ export function applyCacheMarkers(
     if (m.field === 'system') {
       // Convert string system → array form so we can attach cache_control.
       if (typeof body.system === 'string') {
-        body.system = [{ type: 'text', text: body.system, cache_control: cacheControl }];
+        const cut = splitSystemPrompt(body.system, m.prefixChars);
+        body.system =
+          cut === undefined
+            ? [{ type: 'text', text: body.system, cache_control: cacheControl }]
+            : [
+                { type: 'text', text: cut[0], cache_control: cacheControl },
+                { type: 'text', text: cut[1] },
+              ];
       }
     } else if (m.field === 'tools' && body.tools && body.tools.length > 0) {
       const idx = Math.min(m.boundaryIndex, body.tools.length - 1);

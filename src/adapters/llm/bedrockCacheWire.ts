@@ -5,6 +5,7 @@
  */
 import type { PromptCaching, CacheMarker } from '../../cache/types.js';
 import type { BedrockCacheFacts } from './bedrockModels.js';
+import { splitSystemPrompt } from './systemPromptSplit.js';
 
 export interface BedrockCachePoint {
   cachePoint: { type: 'default'; ttl?: '1h' };
@@ -52,7 +53,13 @@ export function applyCacheMarkers(
   if (facts === undefined) return 0;
   const boundaries = new Map<
     string,
-    { array: unknown[]; index: number; order: number; long: boolean }
+    {
+      array: unknown[];
+      index: number;
+      order: number;
+      long: boolean;
+      cut?: readonly [string, string];
+    }
   >();
   for (const marker of markers) {
     if (!Number.isSafeInteger(marker.boundaryIndex) || marker.boundaryIndex < 0) continue;
@@ -60,14 +67,19 @@ export function applyCacheMarkers(
     let index = marker.boundaryIndex;
     let order = 0;
     let identity = '';
+    let cut: readonly [string, string] | undefined;
     if (marker.field === 'tools' && facts.tools) {
       array = body.toolConfig?.tools;
       identity = `tools:${index}`;
     } else if (marker.field === 'system') {
       // The port carries one composed system string, as the Anthropic wire
-      // does. A system marker covers that single block, not invented pieces.
+      // does. A marker with `prefixChars` cuts it there (`systemPromptSplit.ts`)
+      // so the cache point follows the stable prefix; without one, the point
+      // follows the single block.
       array = body.system;
       index = 0;
+      const text = (array?.[0] as { text?: unknown } | undefined)?.text;
+      if (typeof text === 'string') cut = splitSystemPrompt(text, marker.prefixChars);
       order = 1;
       identity = 'system';
     } else if (marker.field === 'messages') {
@@ -82,7 +94,13 @@ export function applyCacheMarkers(
     // A duplicate never upgrades a short cache request to a pricier long TTL.
     const previous = boundaries.get(identity);
     const long = marker.ttl === 'long' && facts.longTtl;
-    boundaries.set(identity, { array, index, order, long: long && (previous?.long ?? true) });
+    boundaries.set(identity, {
+      array,
+      index,
+      order,
+      long: long && (previous?.long ?? true),
+      ...(cut !== undefined && { cut }),
+    });
     if (boundaries.size >= facts.maxBreakpoints) break;
   }
   const selected = [...boundaries.values()]
@@ -97,7 +115,10 @@ export function applyCacheMarkers(
     };
     return { ...boundary, point };
   });
-  for (const { array, index, point } of points.reverse()) array.splice(index + 1, 0, point);
+  for (const { array, index, point, cut } of points.reverse()) {
+    if (cut !== undefined) array.splice(0, 1, { text: cut[0] }, { text: cut[1] });
+    array.splice(index + 1, 0, point);
+  }
   return points.length;
 }
 

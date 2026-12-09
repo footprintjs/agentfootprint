@@ -66,6 +66,27 @@ const request = (cacheMarkers: readonly CacheMarker[], model = MODEL): LLMReques
 });
 
 describe('Bedrock Converse cache points', () => {
+  it('a system marker with prefixChars: the cache point sits between the stable prefix and the rest', async () => {
+    const fx = fixture();
+    await fx.provider.complete(request([{ ...mark('system', 0), prefixChars: 'stable'.length }]));
+    expect(fx.input().system).toEqual([
+      { text: 'stable' },
+      { cachePoint: { type: 'default' } },
+      { text: ' system' },
+    ]);
+  });
+
+  it('a prefixChars that is not strictly inside the prompt leaves the one block marked whole', async () => {
+    for (const prefixChars of [0, 'stable system'.length, 999, 1.5, -1]) {
+      const fx = fixture();
+      await fx.provider.complete(request([{ ...mark('system', 0), prefixChars }]));
+      expect(fx.input().system).toEqual([
+        { text: 'stable system' },
+        { cachePoint: { type: 'default' } },
+      ]);
+    }
+  });
+
   it('places distinct union blocks after the marked system, tool and message boundaries', async () => {
     const fx = fixture();
     await fx.provider.complete(request([mark('system', 0), mark('tools', 0), mark('messages', 0)]));

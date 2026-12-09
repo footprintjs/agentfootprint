@@ -1,12 +1,14 @@
 import {
   cacheHistoryFor,
   type CacheDecisionState,
+  type CacheSystemSource,
   type CacheToolSource,
 } from '../../../cache/CacheDecisionSubflow.js';
 import type { CacheGateState } from '../../../cache/CacheGateDecider.js';
 import type { Injection } from '../../../injection-engine/types.js';
 import type { LLMMessage, LLMToolSchema } from '../../../provider-contract/types.js';
 import type { AgentChartDeps } from '../chartContract.js';
+import { contributingPieces, type SystemPromptPiece } from '../composeRequest.js';
 import type { AgentState } from '../types.js';
 
 /** Map the same post-window cache inputs for the flat and grouped charts. */
@@ -16,6 +18,7 @@ export function cacheMountInput(
 ): Omit<CacheDecisionState, 'cacheMarkers'> & CacheGateState {
   const activeInjections = (parent.activeInjections as readonly Injection[] | undefined) ?? [];
   const served = parent.dynamicToolSchemas as readonly LLMToolSchema[] | undefined;
+  const pieces = parent.systemPromptInjections as readonly SystemPieceRecord[] | undefined;
   return {
     activeInjections,
     iteration: (parent.iteration as number | undefined) ?? 1,
@@ -37,11 +40,42 @@ export function cacheMountInput(
     ...(served !== undefined && {
       toolSources: toolSourcesOf(served, deps.registryToolsAtBuild?.() ?? [], activeInjections),
     }),
+    // The system prompt's pieces, in the order they are joined: the system
+    // breakpoint is a position in that list, so it is computed against it.
+    ...(pieces !== undefined && { systemSources: systemSourcesOf(pieces, activeInjections) }),
     // CacheGate reads these values. The main loop updates skillHistory and
     // does not map it back out of the cache subflow.
     recentHitRate: parent.recentHitRate as number | undefined,
     skillHistory: (parent.skillHistory as readonly (string | undefined)[] | undefined) ?? [],
   };
+}
+
+/** What the classifier reads of a committed system-prompt record. */
+type SystemPieceRecord = SystemPromptPiece & {
+  readonly source?: string;
+  readonly sourceId?: string;
+};
+
+/**
+ * Who wrote each piece of the joined system prompt, in join order — the
+ * records `joinSystemPrompt` keeps (`contributingPieces`), read by the names
+ * the system-prompt slot stamped on them: `source: 'base'` is the base prompt,
+ * a `sourceId` naming an active injection is that injection, and anything
+ * else (a retained body of a skill no longer active, a piece nothing active
+ * answers for) is `other`.
+ */
+export function systemSourcesOf(
+  pieces: readonly SystemPieceRecord[],
+  activeInjections: readonly Injection[],
+): CacheSystemSource[] {
+  const flavorById = new Map(activeInjections.map((inj) => [inj.id, inj.flavor]));
+  return contributingPieces(pieces).map((piece) => {
+    if (piece.source === 'base') return { channel: 'base' };
+    const flavor = piece.sourceId === undefined ? undefined : flavorById.get(piece.sourceId);
+    return flavor === undefined || piece.sourceId === undefined
+      ? { channel: 'other' }
+      : { channel: 'injection', id: piece.sourceId, flavor };
+  });
 }
 
 /**
