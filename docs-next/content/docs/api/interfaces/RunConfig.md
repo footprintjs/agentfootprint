@@ -15,6 +15,23 @@ and it is consulted every iteration rather than once per run.
 
 ## Properties
 
+### appendedInstructions?
+
+> `readonly` `optional` **appendedInstructions?**: `string`
+
+Defined in: [src/core/agent/types/configuration.ts:26](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L26)
+
+Text for THIS run only, placed at the END of the system prompt — after
+the base prompt and every injected piece. Use it for what changes from
+one run to the next but not within a run (the request being answered, a
+routing decision, the viewer's state): the stable text in front of it
+stays cached across runs, and the run's own calls still reuse the whole
+prompt through the conversation breakpoint. Putting such text in
+`instructions` instead puts it at the FRONT, so every run rewrites the
+whole prompt.
+
+***
+
 ### instructions?
 
 > `readonly` `optional` **instructions?**: `string`
