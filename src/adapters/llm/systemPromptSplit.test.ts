@@ -16,8 +16,9 @@ describe('splitSystemPrompt', () => {
       expect(splitSystemPrompt('abcde', n)).toBeUndefined();
   });
 
-  it('boundary: a blank rest is not a block — no cut', () => {
+  it('boundary: a blank part is not a block — no cut', () => {
     expect(splitSystemPrompt('base\n\n  ', 4)).toBeUndefined();
+    expect(splitSystemPrompt(' \n\nclock', 1)).toBeUndefined();
   });
 
   it('property: a cut never changes the text — the two parts concatenate to it', () => {
@@ -28,6 +29,7 @@ describe('splitSystemPrompt', () => {
         if (cut === undefined) continue;
         expect(cut[0] + cut[1]).toBe(text);
         expect(cut[0]).toHaveLength(n);
+        expect(cut[0].trim()).not.toBe('');
         expect(cut[1].trim()).not.toBe('');
       }
     }

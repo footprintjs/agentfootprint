@@ -9,8 +9,8 @@
  * same bytes on a call where nothing follows it.
  *
  * `undefined` means "do not cut": no length was given, it is not a position
- * strictly inside the text, or the rest is blank (a wire refuses a blank text
- * block). The caller then marks the whole prompt, as it always did.
+ * strictly inside the text, or either part is blank (a wire refuses a blank
+ * text block). The caller then marks the whole prompt, as it always did.
  */
 export function splitSystemPrompt(
   text: string,
@@ -18,6 +18,7 @@ export function splitSystemPrompt(
 ): readonly [prefix: string, rest: string] | undefined {
   if (prefixChars === undefined || !Number.isSafeInteger(prefixChars)) return undefined;
   if (prefixChars <= 0 || prefixChars >= text.length) return undefined;
+  const prefix = text.slice(0, prefixChars);
   const rest = text.slice(prefixChars);
-  return rest.trim() === '' ? undefined : [text.slice(0, prefixChars), rest];
+  return prefix.trim() === '' || rest.trim() === '' ? undefined : [prefix, rest];
 }
