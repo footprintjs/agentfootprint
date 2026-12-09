@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [20.21.1] - 2026-12-09
+
+### Fixed
+
+- **The tools cache breakpoint now sits on the last stable tool, not the first; the ontology instruction is cacheable by default.**
+  The `tools` cache marker's position was a count of tool-contributing injections, read by the provider as an index into the request's tool list, so it landed on the FIRST tool and every tool after it was re-sent uncached on each call. The cache decision now reads the served tool list in wire order and marks the last tool of its stable prefix: tools byte-equal (name and description) to the agent's registry as built, under the base system prompt's cache policy, then tools byte-equal to an active skill's own, when that skill's policy is cacheable this iteration. It stops before the first tool that is neither, such as a tool provider's (re-listed per call), a step-bannered or re-described tool, or the framework's step tool. So a tool that may change is never inside the cached prefix.
+
+  The library's ontology instruction (`.ontology(map)`) had no cache policy, so it defaulted to `'never'`. That made the prefix uncacheable, so the conversation breakpoint was left off on every call for any agent with an ontology. Its text is fixed for the run, so it is now `cache: 'always'` by default, like the findings instruction (recorded as a default, not an app cache request).
+
+- **A findings refusal now names the field that failed; the cache decision records why it left the conversation marker off.**
+  When a tool call's (or an answer's) reserved `_findings` metadata could not be read, the refusal said only "The reserved findings metadata was malformed.", so the model, and anyone reading the run, had to guess what to fix. The refusal now names each dropped part and what it must be, for example `basis must be one of: direct, exploratory; expect must be one of: low, medium, high`. They are also listed under a new `fields` array (`{ field, problem }`) and its instruction says to correct or omit them. Paths use only the library's own field names and array indices (`previous[1].standing`, `from[0]`), never a value or argument name the model wrote. At most 8 are listed, plus "and N more"; `count` still counts every drop. The peels expose the same list as `faults`.
+
+  When the cache decision withholds the conversation-tail marker, its own record (`sf-cache`) now carries `cacheTailWithheld` with the rule that withheld it. It names either the first prefix entry that is not cacheable this iteration (e.g. `system entry instructions:clock`) or the delivered message whose policy is not cacheable (its wire index and injection id). The key is written only then. A run whose tail is placed, that has no conversation, has caching off, or whose tool schemas vary per call writes nothing new.
+
 ## [20.21.0] - 2026-12-07
 
 ### Added
