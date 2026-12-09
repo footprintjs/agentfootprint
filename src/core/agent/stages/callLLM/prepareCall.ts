@@ -30,6 +30,7 @@ import type { FindingsLedger } from '../../findings/types.js';
 import { replayCacheMarkers } from '../../requestTurn/replayPrefix.js';
 import { projectCallHistory } from './requestProjection.js';
 import { prepareCitationProjection } from './citationProjection.js';
+import { systemPrefixMarkers } from './systemCachePrefix.js';
 import type { OntologyPiece } from '../../../../ontology/serve.js';
 import { ontologyRoleJoin, type ScopedOntologyRecord } from '../../../../ontology/roleView.js';
 import type { AgentState } from '../../types.js';
@@ -378,9 +379,14 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
   // The same rule for a bound model's tool turn whose context changed under its
   // signed reasoning: refused here, by name, before the strategy's I/O.
   if (contextCheck?.outcome.refusal !== undefined) throw contextCheck.outcome.refusal;
-  const cacheMarkers = replayCacheMarkers(
-    (scope.cacheMarkers as readonly CacheMarker[] | undefined) ?? [],
-    continuing,
+  const cacheMarkers = systemPrefixMarkers(
+    replayCacheMarkers(
+      (scope.cacheMarkers as readonly CacheMarker[] | undefined) ?? [],
+      continuing,
+    ),
+    systemPromptInjections,
+    systemPieces,
+    baseRequest.systemPrompt ?? '',
   );
   const detached = detachProviderInput(baseRequest, cacheMarkers, deps.outputFormat);
   const citations = prepareCitationProjection(

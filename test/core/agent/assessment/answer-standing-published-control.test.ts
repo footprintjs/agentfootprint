@@ -64,18 +64,20 @@ it.each(['builder', 'options'] as const)(
     for (const path of main.occurrenceFields) {
       removeMainAddition(historical, path, [0, 0, 0, 1, 0]);
     }
-    // The tools breakpoint on the agent's one registry tool: 15.0.1 placed
-    // none (it marked only injection tools). Remove exactly the audited
-    // entries, last index first, so each path still names its entry.
-    for (const { path, marker } of [...main.toolsMarkers].reverse()) {
-      const markers = path
+    // The cache markers 15.0.1 recorded: a system marker on a prompt this
+    // agent does not have (the old decision counted a base prompt whether or
+    // not one existed) and no tools marker (it marked only injection tools).
+    // Main records the tools marker on the agent's one registry tool and no
+    // system marker. Swap exactly the audited arrays back.
+    for (const { path, current: now, historical: then } of main.cacheMarkers) {
+      const owner = path
         .slice(0, -1)
         .reduce<Record<string | number, unknown>>(
           (record, key) => record[key] as Record<string | number, unknown>,
           historical as unknown as Record<string | number, unknown>,
-        ) as unknown as unknown[];
-      expect(markers[path.at(-1) as number], path.join('/')).toEqual(marker);
-      markers.splice(path.at(-1) as number, 1);
+        );
+      expect(owner[path.at(-1)!], path.join('/')).toEqual(now);
+      owner[path.at(-1)!] = then;
     }
     expect(captureDigests(historical)).toEqual(published.capture);
   },

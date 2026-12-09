@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Injection } from '../../../injection-engine/types.js';
 import type { LLMToolSchema } from '../../../provider-contract/types.js';
-import { toolSourcesOf } from './mountInput.js';
+import { systemSourcesOf, toolSourcesOf } from './mountInput.js';
 
 const schema = (name: string, description = `the ${name} tool`): LLMToolSchema => ({
   name,
@@ -46,5 +46,58 @@ describe('toolSourcesOf', () => {
   it('boundary: an empty wire classifies nothing; an empty registry claims nothing', () => {
     expect(toolSourcesOf([], [schema('a')], [])).toEqual([]);
     expect(toolSourcesOf([schema('a')], [], [])).toEqual([{ channel: 'other' }]);
+  });
+});
+
+describe('systemSourcesOf', () => {
+  const active = [
+    { id: 'triage', flavor: 'skill', inject: {} },
+    { id: 'clock', flavor: 'instructions', inject: {} },
+  ] as unknown as Injection[];
+
+  it('unit: the base, then each piece under the injection its record names — in join order', () => {
+    expect(
+      systemSourcesOf(
+        [
+          { source: 'base', rawContent: 'You are a bot.' },
+          { source: 'skill', sourceId: 'triage', rawContent: 'Triage body.' },
+          { source: 'instructions', sourceId: 'clock', rawContent: '09:41' },
+        ],
+        active,
+      ),
+    ).toEqual([
+      { channel: 'base' },
+      { channel: 'injection', id: 'triage', flavor: 'skill' },
+      { channel: 'injection', id: 'clock', flavor: 'instructions' },
+    ]);
+  });
+
+  it('scenario: a piece with no text is not on the wire, so it is not a position', () => {
+    expect(
+      systemSourcesOf(
+        [
+          { source: 'base', rawContent: '' },
+          { source: 'skill', sourceId: 'triage' },
+          { source: 'instructions', sourceId: 'clock', rawContent: '09:41' },
+        ],
+        active,
+      ),
+    ).toEqual([{ channel: 'injection', id: 'clock', flavor: 'instructions' }]);
+  });
+
+  it('scenario: a retained body of a skill no longer active, or a piece naming nothing, is `other`', () => {
+    expect(
+      systemSourcesOf(
+        [
+          { source: 'skill', sourceId: 'gone', rawContent: 'Old body.' },
+          { source: 'memory', rawContent: 'A recalled line.' },
+        ],
+        active,
+      ),
+    ).toEqual([{ channel: 'other' }, { channel: 'other' }]);
+  });
+
+  it('boundary: no pieces classify nothing', () => {
+    expect(systemSourcesOf([], active)).toEqual([]);
   });
 });

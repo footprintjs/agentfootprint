@@ -118,6 +118,19 @@ export interface CacheDecisionState {
    * known to repeat (fail-closed). Absent, no tools marker is placed.
    */
   readonly toolSources?: readonly CacheToolSource[];
+  /**
+   * Who wrote each piece of the system prompt, in WIRE order — one entry per
+   * piece the joined prompt carries (the system-prompt slot's committed
+   * records, classified by `buildCacheSubflow/mountInput.ts ·
+   * systemSourcesOf`). The `system` marker's `boundaryIndex` is a position in
+   * that list: the stable prefix runs through the base prompt (under its own
+   * policy) and pieces of an active injection whose policy is cacheable this
+   * iteration, and stops at the first piece that is neither (fail-closed).
+   * The request stage turns the position into a length of the joined string
+   * (`CacheMarker.prefixChars`), so the provider caches that prefix and not
+   * the whole prompt. Absent, no system marker is placed.
+   */
+  readonly systemSources?: readonly CacheSystemSource[];
   // ── Output ────────────────────────────────────────────────────
   cacheMarkers: readonly CacheMarker[];
   /**
@@ -131,6 +144,15 @@ export interface CacheDecisionState {
    */
   cacheTailWithheld?: string;
 }
+
+/**
+ * The source of one system-prompt piece: the base prompt, an injection (its
+ * id and flavor), or anything else — a piece no active injection answers for.
+ */
+export type CacheSystemSource =
+  | { readonly channel: 'base' }
+  | { readonly channel: 'injection'; readonly id: string; readonly flavor: string }
+  | { readonly channel: 'other' };
 
 /**
  * The source of one served tool: the agent's registry, an active injection
@@ -261,27 +283,13 @@ export function decideCache(state: CacheDecisionInput): CacheDecision {
     }
   }
 
-  // Find per-slot last-contiguous-cacheable boundary; emit a marker per
-  // slot that has at least one cacheable entry from index 0.
   const markers: CacheMarker[] = [];
-  for (const slot of ['system'] as const) {
-    const entries = perSlot[slot];
-    let boundary = -1;
-    let lastReason = '';
-    for (let i = 0; i < entries.length; i++) {
-      if (!entries[i].cacheable) break;
-      boundary = i;
-      lastReason = entries[i].reason;
-    }
-    if (boundary >= 0) {
-      markers.push({
-        field: slot,
-        boundaryIndex: boundary,
-        ttl: 'short',
-        reason: `${slot} stable prefix (${boundary + 1} entries, ending at ${lastReason})`,
-      });
-    }
-  }
+  const systemMarker = systemMarkerFor(
+    cacheableById,
+    perSlot.system[0]!.cacheable,
+    state.systemSources,
+  );
+  if (systemMarker) markers.push(systemMarker);
 
   const toolsMarker = toolsMarkerFor(
     cacheableById,
@@ -314,6 +322,43 @@ export function decideCache(state: CacheDecisionInput): CacheDecision {
   if (tail.marker && tail.marker.boundaryIndex !== messagesMarker?.boundaryIndex)
     markers.push(tail.marker);
   return { markers };
+}
+
+/**
+ * The `system` marker, computed against the WIRE piece list.
+ *
+ * It used to count the base prompt plus every active injection with system
+ * text — a list the joined prompt does not always match (an agent with no
+ * base prompt, a skill delivered by tool only, a retained skill body) — and
+ * the provider ignored the count anyway, caching the WHOLE prompt under a
+ * record that said "stable prefix". The boundary is now the last piece of
+ * the stable prefix of the pieces the prompt is joined from (see
+ * {@link CacheDecisionState.systemSources}).
+ */
+function systemMarkerFor(
+  cacheableById: ReadonlyMap<string, boolean>,
+  baseCacheable: boolean,
+  systemSources: readonly CacheSystemSource[] | undefined,
+): CacheMarker | undefined {
+  if (systemSources === undefined) return undefined;
+  let boundary = -1;
+  for (const source of systemSources) {
+    const stable =
+      (source.channel === 'base' && baseCacheable) ||
+      (source.channel === 'injection' && cacheableById.get(source.id) === true);
+    if (!stable) break;
+    boundary++;
+  }
+  if (boundary < 0) return undefined;
+  const last = systemSources[boundary] as Exclude<CacheSystemSource, { channel: 'other' }>;
+  return {
+    field: 'system',
+    boundaryIndex: boundary,
+    ttl: 'short',
+    reason:
+      `system stable prefix (${boundary + 1} entries, ending at ` +
+      `${last.channel === 'base' ? 'base system prompt' : `${last.flavor}:${last.id}`})`,
+  };
 }
 
 /**
@@ -476,6 +521,7 @@ export function cacheDecisionStage(
   const toolsVaryPerCall = options.toolsVaryPerCall === true;
   return (scope) => {
     const toolSources = scope.toolSources; // one tracked read
+    const systemSources = scope.systemSources; // one tracked read
     const decision = decideCache({
       activeInjections: scope.activeInjections,
       iteration: scope.iteration,
@@ -487,6 +533,7 @@ export function cacheDecisionStage(
       cachingDisabled: scope.cachingDisabled,
       cacheHistory: scope.cacheHistory,
       ...(toolSources !== undefined && { toolSources }),
+      ...(systemSources !== undefined && { systemSources }),
       ...(toolsVaryPerCall && { toolsVaryPerCall: true }),
     });
     scope.cacheMarkers = decision.markers;

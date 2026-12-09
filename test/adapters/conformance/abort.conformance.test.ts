@@ -77,6 +77,7 @@ const HELPER_FILES: Readonly<Record<string, string>> = {
   'googleGenAI.ts': 'the Google client resolver both Gemini doors share',
   'ollamaErrors.ts': 'bounded wire-error parsing with no provider construction or I/O',
   'retryAfter.ts': 'Retry-After parsing',
+  'systemPromptSplit.ts': 'the pure rule cutting a system prompt at its cache boundary',
   'wireManifest.ts': 'the manifest read back from a serialized body',
 };
 

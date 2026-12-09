@@ -27,6 +27,7 @@ import {
   evaluateCachePolicy,
   injectionTargetSlots,
   type CacheDecisionState,
+  type CacheSystemSource,
 } from '../../src/cache/CacheDecisionSubflow';
 import type { CacheMarker, CachePolicy, CachePolicyContext } from '../../src/cache/types';
 import type { Injection } from '../../src/injection-engine/types';
@@ -70,7 +71,25 @@ function makeInjection(opts: {
  * scope-binding wrapper exercised by the integration tests in Phase 5+.
  */
 function runSubflow(state: Omit<CacheDecisionState, 'cacheMarkers'>): readonly CacheMarker[] {
-  return computeCacheMarkers(state);
+  return computeCacheMarkers({
+    systemSources: systemSourcesFor(state.activeInjections),
+    ...state,
+  });
+}
+
+/**
+ * The system prompt's pieces for an agent WITH a base prompt whose active
+ * injections all deliver their system text: the base, then one piece per
+ * injection that has any — the wire the mount input classifies in a real run
+ * (`buildCacheSubflow/mountInput.ts · systemSourcesOf`).
+ */
+function systemSourcesFor(injections: readonly Injection[]): CacheSystemSource[] {
+  return [
+    { channel: 'base' },
+    ...injections
+      .filter((inj) => injectionTargetSlots(inj).includes('system'))
+      .map((inj) => ({ channel: 'injection' as const, id: inj.id, flavor: inj.flavor })),
+  ];
 }
 
 // ─── 1. Unit — evaluateCachePolicy correctness ────────────────────
@@ -550,6 +569,122 @@ describe('CacheDecision subflow — the moving breakpoint on the conversation ta
 // on the FIRST tool. It is now the last tool of the stable prefix of the
 // served list (`toolSources`, from the tools slot's wire merge).
 
+// ─── The system breakpoint — a position in the JOINED prompt's pieces ──
+//
+// It used to count the base prompt plus every active injection with system
+// text, and the provider cached the whole prompt whatever the count said. It
+// is now the last piece of the stable prefix of the pieces the prompt is
+// joined from (`systemSources`, classified from the slot's committed records).
+
+describe('CacheDecision subflow — the system breakpoint in wire coordinates', () => {
+  const base = {
+    iteration: 2,
+    maxIterations: 5,
+    userMessage: 'go',
+    cumulativeInputTokens: 0,
+    systemPromptCachePolicy: 'always' as const,
+    cachingDisabled: false,
+  };
+  const systemOf = (markers: readonly CacheMarker[]) => markers.find((m) => m.field === 'system');
+  const text = (
+    id: string,
+    cache: CachePolicy,
+    flavor: 'skill' | 'instructions' = 'instructions',
+  ) => makeInjection({ id, flavor, cache, systemPrompt: `${id} text` });
+  const piece = (id: string, flavor = 'instructions') =>
+    ({ channel: 'injection', id, flavor } as const);
+
+  it('unit: base, a cacheable skill, then a per-call line — the boundary is the skill', () => {
+    const marker = systemOf(
+      computeCacheMarkers({
+        ...base,
+        activeInjections: [text('triage', 'always', 'skill'), text('clock', 'never')],
+        systemSources: [{ channel: 'base' }, piece('triage', 'skill'), piece('clock')],
+      }),
+    );
+    expect(marker).toMatchObject({ field: 'system', boundaryIndex: 1 });
+    expect(marker!.reason).toBe('system stable prefix (2 entries, ending at skill:triage)');
+  });
+
+  it('scenario: an agent with NO base prompt — index 0 is the first injection, not a phantom base', () => {
+    const marker = systemOf(
+      computeCacheMarkers({
+        ...base,
+        activeInjections: [text('tone', 'always'), text('clock', 'never')],
+        systemSources: [piece('tone'), piece('clock')],
+      }),
+    );
+    expect(marker).toMatchObject({ boundaryIndex: 0 });
+    expect(marker!.reason).toBe('system stable prefix (1 entries, ending at instructions:tone)');
+  });
+
+  it('scenario: a per-call line FIRST on the wire → no system marker, whatever follows it', () => {
+    expect(
+      systemOf(
+        computeCacheMarkers({
+          ...base,
+          activeInjections: [text('clock', 'never'), text('tone', 'always')],
+          systemSources: [piece('clock'), piece('tone')],
+        }),
+      ),
+    ).toBeUndefined();
+  });
+
+  it('scenario: a piece no active injection answers for ends the prefix (fail-closed)', () => {
+    const marker = systemOf(
+      computeCacheMarkers({
+        ...base,
+        activeInjections: [text('tone', 'always')],
+        systemSources: [{ channel: 'base' }, { channel: 'other' }, piece('tone')],
+      }),
+    );
+    expect(marker).toMatchObject({ boundaryIndex: 0 });
+  });
+
+  it('scenario: a volatile base ends it at once, even with stable pieces behind', () => {
+    expect(
+      systemOf(
+        computeCacheMarkers({
+          ...base,
+          systemPromptCachePolicy: 'never',
+          activeInjections: [text('tone', 'always')],
+          systemSources: [{ channel: 'base' }, piece('tone')],
+        }),
+      ),
+    ).toBeUndefined();
+  });
+
+  it('boundary: no wire pieces given → no system marker (never an injection count)', () => {
+    const markers = computeCacheMarkers({ ...base, activeInjections: [text('tone', 'always')] });
+    expect(systemOf(markers)).toBeUndefined();
+    expect(
+      systemOf(computeCacheMarkers({ ...base, activeInjections: [], systemSources: [] })),
+    ).toBeUndefined();
+  });
+
+  it('property: the boundary is the longest stable prefix — every piece through it is stable, the next is not', () => {
+    const policies: CachePolicy[] = ['always', 'never'];
+    for (let mask = 0; mask < 16; mask++) {
+      const injections = [0, 1, 2].map((i) => text(`i${i}`, policies[(mask >> i) & 1]!));
+      const basePolicy = policies[(mask >> 3) & 1]!;
+      const sources = [{ channel: 'base' as const }, ...injections.map((inj) => piece(inj.id))];
+      const stable = [basePolicy, ...[0, 1, 2].map((i) => policies[(mask >> i) & 1]!)].map(
+        (p) => p === 'always',
+      );
+      const expected = stable.indexOf(false) === -1 ? stable.length - 1 : stable.indexOf(false) - 1;
+      const marker = systemOf(
+        computeCacheMarkers({
+          ...base,
+          systemPromptCachePolicy: basePolicy,
+          activeInjections: injections,
+          systemSources: sources,
+        }),
+      );
+      expect(marker?.boundaryIndex ?? -1).toBe(expected);
+    }
+  });
+});
+
 describe('CacheDecision subflow — the tools breakpoint in wire coordinates', () => {
   const base = {
     iteration: 2,
@@ -585,6 +720,7 @@ describe('CacheDecision subflow — the tools breakpoint in wire coordinates', (
     const markers = computeCacheMarkers({
       ...base,
       activeInjections: [skill('triage', 'always', ['a', 'b', 'c'])],
+      systemSources: [{ channel: 'base' }],
     });
     expect(toolsOf(markers)).toBeUndefined();
     expect(markers.find((m) => m.field === 'system')).toBeDefined();

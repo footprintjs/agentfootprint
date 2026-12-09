@@ -120,7 +120,11 @@ it.each(seededGateCases)(
   'preserves the native cache result for %s',
   async (_name, recentHitRate, skillHistory, branch, ruleLabel) => {
     const initialContext = cacheMountInput(
-      { recentHitRate, skillHistory },
+      {
+        recentHitRate,
+        skillHistory,
+        systemPromptInjections: [{ source: 'base', rawContent: 'stable prompt' }] as never,
+      },
       { maxIterations: 3, systemPromptCachePolicy: 'always' },
     );
     const executor = new FlowChartExecutor(buildCacheSubflow(), { initialContext });

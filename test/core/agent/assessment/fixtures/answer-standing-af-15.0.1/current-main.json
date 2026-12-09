@@ -13,24 +13,68 @@
     ["events", 14, "payload", "history", 2, "callOccurrenceKey"],
     ["events", 19, "payload", "callOccurrenceKey"]
   ],
-  "toolsMarkers": [
+  "cacheMarkers": [
     {
-      "path": ["commitLog", 13, "overwrite", "cacheMarkers", 1],
-      "marker": {
-        "field": "tools",
-        "boundaryIndex": 0,
-        "ttl": "short",
-        "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)"
-      }
+      "path": ["commitLog", 13, "overwrite", "cacheMarkers"],
+      "current": [
+        {
+          "field": "tools",
+          "boundaryIndex": 0,
+          "ttl": "short",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)"
+        },
+        {
+          "field": "messages",
+          "boundaryIndex": 0,
+          "ttl": "short",
+          "reason": "conversation tail through wire index 0 \u2014 the moving breakpoint: the next call repeats this prefix and appends after it"
+        }
+      ],
+      "historical": [
+        {
+          "field": "system",
+          "boundaryIndex": 0,
+          "ttl": "short",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)"
+        },
+        {
+          "field": "messages",
+          "boundaryIndex": 0,
+          "ttl": "short",
+          "reason": "conversation tail through wire index 0 \u2014 the moving breakpoint: the next call repeats this prefix and appends after it"
+        }
+      ]
     },
     {
-      "path": ["commitLog", 32, "overwrite", "cacheMarkers", 1],
-      "marker": {
-        "field": "tools",
-        "boundaryIndex": 0,
-        "ttl": "short",
-        "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)"
-      }
+      "path": ["commitLog", 32, "overwrite", "cacheMarkers"],
+      "current": [
+        {
+          "field": "tools",
+          "boundaryIndex": 0,
+          "ttl": "short",
+          "reason": "tools stable prefix (1 of 1 tools, ending at the tool registry)"
+        },
+        {
+          "field": "messages",
+          "boundaryIndex": 2,
+          "ttl": "short",
+          "reason": "conversation tail through wire index 2 \u2014 the moving breakpoint: the next call repeats this prefix and appends after it"
+        }
+      ],
+      "historical": [
+        {
+          "field": "system",
+          "boundaryIndex": 0,
+          "ttl": "short",
+          "reason": "system stable prefix (1 entries, ending at base system prompt)"
+        },
+        {
+          "field": "messages",
+          "boundaryIndex": 2,
+          "ttl": "short",
+          "reason": "conversation tail through wire index 2 \u2014 the moving breakpoint: the next call repeats this prefix and appends after it"
+        }
+      ]
     }
   ],
   "capture": {
@@ -39,8 +83,8 @@
       "sha256": "360346218312ac70bcaf5b414a44bb07036c50d95cdec421984f6df1e2360234"
     },
     "commitLog": {
-      "bytes": 14668,
-      "sha256": "8ea581b632729c8e247ce78ce32e213297b40fc32aa8fd2c0b4d40665136976f"
+      "bytes": 14418,
+      "sha256": "6d7ff754376bd1194c98385a8d5177d3f8e605ef28d4c56fd709ed9e68541427"
     }
   }
 }

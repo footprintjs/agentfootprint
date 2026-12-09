@@ -49,7 +49,7 @@
       [["messagesInjections"], "array", 1]
     ]],
     [13, [
-      [["cacheMarkers"], "array", 2]
+      [["cacheMarkers"], "array", 1]
     ]],
     [15, [
       [["receipt"], "object"],
