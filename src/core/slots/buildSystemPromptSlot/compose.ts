@@ -15,6 +15,9 @@ import type {
   SystemPromptSubflowState,
 } from './types.js';
 
+/** The `sourceId` on the system piece `RunConfig.appendedInstructions` writes. */
+export const APPENDED_INSTRUCTIONS_ID = 'appendedInstructions';
+
 export function createComposeStage(config: SystemPromptSlotConfig) {
   const budgetCap = config.budgetCap ?? 4000;
   const reasonSource = config.reason ?? 'static system prompt';
@@ -94,6 +97,24 @@ export function createComposeStage(config: SystemPromptSlotConfig) {
         );
       }
     }
+    // The run's appended text goes LAST, after every injected piece, so the
+    // text in front of it is the same from run to run and stays cached. It
+    // is base text the app wrote (`source: 'base'`), told apart from the
+    // base prompt by its `sourceId` — the cache mount reads that name and
+    // keeps it out of the cross-run prefix (`mountInput.ts · systemSourcesOf`).
+    const appended = args.appendedInstructions;
+    if (appended !== undefined && appended.length > 0) {
+      injections.push({
+        contentSummary: truncate(appended, 80),
+        contentHash: fnv1a(`sp:${APPENDED_INSTRUCTIONS_ID}:${appended}`),
+        slot: 'system-prompt',
+        source: 'base',
+        sourceId: APPENDED_INSTRUCTIONS_ID,
+        reason: 'Agent.configure() appendedInstructions',
+        rawContent: appended,
+      });
+    }
+
     setEventSource(scope, INJECTION_KEYS.SYSTEM_PROMPT, injections);
     const composition = composeSlot('system-prompt', args.iteration ?? 1, injections, budgetCap);
     setEventSource(scope, COMPOSITION_KEYS.SLOT_COMPOSED, composition);
