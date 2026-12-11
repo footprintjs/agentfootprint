@@ -13,7 +13,7 @@ import { typedEmit } from '../../../../recorders/core/typedEmit.js';
 import { danglingReferencesOf } from '../../../../integrity/dangling-reference/check.js';
 import { toolNameOfMessage } from '../../window/toolNames.js';
 import { evidenceRecoveryPiece } from '../../evidence/recovery.js';
-import { joinSystemPrompt, stripFrameworkFields, toolsWithheld } from '../../composeRequest.js';
+import { joinSystemPrompt, requestHistoryFor, toolsWithheld } from '../../composeRequest.js';
 import { recoveryFeedback, requestOnlyMessages } from './requestOnly.js';
 import {
   assertForcedRequestSupported,
@@ -148,7 +148,8 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
           scope.$getEnv().signal,
         )
       : recorded;
-  const projected = stripFrameworkFields(recorded, true);
+  const projectHistory = requestHistoryFor(provider, deps.reliability?.providers);
+  const projected = projectHistory(recorded);
   // Receipt assembly keeps a stable list even when stripping returns a live array.
   const history = projected === recorded ? [...projected] : projected;
 
@@ -175,7 +176,7 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
     deps.hasFindingsLedger === true
       ? collapseJudged(committed, ledger, deps.findingsServe ?? 'ledger-and-facts')
       : committed;
-  const rendered = collapsed === recorded ? history : stripFrameworkFields(collapsed, true);
+  const rendered = collapsed === recorded ? history : projectHistory(collapsed);
   // ── the declared ontology, served (9.106.0) ──────────────────────────
   // ONE gated read of the run constant seed wrote; the piece is a pure
   // function of the spec and nothing else (no call number, no clock — the

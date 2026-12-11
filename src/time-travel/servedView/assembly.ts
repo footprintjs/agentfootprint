@@ -2,7 +2,7 @@ import { joinSystemPrompt } from '../../core/agent/composeRequest.js';
 import type { EpochLocation } from '../epochs.js';
 import type { ServedView } from '../servedView.js';
 import { systemInputs, systemPieces } from './system.js';
-import { conversationAt } from './conversation.js';
+import { conversationAt, witnessedToolResultStatuses } from './conversation.js';
 import { findingsAt } from './findings.js';
 import { ontologyAt } from './ontology.js';
 import { toolsAt } from './tools.js';
@@ -57,7 +57,7 @@ export function viewOf(location: EpochLocation, served: boolean): ServedView {
       },
     }),
     system: { text: joinSystemPrompt(composedPieces), pieces },
-    messages: { asSent: detachedList(asSent), requestOnly },
+    messages: { asSent: detachedList(witnessedToolResultStatuses(asSent, receipt)), requestOnly },
     tools: {
       names: [...registered.map((t) => t.name), ...(forced !== undefined ? [forced] : [])],
       schemas: detachedList(registered),

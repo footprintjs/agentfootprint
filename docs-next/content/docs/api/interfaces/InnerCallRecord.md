@@ -12,7 +12,7 @@ One inner call, as the bridge recorded it.
 
 ### outcome
 
-> `readonly` **outcome**: `"absent"` \| `"error"` \| `"ok"`
+> `readonly` **outcome**: `"error"` \| `"absent"` \| `"ok"`
 
 Defined in: [src/core/runbook/dispatch.ts:29](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runbook/dispatch.ts#L29)
 

@@ -315,6 +315,12 @@ describe('OpenAIProvider — scenario (tool round-trip)', () => {
     expect(toolMsg.role).toBe('tool');
     expect(toolMsg.tool_call_id).toBe('c1');
     expect(toolMsg.content).toBe('72F');
+
+    // A portable error bit is used by Bedrock. OpenAI keeps the same request.
+    const [user, assistant, tool] = history;
+    const markedTool = { ...tool!, toolResultStatus: 'error' as const };
+    await p.complete({ ...baseRequest, messages: [user!, assistant!, markedTool] });
+    expect(recorder.params[1]).toEqual(recorder.params[0]);
   });
 
   it('parses tool_call args from JSON string back to object on response', async () => {

@@ -1,11 +1,12 @@
 /** Request and history wire translation, including existing cache placement. */
-import type { LLMMessage, LLMRequest, LLMToolSchema } from '../../../provider-contract/types.js';
+import type { LLMRequest, LLMToolSchema } from '../../../provider-contract/types.js';
 import { UnsupportedThinkingError } from '../../../thinking/errors.js';
 import type { CacheCommandReason } from '../../../provider-contract/requestObserver.js';
 import { UnsupportedToolChoiceError } from '../../../provider-contract/forcedToolChoice.js';
-import { anthropicTakesForcedToolChoice } from '../anthropicModels.js';
+import { anthropicModelFamily, anthropicTakesForcedToolChoice } from '../anthropicModels.js';
 import { applyCacheMarkers, type BedrockMessagePosition } from '../bedrockCacheWire.js';
-import type { BedrockCacheFacts } from '../bedrockModels.js';
+import { bedrockModelArn } from '../bedrockModelArn.js';
+import { bedrockCacheFacts, type BedrockCacheFacts } from '../bedrockModels.js';
 import type {
   BedrockConverseCommand,
   BedrockContentBlock,
@@ -47,7 +48,7 @@ export function buildInput(
   const positions: (BedrockMessagePosition | undefined)[] = [];
   const input: BedrockConverseCommand = {
     modelId: model,
-    messages: toBedrockMessages(req.messages, positions),
+    messages: toBedrockMessages(req.messages, positions, supportsBedrockToolResultStatus(model)),
   };
   if (req.systemPrompt) input.system = [{ text: req.systemPrompt }];
   if (req.tools && req.tools.length > 0) {
@@ -79,8 +80,9 @@ export function buildInput(
 }
 
 function toBedrockMessages(
-  messages: readonly LLMMessage[],
+  messages: LLMRequest['messages'],
   positions: (BedrockMessagePosition | undefined)[],
+  supportsToolResultStatus: boolean,
 ): BedrockMessage[] {
   const result: BedrockMessage[] = [];
   for (const [messageIndex, m] of messages.entries()) {
@@ -113,6 +115,7 @@ function toBedrockMessages(
         toolResult: {
           toolUseId: m.toolCallId ?? '',
           content: [{ text: m.content }],
+          ...(supportsToolResultStatus && m.toolResultStatus === 'error' && { status: 'error' }),
         },
       };
       const last = result[result.length - 1];
@@ -139,4 +142,28 @@ function toBedrockTool(schema: LLMToolSchema): BedrockTool {
       inputSchema: { json: { ...schema.inputSchema } },
     },
   };
+}
+
+/**
+ * The Converse ToolResultBlock status is documented for Amazon Nova and
+ * Claude 3 and 4. Only recognizable Bedrock model routes qualify.
+ * https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ToolResultBlock.html
+ */
+function supportsBedrockToolResultStatus(model: string): boolean {
+  const arn = bedrockModelArn(model);
+  if (arn?.kind === 'application-inference-profile') return false;
+
+  const id = arn?.id ?? model;
+  if (/^(?:[a-z]+\.)?anthropic\./.test(id)) {
+    const family = anthropicModelFamily(id);
+    return family !== undefined && /^claude-(?:3-|[a-z]+-4(?:-|$))/.test(family);
+  }
+
+  // The listed Nova text model IDs and their exact system profiles already
+  // have verified identities in the Bedrock model table.
+  if (id === 'amazon.nova-premier-v1:0' || id === 'us.amazon.nova-premier-v1:0') return true;
+  return (
+    /^(?:[a-z]+\.)?amazon\.nova-(?:micro|lite|pro|2-lite)-/.test(id) &&
+    bedrockCacheFacts(id) !== undefined
+  );
 }

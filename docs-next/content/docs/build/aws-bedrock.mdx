@@ -39,6 +39,37 @@ Converse API's tool_use / tool_result blocks map cleanly to agentfootprint's `To
 
 The mapping holds on **both** paths — `complete()` and `stream()` produce the same `toolCalls` for the same logical response, and a parity test pins them together so they cannot drift apart.
 
+### Tool result status and coverage
+
+On recognized Amazon Nova and Anthropic Claude 3 and 4 Converse model routes,
+a tool result that the dispatcher recorded as failed or refused carries
+`toolResult.status: 'error'` on both Converse and ConverseStream. The
+message keeps the same text. Unknown routes, including opaque application
+inference profiles, omit the optional status. [AWS tool result reference](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ToolResultBlock.html)
+
+A tool can declare a failure or denial with a structured
+`{ content, effects: [], status: 'failure' | 'denied' }` result. A JSON string
+returned by a host is still text, even if it contains a property called
+`status`. The adapter reads the typed outcome carried in the request and
+does not parse result text. The neutral request bit is offered only to
+providers that declare `carriesToolResultStatus`. A provider wrapper that
+rebuilds the provider should forward the capability. The shipped retry,
+circuit breaker and fallback wrappers preserve it, with fallback selecting
+the field for each recipient. A saved request view shows the error bit only
+when that message's original receipt verifies it. Older recordings keep
+their original verification.
+
+For a completed check with known limits, return `coverage()` with the value
+and the checks the tool did and did not perform. The coverage stays with the
+result text. Declaring the limits of a completed check leaves the wire
+status absent.
+
+<CodeFile
+  path="examples/features/137-bedrock-tool-result-status.ts"
+  region="coverage"
+  title="Return a completed result with explicit coverage"
+/>
+
 ## Prompt caching
 
 `bedrock()` declares caching **per model**. Pass the model to

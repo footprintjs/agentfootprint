@@ -220,6 +220,8 @@ export interface LLMProvider {
    * because a role only one of them carries is a role the call might drop.
    */
   readonly carriesInMessages?: readonly WireRole[];
+  /** Accepts the portable tool-result error bit. Absence keeps ordinary requests unchanged. */
+  readonly carriesToolResultStatus?: true;
   /**
    * v7.26 — whether this adapter puts {@link LLMRequest.toolChoice} on its
    * wire as a forced choice of one named tool.

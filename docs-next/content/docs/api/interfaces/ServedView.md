@@ -120,7 +120,7 @@ Defined in: [src/time-travel/servedView.ts:399](https://github.com/footprintjs/a
 
 #### asSent
 
-> `readonly` **asSent**: readonly [`LLMMessage`](/docs/api/interfaces/LLMMessage)[]
+> `readonly` **asSent**: readonly [`LLMMessage`](/docs/api/interfaces/LLMMessage) & `object`[]
 
 The conversation as it went out, post-strip, in wire order. FROZEN, and
  so are its messages: they come from a fold whose answers seed every

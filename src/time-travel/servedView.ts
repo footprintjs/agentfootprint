@@ -152,7 +152,7 @@
  * blind spot is honest and small: a claim nobody wrote an assertion for.
  */
 
-import type { LLMMessage, LLMToolSchema } from '../provider-contract/types.js';
+import type { LLMRequest, LLMToolSchema } from '../provider-contract/types.js';
 import type { ContextRole, ContextSlot, ContextSource } from '../events/types.js';
 import type { StoredReceipt } from '../core/agent/receipt/receipt.js';
 import { epochAt, epochLocations, recordingOf } from './epochs.js';
@@ -400,7 +400,7 @@ export interface ServedView {
     /** The conversation as it went out, post-strip, in wire order. FROZEN, and
      *  so are its messages: they come from a fold whose answers seed every
      *  later epoch's — see `keyedFold.ts` · `freezeDeep`. Copy to edit. */
-    readonly asSent: readonly LLMMessage[];
+    readonly asSent: LLMRequest['messages'];
     /** Lines composed for this request and written to no history. */
     readonly requestOnly: readonly ServedRequestOnly[];
   };

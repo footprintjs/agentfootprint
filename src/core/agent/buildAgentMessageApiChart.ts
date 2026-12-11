@@ -179,7 +179,11 @@ export function buildAgentMessageApiChart(deps: AgentMessageApiChartDeps): FlowC
   // ── Call-LLM: send the assembled payload + the tool schemas. ──
   const callLLM = async (scope: TypedScope<AgentMsgApiState>): Promise<void> => {
     const system = scope.assembledSystem;
-    const messages = stripFrameworkFields((scope.assembledMessages ?? []) as readonly LLMMessage[]);
+    const messages = stripFrameworkFields(
+      (scope.assembledMessages ?? []) as readonly LLMMessage[],
+      false,
+      provider.carriesToolResultStatus === true,
+    );
     const toolSchemas = (scope.toolSchemas ?? []) as readonly LLMToolSchema[];
     typedEmit(scope, 'agentfootprint.stream.llm_start', {
       iteration: scope.iteration,
