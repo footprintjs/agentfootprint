@@ -420,6 +420,8 @@ export {
   type RouteTripKind,
 } from './recorders/observability/RouteRecorder.js';
 
+export { promptBreakdownAt, type PromptBreakdown } from './time-travel/promptBreakdown/index.js';
+
 // context-ledger — which context pieces EARNED their tokens? Post-run
 // bookkeeping (offers/uses/outcomes from the commit log) feeding the gating
 // seams. See src/context-ledger/README.md.
@@ -438,5 +440,3 @@ export type {
   RecordedRun,
   UsedSignal,
 } from './context-ledger/index.js';
-
-export { promptBreakdownAt, type PromptBreakdown } from './time-travel/promptBreakdown/index.js';
