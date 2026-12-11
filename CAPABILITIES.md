@@ -22,6 +22,10 @@ not in this table, search `src/index.ts` for the nearest noun before writing cod
 
 | If you are about to build… | It is | Where | Since |
 |---|---|---|---|
+| sending a recorded tool failure or refusal as a native error on supported Bedrock Converse models | `bedrock` | `src/adapters/llm/BedrockProvider.ts` | 20.23.0 |
+| Explain a prepared model call's size by prompt component with byte counts, token estimates and unassigned overhead | `promptBreakdownAt` | `src/time-travel/promptBreakdown/index.ts` | 20.23.0 |
+| model token counts and a dated rate-card estimate for one recorded question, with observed retries and unknown usage | `questionUsage` | `src/time-travel/questionUsage.ts` | 20.23.0 |
+| Place a cache checkpoint after a named memory and request a long TTL for stable prefixes | `cacheLayout` | `src/core/agent/types/configuration.ts` | 20.23.0 |
 | showing the model the run's recorded facts (empty lookups, cut results, unfinished calls) and its own readings before the answer is delivered, so it can revise once — no second model, draft never edited | `answerReview` | `src/core/agent/AgentBuilder.ts` | 20.20.0 |
 | Hide tool names and call ids in an attached script's label (product rule), keeping the outcome and every notice | `nameCall` | `src/core/agent/scripts/types.ts` | 20.19.0 |
 | Check one tool argument against a host-owned set at a specific revision | `withInitialArgumentConstraint` | `src/tools/initialArgumentConstraint.ts` | 20.18.0 |

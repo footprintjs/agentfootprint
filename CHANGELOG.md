@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [20.23.0] - 2026-12-11
+
+### Added
+
+- **Explain the size of a recorded model request.** An optional observer reports component sizes, estimated tokens and unassigned bytes at the initial prepared request. It returns counts and leaves private payloads in the recording.
+
+- **Read model token usage and an optional cost estimate for a question.** Opted-in Agent recordings retain observed provider attempts, reported usage and gaps. A host rate card adds dated estimates while keeping unknown charges and measured subtotals visible.
+
+- **Choose a per-turn cache checkpoint on Bedrock.** Agent configuration can name a mounted memory for an additional short checkpoint and request a long TTL for the stable tools and system prefix on supported models.
+
+### Fixed
+
+- **Bedrock carries recorded tool failures and refusals as native tool-result errors.** Supported Converse and ConverseStream models receive the optional error status alongside the existing text. JSON text from a tool does not set the status.
+
+- **Clarify how answer standing treats repeated tool calls.** A later completion with equal arguments establishes its own outcome. A recorded refusal, failure, unexecuted sibling, or unfinished result remains evidence about the original call occurrence.
+
 ## [20.22.0] - 2026-12-09
 
 ### Added
