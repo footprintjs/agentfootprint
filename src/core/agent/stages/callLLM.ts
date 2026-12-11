@@ -23,7 +23,8 @@ import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../types.js';
 import type { CallLLMStageDeps } from './callLLM/types.js';
 import { prepareCall } from './callLLM/prepareCall.js';
-import { executeCall } from './callLLM/executeCall.js';
+import { trackCallUsage } from '../receipt/usage.js';
+import { executeCall, type ExecutedCall } from './callLLM/executeCall.js';
 import { acceptResponse } from './callLLM/acceptResponse.js';
 import { admitProviderIntervention } from '../../providerIntervention.js';
 import { recordTerminalResponse } from './callLLM/responseAccounting.js';
@@ -51,7 +52,14 @@ export function buildCallLLMStage(
 ): (scope: TypedScope<AgentState>) => Promise<void> {
   return async (scope) => {
     const prepared = await prepareCall(scope, deps);
-    const executed = await executeCall(scope, deps, prepared);
+    const usage =
+      deps.recordUsageReceipts && deps.recordReceipt !== false ? trackCallUsage(scope) : undefined;
+    let executed: ExecutedCall | undefined;
+    try {
+      executed = await executeCall(scope, deps, prepared, usage);
+    } finally {
+      usage?.finish();
+    }
     if (executed === undefined) return;
     if (
       admitProviderIntervention(scope, executed.response, () =>

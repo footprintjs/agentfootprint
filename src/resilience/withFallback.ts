@@ -326,7 +326,7 @@ export function withFallback(
       const attempts = replayAttempts(req, hooks);
       try {
         const primaryRequest = requestFor(primary, attempts.request);
-        const attempt = requestAttempt(attempts.hooks, primaryRequest);
+        const attempt = requestAttempt(attempts.hooks, primaryRequest, primary.name);
         let settlement: RequestSettlement = 'failed';
         try {
           const response = attempts.response(
@@ -351,7 +351,7 @@ export function withFallback(
         onFallback?.(err);
         reportFellBack(hooks, err);
         const fallbackRequest = requestFor(fallback, attempts.request);
-        const attempt = requestAttempt(attempts.hooks, fallbackRequest);
+        const attempt = requestAttempt(attempts.hooks, fallbackRequest, fallback.name);
         let settlement: RequestSettlement = 'failed';
         try {
           const response = attempts.response(
@@ -381,7 +381,7 @@ export function withFallback(
       // `stream()`. Calling this a fallback would be a lie.
       const fromFallback = async function* (): AsyncIterable<LLMChunk> {
         const fallbackReq = requestFor(fallback, attempts.request);
-        const attempt = requestAttempt(attempts.hooks, fallbackReq);
+        const attempt = requestAttempt(attempts.hooks, fallbackReq, fallback.name);
         try {
           for await (const chunk of answeredStream(
             fallback.stream
@@ -403,7 +403,7 @@ export function withFallback(
       let yieldedAny = false;
       try {
         const primaryRequest = requestFor(primary, attempts.request);
-        const attempt = requestAttempt(attempts.hooks, primaryRequest);
+        const attempt = requestAttempt(attempts.hooks, primaryRequest, primary.name);
         try {
           for await (const chunk of answeredStream(
             primary.stream(primaryRequest, attempt.hooks),

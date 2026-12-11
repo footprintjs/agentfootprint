@@ -310,6 +310,22 @@ export function normalizeStopReason(raw: string): string {
 // ─── Stream ─────────────────────────────────────────────────────────
 
 /** A tool call whose streamed argument JSON did not parse. */
+export function anthropicUsageReport(
+  usage: Partial<AnthropicMessage['usage']> | undefined,
+  model: string,
+  final = true,
+): import('../../provider-contract/types/provider.js').ReportedUsage {
+  return {
+    model,
+    inputBasis: 'fresh',
+    input: usage?.input_tokens,
+    output: usage?.output_tokens,
+    cacheRead: usage?.cache_read_input_tokens,
+    cacheWrite: usage?.cache_creation_input_tokens,
+    final,
+  };
+}
+
 export interface MalformedToolArgs {
   readonly id: string;
   readonly name: string;
@@ -319,6 +335,12 @@ export interface MalformedToolArgs {
 }
 
 export interface StreamAssemblyOptions {
+  readonly usageObserver?: {
+    readonly model: string;
+    readonly report: NonNullable<
+      import('../../provider-contract/types.js').LLMCallHooks['onUsageReported']
+    >;
+  };
   /** Capture binding from the actual sent body once the response identity is known. */
   readonly bindingFactory?: (id: string) => MessageReplay['binding'];
   /** Omissions already reported by the leaf before this attempt was sent. */
@@ -369,7 +391,7 @@ export async function* assembleAnthropicStream(
   let model = '';
   let stopReason: string | undefined;
   let sawMessageStop = false;
-  let usage: AnthropicMessage['usage'] = { input_tokens: 0, output_tokens: 0 };
+  let usage: Partial<AnthropicMessage['usage']> = {};
   let completeLayout = true;
   let observedThinking = false;
 
@@ -485,6 +507,9 @@ export async function* assembleAnthropicStream(
   )
     completeLayout = false;
   const binding = messageId ? options.bindingFactory?.(messageId) : undefined;
+  options.usageObserver?.report(
+    anthropicUsageReport(usage, options.usageObserver.model, sawMessageStop),
+  );
   const response = fromAnthropicResponse(
     {
       id: messageId,
@@ -521,7 +546,7 @@ export async function* assembleAnthropicStream(
         return block;
       }),
       stop_reason: stopReason ?? 'stop',
-      usage,
+      usage: { input_tokens: 0, output_tokens: 0, ...usage },
     },
     binding,
     argumentFailures,

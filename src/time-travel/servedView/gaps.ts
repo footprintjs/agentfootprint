@@ -297,6 +297,8 @@ export const SERVED_GAPS: Readonly<Record<ServedGapKind, Omit<ServedGap, 'gap'>>
     // The same applies to replayPreparations: downstream preparation was
     // observed only when the enabled receipt carries its annotation. The
     // Bedrock preparation rows and usage link are likewise receipt-only.
+    // Opt-in provider usage is retained on the receipt. Its absence on an
+    // older or unarmed receipt leaves usage unknown.
     //
     // AND THE SEVENTH ROUND SCOPED THE PRINTED CLAIM TO THE LEVEL IT HOLDS AT.
     // It said the absence of these fields is "a gap in the record, never a call
@@ -323,6 +325,7 @@ export const SERVED_GAPS: Readonly<Record<ServedGapKind, Omit<ServedGap, 'gap'>>
       'cache.strategy',
       'omittedForAttention',
       'requestMeasurement',
+      'usage',
       'replayPreparations',
       'toolSelection',
     ]),

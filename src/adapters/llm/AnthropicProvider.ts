@@ -52,6 +52,7 @@ import { anthropicCitationProjection } from './anthropicCitationOffer.js';
 import {
   buildMessagesBody,
   fromAnthropicResponse,
+  anthropicUsageReport,
   type AnthropicMessage,
   type AnthropicMessagesBody,
 } from './anthropicMessagesWire.js';
@@ -272,6 +273,7 @@ export function anthropic(options: AnthropicProviderOptions = {}): LLMProvider {
         // Manifest read from the FINAL params — after tool mapping and cache
         // markers — because the whole point is catching what the body says,
         // not what the request intended (wireManifest.ts).
+        hooks?.onUsageReported?.(anthropicUsageReport(message.usage, params.model));
         const response: LLMResponse = {
           ...fromAnthropicResponse(message, message.id ? bindingFactory(message.id) : undefined),
           wireManifest: toolManifestOf(params.tools, params.output_config),
@@ -342,6 +344,7 @@ export function anthropic(options: AnthropicProviderOptions = {}): LLMProvider {
           }
         }
         const final = await untilAborted(opened.finalMessage(), req.signal);
+        hooks?.onUsageReported?.(anthropicUsageReport(final.usage, params.model));
         toolArguments.assertTerminal(final.content.some((block) => block.type === 'tool_use'));
         const argumentFailures = new Map<
           number,

@@ -4,7 +4,7 @@ title: ReceiptParams
 
 # Interface: ReceiptParams
 
-Defined in: [src/core/agent/receipt/receipt.ts:265](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L265)
+Defined in: [src/core/agent/receipt/receipt.ts:266](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L266)
 
 The sampling knobs the call went out with — scalars and short strings, no
 bytes, no privacy change.
@@ -46,7 +46,7 @@ receiptAt(snapshot, 1)?.params.stop;        // undefined: none was sent
 
 > `readonly` `optional` **maxTokens?**: `number`
 
-Defined in: [src/core/agent/receipt/receipt.ts:267](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L267)
+Defined in: [src/core/agent/receipt/receipt.ts:268](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L268)
 
 ***
 
@@ -54,7 +54,7 @@ Defined in: [src/core/agent/receipt/receipt.ts:267](https://github.com/footprint
 
 > `readonly` `optional` **outputFormat?**: `object`
 
-Defined in: [src/core/agent/receipt/receipt.ts:280](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L280)
+Defined in: [src/core/agent/receipt/receipt.ts:281](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L281)
 
 The structured-output format the port carried (`LLMRequest.outputFormat`,
 `.outputSchema(s, { strategy: 'native' })`): its `type`, and the
@@ -76,7 +76,7 @@ Absent when the request carried none.
 
 > `readonly` `optional` **stop?**: readonly `string`[]
 
-Defined in: [src/core/agent/receipt/receipt.ts:270](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L270)
+Defined in: [src/core/agent/receipt/receipt.ts:271](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L271)
 
 ***
 
@@ -84,7 +84,7 @@ Defined in: [src/core/agent/receipt/receipt.ts:270](https://github.com/footprint
 
 > `readonly` `optional` **temperature?**: `number`
 
-Defined in: [src/core/agent/receipt/receipt.ts:266](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L266)
+Defined in: [src/core/agent/receipt/receipt.ts:267](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L267)
 
 ***
 
@@ -92,7 +92,7 @@ Defined in: [src/core/agent/receipt/receipt.ts:266](https://github.com/footprint
 
 > `readonly` `optional` **thinkingBudget?**: `number`
 
-Defined in: [src/core/agent/receipt/receipt.ts:269](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L269)
+Defined in: [src/core/agent/receipt/receipt.ts:270](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L270)
 
 `LLMRequest.thinking.budget` — the reasoning-token ceiling asked for.
 
@@ -102,7 +102,7 @@ Defined in: [src/core/agent/receipt/receipt.ts:269](https://github.com/footprint
 
 > `readonly` `optional` **toolChoice?**: `object`
 
-Defined in: [src/core/agent/receipt/receipt.ts:272](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L272)
+Defined in: [src/core/agent/receipt/receipt.ts:273](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L273)
 
 The forced tool choice, as the port carried it.
 

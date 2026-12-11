@@ -148,6 +148,7 @@ export function requestFactory(environment: RequestEnvironment) {
       // …and its off switch. Value-conditional, so an agent on the default
       // hands `callLLM` exactly the dep bag it always did.
       ...(environment.configuration.recordReceiptValue === false && { recordReceipt: false }),
+      ...(environment.configuration.recordUsageReceipts && { recordUsageReceipts: true }),
       // …and the window's evictions for `omittedForAttention` (9.93.0) — only
       // an agent with a window strategy has any, and only it hands the seam.
       ...(run.value.evictedTurnsHandle !== undefined && {

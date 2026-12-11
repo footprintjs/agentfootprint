@@ -4,7 +4,7 @@ title: LLMCallHooks
 
 # Interface: LLMCallHooks
 
-Defined in: [src/provider-contract/types/provider.ts:126](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L126)
+Defined in: [src/provider-contract/types/provider.ts:142](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L142)
 
 v7.8 — optional per-call hooks the CALLER hands a provider.
 
@@ -42,7 +42,7 @@ resilience guide's "honest limits".
 
 > `readonly` `optional` **onReplayPrepared?**: (`preparation`) => `void`
 
-Defined in: [src/provider-contract/types/provider.ts:132](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L132)
+Defined in: [src/provider-contract/types/provider.ts:150](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L150)
 
 The actual leaf provider omitted eligible completed-turn thinking before
 transport. Wrappers forward this channel unchanged, like onResilience.
@@ -64,7 +64,7 @@ The run records metadata and keeps the permitted omission in its history.
 
 > `readonly` `optional` **onResilience?**: (`report`) => `void`
 
-Defined in: [src/provider-contract/types/provider.ts:141](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L141)
+Defined in: [src/provider-contract/types/provider.ts:159](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L159)
 
 Called once per resilience decision (a fallback, a retry, a
 recovery). Decorators forward this hook inward unchanged, so a
@@ -76,6 +76,26 @@ duplication.
 ##### report
 
 [`ResilienceReport`](/docs/api/type-aliases/ResilienceReport)
+
+#### Returns
+
+`void`
+
+***
+
+### onUsageReported?
+
+> `readonly` `optional` **onUsageReported?**: (`usage`) => `void`
+
+Defined in: [src/provider-contract/types/provider.ts:144](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L144)
+
+Publish the latest cumulative usage actually reported for this provider attempt.
+
+#### Parameters
+
+##### usage
+
+[`ReportedUsage`](/docs/api/interfaces/ReportedUsage)
 
 #### Returns
 

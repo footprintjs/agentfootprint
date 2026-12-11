@@ -98,6 +98,7 @@ export class AgentConfigurationValues implements AgentConfiguration {
   declare claimContract?: AgentConfiguration['claimContract'];
   recordSystemPromptValue: AgentConfiguration['recordSystemPromptValue'] = false;
   recordReceiptValue: AgentConfiguration['recordReceiptValue'] = true;
+  recordUsageReceipts = false;
   declare answerValidationConfig?: AgentConfiguration['answerValidationConfig'];
   declare negativeClaimsConfig?: AgentConfiguration['negativeClaimsConfig'];
   declare typedNegativeClaimsConfig?: AgentConfiguration['typedNegativeClaimsConfig'];

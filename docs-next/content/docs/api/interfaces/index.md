@@ -2,7 +2,7 @@
 title: Interfaces
 ---
 
-426 exported from `agentfootprint`.
+427 exported from `agentfootprint`.
 
 [Scope event payloads](/docs/api/interfaces/scope-events) · [Flow event payloads](/docs/api/interfaces/flow-events)
 
@@ -270,6 +270,7 @@ title: Interfaces
 - [`ReflectionOptions`](/docs/api/interfaces/ReflectionOptions)
 - [`RemovalFacts`](/docs/api/interfaces/RemovalFacts)
 - [`RemovalPlan`](/docs/api/interfaces/RemovalPlan)
+- [`ReportedUsage`](/docs/api/interfaces/ReportedUsage)
 - [`RequestJsonSize`](/docs/api/interfaces/RequestJsonSize)
 - [`RequireInstructionEffect`](/docs/api/interfaces/RequireInstructionEffect)
 - [`ResolvedWindow`](/docs/api/interfaces/ResolvedWindow)

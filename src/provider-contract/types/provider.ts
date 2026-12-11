@@ -92,6 +92,22 @@ export type ResilienceReport =
       readonly providerName: string;
     };
 
+/** Usage counters reported by the effective adapter for one provider attempt. */
+export interface ReportedUsage {
+  /** Effective adapter route, when different from the requested shorthand. */
+  readonly model?: string;
+  /** Whether input excludes cache traffic or already includes it. */
+  readonly inputBasis: 'fresh' | 'total';
+  readonly input?: number;
+  readonly output?: number;
+  readonly cacheRead?: number;
+  readonly cacheWrite?: number;
+  /** Reported reasoning detail. A reader must never add it to output. */
+  readonly thinking?: number;
+  /** False when the transport did not establish a final usage report. */
+  readonly final: boolean;
+}
+
 /**
  * v7.8 — optional per-call hooks the CALLER hands a provider.
  *
@@ -124,6 +140,8 @@ export type ResilienceReport =
  * resilience guide's "honest limits".
  */
 export interface LLMCallHooks {
+  /** Publish the latest cumulative usage actually reported for this provider attempt. */
+  readonly onUsageReported?: (usage: ReportedUsage) => void;
   /**
    * The actual leaf provider omitted eligible completed-turn thinking before
    * transport. Wrappers forward this channel unchanged, like onResilience.

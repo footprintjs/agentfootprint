@@ -1,3 +1,4 @@
+import type { bedrockUsageReporter } from './usage.js';
 /** Configured guarded streaming: hold until post-stop metadata and natural completion. */
 import type { LLMChunk, LLMRequest, LLMResponse } from '../../../provider-contract/types.js';
 import type { ProviderIntervention } from '../../../provider-contract/intervention.js';
@@ -51,6 +52,7 @@ export async function* streamGuardedBedrock(
   stream: AsyncIterable<BedrockStreamEvent>,
   req: LLMRequest,
   config: GuardrailConfiguration,
+  reportUsage?: ReturnType<typeof bedrockUsageReporter>,
 ): AsyncIterable<LLMChunk> {
   const held = new GuardedStreamBuffer(config.maxBufferedBytes);
   let stopReason: string | undefined;
@@ -98,7 +100,10 @@ export async function* streamGuardedBedrock(
         }
         const counts = ownData(value, 'usage');
         if (!counts.valid) valid = false;
-        if (counts.present && counts.valid) usage = guardrailUsage(counts.value);
+        if (counts.present && counts.valid) {
+          reportUsage?.(counts.value, stopped);
+          usage = guardrailUsage(counts.value);
+        }
         const trace = ownData(value, 'trace');
         if (!trace.valid) valid = false;
         // Early usage alone is permitted, but assessment outside the admitted

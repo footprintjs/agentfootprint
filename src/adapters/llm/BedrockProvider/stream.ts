@@ -1,3 +1,4 @@
+import type { bedrockUsageReporter } from './usage.js';
 /** Unconfigured streaming preserves live deltas and admits the actual terminal disposition. */
 import type { LLMChunk, LLMRequest, LLMResponse } from '../../../provider-contract/types.js';
 import { abortableIterable } from '../../../lib/abort.js';
@@ -11,6 +12,7 @@ import type { BedrockStreamEvent } from './types.js';
 export async function* streamBedrock(
   stream: AsyncIterable<BedrockStreamEvent>,
   req: LLMRequest,
+  reportUsage?: ReturnType<typeof bedrockUsageReporter>,
 ): AsyncIterable<LLMChunk> {
   const textParts: string[] = [];
   let stopReason = 'stop';
@@ -80,6 +82,7 @@ export async function* streamBedrock(
         stopReason = normalizeStopReason(originalStopReason);
       }
       if (event.metadata?.usage) {
+        reportUsage?.(event.metadata.usage, originalStopReason !== undefined);
         usage = {
           input: event.metadata.usage.inputTokens,
           output: event.metadata.usage.outputTokens,

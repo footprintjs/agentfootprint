@@ -191,5 +191,6 @@ export type {
   // `stream()`. Exported here so a consumer implementing a provider off
   // this subpath can name the type in their own signature.
   LLMCallHooks,
+  ReportedUsage,
   ResilienceReport,
 } from './provider-contract/types.js';

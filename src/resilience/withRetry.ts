@@ -169,7 +169,7 @@ export function withRetry(provider: LLMProvider, options: WithRetryOptions = {})
       // not a recovered fact.
       const startedMs = Date.now();
       for (let attempt = 1; ; attempt++) {
-        const invocation = requestAttempt(attempts.hooks, attempts.request);
+        const invocation = requestAttempt(attempts.hooks, attempts.request, provider.name);
         try {
           const raw = await provider.complete(attempts.request, invocation.hooks);
           invocation.close('response');
@@ -254,7 +254,7 @@ export function withRetry(provider: LLMProvider, options: WithRetryOptions = {})
       const attempts = replayAttempts(req, hooks);
       const startedMs = Date.now();
       for (let attempt = 1; ; attempt++) {
-        const invocation = requestAttempt(attempts.hooks, attempts.request);
+        const invocation = requestAttempt(attempts.hooks, attempts.request, provider.name);
         try {
           const iterator = attempts.iterator(
             innerStream(attempts.request, invocation.hooks)[Symbol.asyncIterator](),

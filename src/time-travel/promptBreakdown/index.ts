@@ -1,7 +1,7 @@
 import { servedUnderPolicy } from '../../redaction/marker.js';
-import { epochLocations, readAfterCall, recordingOf } from '../epochs.js';
+import { epochLocations, recordingOf } from '../epochs.js';
 import { viewOf } from '../servedView/assembly.js';
-import { readAtCall, readReceipt } from '../servedView/recordReads.js';
+import { readAtCall, readReceipt, receiptMatchesCall } from '../servedView/recordReads.js';
 import { messageParts, systemParts } from './provenance.js';
 import { PartSizes, validSize, type PromptPart, type PromptPartSize } from './sizes.js';
 
@@ -60,19 +60,7 @@ export function promptBreakdownAt(source: unknown, epoch: number): PromptBreakdo
         read.cause === 'receipt-shape-rejected' ? 'invalid-evidence' : 'no-receipt',
       );
     const { runId, epoch: mintedEpoch } = receipt.basis;
-    // The locator can fall back to an ordinal when the recording lost its fold base.
-    // Only a recorded iteration and the owning snapshot bind a measurement to this call.
-    const ownerRunId = recording && Object.getOwnPropertyDescriptor(recording, 'runId')?.value;
-    if (
-      ownerRunId !== runId ||
-      readAfterCall(location, 'iteration') !== epoch ||
-      mintedEpoch !== epoch ||
-      !runId ||
-      typeof runId !== 'string' ||
-      !Number.isSafeInteger(mintedEpoch) ||
-      mintedEpoch < 1
-    )
-      return unavailable('invalid-evidence');
+    if (!receiptMatchesCall(location, receipt.basis)) return unavailable('invalid-evidence');
     const measurement = receipt.requestMeasurement;
     if (!measurement) return unavailable('no-measurement');
     if (

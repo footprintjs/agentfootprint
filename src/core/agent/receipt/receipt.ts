@@ -100,6 +100,7 @@
  * places a reader is most likely to mistake it for wire-level proof.
  */
 
+import type { CallUsageRecord } from './usage.js';
 import type { ReceiptCacheCommand, ReceiptCacheMarker } from './cacheTypes.js';
 import type { LLMMessage, LLMRequest, LLMToolSchema } from '../../../provider-contract/types.js';
 import type { ContextRole, ContextSlot, ContextSource } from '../../../events/types.js';
@@ -392,16 +393,14 @@ export interface Receipt {
    * request was composed — one hash per evicted turn, each the turn's own
    * `messages.entries[].hash` as an earlier receipt served it.
    *
-   * Absent when nothing was dropped before this call. Since 9.93.0 that is a
-   * claim and not a shrug: the agent chart's window stage is the one shipped
-   * mechanism that drops for attention and it files every eviction here; the
-   * built-in slots drop nothing; `LLMCall` and the message-API charts have no
-   * window. It is named by the `no-receipt-on-chart` entry of `time-travel/servedView.ts` ·
-   * `SERVED_GAPS` — the one gap that can lose it, by losing the receipt — and it sat in
-   * `UNGAPPED_FIELDS` until this release, when its absence was universal and
-   * meant only that nobody had recorded a drop.
+   * Since 9.93.0, absence means the window stage dropped nothing before this
+   * call. Built-in slots do not drop for attention, and `LLMCall` and the
+   * message-API charts have no window. A missing receipt leaves this evidence
+   * unknown (see `no-receipt-on-chart` in the served view).
    */
   readonly omittedForAttention?: ReceiptAttentionOmission;
+  /** Model usage evidence, when explicitly enabled for this run. */
+  readonly usage?: CallUsageRecord;
   readonly basis: {
     readonly epoch: number;
     readonly runId: string;

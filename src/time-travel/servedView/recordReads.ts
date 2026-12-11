@@ -100,3 +100,21 @@ export function readReceipt(location: EpochLocation): ReceiptRead {
     return { cause: 'no-receipt-committed' };
   return { receipt: value as StoredReceipt };
 }
+
+/** Require a native run and iteration before a receipt can supply a measured call key. */
+export function receiptMatchesCall(
+  location: EpochLocation,
+  { runId, epoch }: StoredReceipt['basis'],
+): boolean {
+  // A locator's ordinal fallback can address a log without establishing its iteration.
+  const owner = Object.getOwnPropertyDescriptor(location.runSource, 'runId')?.value;
+  return (
+    typeof runId === 'string' &&
+    runId.length > 0 &&
+    owner === runId &&
+    Number.isSafeInteger(epoch) &&
+    epoch > 0 &&
+    epoch === location.epoch &&
+    readAfterCall(location, 'iteration') === epoch
+  );
+}

@@ -1,3 +1,4 @@
+import { openAIUsageReport, type OpenAIUsage } from './openAIUsage.js';
 /**
  * OpenAIProvider — wraps the `openai` SDK as an `LLMProvider`.
  *
@@ -131,10 +132,7 @@ interface OpenAIChatCompletion {
     };
     finish_reason: 'stop' | 'tool_calls' | 'length' | 'content_filter' | string;
   }>;
-  usage?: {
-    prompt_tokens: number;
-    completion_tokens: number;
-  };
+  usage?: OpenAIUsage;
 }
 
 interface OpenAIStreamChunk {
@@ -154,10 +152,7 @@ interface OpenAIStreamChunk {
     };
     finish_reason: string | null;
   }>;
-  usage?: {
-    prompt_tokens: number;
-    completion_tokens: number;
-  };
+  usage?: OpenAIUsage;
 }
 
 // ─── Adapter ────────────────────────────────────────────────────────
@@ -347,7 +342,7 @@ export function openai(options: OpenAIProviderOptions = {}): LLMProvider {
     carriesForcedToolChoice: !legacyEndpoint,
     ...(!legacyEndpoint && { promptCaching: OPENAI_PROMPT_CACHING }),
     thinkingHandler: openAIThinkingHandler,
-    async complete(req: LLMRequest): Promise<LLMResponse> {
+    async complete(req: LLMRequest, hooks?: LLMCallHooks): Promise<LLMResponse> {
       // A cancelled call sends nothing — checked again once the credential is
       // in hand, because asking for it can take a while (lib/abort.ts, law 1).
       throwIfAborted(req.signal);
@@ -363,12 +358,13 @@ export function openai(options: OpenAIProviderOptions = {}): LLMProvider {
           createUnder(client, params, req.signal),
           req.signal,
         )) as OpenAIChatCompletion;
+        openAIUsageReport(hooks, response.usage, params.model);
         return fromOpenAIResponse(response);
       } catch (err) {
         throw wrapError(err, req.signal);
       }
     },
-    async *stream(req: LLMRequest): AsyncIterable<LLMChunk> {
+    async *stream(req: LLMRequest, hooks?: LLMCallHooks): AsyncIterable<LLMChunk> {
       throwIfAborted(req.signal);
       const params = buildParams(req, { ...cfg, stream: true });
       const client = await untilAborted(connect(), req.signal);
@@ -398,7 +394,7 @@ export function openai(options: OpenAIProviderOptions = {}): LLMProvider {
       const textParts: string[] = [];
       const toolCallsByIndex = new Map<number, { id: string; name: string; argsJson: string }>();
       let lastFinishReason: string | null = null;
-      let lastUsage: { prompt_tokens: number; completion_tokens: number } | undefined;
+      let lastUsage: OpenAIUsage | undefined;
       let lastId = '';
       let tokenIndex = 0;
 
@@ -439,6 +435,7 @@ export function openai(options: OpenAIProviderOptions = {}): LLMProvider {
           }
         }
 
+        openAIUsageReport(hooks, lastUsage, params.model);
         const toolCalls = Array.from(toolCallsByIndex.values()).map((tc) => ({
           id: tc.id,
           name: tc.name,

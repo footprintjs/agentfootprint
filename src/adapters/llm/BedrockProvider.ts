@@ -1,3 +1,5 @@
+import { bedrockUsageReporter } from './BedrockProvider/usage.js';
+import { requestAttempt } from '../../provider-contract/requestObserver.js';
 import { registerCatalogLeaf, catalogLeafModel } from '../../provider-contract/turnCatalog.js';
 import { enrollCatalogSdk, sendCatalogCommand } from './BedrockProvider/catalog.js';
 /**
@@ -131,6 +133,7 @@ export function bedrock(options: BedrockProviderOptions = {}): LLMProvider {
         ),
         req.signal,
       )) as BedrockConverseResponse;
+      bedrockUsageReporter(hooks, model)?.(response.usage);
       const accepted = guardedCompleteResponse(response, guardrail);
       command?.response(accepted);
       return accepted;
@@ -186,7 +189,10 @@ export function bedrock(options: BedrockProviderOptions = {}): LLMProvider {
             yield { tokenIndex: 0, content: '', done: true, response };
             return;
           }
-          yield* observeBedrockResponse(streamGuardedBedrock(stream, req, guardrail), command);
+          yield* observeBedrockResponse(
+            streamGuardedBedrock(stream, req, guardrail, bedrockUsageReporter(hooks, model)),
+            command,
+          );
         } catch (error) {
           // A sent guarded request is not replayed after a stream failure,
           // even before content release. Keep its existing error identity,
@@ -199,12 +205,29 @@ export function bedrock(options: BedrockProviderOptions = {}): LLMProvider {
       if (!stream) {
         // Some Bedrock models / regions don't support streaming —
         // fall back to a synthesized terminal chunk via complete().
-        const final = await completeCommand(req, hooks, command?.id);
-        yield { tokenIndex: 0, content: '', done: true, response: final };
+        if (hooks?.onUsageReported) {
+          const streamAttempt = requestAttempt(hooks, req, provider.name);
+          streamAttempt.hooks?.onUsageReported?.({ model, inputBasis: 'fresh', final: false });
+          streamAttempt.close('no-response');
+          const fallback = requestAttempt(hooks, req, provider.name);
+          try {
+            const final = await completeCommand(req, fallback.hooks, command?.id);
+            fallback.close('response');
+            yield { tokenIndex: 0, content: '', done: true, response: final };
+          } finally {
+            fallback.close();
+          }
+        } else {
+          const final = await completeCommand(req, hooks, command?.id);
+          yield { tokenIndex: 0, content: '', done: true, response: final };
+        }
         return;
       }
 
-      yield* observeBedrockResponse(streamBedrock(stream, req), command);
+      yield* observeBedrockResponse(
+        streamBedrock(stream, req, bedrockUsageReporter(hooks, model)),
+        command,
+      );
     },
   };
 
