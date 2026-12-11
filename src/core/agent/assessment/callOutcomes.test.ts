@@ -6,7 +6,14 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { frontendToolBuilders } from '../../../ag-ui/frontendTools.js';
-import { Agent, checkInDeclined, defineTool, deny, isCheckInPause, isPaused } from '../../../index.js';
+import {
+  Agent,
+  checkInDeclined,
+  defineTool,
+  deny,
+  isCheckInPause,
+  isPaused,
+} from '../../../index.js';
 import { mock } from '../../../llm-providers.js';
 import { assessAnswer, recordRun, type AnswerAssessment } from '../../../observe.js';
 import { buildRecordingEnvelope } from '../../../recorders/observability/recordingEnvelope.js';
