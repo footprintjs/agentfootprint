@@ -26,7 +26,11 @@ export interface RunConfig {
   readonly appendedInstructions?: string;
   /** Optional breakpoint layout for a supporting provider and model. */
   readonly cacheLayout?: {
-    /** Place a short checkpoint after this mounted memory's single system block if a slot is free. */
+    /**
+     * Request a short checkpoint through this mounted memory's single system block.
+     * Selecting the second of two eligible memories also covers the first memory and
+     * every intervening byte. A forbidden or unrecognized piece prevents the extra checkpoint.
+     */
     readonly afterMemory?: string;
     /** Request a long TTL for existing stable tools and system checkpoints. */
     readonly stablePrefixTtl?: 'long';

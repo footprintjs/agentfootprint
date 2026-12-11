@@ -99,6 +99,12 @@ stable base prompt, the two settings can produce long tools, long base,
 short named memory, and short conversation tail. On a short-only model the
 stable points keep their default TTL. Omission keeps the ordinary layout.
 
+The checkpoint covers a contiguous prefix. If two eligible mounted memories
+follow the stable base, choosing the second also opts the **first memory and
+every intervening byte**, including separators, into that short-lived prefix.
+To end the prefix after the first memory, name the first one. A forbidden or
+unrecognized piece between the stable base and the target blocks the extra point.
+
 The named point needs a free slot after the existing checkpoints. It is
 omitted when the memory is absent, ambiguous, split by retrieval, or its
 prefix no longer matches the served prompt. Only single-block mounted memories
