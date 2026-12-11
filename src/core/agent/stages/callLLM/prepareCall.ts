@@ -7,13 +7,12 @@ import { selectionAtRequest } from './selectionAtRequest.js';
 import type { TypedScope } from 'footprintjs';
 import { iterationsRemainingOf } from '../../../../lib/iterationBudget.js';
 import type { LLMMessage, LLMToolSchema } from '../../../../provider-contract/types.js';
-import type { CacheMarker } from '../../../../cache/types.js';
 import { cacheStrategyFor } from '../../../../cache/cacheStrategyFor.js';
 import { typedEmit } from '../../../../recorders/core/typedEmit.js';
 import { danglingReferencesOf } from '../../../../integrity/dangling-reference/check.js';
 import { toolNameOfMessage } from '../../window/toolNames.js';
 import { evidenceRecoveryPiece } from '../../evidence/recovery.js';
-import { joinSystemPrompt, stripFrameworkFields, toolsWithheld } from '../../composeRequest.js';
+import { joinSystemPrompt, requestHistoryFor, toolsWithheld } from '../../composeRequest.js';
 import { recoveryFeedback, requestOnlyMessages } from './requestOnly.js';
 import {
   assertForcedRequestSupported,
@@ -27,10 +26,9 @@ import { fileIntegrityFindings } from '../../integrityFindings.js';
 import type { InjectionRecord } from '../../../../recorders/core/types.js';
 import { collapseJudged } from '../../findings/serve.js';
 import type { FindingsLedger } from '../../findings/types.js';
-import { replayCacheMarkers } from '../../requestTurn/replayPrefix.js';
 import { projectCallHistory } from './requestProjection.js';
 import { prepareCitationProjection } from './citationProjection.js';
-import { systemPrefixMarkers } from './systemCachePrefix.js';
+import { callCacheMarkers } from './callCacheMarkers.js';
 import type { OntologyPiece } from '../../../../ontology/serve.js';
 import { ontologyRoleJoin, type ScopedOntologyRecord } from '../../../../ontology/roleView.js';
 import type { AgentState } from '../../types.js';
@@ -148,7 +146,8 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
           scope.$getEnv().signal,
         )
       : recorded;
-  const projected = stripFrameworkFields(recorded, true);
+  const projectHistory = requestHistoryFor(provider, deps.reliability?.providers);
+  const projected = projectHistory(recorded);
   // Receipt assembly keeps a stable list even when stripping returns a live array.
   const history = projected === recorded ? [...projected] : projected;
 
@@ -175,7 +174,7 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
     deps.hasFindingsLedger === true
       ? collapseJudged(committed, ledger, deps.findingsServe ?? 'ledger-and-facts')
       : committed;
-  const rendered = collapsed === recorded ? history : stripFrameworkFields(collapsed, true);
+  const rendered = collapsed === recorded ? history : projectHistory(collapsed);
   // ── the declared ontology, served (9.106.0) ──────────────────────────
   // ONE gated read of the run constant seed wrote; the piece is a pure
   // function of the spec and nothing else (no call number, no clock — the
@@ -379,11 +378,12 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
   // The same rule for a bound model's tool turn whose context changed under its
   // signed reasoning: refused here, by name, before the strategy's I/O.
   if (contextCheck?.outcome.refusal !== undefined) throw contextCheck.outcome.refusal;
-  const cacheMarkers = systemPrefixMarkers(
-    replayCacheMarkers(
-      (scope.cacheMarkers as readonly CacheMarker[] | undefined) ?? [],
-      continuing,
-    ),
+  const cacheMarkers = callCacheMarkers(
+    scope,
+    deps,
+    cacheStrategy,
+    model,
+    continuing,
     systemPromptInjections,
     systemPieces,
     baseRequest.systemPrompt ?? '',

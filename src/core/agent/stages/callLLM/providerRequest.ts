@@ -9,6 +9,7 @@ import {
   nativeOutputSchemaFor,
   UnsupportedNativeOutputError,
 } from '../../../../provider-contract/nativeOutputSchema.js';
+import { toolResultStatusRequestFor } from '../../../../provider-contract/toolResultStatus.js';
 import type { LLMProvider, LLMRequest } from '../../../../provider-contract/types.js';
 import { freezeNativeOutputFormat } from '../../nativeOutputFormat.js';
 
@@ -97,7 +98,7 @@ export function providerDispatchFor(
 ) {
   let prior: { input: LLMRequest; provider: LLMProvider; effective: LLMRequest } | undefined;
   const select = (request: LLMRequest, provider: LLMProvider): LLMRequest =>
-    selectOutputFormat(request, provider, auto, outputFormat);
+    toolResultStatusRequestFor(provider, selectOutputFormat(request, provider, auto, outputFormat));
   return {
     select,
     forAttempt(input: LLMRequest, provider: LLMProvider): LLMRequest {

@@ -297,6 +297,20 @@ describe('the parts of the rule', () => {
     for (const word of WORDS) expect(servedString(word), word).toBe(word);
   });
 
+  it('does not expose request-only status names or values in nested tool progress data', () => {
+    const progress = {
+      iteration: 1,
+      payload: { toolResultStatus: 314159, tools: [{ toolResultStatus: 271828, count: 2 }] },
+    };
+    expect(keepKnownValues(progress, 'agentfootprint.stream.tool_progress')).toEqual({
+      iteration: 1,
+      payload: {
+        [SERVED_PLACEHOLDER]: SERVED_PLACEHOLDER,
+        tools: [{ [SERVED_PLACEHOLDER]: SERVED_PLACEHOLDER, count: 2 }],
+      },
+    });
+  });
+
   it('a value that is not plain data cannot be vouched for', () => {
     for (const value of [new Date(0), new Map([['a', 1]]), new Set([1]), () => 1]) {
       expect(keepKnownValues({ value })).toEqual({ value: SERVED_PLACEHOLDER });

@@ -4,7 +4,7 @@ title: RunConfigContext
 
 # Interface: RunConfigContext
 
-Defined in: [src/core/agent/types/configuration.ts:30](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L30)
+Defined in: [src/core/agent/types/configuration.ts:41](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L41)
 
 What a `.configure(fn)` resolver is given.
 
@@ -14,7 +14,7 @@ What a `.configure(fn)` resolver is given.
 
 > `readonly` **defaults**: `object`
 
-Defined in: [src/core/agent/types/configuration.ts:38](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L38)
+Defined in: [src/core/agent/types/configuration.ts:49](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L49)
 
 What the agent was BUILT with, so a resolver can decide relative to it.
 
@@ -32,7 +32,7 @@ What the agent was BUILT with, so a resolver can decide relative to it.
 
 > `readonly` `optional` **identity?**: `MemoryIdentity`
 
-Defined in: [src/core/agent/types/configuration.ts:34](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L34)
+Defined in: [src/core/agent/types/configuration.ts:45](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L45)
 
 The memory identity passed to `run({ identity })`, when there was one.
 
@@ -42,7 +42,7 @@ The memory identity passed to `run({ identity })`, when there was one.
 
 > `readonly` **message**: `string`
 
-Defined in: [src/core/agent/types/configuration.ts:32](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L32)
+Defined in: [src/core/agent/types/configuration.ts:43](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L43)
 
 The message this run was started with.
 
@@ -52,6 +52,6 @@ The message this run was started with.
 
 > `readonly` **runId**: `string`
 
-Defined in: [src/core/agent/types/configuration.ts:36](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L36)
+Defined in: [src/core/agent/types/configuration.ts:47](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L47)
 
 This run's id — the same one that stamps every typed event's `meta.runId`.

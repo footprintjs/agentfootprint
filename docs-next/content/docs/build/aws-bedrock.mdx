@@ -39,6 +39,37 @@ Converse API's tool_use / tool_result blocks map cleanly to agentfootprint's `To
 
 The mapping holds on **both** paths — `complete()` and `stream()` produce the same `toolCalls` for the same logical response, and a parity test pins them together so they cannot drift apart.
 
+### Tool result status and coverage
+
+On recognized Amazon Nova and Anthropic Claude 3 and 4 Converse model routes,
+a tool result that the dispatcher recorded as failed or refused carries
+`toolResult.status: 'error'` on both Converse and ConverseStream. The
+message keeps the same text. Unknown routes, including opaque application
+inference profiles, omit the optional status. [AWS tool result reference](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ToolResultBlock.html)
+
+A tool can declare a failure or denial with a structured
+`{ content, effects: [], status: 'failure' | 'denied' }` result. A JSON string
+returned by a host is still text, even if it contains a property called
+`status`. The adapter reads the typed outcome carried in the request and
+does not parse result text. The neutral request bit is offered only to
+providers that declare `carriesToolResultStatus`. A provider wrapper that
+rebuilds the provider should forward the capability. The shipped retry,
+circuit breaker and fallback wrappers preserve it, with fallback selecting
+the field for each recipient. A saved request view shows the error bit only
+when that message's original receipt verifies it. Older recordings keep
+their original verification.
+
+For a completed check with known limits, return `coverage()` with the value
+and the checks the tool did and did not perform. The coverage stays with the
+result text. Declaring the limits of a completed check leaves the wire
+status absent.
+
+<CodeFile
+  path="examples/features/137-bedrock-tool-result-status.ts"
+  region="coverage"
+  title="Return a completed result with explicit coverage"
+/>
+
 ## Prompt caching
 
 `bedrock()` declares caching **per model**. Pass the model to
@@ -67,8 +98,8 @@ they do not measure AWS latency or savings. A real request uses the normal
 All listed models allow at most four checkpoints across the request. Claude
 models accept them in `tools`, `system` and `messages`; Nova accepts `system`
 and `messages` only. A marker becomes a separate union block after its exact
-message or tool boundary. The port currently carries the composed system
-prompt as one string, so a system marker covers that whole string. Skipped
+message or tool boundary. The request carries the composed system prompt as one string. The adapter
+splits its text at the admitted system boundaries. Skipped
 messages never move a checkpoint onto a neighboring message.
 
 `short` uses the default five-minute TTL. `long` becomes `ttl: '1h'` only
@@ -82,6 +113,35 @@ and repeated prompts do not guarantee a hit.
 checkpoints using a token estimate. A below-minimum prefix does not cache:
 the cache meter reports measured zero writes when AWS returns zero, rather
 than pretending the provider measured nothing.
+
+### Select a checkpoint for this turn
+
+A mounted memory that contributes one system block can end a short-lived
+prefix. Use its registered ID in the Agent's configuration callback:
+
+```ts
+builder.configure(() => ({
+  cacheLayout: { afterMemory: 'reference', stablePrefixTtl: 'long' },
+}));
+```
+
+Either setting can be used alone. With one stable tool collection and a
+stable base prompt, the two settings can produce long tools, long base,
+short named memory, and short conversation tail. On a short-only model the
+stable points keep their default TTL. Omission keeps the ordinary layout.
+
+The checkpoint covers a contiguous prefix. Naming a memory grants only that
+memory's block. Everything before it must already be admitted by the ordinary
+cache policy. If two default-policy memories follow the stable base, selecting
+the first adds a short checkpoint. Selecting the second keeps the stable-only
+system layout, because the first memory has no independent admission. A
+selected memory can end the prompt when it immediately follows the stable prefix.
+
+The named point needs a free slot after the existing checkpoints. It is
+omitted when the memory is absent, ambiguous, split by retrieval, or its
+prefix no longer matches the served prompt. The selected memory must contribute one system block. The option applies
+to a supporting stock strategy on a single route. Custom strategies and
+continuations that replay a frozen prefix use their ordinary layout.
 
 ### Cache evidence in recordings
 

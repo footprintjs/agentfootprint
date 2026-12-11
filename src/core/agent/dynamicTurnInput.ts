@@ -158,6 +158,7 @@ export function dynamicTurnInput(p: Readonly<Record<string, unknown>>, deps: Tur
     ...(p.resolvedInstructions !== undefined && {
       resolvedInstructions: p.resolvedInstructions,
     }),
+    ...(p.resolvedCacheLayout !== undefined && { resolvedCacheLayout: p.resolvedCacheLayout }),
     ...(p.resolvedAppendedInstructions !== undefined && {
       resolvedAppendedInstructions: p.resolvedAppendedInstructions,
     }),

@@ -19,7 +19,7 @@
  * pieces are), so the rebuild rests entirely on this join being one function.
  */
 
-import type { LLMMessage } from '../../provider-contract/types.js';
+import type { LLMMessage, LLMProvider, LLMRequest } from '../../provider-contract/types.js';
 import type { ContextRole } from '../../events/types.js';
 
 /**
@@ -106,6 +106,20 @@ export function contributingPieces<T extends SystemPromptPiece>(
   );
 }
 
+type RequestMessage = LLMRequest['messages'][number];
+
+/** Keep a neutral error bit available only for a configured recipient that accepts it. */
+export function requestHistoryFor(
+  provider: LLMProvider,
+  alternatives: readonly { readonly provider: LLMProvider }[] = [],
+) {
+  const projectToolResultStatus =
+    provider.carriesToolResultStatus === true ||
+    alternatives.some((entry) => entry.provider.carriesToolResultStatus === true);
+  return (messages: readonly LLMMessage[]) =>
+    stripFrameworkFields(messages, true, projectToolResultStatus);
+}
+
 /**
  * Drop the fields that exist for the library and never for the model.
  *
@@ -122,7 +136,9 @@ export function contributingPieces<T extends SystemPromptPiece>(
  * reads it; the model reads the summary's text), `answersAsk` for a typed
  * answer, `calls` for the inner permission sequence, and `outcome` and
  * `reportedStatus` for the recorded settlement. The result origin, execution,
- * and disposition stay in the record too. The `callOccurrenceKey` on a
+ * and disposition stay in the record too. A failed or refused tool message
+ * projects just `toolResultStatus: 'error'` for capable adapters. The
+ * `callOccurrenceKey` on a
  * result or proposed tool call is also record-only. The provider's call ID,
  * arguments and metadata still travel with the proposed call.
  * Messages without any pass through BY REFERENCE, so an agent that delivers,
@@ -145,11 +161,14 @@ export function contributingPieces<T extends SystemPromptPiece>(
 export function stripFrameworkFields(
   messages: readonly LLMMessage[],
   reuseProjection = false,
-): readonly LLMMessage[] {
+  projectToolResultStatus = false,
+): readonly RequestMessage[] {
   if (!messages.some(carriesFrameworkFields)) return messages;
   return messages.map((message) => {
     if (!carriesFrameworkFields(message)) return message;
-    return reuseProjection ? rememberedProjection(message) : stripMessageFields(message);
+    return reuseProjection
+      ? rememberedProjection(message, projectToolResultStatus)
+      : stripMessageFields(message, projectToolResultStatus);
   });
 }
 
@@ -162,22 +181,31 @@ export function stripFrameworkFields(
 interface MessageProjection {
   readonly input: readonly (readonly [string, unknown])[];
   readonly output: readonly (readonly [string, unknown])[];
-  readonly message: LLMMessage;
+  readonly message: RequestMessage;
+  readonly projectToolResultStatus: boolean;
 }
 const projections = new WeakMap<LLMMessage, MessageProjection>();
 
-function rememberedProjection(source: LLMMessage): LLMMessage {
+function rememberedProjection(
+  source: LLMMessage,
+  projectToolResultStatus: boolean,
+): RequestMessage {
   const input = Object.entries(source);
   const prior = projections.get(source);
   if (
-    prior !== undefined &&
+    prior?.projectToolResultStatus === projectToolResultStatus &&
     sameMessageFields(prior.input, input) &&
     sameMessageFields(prior.output, Object.entries(prior.message))
   ) {
     return prior.message;
   }
-  const message = stripMessageFields(source);
-  projections.set(source, { input, output: Object.entries(message), message });
+  const message = stripMessageFields(source, projectToolResultStatus);
+  projections.set(source, {
+    input,
+    output: Object.entries(message),
+    message,
+    projectToolResultStatus,
+  });
   return message;
 }
 
@@ -194,7 +222,7 @@ function sameMessageFields(
   );
 }
 
-function stripMessageFields(m: LLMMessage): LLMMessage {
+function stripMessageFields(m: RequestMessage, projectToolResultStatus: boolean): RequestMessage {
   const {
     injectedBy: _delivered,
     notDispatched: _settled,
@@ -212,8 +240,9 @@ function stripMessageFields(m: LLMMessage): LLMMessage {
     answersAsk: _typedAnswer,
     calls: _inner,
     innerOccurrenceReceipt: _innerOccurrence,
-    outcome: _settledAs,
+    outcome: settledAs,
     reportedStatus: _reportedStatus,
+    toolResultStatus: _staleWireStatus,
     callOccurrenceKey: _occurrenceKey,
     ...composed
   } = m;
@@ -233,13 +262,19 @@ function stripMessageFields(m: LLMMessage): LLMMessage {
   void _typedAnswer;
   void _inner;
   void _innerOccurrence;
-  void _settledAs;
   void _reportedStatus;
+  void _staleWireStatus;
   void _occurrenceKey;
-  if (!carriesToolCallKeys(composed.toolCalls)) return composed;
+  const projected: RequestMessage =
+    projectToolResultStatus &&
+    m.role === 'tool' &&
+    (settledAs === 'failed' || settledAs === 'refused')
+      ? { ...composed, toolResultStatus: 'error' }
+      : composed;
+  if (!carriesToolCallKeys(projected.toolCalls)) return projected;
   return {
-    ...composed,
-    toolCalls: composed.toolCalls.map((call) => {
+    ...projected,
+    toolCalls: projected.toolCalls.map((call) => {
       if (!hasOccurrenceKey(call)) return call;
       const { callOccurrenceKey: _key, ...providerCall } = call;
       void _key;
@@ -269,6 +304,7 @@ function carriesFrameworkFields(message: LLMMessage): boolean {
     'innerOccurrenceReceipt' in message ||
     message.outcome !== undefined ||
     message.reportedStatus !== undefined ||
+    'toolResultStatus' in message ||
     hasOccurrenceKey(message) ||
     carriesToolCallKeys(message.toolCalls)
   );
