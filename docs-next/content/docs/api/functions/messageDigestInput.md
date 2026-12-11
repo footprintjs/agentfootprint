@@ -47,7 +47,7 @@ See the folder README for the limits of the encoding.
 
 ### message
 
-[`LLMMessage`](/docs/api/interfaces/LLMMessage)
+[`LLMMessage`](/docs/api/interfaces/LLMMessage) & `object`
 
 ## Returns
 

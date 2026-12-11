@@ -73,7 +73,6 @@ export const fields2 = {
   toolResultDisposition: true,
   toolResultExecution: true,
   toolResultOrigin: true,
-  toolResultStatus: true,
   toolSkillBody: true,
   tools: true,
   toolsCount: true,

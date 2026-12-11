@@ -19,7 +19,7 @@
  * pieces are), so the rebuild rests entirely on this join being one function.
  */
 
-import type { LLMMessage } from '../../provider-contract/types.js';
+import type { LLMMessage, LLMRequest } from '../../provider-contract/types.js';
 import type { ContextRole } from '../../events/types.js';
 
 /**
@@ -106,6 +106,8 @@ export function contributingPieces<T extends SystemPromptPiece>(
   );
 }
 
+type RequestMessage = LLMRequest['messages'][number];
+
 /**
  * Drop the fields that exist for the library and never for the model.
  *
@@ -147,7 +149,7 @@ export function contributingPieces<T extends SystemPromptPiece>(
 export function stripFrameworkFields(
   messages: readonly LLMMessage[],
   reuseProjection = false,
-): readonly LLMMessage[] {
+): readonly RequestMessage[] {
   if (!messages.some(carriesFrameworkFields)) return messages;
   return messages.map((message) => {
     if (!carriesFrameworkFields(message)) return message;
@@ -164,11 +166,11 @@ export function stripFrameworkFields(
 interface MessageProjection {
   readonly input: readonly (readonly [string, unknown])[];
   readonly output: readonly (readonly [string, unknown])[];
-  readonly message: LLMMessage;
+  readonly message: RequestMessage;
 }
 const projections = new WeakMap<LLMMessage, MessageProjection>();
 
-function rememberedProjection(source: LLMMessage): LLMMessage {
+function rememberedProjection(source: LLMMessage): RequestMessage {
   const input = Object.entries(source);
   const prior = projections.get(source);
   if (
@@ -196,7 +198,7 @@ function sameMessageFields(
   );
 }
 
-function stripMessageFields(m: LLMMessage): LLMMessage {
+function stripMessageFields(m: RequestMessage): RequestMessage {
   const {
     injectedBy: _delivered,
     notDispatched: _settled,
@@ -239,7 +241,7 @@ function stripMessageFields(m: LLMMessage): LLMMessage {
   void _reportedStatus;
   void _staleWireStatus;
   void _occurrenceKey;
-  const projected: LLMMessage =
+  const projected: RequestMessage =
     m.role === 'tool' && (settledAs === 'failed' || settledAs === 'refused')
       ? { ...composed, toolResultStatus: 'error' }
       : composed;

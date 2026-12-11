@@ -3,7 +3,14 @@ import type { LLMMessage } from './message.js';
 
 export interface LLMRequest {
   readonly systemPrompt?: string;
-  readonly messages: readonly LLMMessage[];
+  readonly messages: readonly (LLMMessage & {
+    /**
+     * For a tool message with a recorded failed or refused outcome. Capable
+     * adapters may encode this error bit in their native tool result. It
+     * never comes from the result text and is not a recording field.
+     */
+    readonly toolResultStatus?: 'error';
+  })[];
   readonly tools?: readonly LLMToolSchema[];
   readonly model: string;
   readonly temperature?: number;

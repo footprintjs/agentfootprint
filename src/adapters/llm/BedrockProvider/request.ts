@@ -1,5 +1,5 @@
 /** Request and history wire translation, including existing cache placement. */
-import type { LLMMessage, LLMRequest, LLMToolSchema } from '../../../provider-contract/types.js';
+import type { LLMRequest, LLMToolSchema } from '../../../provider-contract/types.js';
 import { UnsupportedThinkingError } from '../../../thinking/errors.js';
 import type { CacheCommandReason } from '../../../provider-contract/requestObserver.js';
 import { UnsupportedToolChoiceError } from '../../../provider-contract/forcedToolChoice.js';
@@ -80,7 +80,7 @@ export function buildInput(
 }
 
 function toBedrockMessages(
-  messages: readonly LLMMessage[],
+  messages: LLMRequest['messages'],
   positions: (BedrockMessagePosition | undefined)[],
   supportsToolResultStatus: boolean,
 ): BedrockMessage[] {

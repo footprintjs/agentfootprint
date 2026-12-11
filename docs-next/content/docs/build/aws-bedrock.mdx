@@ -51,7 +51,9 @@ A tool can declare a failure or denial with a structured
 `{ content, effects: [], status: 'failure' | 'denied' }` result. A JSON string
 returned by a host is still text, even if it contains a property called
 `status`. The adapter reads the typed outcome carried in the request and
-does not parse result text.
+does not parse result text. A saved request view shows the error bit only
+when that message's original receipt verifies it. Older recordings keep
+their original verification.
 
 For a completed check with known limits, return `coverage()` with the value
 and the checks the tool did and did not perform. The coverage stays with the

@@ -101,7 +101,7 @@
  */
 
 import type { ReceiptCacheCommand, ReceiptCacheMarker } from './cacheTypes.js';
-import type { LLMMessage, LLMToolSchema } from '../../../provider-contract/types.js';
+import type { LLMMessage, LLMRequest, LLMToolSchema } from '../../../provider-contract/types.js';
 import type { ContextRole, ContextSlot, ContextSource } from '../../../events/types.js';
 import { contributingPieces } from '../composeRequest.js';
 import { sha256Hex } from '../../../lib/sha256.js';
@@ -551,7 +551,7 @@ export function toolDigestInput(tool: LLMToolSchema): string {
  * Recording-only flags and the `ephemeral` persistence flag are excluded.
  * See the folder README for the limits of the encoding.
  */
-export function messageDigestInput(message: LLMMessage): string {
+export function messageDigestInput(message: LLMRequest['messages'][number]): string {
   const calls = (message.toolCalls ?? []).map((call) =>
     [
       call.id,

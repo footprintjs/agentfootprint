@@ -1,4 +1,9 @@
-import type { LLMMessage } from '../../provider-contract/types.js';
+import type { LLMMessage, LLMRequest } from '../../provider-contract/types.js';
+import {
+  messageDigestInput,
+  receiptHash,
+  type StoredReceipt,
+} from '../../core/agent/receipt/receipt.js';
 import type { InjectionRecord } from '../../recorders/core/types.js';
 import { messagesFromInjections, stripFrameworkFields } from '../../core/agent/composeRequest.js';
 import type { EpochLocation } from '../epochs.js';
@@ -37,4 +42,32 @@ export function conversationAt(
   const committed: readonly LLMMessage[] = conversation ?? [];
   const history = stripFrameworkFields(committed);
   return [conversation, committed, history];
+}
+
+/** Keep a reconstructed request-only error bit only if this receipt hashed it. */
+export function witnessedToolResultStatuses(
+  messages: LLMRequest['messages'],
+  receipt: StoredReceipt | undefined,
+): LLMRequest['messages'] {
+  if (!messages.some((message) => message.toolResultStatus === 'error')) return messages;
+  const entries = receipt?.messages?.entries;
+  const runId = receipt?.basis.runId;
+  return messages.map((message, index) => {
+    if (message.toolResultStatus !== 'error') return message;
+    const entry = Array.isArray(entries) ? entries[index] : undefined;
+    if (
+      message.role === 'tool' &&
+      entry?.role === 'tool' &&
+      entry.key === message.toolCallId &&
+      typeof runId === 'string' &&
+      entry.hash === receiptHash(runId, messageDigestInput(message))
+    ) {
+      return message;
+    }
+    // Old receipts hashed the same history without this request-only bit.
+    // An unreadable or missing receipt is also insufficient to reconstruct it.
+    const { toolResultStatus: _unwitnessed, ...ordinary } = message;
+    void _unwitnessed;
+    return ordinary;
+  });
 }

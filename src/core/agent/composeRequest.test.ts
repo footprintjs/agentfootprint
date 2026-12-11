@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LLMMessage } from '../../provider-contract/types.js';
+import type { LLMMessage, LLMRequest } from '../../provider-contract/types.js';
 import { stripFrameworkFields } from './composeRequest.js';
 
 const occurrence = [1, 2, 3, 4, 5] as const;
@@ -97,7 +97,7 @@ describe('stripFrameworkFields keeps call occurrence keys on the record', () => 
 });
 
 it('derives the provider tool error from the recorded settlement only', () => {
-  const history: readonly LLMMessage[] = [
+  const history: LLMRequest['messages'] = [
     { ...result, outcome: 'failed' },
     { ...result, outcome: 'refused' },
     { ...result, reportedStatus: 'pending' },
