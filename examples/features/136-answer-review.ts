@@ -4,6 +4,7 @@
  * Run: npm run example -- examples/features/136-answer-review.ts
  */
 import { Agent, defineTool } from '../../src/index.js';
+import type { AgUiEvent } from '../../src/doors/ag-ui.js';
 import { mock } from '../../src/doors/providers.js';
 import { isCliEntry, printResult, type ExampleMeta } from '../helpers/cli.js';
 
@@ -25,6 +26,26 @@ const lookup = defineTool({
   // The directory has no entry, and the tool does not say what it searched.
   execute: () => [],
 });
+
+// #region reviewing-status
+/** Feed events from one AG-UI run into this reducer, starting with false. */
+export function isReviewing(reviewing: boolean, event: AgUiEvent): boolean {
+  if (event.type === 'RUN_STARTED' || event.type === 'RUN_FINISHED' || event.type === 'RUN_ERROR') {
+    return false;
+  }
+  if (
+    event.type !== 'CUSTOM' ||
+    event.name !== 'agentfootprint.agent.route_decided' ||
+    event.subagentRunId !== undefined
+  ) {
+    return reviewing;
+  }
+  const route = event.value as { readonly chosen?: unknown } | null;
+  if (route?.chosen === 'answer-review') return true;
+  if (route?.chosen === 'final') return false;
+  return reviewing;
+}
+// #endregion reviewing-status
 
 export async function run(input: string): Promise<string> {
   const draft = 'Alice lives in Paris.';
