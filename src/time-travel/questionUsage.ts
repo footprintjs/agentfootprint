@@ -2,7 +2,7 @@ import { stableJson } from '../lib/stableJson.js';
 import { readCallUsage, type ModelUsageAttempt } from '../core/agent/receipt/usage.js';
 import type { PricingTable, TokenKind } from '../provider-contract/types.js';
 import { epochLocations } from './epochs.js';
-import { readReceipt } from './servedView/recordReads.js';
+import { readReceipt, receiptMatchesCall } from './servedView/recordReads.js';
 
 export interface UsageRateCard {
   readonly table: PricingTable;
@@ -160,8 +160,12 @@ function collect(sources: readonly unknown[]) {
     if (locations.length === 0) unavailable++;
     for (const location of locations) {
       const receipt = readReceipt(location).receipt;
-      const usage = readCallUsage(receipt?.usage);
-      if (!receipt?.basis.runId || usage === undefined) {
+      if (!receipt || !receiptMatchesCall(location, receipt.basis)) {
+        unavailable++;
+        continue;
+      }
+      const usage = readCallUsage(receipt.usage);
+      if (usage === undefined) {
         unavailable++;
         continue;
       }

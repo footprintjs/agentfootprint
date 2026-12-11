@@ -577,8 +577,11 @@ resumes can pass the recorded legs together. The host selects those legs.
 <CodeFile path="examples/features/question-usage-receipts.ts" region="question-usage" title="Read a saved question and estimate its cost" />
 
 Each call row carries the same `runId` and `epoch` as its prepared request
-receipt. Use those fields within the same owning recording when displaying
-the call alongside its prompt composition. Each observed provider attempt
+receipt. The reader requires the recording's own run ID and the call's
+recorded iteration to agree with that key. An unbound receipt contributes
+an unknown observation without consulting the rate card. Use the key within
+the same owning recording when displaying the call alongside its prompt
+composition. Each observed provider attempt
 has its own ordinal. The rows preserve reported counts and leave missing
 counts unknown. They record the effective model route where the adapter
 reports it, including the Invoke Model gateway. Anthropic, Bedrock and

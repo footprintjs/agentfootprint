@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Agent, defineTool, receiptAt } from '../../src/index.js';
+import { Agent, defineTool, epochAt, receiptAt } from '../../src/index.js';
 import { questionUsage, recordRun, type UsageRateCard } from '../../src/observe.js';
 import {
   bedrock,
@@ -41,14 +41,14 @@ function gateway(fetch: NonNullable<Parameters<typeof invokeModelGateway>[0]['fe
   });
 }
 
-function gatewayResponse() {
+function gatewayResponse(input = 100) {
   return Response.json({
     id: 'message-1',
     model: MODEL,
     content: [{ type: 'text', text: 'done' }],
     stop_reason: 'end_turn',
     usage: {
-      input_tokens: 100,
+      input_tokens: input,
       output_tokens: 20,
       cache_read_input_tokens: 40,
       cache_creation_input_tokens: 10,
@@ -77,6 +77,51 @@ async function run(
     const saved = JSON.parse(JSON.stringify(recorder.toRecording()));
     expect(questionUsage([saved])).toEqual(questionUsage([before]));
     return { before, saved };
+  } finally {
+    recorder.stop();
+    await agent.shutdown();
+  }
+}
+
+async function captureTwoCalls() {
+  let sent = 0;
+  const provider: LLMProvider = {
+    name: 'fixture-provider',
+    async complete(_request, hooks) {
+      sent++;
+      const model = sent === 1 ? 'first-route' : 'second-route';
+      const input = sent === 1 ? 10 : 41;
+      hooks?.onUsageReported?.({
+        model,
+        inputBasis: 'fresh',
+        input,
+        output: 3,
+        cacheRead: 0,
+        cacheWrite: 0,
+        final: true,
+      });
+      return {
+        content: sent === 1 ? '' : 'done',
+        toolCalls: sent === 1 ? [{ id: 'read-1', name: 'read', args: {} }] : [],
+        usage: { input, output: 3 },
+        stopReason: sent === 1 ? 'tool_use' : 'stop',
+      };
+    },
+  };
+  const agent = Agent.create({ provider, model: MODEL, recordUsageReceipts: true })
+    .tool(
+      defineTool({
+        name: 'read',
+        description: 'Read the fixture value.',
+        inputSchema: { type: 'object' },
+        execute: () => 'fixture value',
+      }),
+    )
+    .build();
+  const recorder = recordRun(agent);
+  try {
+    expect(await agent.run({ message: 'Read the value.' })).toBe('done');
+    return JSON.parse(JSON.stringify(recorder.toRecording()));
   } finally {
     recorder.stop();
     await agent.shutdown();
@@ -297,55 +342,96 @@ describe('question usage receipts', () => {
   });
 
   it('rolls up two request epochs and keeps the unpriced call separate', async () => {
-    let sent = 0;
-    const provider: LLMProvider = {
-      name: 'fixture-provider',
-      async complete(_request, hooks) {
-        sent++;
-        const model = sent === 1 ? 'first-route' : 'second-route';
-        hooks?.onUsageReported?.({
-          model,
-          inputBasis: 'fresh',
-          input: 10,
-          output: 3,
-          cacheRead: 0,
-          cacheWrite: 0,
-          final: true,
-        });
-        return {
-          content: sent === 1 ? '' : 'done',
-          toolCalls: sent === 1 ? [{ id: 'read-1', name: 'read', args: {} }] : [],
-          usage: { input: 10, output: 3 },
-          stopReason: sent === 1 ? 'tool_use' : 'stop',
-        };
+    const saved = await captureTwoCalls();
+    const result = questionUsage([saved], {
+      rateCardFor: (_provider, model) => (model === 'first-route' ? RATE_CARD : undefined),
+    });
+    expect(result.calls.map((call) => call.key.epoch)).toEqual([1, 2]);
+    expect(result.calls.map((call) => call.attempts[0]?.model)).toEqual([
+      'first-route',
+      'second-route',
+    ]);
+    expect(result.tokens.inputTotal).toEqual({ known: 51, incomplete: 0 });
+    expect(result.usd.known).toBeCloseTo(16 / 1e6);
+    expect(result.usd.incomplete).toBe(1);
+  });
+
+  it('withholds a transplanted receipt before pricing and keeps the genuine duplicate once', async () => {
+    const capture = async (input: number) => {
+      const provider = gateway(async () => gatewayResponse(input));
+      return run({ ...provider, stream: undefined });
+    };
+    const { saved } = await capture(10);
+    const { saved: other } = await capture(99);
+    const own = receiptAt(saved.snapshot, 1)!;
+    const foreign = receiptAt(other.snapshot, 1)!;
+    expect(foreign.basis.runId).not.toBe(own.basis.runId);
+    const crossed = JSON.parse(
+      JSON.stringify(saved, (_key, value) =>
+        value?.basis?.runId === own.basis.runId && value.basis.epoch === 1 && value.usage
+          ? foreign
+          : value,
+      ),
+    );
+    expect(crossed.snapshot.runId).toBe(own.basis.runId);
+    expect(receiptAt(crossed.snapshot, 1)?.basis.runId).toBe(foreign.basis.runId);
+    expect(questionUsage([other]).tokens.freshInput.known).toBe(99);
+
+    let priced = 0;
+    const options = {
+      rateCardFor: () => {
+        priced++;
+        return RATE_CARD;
       },
     };
-    const agent = Agent.create({ provider, model: MODEL, recordUsageReceipts: true })
-      .tool(
-        defineTool({
-          name: 'read',
-          description: 'Read the fixture value.',
-          inputSchema: { type: 'object' },
-          execute: () => 'fixture value',
-        }),
-      )
-      .build();
-    try {
-      expect(await agent.run({ message: 'Read the value.' })).toBe('done');
-      const result = questionUsage([agent.getLastSnapshot()], {
-        rateCardFor: (_provider, model) => (model === 'first-route' ? RATE_CARD : undefined),
-      });
-      expect(result.calls.map((call) => call.key.epoch)).toEqual([1, 2]);
-      expect(result.calls.map((call) => call.attempts[0]?.model)).toEqual([
-        'first-route',
-        'second-route',
-      ]);
-      expect(result.tokens.inputTotal).toEqual({ known: 20, incomplete: 0 });
-      expect(result.usd.known).toBeCloseTo(16 / 1e6);
-      expect(result.usd.incomplete).toBe(1);
-    } finally {
-      await agent.shutdown();
-    }
+    const refused = questionUsage([crossed], options);
+    expect({
+      calls: refused.calls.map((call) => call.key),
+      input: refused.tokens.freshInput,
+      usd: refused.usd,
+      priced,
+    }).toEqual({
+      calls: [],
+      input: { known: null, incomplete: 1 },
+      usd: { known: null, incomplete: 1 },
+      priced: 0,
+    });
+    const deduped = questionUsage([saved, crossed, saved.snapshot], options);
+    expect(deduped.calls.map((call) => call.key)).toEqual([{ runId: own.basis.runId, epoch: 1 }]);
+    expect(deduped.tokens.freshInput).toEqual({ known: 10, incomplete: 1 });
+    expect(deduped.unavailable).toBe(1);
+    expect(priced).toBe(1);
+  });
+
+  it.each([1, 2])('withholds isolated native bundle %s before pricing', async (epoch) => {
+    const saved = await captureTwoCalls();
+    const call = epochAt(saved.snapshot, epoch)!;
+    const partial = JSON.parse(
+      JSON.stringify({
+        ...saved,
+        snapshot: { runId: saved.snapshot.runId, commitLog: [call.log[call.callIdx]] },
+      }),
+    );
+    expect(epochAt(partial.snapshot, 1)?.callRuntimeStageId).toBe(call.callRuntimeStageId);
+    expect(receiptAt(partial.snapshot, 1)?.basis.epoch).toBe(epoch);
+    let priced = 0;
+    const result = questionUsage([partial], {
+      rateCardFor: () => {
+        priced++;
+        return RATE_CARD;
+      },
+    });
+    expect({
+      calls: result.calls.map((call) => call.key),
+      input: result.tokens.freshInput,
+      usd: result.usd,
+      priced,
+    }).toEqual({
+      calls: [],
+      input: { known: null, incomplete: 1 },
+      usd: { known: null, incomplete: 1 },
+      priced: 0,
+    });
   });
 
   it('leaves ordinary receipts unchanged when the opt-in is omitted', async () => {
