@@ -1,3 +1,4 @@
+import { seedRunConfig } from './seedRunConfig.js';
 import { fileTime, type SeedTimeReader } from './seedTime.js';
 import { withoutEarlierScriptText } from '../scripts/rows.js';
 import { seedStagedRefs } from './stagedRefsNudge.js';
@@ -767,18 +768,7 @@ function seedFrom(
     }
   }
 
-  // `.configure()` — resolved ONCE here (seed runs once per run) and written
-  // to scope, so the commit log records the model and instructions the run
-  // actually used; a changed model left uncommitted would read as if the
-  // built-in default answered. Only what the resolver returned is written:
-  // no `.configure()`, or a resolver returning `{}`, commits nothing extra.
-  if (deps.resolveRunConfig) {
-    const resolved = deps.resolveRunConfig(args);
-    if (resolved?.model !== undefined) scope.resolvedModel = resolved.model;
-    if (resolved?.instructions !== undefined) scope.resolvedInstructions = resolved.instructions;
-    if (typeof resolved?.appendedInstructions === 'string')
-      scope.resolvedAppendedInstructions = resolved.appendedInstructions;
-  }
+  if (deps.resolveRunConfig) seedRunConfig(scope, deps.resolveRunConfig(args));
 
   typedEmit(scope, 'agentfootprint.agent.turn_start', {
     turnIndex: 0,

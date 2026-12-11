@@ -24,6 +24,13 @@ export interface RunConfig {
    * whole prompt.
    */
   readonly appendedInstructions?: string;
+  /** Optional breakpoint layout for a supporting provider and model. */
+  readonly cacheLayout?: {
+    /** Place a short checkpoint after this mounted memory's single system block if a slot is free. */
+    readonly afterMemory?: string;
+    /** Request a long TTL for existing stable tools and system checkpoints. */
+    readonly stablePrefixTtl?: 'long';
+  };
 }
 
 /** What a `.configure(fn)` resolver is given. */

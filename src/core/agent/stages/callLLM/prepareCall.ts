@@ -7,7 +7,6 @@ import { selectionAtRequest } from './selectionAtRequest.js';
 import type { TypedScope } from 'footprintjs';
 import { iterationsRemainingOf } from '../../../../lib/iterationBudget.js';
 import type { LLMMessage, LLMToolSchema } from '../../../../provider-contract/types.js';
-import type { CacheMarker } from '../../../../cache/types.js';
 import { cacheStrategyFor } from '../../../../cache/cacheStrategyFor.js';
 import { typedEmit } from '../../../../recorders/core/typedEmit.js';
 import { danglingReferencesOf } from '../../../../integrity/dangling-reference/check.js';
@@ -27,10 +26,9 @@ import { fileIntegrityFindings } from '../../integrityFindings.js';
 import type { InjectionRecord } from '../../../../recorders/core/types.js';
 import { collapseJudged } from '../../findings/serve.js';
 import type { FindingsLedger } from '../../findings/types.js';
-import { replayCacheMarkers } from '../../requestTurn/replayPrefix.js';
 import { projectCallHistory } from './requestProjection.js';
 import { prepareCitationProjection } from './citationProjection.js';
-import { systemPrefixMarkers } from './systemCachePrefix.js';
+import { callCacheMarkers } from './callCacheMarkers.js';
 import type { OntologyPiece } from '../../../../ontology/serve.js';
 import { ontologyRoleJoin, type ScopedOntologyRecord } from '../../../../ontology/roleView.js';
 import type { AgentState } from '../../types.js';
@@ -379,11 +377,12 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
   // The same rule for a bound model's tool turn whose context changed under its
   // signed reasoning: refused here, by name, before the strategy's I/O.
   if (contextCheck?.outcome.refusal !== undefined) throw contextCheck.outcome.refusal;
-  const cacheMarkers = systemPrefixMarkers(
-    replayCacheMarkers(
-      (scope.cacheMarkers as readonly CacheMarker[] | undefined) ?? [],
-      continuing,
-    ),
+  const cacheMarkers = callCacheMarkers(
+    scope,
+    deps,
+    cacheStrategy,
+    model,
+    continuing,
     systemPromptInjections,
     systemPieces,
     baseRequest.systemPrompt ?? '',

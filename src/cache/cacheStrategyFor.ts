@@ -97,6 +97,7 @@ function assertDeclaration(declared: PromptCaching, who: string): void {
     maxBreakpoints?: unknown;
     reportsUsage?: unknown;
     fields?: unknown;
+    turnLayout?: { readonly longTtl?: unknown } | null;
   };
   const refuse = (what: string): never => {
     throw new TypeError(
@@ -113,6 +114,12 @@ function assertDeclaration(declared: PromptCaching, who: string): void {
     !(Number.isInteger(shape.maxBreakpoints) && (shape.maxBreakpoints as number) > 0)
   ) {
     refuse(`with maxBreakpoints ${JSON.stringify(shape.maxBreakpoints)} (a positive integer)`);
+  }
+  if (
+    shape.turnLayout !== undefined &&
+    (shape.mode !== 'breakpoints' || typeof shape.turnLayout?.longTtl !== 'boolean')
+  ) {
+    refuse('with an invalid turnLayout capability (expected breakpoints and a boolean longTtl)');
   }
   if (typeof shape.reportsUsage !== 'boolean') {
     refuse(`with reportsUsage ${JSON.stringify(shape.reportsUsage)} (true or false)`);

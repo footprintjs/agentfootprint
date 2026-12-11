@@ -5,6 +5,7 @@
  */
 import type { PromptCaching, CacheMarker } from '../../cache/types.js';
 import type { BedrockCacheFacts } from './bedrockModels.js';
+import { sha256Hex } from '../../lib/sha256.js';
 import { splitSystemPrompt } from './systemPromptSplit.js';
 
 export interface BedrockCachePoint {
@@ -15,6 +16,7 @@ export interface BedrockMessagePosition {
   readonly content: number;
 }
 interface MarkableBody {
+  modelId?: string;
   system?: unknown[];
   messages: { content: unknown[] }[];
   toolConfig?: { tools: unknown[] };
@@ -33,6 +35,7 @@ export function bedrockPromptCaching(
     ? undefined
     : {
         mode: 'breakpoints',
+        turnLayout: { longTtl: facts.longTtl },
         maxBreakpoints: facts.maxBreakpoints,
         reportsUsage: true,
         ...(!facts.tools && { fields: ['system', 'messages'] as const }),
@@ -61,7 +64,12 @@ export function applyCacheMarkers(
       cut?: readonly [string, string];
     }
   >();
+  let turn: CacheMarker | null | undefined;
   for (const marker of markers) {
+    if (marker.turnCheckpoint) {
+      turn = turn === undefined ? marker : null;
+      continue;
+    }
     if (!Number.isSafeInteger(marker.boundaryIndex) || marker.boundaryIndex < 0) continue;
     let array: unknown[] | undefined;
     let index = marker.boundaryIndex;
@@ -103,11 +111,17 @@ export function applyCacheMarkers(
     });
     if (boundaries.size >= facts.maxBreakpoints) break;
   }
+  const stable = boundaries.get('system')?.cut;
+  const turnBlocks =
+    stable && boundaries.size < facts.maxBreakpoints && turn
+      ? namedBlocks(stable, turn, body.modelId)
+      : undefined;
   const selected = [...boundaries.values()]
     .sort((a, b) => a.order - b.order || a.index - b.index)
     .slice(0, facts.maxBreakpoints);
   let shortSeen = false;
   const points = selected.map((boundary) => {
+    if (turnBlocks && boundary.order > 1) shortSeen = true;
     const long = boundary.long && !shortSeen;
     if (!long) shortSeen = true;
     const point: BedrockCachePoint = {
@@ -116,10 +130,36 @@ export function applyCacheMarkers(
     return { ...boundary, point };
   });
   for (const { array, index, point, cut } of points.reverse()) {
-    if (cut !== undefined) array.splice(0, 1, { text: cut[0] }, { text: cut[1] });
+    if (cut !== undefined)
+      array.splice(0, 1, { text: cut[0] }, ...(turnBlocks ?? [{ text: cut[1] }]));
     array.splice(index + 1, 0, point);
   }
-  return points.length;
+  return points.length + (turnBlocks ? 1 : 0);
+}
+
+/** Split only the suffix of the admitted stable cut, on the final command. */
+function namedBlocks(
+  stable: readonly [string, string],
+  marker: CacheMarker,
+  model: string | undefined,
+) {
+  const cut = marker.prefixChars;
+  const text = stable.join('');
+  if (
+    marker.field !== 'system' ||
+    !marker.turnCheckpoint ||
+    marker.turnCheckpoint.model !== model ||
+    cut === undefined ||
+    !Number.isSafeInteger(cut) ||
+    cut <= stable[0].length ||
+    cut > text.length ||
+    marker.turnCheckpoint.promptDigest !== sha256Hex(text)
+  )
+    return undefined;
+  const middle = text.slice(stable[0].length, cut);
+  const tail = text.slice(cut);
+  if (!middle.trim() || (tail && !tail.trim())) return undefined;
+  return [{ text: middle }, { cachePoint: { type: 'default' } }, ...(tail ? [{ text: tail }] : [])];
 }
 
 /** Present zero is measured; absent or malformed cache counters stay absent.
