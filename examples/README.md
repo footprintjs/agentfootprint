@@ -448,6 +448,7 @@ _Run `npm run examples:readme` after adding/editing examples._
 | 27 | [`27-context-values.ts`](observability/27-context-values.ts) | Context recorded once, each call as changes | Opt-in value-table recording with unchanged model requests; call prose reads the change list. |
 | 28 | [`28-completed-turn-evidence.ts`](observability/28-completed-turn-evidence.ts) | Coverage and evidence for a completed turn | Read per-call declaration counts and the final evidence verdict before filing. |
 | 29 | [`29-recorded-value-shapes.ts`](observability/29-recorded-value-shapes.ts) | Record value types and array lengths | Read the length of the recorded message history without opening its messages. |
+| 30 | [`30-prepared-prompt-breakdown.ts`](observability/30-prepared-prompt-breakdown.ts) | Compare two questions using the same skill | Measure the prepared request for each question using counts only. |
 
 ### [`rag/`](rag/) — examples
 

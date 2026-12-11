@@ -1,0 +1,14 @@
+---
+title: Explain prompt size
+description: Compare the measured size of two prepared requests without showing their contents.
+---
+
+Call `promptBreakdownAt(snapshot, epoch)` from `agentfootprint/observe`. The returned `PromptBreakdown` gives a measured total with component sizes, or an unavailable reason when the call cannot be measured. Its run ID and epoch come from the original request receipt. Keep the owning recording with that pair when joining it to a question or model-call row.
+
+<CodeFile path="examples/observability/30-prepared-prompt-breakdown.ts" region="questions" title="Compare two questions that use the same skill" />
+
+The total measures the initial prepared request's JSON in UTF-8, excluding its cancellation signal. Base instructions, skills, conversation memory, chat and tool results count escaped text content where the recording identifies its source. Tool definitions count the complete measured tools array, including its brackets. `unassigned` includes JSON punctuation, other request fields and any content without matching evidence. Adding the component bytes and unassigned bytes reproduces the total exactly.
+
+An omitted component has no attributed bytes. Check `gaps` before interpreting absence. A cache rewrite may leave only the measured tool slot attributable. A recording with a redaction policy gives a withheld result. An older or disabled receipt can leave the measurement unavailable.
+
+Estimated tokens use the context ledger convention of one token per four JSON UTF-16 units, rounded up for each group and for the total independently. Use the provider's usage receipt for billed tokens, cache reads, cache writes and cost. This breakdown makes one observation before adapter encoding and retries.

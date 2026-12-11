@@ -438,3 +438,5 @@ export type {
   RecordedRun,
   UsedSignal,
 } from './context-ledger/index.js';
+
+export { promptBreakdownAt, type PromptBreakdown } from './time-travel/promptBreakdown/index.js';
