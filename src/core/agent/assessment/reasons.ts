@@ -133,7 +133,7 @@ export const REASONS: readonly ReasonEntry[] = Object.freeze([
     class: 'not-sure',
     source: 'calls',
     reads:
-      "history: this turn's recorded refusal, failed outcome or batch settlement, without a later completed call of the same tool with equal recorded arguments",
+      "history: this turn's recorded refusal, failure or unexecuted call from a settled batch. A later completion with equal recorded arguments establishes only its own outcome.",
   },
   {
     reason: 'result-withheld',
@@ -194,7 +194,7 @@ export const REASONS: readonly ReasonEntry[] = Object.freeze([
     class: 'not-sure',
     source: 'calls',
     reads:
-      "history: a tool message of this turn with reportedStatus 'partial' or 'pending', no outcome and no later completed call with equal recorded arguments",
+      "history: a tool message of this turn with reportedStatus 'partial' or 'pending' and no recorded failure or refusal. The status belongs to that call occurrence.",
   },
   {
     reason: 'coverage-gap',

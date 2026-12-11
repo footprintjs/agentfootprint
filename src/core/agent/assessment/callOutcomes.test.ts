@@ -5,12 +5,14 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { Agent, checkInDeclined, defineTool, deny, isCheckInPause } from '../../../index.js';
+import { frontendToolBuilders } from '../../../ag-ui/frontendTools.js';
+import { Agent, checkInDeclined, defineTool, deny, isCheckInPause, isPaused } from '../../../index.js';
 import { mock } from '../../../llm-providers.js';
 import { assessAnswer, recordRun, type AnswerAssessment } from '../../../observe.js';
 import { buildRecordingEnvelope } from '../../../recorders/observability/recordingEnvelope.js';
 import type { LLMMessage } from '../../../provider-contract/types.js';
 import { assessmentDataOf } from './compose.js';
+import { reasonEntry } from './reasons.js';
 
 const TOOL = 'read_inventory';
 const DISPLAY = 'Inventory lookup';
@@ -115,6 +117,61 @@ function expectOutcome(
 }
 
 describe('the standing for a committed call outcome', () => {
+  it('keeps an unexecuted frontend call distinct from a later equal-argument completion', async () => {
+    const inputSchema = { type: 'object', properties: { item: { type: 'string' } } };
+    const tools = frontendToolBuilders({
+      choose_item: { description: 'Choose an item on the page.', inputSchema },
+      show_item: { description: 'Show an item on the page.', inputSchema },
+    });
+    const args = { item: 'sample' };
+    const first = { id: 'choose-1', name: 'choose_item', args };
+    const sibling = { id: 'show-1', name: 'show_item', args };
+    const later = { ...sibling, id: 'show-2' };
+    const agent = agentFor([{ toolCalls: [first, sibling] }, { toolCalls: [later] }, answered])
+      .tool(tools.get(first.name)!())
+      .tool(tools.get(sibling.name)!())
+      .build();
+    const paused = await agent.run({ message: 'Show the chosen item.' });
+    if (!isPaused(paused)) throw new Error('Expected the first frontend pause.');
+    expect(paused.pauseData).toMatchObject({ agUiFrontendTool: first.name });
+    const next = await agent.resume(paused.checkpoint, 'Chosen');
+    if (!isPaused(next)) throw new Error('Expected the later frontend pause.');
+    expect(next.pauseData).toMatchObject({ agUiFrontendTool: later.name });
+    const completed = await leg(agent, () => agent.resume(next.checkpoint, 'Shown'));
+    const results = completed.history.filter((entry) => entry.role === 'tool');
+    expect(results).toMatchObject([
+      { toolCallId: first.id, toolResultExecution: 'returned' },
+      { toolCallId: sibling.id, notDispatched: { pausedCall: { toolCallId: first.id } } },
+      { toolCallId: later.id, toolResultExecution: 'returned', content: 'Shown' },
+    ]);
+    const proposals = completed.history.flatMap((entry) => entry.toolCalls ?? []);
+    expect(proposals).toMatchObject([first, sibling, later]);
+    expect(results.map((entry) => entry.callOccurrenceKey)).toEqual(
+      proposals.map((entry) => entry.callOccurrenceKey),
+    );
+    expect(new Set(results.map((entry) => JSON.stringify(entry.callOccurrenceKey))).size).toBe(3);
+    expect(completed.assessment).toMatchObject({
+      standing: 'not-sure',
+      reasons: [
+        {
+          reason: NOT_COMPLETED,
+          witness: [
+            {
+              kind: 'history',
+              index: completed.history.indexOf(results[1]!),
+              path: '/notDispatched/pausedCall/toolCallId',
+              toolCallId: sibling.id,
+            },
+          ],
+          source: { kind: 'calls', calls: [{ toolCallId: sibling.id, toolName: sibling.name }] },
+        },
+      ],
+    });
+    expect(reasonEntry(NOT_COMPLETED).reads).toContain(
+      'A later completion with equal recorded arguments establishes only its own outcome.',
+    );
+  });
+
   it('names a call declined at a check-in', async () => {
     const execute = vi.fn(() => 'Available');
     const agent = agentFor([call('read-1'), answered])
