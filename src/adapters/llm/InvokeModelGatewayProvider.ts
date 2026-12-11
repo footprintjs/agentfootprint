@@ -72,6 +72,7 @@ import {
   assembleAnthropicStream,
   buildMessagesBody,
   fromAnthropicResponse,
+  anthropicUsageReport,
   type AnthropicMessage,
   type AnthropicMessagesBody,
   type AnthropicStreamEvent,
@@ -322,8 +323,7 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
     omissions: ReplayPreparation['omissions'];
   }> {
     const modelId = modelIdFor(req, options.model);
-    // Built BEFORE the key is read: a request the model cannot take is
-    // refused with nothing looked up and nothing sent.
+    // Refuse unsupported requests before reading the key or sending anything.
     const preparation = prepareAnthropicReplay(req, modelId, PROVIDER_NAME);
     const body = buildInvokeBody(
       preparation.request,
@@ -333,15 +333,14 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
       options.parallelToolCalls,
     );
     const bindingFactory = thinkingReplayBinding(body, preparation.request, modelId);
-    // Capture and send the same body even if caller-owned nested values change
-    // while an asynchronous key source is resolving.
+    // Serialize before awaiting the key so nested caller edits cannot change the body.
     const serializedBody = JSON.stringify(body);
     if (preparation.omissions.length > 0) hooks?.onReplayPrepared?.(preparation);
-    // A key source can take a while; a call cancelled meanwhile sends nothing
-    // (lib/abort.ts, law 1).
+    // Cancellation while waiting for a key prevents the send (lib/abort.ts).
     const key = await untilAborted(keyFor(options.apiKey, modelId), req.signal);
     throwIfAborted(req.signal);
     let response: Response;
+    hooks?.onUsageReported?.({ model: modelId, inputBasis: 'fresh', final: false });
     try {
       response = await deadline.within(
         fetchImpl(`${baseUrl}/model/${encodeURIComponent(modelId)}/${operation}`, {
@@ -362,11 +361,8 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
   const modelFor = (model: string): string => gatewayModelOf(model, options.model);
   return {
     name: PROVIDER_NAME,
-    // `carriesInMessages` is deliberately ABSENT: the default ['user', 'assistant']
-    // (DEFAULT_CARRIES_IN_MESSAGES) is exactly this wire — `system` rides the
-    // top-level field and `toAnthropicMessages` drops a `role: 'system'` message.
-    // Declaring more would let a system-role injection vanish instead of being
-    // refused at run start, by name.
+    // The default message roles match this wire. System text takes the top-level field.
+    // Declaring more could silently drop a system-role injection.
     //
     // `tool_choice: { type: 'tool', name }` is part of the Anthropic body this
     // wire forwards, and a field deployment verified the gateway honours it.
@@ -398,6 +394,7 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
           hooks,
         );
         const message = await deadline.within(readMessage(response, modelId), 'the response body');
+        hooks?.onUsageReported?.(anthropicUsageReport(message.usage, modelId));
         return {
           ...fromAnthropicResponse(message, message.id ? bindingFactory(message.id) : undefined),
           wireManifest: toolManifestOf(body.tools),
@@ -428,6 +425,9 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
         }
         yield* assembleAnthropicStream(readGatewayEvents(response.body, modelId, deadline), {
           bindingFactory,
+          ...(hooks?.onUsageReported && {
+            usageObserver: { model: modelId, report: hooks.onUsageReported },
+          }),
           replayOmissions: omissions,
           wireManifest: toolManifestOf(body.tools),
           onMalformedToolArgs: (call) => {

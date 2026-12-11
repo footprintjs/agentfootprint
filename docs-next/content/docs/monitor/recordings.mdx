@@ -567,6 +567,45 @@ or pending work. The account reports that status alongside the fact that the
 tool ran. An invalid result is shown as recorded because the library can also
 mark a result invalid.
 
+## Model usage for one question
+
+Set `recordUsageReceipts: true` when creating an Agent to retain model usage on
+its request receipts. Use `questionUsage` from `agentfootprint/observe` with
+that question's snapshots or saved recordings. A question that pauses and
+resumes can pass the recorded legs together. The host selects those legs.
+
+<CodeFile path="examples/features/question-usage-receipts.ts" region="question-usage" title="Read a saved question and estimate its cost" />
+
+Each call row carries the same `runId` and `epoch` as its prepared request
+receipt. Use those fields within the same owning recording when displaying
+the call alongside its prompt composition. Each observed provider attempt
+has its own ordinal. The rows preserve reported counts and leave missing
+counts unknown. They record the effective model route where the adapter
+reports it, including the Invoke Model gateway. Anthropic, Bedrock and
+OpenAI-compatible adapters also supply usage when their response reports it.
+A custom provider can forward `onUsageReported` and report cumulative counts
+with their input basis. OpenAI streaming still requires its existing usage
+option.
+
+The `QuestionUsage` has a `QuestionUsageCall` for each matched request.
+Its `CallUsageRecord` retains `ModelUsageAttempt` rows. A provider supplies
+`ReportedUsage`, with input marked as fresh or inclusive of cache traffic.
+
+A `UsageSubtotal` holds a known numeric portion and its missing observation
+count. Supply a route-specific `UsageRateCard` in `QuestionUsageOptions`
+to see a `UsageEstimate` alongside each supported attempt.
+
+A subtotal's `known` value covers the retained numeric observations.
+`incomplete` counts observations with missing or incomplete evidence. A
+reported zero contributes zero. A missing rate, usage report or recording
+leaves part of the total unknown. Give each matching route a host rate card
+with a source and effective date to estimate cost. An inclusive input count
+is split for pricing only when the cache buckets establish the split.
+Reasoning tokens are details of generation, so the estimate never adds them
+to output. The estimate describes observed provider attempts. Hidden
+transport retries, billing adjustments and provider invoices remain outside
+the recording. Existing cost events and budgets keep their current behavior.
+
 ## How far an answer stands
 
 The account's "How sure" row — and anything else that needs one word for an

@@ -6,6 +6,7 @@ import type { LLMCallHooks, LLMChunk, LLMMessage, LLMRequest, LLMResponse } from
 const REQUEST_OBSERVER = Symbol.for('agentfootprint.requestObserver');
 const ATTEMPT_OBSERVER = Symbol.for('agentfootprint.requestAttemptObserver');
 const ACTIVE_ATTEMPT = Symbol.for('agentfootprint.activeRequestAttempt');
+const USAGE_ATTEMPT = Symbol.for('agentfootprint.usageAttemptObserver');
 const CACHE_COMMAND = Symbol.for('agentfootprint.cacheCommandObserver');
 
 export type CacheCommandReason =
@@ -48,6 +49,29 @@ export type RequestAttemptObservation =
       readonly request: LLMRequest;
     };
 
+export type UsageAttemptObservation =
+  | {
+      readonly kind: 'start';
+      readonly id: symbol;
+      readonly parent?: symbol;
+      readonly provider: string;
+      readonly model: string;
+    }
+  | {
+      readonly kind: 'settle';
+      readonly id: symbol;
+      readonly settlement: RequestSettlement;
+    };
+
+type UsageAttemptObserver = (event: UsageAttemptObservation) => LLMCallHooks['onUsageReported'];
+
+export function observeUsageAttempts(
+  hooks: LLMCallHooks,
+  observe: UsageAttemptObserver,
+): LLMCallHooks {
+  return { ...hooks, [USAGE_ATTEMPT]: observe } as ObservedHooks;
+}
+
 const CITATION_OFFER = Symbol.for('agentfootprint.requestCitationOffer');
 
 export interface CitationWireBody {
@@ -68,6 +92,7 @@ type CitationOfferObserver = (
 
 type ObservedHooks = LLMCallHooks & {
   readonly [REQUEST_OBSERVER]?: (request: LLMRequest) => void;
+  readonly [USAGE_ATTEMPT]?: UsageAttemptObserver;
   readonly [ATTEMPT_OBSERVER]?: (observation: RequestAttemptObservation) => void;
   readonly [ACTIVE_ATTEMPT]?: { readonly id: symbol; readonly refuse: () => void };
   readonly [CITATION_OFFER]?: CitationOfferObserver;
@@ -137,6 +162,7 @@ export function refuseObservedRequest(hooks: LLMCallHooks | undefined): void {
 export function requestAttempt(
   hooks: LLMCallHooks | undefined,
   request: LLMRequest,
+  provider?: string,
 ): {
   readonly hooks: LLMCallHooks | undefined;
   readonly observeChunk?: (chunk: LLMChunk) => void;
@@ -147,11 +173,13 @@ export function requestAttempt(
   const attempts = prior?.[ATTEMPT_OBSERVER];
   const offers = prior?.[CITATION_OFFER];
   const cacheCommands = prior?.[CACHE_COMMAND];
+  const usage = prior?.[USAGE_ATTEMPT];
   // Off-mode keeps the original hook object and all its behavior unchanged.
   if (
     observer === undefined &&
     attempts === undefined &&
     offers === undefined &&
+    usage === undefined &&
     cacheCommands === undefined
   )
     return {
@@ -162,14 +190,29 @@ export function requestAttempt(
     };
   observer?.(request);
   let active = true;
-  const id = attempts === undefined ? undefined : Symbol();
+  const id = attempts === undefined && usage === undefined ? undefined : Symbol();
   const parent = prior?.[ACTIVE_ATTEMPT]?.id;
   if (id !== undefined) attempts?.({ kind: 'start', id, parent, request });
+  const report =
+    id === undefined
+      ? undefined
+      : usage?.({
+          kind: 'start',
+          id,
+          parent,
+          provider: provider ?? '',
+          model: request.model,
+        });
   let refused = false;
   let responded = false;
   let effective = request;
   const scoped: ObservedHooks = {
     ...hooks,
+    ...(usage !== undefined && {
+      onUsageReported: (value) => {
+        if (active) report?.(value);
+      },
+    }),
     ...(cacheCommands !== undefined && {
       [CACHE_COMMAND]: (command: CacheCommandPreparation) => {
         if (!active) return undefined;
@@ -207,18 +250,17 @@ export function requestAttempt(
         };
       },
     }),
-    ...(attempts !== undefined &&
-      id !== undefined && {
-        [ATTEMPT_OBSERVER]: (next: RequestAttemptObservation) => {
-          if (active) attempts(next);
+    ...(id !== undefined && {
+      [ATTEMPT_OBSERVER]: (next: RequestAttemptObservation) => {
+        if (active) attempts?.(next);
+      },
+      [ACTIVE_ATTEMPT]: {
+        id,
+        refuse: () => {
+          if (active) refused = true;
         },
-        [ACTIVE_ATTEMPT]: {
-          id,
-          refuse: () => {
-            if (active) refused = true;
-          },
-        },
-      }),
+      },
+    }),
     ...((hooks?.onResilience !== undefined || attempts !== undefined) && {
       onResilience: (report) => {
         if (!active) return;
@@ -238,7 +280,7 @@ export function requestAttempt(
   };
   return {
     hooks: scoped,
-    ...(attempts !== undefined && {
+    ...((attempts !== undefined || usage !== undefined) && {
       observeChunk(chunk: LLMChunk) {
         if (active && chunk.done && chunk.response !== undefined) responded = true;
       },
@@ -247,12 +289,9 @@ export function requestAttempt(
       if (!active) return;
       active = false;
       if (id !== undefined) {
-        attempts?.({
-          kind: 'settle',
-          id,
-          settlement: refused ? 'not-dispatched' : responded ? 'response' : settlement,
-          request: effective,
-        });
+        const outcome = refused ? 'not-dispatched' : responded ? 'response' : settlement;
+        attempts?.({ kind: 'settle', id, settlement: outcome, request: effective });
+        usage?.({ kind: 'settle', id, settlement: outcome });
       }
     },
   };

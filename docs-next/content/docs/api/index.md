@@ -328,6 +328,7 @@ title: agentfootprint
 - [ReflectionOptions](/docs/api/interfaces/ReflectionOptions)
 - [RemovalFacts](/docs/api/interfaces/RemovalFacts)
 - [RemovalPlan](/docs/api/interfaces/RemovalPlan)
+- [ReportedUsage](/docs/api/interfaces/ReportedUsage)
 - [RequestJsonSize](/docs/api/interfaces/RequestJsonSize)
 - [RequireInstructionEffect](/docs/api/interfaces/RequireInstructionEffect)
 - [ResolvedWindow](/docs/api/interfaces/ResolvedWindow)

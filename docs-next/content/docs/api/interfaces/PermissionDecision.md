@@ -4,7 +4,7 @@ title: PermissionDecision
 
 # Interface: PermissionDecision
 
-Defined in: [src/provider-contract/types.ts:156](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L156)
+Defined in: [src/provider-contract/types.ts:157](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L157)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/provider-contract/types.ts:156](https://github.com/footprintjs/
 
 > `readonly` `optional` **gateId?**: `string`
 
-Defined in: [src/provider-contract/types.ts:171](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L171)
+Defined in: [src/provider-contract/types.ts:172](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L172)
 
 ***
 
@@ -20,7 +20,7 @@ Defined in: [src/provider-contract/types.ts:171](https://github.com/footprintjs/
 
 > `readonly` `optional` **policyRuleId?**: `string`
 
-Defined in: [src/provider-contract/types.ts:169](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L169)
+Defined in: [src/provider-contract/types.ts:170](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L170)
 
 ***
 
@@ -28,7 +28,7 @@ Defined in: [src/provider-contract/types.ts:169](https://github.com/footprintjs/
 
 > `readonly` `optional` **rationale?**: `string`
 
-Defined in: [src/provider-contract/types.ts:170](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L170)
+Defined in: [src/provider-contract/types.ts:171](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L171)
 
 ***
 
@@ -36,7 +36,7 @@ Defined in: [src/provider-contract/types.ts:170](https://github.com/footprintjs/
 
 > `readonly` `optional` **reason?**: `string`
 
-Defined in: [src/provider-contract/types.ts:178](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L178)
+Defined in: [src/provider-contract/types.ts:179](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L179)
 
 v2.12 — telemetry tag (machine-readable, stable across versions).
 Surfaces on `agentfootprint.permission.halt.reason` for routing
@@ -49,7 +49,7 @@ alerts (e.g. `'security:exfiltration'` → PagerDuty,
 
 > `readonly` **result**: `"allow"` \| `"deny"` \| `"halt"` \| `"gate_open"`
 
-Defined in: [src/provider-contract/types.ts:168](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L168)
+Defined in: [src/provider-contract/types.ts:169](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L169)
 
 v2.12 — `'halt'` is NEW. Terminates the run cleanly with a typed
 `PolicyHaltError`. The framework writes a synthetic `tool_result`
@@ -67,7 +67,7 @@ continues and can pick differently.
 
 > `readonly` `optional` **tellLLM?**: `string`
 
-Defined in: [src/provider-contract/types.ts:185](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L185)
+Defined in: [src/provider-contract/types.ts:186](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L186)
 
 v2.12 — content for the synthetic `tool_result` on an explicit deny or halt.
 A deny defaults to `"[permission denied: ${rationale ?? 'policy'}]"`. The

@@ -1,0 +1,361 @@
+import { describe, expect, it } from 'vitest';
+import { Agent, defineTool, receiptAt } from '../../src/index.js';
+import { questionUsage, recordRun, type UsageRateCard } from '../../src/observe.js';
+import {
+  bedrock,
+  openai,
+  invokeModelGateway,
+  type LLMProvider,
+  type ReportedUsage,
+} from '../../src/providers.js';
+import { withRetry } from '../../src/resilience/index.js';
+
+const GATEWAY = 'invoke-model-gateway';
+const MODEL = 'fixture-model';
+const REPORTED = {
+  model: MODEL,
+  inputBasis: 'fresh',
+  input: 100,
+  output: 20,
+  cacheRead: 40,
+  cacheWrite: 10,
+  final: true,
+} as const;
+const RATE_CARD: UsageRateCard = {
+  table: {
+    name: 'fixture-list',
+    pricePerToken: (_model, kind) =>
+      ({ input: 1, output: 2, cacheRead: 3, cacheWrite: 4 }[kind] / 1e6),
+  },
+  source: 'fixture rates',
+  effectiveDate: '2026-01-01',
+};
+
+function gateway(fetch: NonNullable<Parameters<typeof invokeModelGateway>[0]['fetch']>) {
+  return invokeModelGateway({
+    baseUrl: 'https://fixture.invalid',
+    apiKey: 'fixture',
+    apiKeyHeader: 'x-key',
+    model: MODEL,
+    fetch,
+  });
+}
+
+function gatewayResponse() {
+  return Response.json({
+    id: 'message-1',
+    model: MODEL,
+    content: [{ type: 'text', text: 'done' }],
+    stop_reason: 'end_turn',
+    usage: {
+      input_tokens: 100,
+      output_tokens: 20,
+      cache_read_input_tokens: 40,
+      cache_creation_input_tokens: 10,
+    },
+  });
+}
+
+async function run(
+  provider: LLMProvider,
+  enabled = true,
+  model = GATEWAY,
+  reactMode?: 'dynamic-grouped',
+) {
+  const agent = Agent.create({
+    provider,
+    model,
+    ...(reactMode && { reactMode }),
+    ...(enabled && { recordUsageReceipts: true }),
+  })
+    .system('Answer the fixture question.')
+    .build();
+  const recorder = recordRun(agent);
+  try {
+    expect(await agent.run({ message: 'What changed?' })).toBe('done');
+    const before = agent.getLastSnapshot();
+    const saved = JSON.parse(JSON.stringify(recorder.toRecording()));
+    expect(questionUsage([saved])).toEqual(questionUsage([before]));
+    return { before, saved };
+  } finally {
+    recorder.stop();
+    await agent.shutdown();
+  }
+}
+
+describe('question usage receipts', () => {
+  it('joins saved gateway usage and prices fresh input, reads and writes once', async () => {
+    const provider = gateway(async () => gatewayResponse());
+    const { before, saved } = await run({ ...provider, stream: undefined });
+    const receipt = receiptAt(before, 1)!;
+    const result = questionUsage([saved, before], {
+      rateCardFor: (route, model) => {
+        expect([route, model]).toEqual([GATEWAY, MODEL]);
+        return RATE_CARD;
+      },
+    });
+    expect(result.calls).toHaveLength(1);
+    expect(result.calls[0]!.key).toEqual({
+      runId: receipt.basis.runId,
+      epoch: receipt.basis.epoch,
+    });
+    expect(result.calls[0]!.attempts[0]).toMatchObject({
+      ordinal: 1,
+      provider: GATEWAY,
+      model: MODEL,
+      settlement: 'response',
+      reported: REPORTED,
+      estimate: {
+        complete: true,
+        rateCard: {
+          name: 'fixture-list',
+          source: 'fixture rates',
+          effectiveDate: '2026-01-01',
+        },
+      },
+    });
+    expect(result.tokens.inputTotal).toEqual({ known: 150, incomplete: 0 });
+    expect(result.tokens.freshInput).toEqual({ known: 100, incomplete: 0 });
+    expect(result.usd.known).toBeCloseTo(300 / 1e6);
+    expect(questionUsage([saved]).usd).toEqual({ known: null, incomplete: 1 });
+  });
+
+  it('uses final gateway SSE counts and keeps missing counts distinct from a reported zero', async () => {
+    const events = [
+      {
+        type: 'message_start',
+        message: {
+          id: 'm',
+          usage: { input_tokens: 12, output_tokens: 1, cache_read_input_tokens: 0 },
+        },
+      },
+      { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+      { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'done' } },
+      { type: 'content_block_stop', index: 0 },
+      { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 5 } },
+      { type: 'message_stop' },
+    ];
+    const provider = gateway(async (url) => {
+      expect(String(url)).toContain('invoke-with-response-stream');
+      return new Response(events.map((e) => 'data: ' + JSON.stringify(e) + '\n\n').join(''), {
+        headers: { 'content-type': 'text/event-stream' },
+      });
+    });
+    const { saved } = await run(provider);
+    const result = questionUsage([saved], { rateCardFor: () => RATE_CARD });
+    expect(result.tokens.output).toEqual({ known: 5, incomplete: 0 });
+    expect(result.tokens.cacheRead).toEqual({ known: 0, incomplete: 0 });
+    expect(result.tokens.cacheWrite).toEqual({ known: null, incomplete: 1 });
+    expect(result.usd.known).toBeCloseTo(22 / 1e6);
+    expect(result.usd.incomplete).toBe(1);
+  });
+
+  it('counts a failed gateway attempt once and leaves the unreported bill unknown', async () => {
+    let sends = 0;
+    const provider = gateway(async () => {
+      sends++;
+      return sends === 1
+        ? new Response('temporarily unavailable', { status: 503 })
+        : gatewayResponse();
+    });
+    const { saved } = await run(
+      withRetry({ ...provider, stream: undefined }, { maxAttempts: 2, initialDelayMs: 0 }),
+    );
+    expect(sends).toBe(2);
+    const result = questionUsage([saved], { rateCardFor: () => RATE_CARD });
+    expect(
+      result.calls[0]!.attempts.map(({ provider, settlement }) => [provider, settlement]),
+    ).toEqual([
+      [GATEWAY, 'failed'],
+      [GATEWAY, 'response'],
+    ]);
+    expect(result.tokens.output).toEqual({ known: 20, incomplete: 1 });
+    expect(result.usd.known).toBeCloseTo(300 / 1e6);
+    expect(result.usd.incomplete).toBe(1);
+  });
+
+  it('includes known usage from a failed retry and excludes cache and reasoning overlap', async () => {
+    let calls = 0;
+    const inclusive: ReportedUsage = {
+      inputBasis: 'total',
+      input: 20,
+      output: 9,
+      cacheRead: 5,
+      cacheWrite: 0,
+      thinking: 3,
+      final: true,
+    };
+    const provider = withRetry(
+      {
+        name: 'fixture-provider',
+        async complete(_request, hooks) {
+          calls++;
+          hooks?.onUsageReported?.({ ...inclusive, output: 1, final: false });
+          hooks?.onUsageReported?.(inclusive);
+          if (calls === 1) throw Error('fixture reply rejected');
+          return {
+            content: 'done',
+            toolCalls: [],
+            usage: { input: 20, output: 9 },
+            stopReason: 'stop',
+          };
+        },
+      },
+      { maxAttempts: 2, initialDelayMs: 0 },
+    );
+    const { saved } = await run(provider, true, MODEL);
+    const result = questionUsage([saved], { rateCardFor: () => RATE_CARD });
+    expect(result.calls[0]!.attempts).toHaveLength(2);
+    expect(result.tokens.inputTotal).toEqual({ known: 40, incomplete: 0 });
+    expect(result.tokens.freshInput).toEqual({ known: 30, incomplete: 0 });
+    expect(result.tokens.output).toEqual({ known: 18, incomplete: 0 });
+    expect(result.tokens.thinking).toEqual({ known: 6, incomplete: 0 });
+    expect(result.usd.known).toBeCloseTo(96 / 1e6);
+    expect(result.usd.incomplete).toBe(0);
+  });
+
+  it('reads the grouped call and keeps OpenAI inclusive input and reasoning separate', async () => {
+    const provider = openai({
+      _client: {
+        chat: {
+          completions: {
+            create: async () => ({
+              id: 'fixture-call',
+              model: MODEL,
+              choices: [
+                {
+                  index: 0,
+                  message: { role: 'assistant', content: 'done' },
+                  finish_reason: 'stop',
+                },
+              ],
+              usage: {
+                prompt_tokens: 100,
+                completion_tokens: 20,
+                prompt_tokens_details: { cached_tokens: 40 },
+                completion_tokens_details: { reasoning_tokens: 3 },
+              },
+            }),
+          },
+        },
+      },
+    });
+    const { saved } = await run({ ...provider, stream: undefined }, true, MODEL, 'dynamic-grouped');
+    const result = questionUsage([saved], { rateCardFor: () => RATE_CARD });
+    expect(result.calls).toHaveLength(1);
+    expect(result.tokens.inputTotal).toEqual({ known: 100, incomplete: 0 });
+    expect(result.tokens.cacheRead).toEqual({ known: 40, incomplete: 0 });
+    expect(result.tokens.thinking).toEqual({ known: 3, incomplete: 0 });
+    expect(result.usd.known).toBeCloseTo(40 / 1e6);
+    expect(result.usd.incomplete).toBe(1);
+  });
+
+  it('keeps Bedrock SDK stream and complete fallback attempts distinct', async () => {
+    class Converse {
+      constructor(readonly input: unknown) {}
+    }
+    class ConverseStream extends Converse {}
+    const sent: string[] = [];
+    const provider = bedrock({
+      defaultModel: MODEL,
+      _commands: { Converse, ConverseStream },
+      _client: {
+        async send(command) {
+          sent.push((command as object).constructor.name);
+          return command instanceof ConverseStream
+            ? {}
+            : {
+                stopReason: 'end_turn',
+                output: { message: { content: [{ text: 'done' }] } },
+                usage: {
+                  inputTokens: 9,
+                  outputTokens: 3,
+                  totalTokens: 12,
+                  cacheReadInputTokens: 0,
+                  cacheWriteInputTokens: 0,
+                },
+              };
+        },
+      },
+    });
+    const { saved } = await run(provider, true, 'bedrock');
+    expect(sent).toEqual(['ConverseStream', 'Converse']);
+    const result = questionUsage([saved], { rateCardFor: () => RATE_CARD });
+    expect(
+      result.calls[0]!.attempts.map(({ provider, model, settlement }) => [
+        provider,
+        model,
+        settlement,
+      ]),
+    ).toEqual([
+      ['bedrock', MODEL, 'no-response'],
+      ['bedrock', MODEL, 'response'],
+    ]);
+    expect(result.tokens.freshInput).toEqual({ known: 9, incomplete: 1 });
+    expect(result.tokens.cacheRead).toEqual({ known: 0, incomplete: 1 });
+    expect(result.usd.known).toBeCloseTo(15 / 1e6);
+  });
+
+  it('rolls up two request epochs and keeps the unpriced call separate', async () => {
+    let sent = 0;
+    const provider: LLMProvider = {
+      name: 'fixture-provider',
+      async complete(_request, hooks) {
+        sent++;
+        const model = sent === 1 ? 'first-route' : 'second-route';
+        hooks?.onUsageReported?.({
+          model,
+          inputBasis: 'fresh',
+          input: 10,
+          output: 3,
+          cacheRead: 0,
+          cacheWrite: 0,
+          final: true,
+        });
+        return {
+          content: sent === 1 ? '' : 'done',
+          toolCalls: sent === 1 ? [{ id: 'read-1', name: 'read', args: {} }] : [],
+          usage: { input: 10, output: 3 },
+          stopReason: sent === 1 ? 'tool_use' : 'stop',
+        };
+      },
+    };
+    const agent = Agent.create({ provider, model: MODEL, recordUsageReceipts: true })
+      .tool(
+        defineTool({
+          name: 'read',
+          description: 'Read the fixture value.',
+          inputSchema: { type: 'object' },
+          execute: () => 'fixture value',
+        }),
+      )
+      .build();
+    try {
+      expect(await agent.run({ message: 'Read the value.' })).toBe('done');
+      const result = questionUsage([agent.getLastSnapshot()], {
+        rateCardFor: (_provider, model) => (model === 'first-route' ? RATE_CARD : undefined),
+      });
+      expect(result.calls.map((call) => call.key.epoch)).toEqual([1, 2]);
+      expect(result.calls.map((call) => call.attempts[0]?.model)).toEqual([
+        'first-route',
+        'second-route',
+      ]);
+      expect(result.tokens.inputTotal).toEqual({ known: 20, incomplete: 0 });
+      expect(result.usd.known).toBeCloseTo(16 / 1e6);
+      expect(result.usd.incomplete).toBe(1);
+    } finally {
+      await agent.shutdown();
+    }
+  });
+
+  it('leaves ordinary receipts unchanged when the opt-in is omitted', async () => {
+    const provider = gateway(async () => gatewayResponse());
+    const { before, saved } = await run({ ...provider, stream: undefined }, false);
+    expect(receiptAt(before, 1)?.usage).toBeUndefined();
+    expect(questionUsage([saved])).toMatchObject({
+      calls: [],
+      unavailable: 1,
+      tokens: { output: { known: null, incomplete: 1 } },
+    });
+  });
+});

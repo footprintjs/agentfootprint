@@ -478,6 +478,7 @@ export interface AgentConfiguration extends ModelConfiguration {
   /** `AgentOptions.recordReceipt` (9.88.0) — ON by default. `false` declines
    *  the mint at `callLLM`; nothing else about the run changes. */
   readonly recordReceiptValue: boolean;
+  readonly recordUsageReceipts: boolean;
 
   readonly answerValidationConfig?: ResolvedAnswerValidation;
 

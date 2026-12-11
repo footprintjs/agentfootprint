@@ -4,6 +4,7 @@ import { issuedTicketsOf } from '../../placedTickets.js';
 import { callObserved, observeCallRequests } from './servedRequest.js';
 import { trackRecallRequests } from './recallRequest.js';
 import { trackCacheCommands } from './cacheCommands.js';
+import type { trackCallUsage } from '../../receipt/usage.js';
 import type { TypedScope } from 'footprintjs';
 import type { LLMRequest, LLMResponse } from '../../../../provider-contract/types.js';
 import { liveChunkEmitter } from './liveChunks.js';
@@ -39,6 +40,7 @@ export async function executeCall(
   scope: TypedScope<AgentState>,
   deps: CallLLMStageDeps,
   prepared: PreparedCall,
+  usage?: ReturnType<typeof trackCallUsage>,
 ) {
   const {
     peel,
@@ -86,7 +88,8 @@ export async function executeCall(
   );
   const citationHooks = citations?.attach(ordinaryProviderHooks) ?? ordinaryProviderHooks;
   const cacheCommands = deps.recordReceipt !== false ? trackCacheCommands(scope) : undefined;
-  const providerHooks = cacheCommands?.hooks(citationHooks) ?? citationHooks;
+  const cacheHooks = cacheCommands?.hooks(citationHooks) ?? citationHooks;
+  const providerHooks = usage?.hooks(cacheHooks) ?? cacheHooks;
   const catalogAttempt =
     deps.catalog && prepared.catalogModel !== undefined
       ? await (

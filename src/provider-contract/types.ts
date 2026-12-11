@@ -22,6 +22,7 @@ export type { LLMResponse, WireToolManifest, LLMChunk } from './types/response.j
 export type {
   ResilienceReport,
   LLMCallHooks,
+  ReportedUsage,
   LLMProvider,
   ThinkingBinding,
 } from './types/provider.js';

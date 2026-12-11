@@ -4,7 +4,7 @@ title: LLMToolSchema
 
 # Interface: LLMToolSchema
 
-Defined in: [src/provider-contract/types.ts:49](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L49)
+Defined in: [src/provider-contract/types.ts:50](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L50)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/provider-contract/types.ts:49](https://github.com/footprintjs/a
 
 > `readonly` **description**: `string`
 
-Defined in: [src/provider-contract/types.ts:51](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L51)
+Defined in: [src/provider-contract/types.ts:52](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L52)
 
 ***
 
@@ -20,7 +20,7 @@ Defined in: [src/provider-contract/types.ts:51](https://github.com/footprintjs/a
 
 > `readonly` **inputSchema**: `Readonly`\<`Record`\<`string`, `unknown`\>\>
 
-Defined in: [src/provider-contract/types.ts:52](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L52)
+Defined in: [src/provider-contract/types.ts:53](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L53)
 
 ***
 
@@ -28,4 +28,4 @@ Defined in: [src/provider-contract/types.ts:52](https://github.com/footprintjs/a
 
 > `readonly` **name**: `string`
 
-Defined in: [src/provider-contract/types.ts:50](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L50)
+Defined in: [src/provider-contract/types.ts:51](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L51)

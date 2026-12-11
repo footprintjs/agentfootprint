@@ -559,11 +559,8 @@ export interface AgentOptions
    *
    * The receipt is the hashes-and-references record `receiptAt(snapshot, k)`
    * reads — the second half of `hash(servedAt(k)) === receiptAt(k).hash`. It
-   * carries no bytes, so unlike `recordSystemPrompt` there is no privacy
-   * reason to decline it; the reason to decline it is COST. It is one
-   * commit-log value per iteration plus a SHA-256 per system piece, per
-   * message and per tool schema, and an offline eval loop scoring ten thousand
-   * turns nobody will ever scrub is entitled to skip all of that.
+   * carries no prompt bytes. Disabling it avoids one commit-log write per
+   * iteration and a SHA-256 per system piece, message and tool schema.
    *
    * `false` does not make a run unreadable: `servedAt` still rebuilds every
    * epoch from the committed pieces. What is lost is the check on that
@@ -574,6 +571,8 @@ export interface AgentOptions
    *   Agent.create({ provider, model, recordReceipt: false })
    */
   readonly recordReceipt?: boolean;
+  /** Include per-attempt reported model usage on each request receipt. Default: false. */
+  readonly recordUsageReceipts?: boolean;
   /**
    * Credential provider for downstream OAuth (declare-and-push). When set, a
    * tool that declares `needs: { credential }` has it resolved BEFORE `execute`

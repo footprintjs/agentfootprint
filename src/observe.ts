@@ -438,3 +438,14 @@ export type {
   RecordedRun,
   UsedSignal,
 } from './context-ledger/index.js';
+
+export {
+  questionUsage,
+  type QuestionUsage,
+  type QuestionUsageCall,
+  type QuestionUsageOptions,
+  type UsageRateCard,
+  type UsageSubtotal,
+  type UsageEstimate,
+} from './time-travel/questionUsage.js';
+export type { CallUsageRecord, ModelUsageAttempt } from './core/agent/receipt/usage.js';

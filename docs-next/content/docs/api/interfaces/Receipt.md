@@ -4,7 +4,7 @@ title: Receipt
 
 # Interface: Receipt
 
-Defined in: [src/core/agent/receipt/receipt.ts:297](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L297)
+Defined in: [src/core/agent/receipt/receipt.ts:298](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L298)
 
 THE RECEIPT. One per composed request, committed at the call-llm stop.
 
@@ -26,7 +26,7 @@ receipt?.params.temperature;    // the dial this turn went out on
 
 > `readonly` **basis**: `object`
 
-Defined in: [src/core/agent/receipt/receipt.ts:405](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L405)
+Defined in: [src/core/agent/receipt/receipt.ts:404](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L404)
 
 #### epoch
 
@@ -50,7 +50,7 @@ Defined in: [src/core/agent/receipt/receipt.ts:405](https://github.com/footprint
 
 > `readonly` **cache**: `object`
 
-Defined in: [src/core/agent/receipt/receipt.ts:331](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L331)
+Defined in: [src/core/agent/receipt/receipt.ts:332](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L332)
 
 #### acceptedCommand?
 
@@ -135,7 +135,7 @@ minted before the prefix existed, which verifies as
 
 > `readonly` **messages**: `object`
 
-Defined in: [src/core/agent/receipt/receipt.ts:318](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L318)
+Defined in: [src/core/agent/receipt/receipt.ts:319](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L319)
 
 #### count
 
@@ -155,20 +155,16 @@ Defined in: [src/core/agent/receipt/receipt.ts:318](https://github.com/footprint
 
 > `readonly` `optional` **omittedForAttention?**: `ReceiptAttentionOmission`
 
-Defined in: [src/core/agent/receipt/receipt.ts:404](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L404)
+Defined in: [src/core/agent/receipt/receipt.ts:401](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L401)
 
 What left the window for budget at this iteration's head, before this
 request was composed — one hash per evicted turn, each the turn's own
 `messages.entries[].hash` as an earlier receipt served it.
 
-Absent when nothing was dropped before this call. Since 9.93.0 that is a
-claim and not a shrug: the agent chart's window stage is the one shipped
-mechanism that drops for attention and it files every eviction here; the
-built-in slots drop nothing; `LLMCall` and the message-API charts have no
-window. It is named by the `no-receipt-on-chart` entry of `time-travel/servedView.ts` ·
-`SERVED_GAPS` — the one gap that can lose it, by losing the receipt — and it sat in
-`UNGAPPED_FIELDS` until this release, when its absence was universal and
-meant only that nobody had recorded a drop.
+Since 9.93.0, absence means the window stage dropped nothing before this
+call. Built-in slots do not drop for attention, and `LLMCall` and the
+message-API charts have no window. A missing receipt leaves this evidence
+unknown (see `no-receipt-on-chart` in the served view).
 
 ***
 
@@ -176,7 +172,7 @@ meant only that nobody had recorded a drop.
 
 > `readonly` **params**: [`ReceiptParams`](/docs/api/interfaces/ReceiptParams)
 
-Defined in: [src/core/agent/receipt/receipt.ts:389](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L389)
+Defined in: [src/core/agent/receipt/receipt.ts:390](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L390)
 
 The sampling knobs the call went out with — see [ReceiptParams](/docs/api/interfaces/ReceiptParams).
 
@@ -186,7 +182,7 @@ The sampling knobs the call went out with — see [ReceiptParams](/docs/api/inte
 
 > `readonly` `optional` **replayPreparations?**: readonly `object`[]
 
-Defined in: [src/core/agent/receipt/receipt.ts:305](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L305)
+Defined in: [src/core/agent/receipt/receipt.ts:306](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L306)
 
 Actual leaf-provider preparation omitted thinking after this port receipt
 was minted. Original hashes/measurement/cache verdict remain port-level;
@@ -198,7 +194,7 @@ this is an explicit downstream gap, not proof of what a server accepted.
 
 > `readonly` `optional` **requestMeasurement?**: [`RequestMeasurement`](/docs/api/type-aliases/RequestMeasurement)
 
-Defined in: [src/core/agent/receipt/receipt.ts:312](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L312)
+Defined in: [src/core/agent/receipt/receipt.ts:313](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L313)
 
 Counts of the initial prepared canonical request, including full schemas.
 Older recordings have no measurement. No payload, tokens or retry totals.
@@ -209,7 +205,7 @@ Older recordings have no measurement. No payload, tokens or retry totals.
 
 > `readonly` **system**: `object`
 
-Defined in: [src/core/agent/receipt/receipt.ts:313](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L313)
+Defined in: [src/core/agent/receipt/receipt.ts:314](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L314)
 
 #### chars
 
@@ -229,7 +225,7 @@ Defined in: [src/core/agent/receipt/receipt.ts:313](https://github.com/footprint
 
 > `readonly` **tools**: `object`
 
-Defined in: [src/core/agent/receipt/receipt.ts:323](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L323)
+Defined in: [src/core/agent/receipt/receipt.ts:324](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L324)
 
 #### forced
 
@@ -257,6 +253,16 @@ Why the tool list is empty when it would not otherwise be.
 
 > `readonly` `optional` **toolSelection?**: `ReceiptToolSelection`
 
-Defined in: [src/core/agent/receipt/receipt.ts:299](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L299)
+Defined in: [src/core/agent/receipt/receipt.ts:300](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L300)
 
 Visible tool exclusions and competing claims proved on this accepted request.
+
+***
+
+### usage?
+
+> `readonly` `optional` **usage?**: `CallUsageRecord`
+
+Defined in: [src/core/agent/receipt/receipt.ts:403](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/receipt/receipt.ts#L403)
+
+Model usage evidence, when explicitly enabled for this run.

@@ -202,6 +202,7 @@ export function configureAgent(
   // The receipt's OFF SWITCH (9.88.0). Default ON, so only an explicit
   // `false` is remembered and every other agent's dep bag is byte-identical.
   if (opts.recordReceipt === false) config.recordReceiptValue = false;
+  config.recordUsageReceipts = opts.recordUsageReceipts === true;
   config.memories = memories;
   config.outputSchemaParser = outputSchemaParser;
   config.outputEnforcement = outputEnforcement;

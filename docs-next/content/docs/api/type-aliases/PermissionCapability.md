@@ -6,7 +6,7 @@ title: PermissionCapability
 
 > **PermissionCapability** = [`ToolCapability`](/docs/api/type-aliases/ToolCapability) \| `"tool_call"` \| `"skill_read"`
 
-Defined in: [src/provider-contract/types.ts:96](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L96)
+Defined in: [src/provider-contract/types.ts:97](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L97)
 
 The full vocabulary a [PermissionRequest](/docs/api/interfaces/PermissionRequest) can carry.
 
