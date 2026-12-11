@@ -101,7 +101,7 @@
  */
 
 import type { ReceiptCacheCommand, ReceiptCacheMarker } from './cacheTypes.js';
-import type { LLMMessage, LLMToolSchema } from '../../../provider-contract/types.js';
+import type { LLMMessage, LLMRequest, LLMToolSchema } from '../../../provider-contract/types.js';
 import type { ContextRole, ContextSlot, ContextSource } from '../../../events/types.js';
 import { contributingPieces } from '../composeRequest.js';
 import { sha256Hex } from '../../../lib/sha256.js';
@@ -547,12 +547,11 @@ export function toolDigestInput(tool: LLMToolSchema): string {
  * `stableJson` FINGERPRINT, so nothing quotable is added — a signature is an
  * opaque token, not content.
  *
- * Still deliberately NOT covered: `injectedBy` and `notDispatched` (both
- * stripped before the request exists) and `ephemeral` (a persistence flag,
- * invisible to the model). Use its digest as evidence for comparing recorded requests.
- * The folder README describes the limits of the encoding.
+ * The digest includes a projected tool error because a provider may send it.
+ * Recording-only flags and the `ephemeral` persistence flag are excluded.
+ * See the folder README for the limits of the encoding.
  */
-export function messageDigestInput(message: LLMMessage): string {
+export function messageDigestInput(message: LLMRequest['messages'][number]): string {
   const calls = (message.toolCalls ?? []).map((call) =>
     [
       call.id,
@@ -574,6 +573,7 @@ export function messageDigestInput(message: LLMMessage): string {
     ...(message.toolArgumentsFailure === undefined
       ? []
       : [digestJson(message.toolArgumentsFailure)]),
+    ...(message.toolResultStatus === 'error' ? ['toolResultStatus:error'] : []),
   ].join(FIELD_SEP);
 }
 

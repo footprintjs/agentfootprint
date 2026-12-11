@@ -38,6 +38,7 @@ import type {
   WireRole,
 } from '../provider-contract/types.js';
 import type { PromptCaching } from '../cache/types.js';
+import { toolResultStatusRequestFor } from '../provider-contract/toolResultStatus.js';
 import { promptCachingFor } from '../cache/cacheStrategyFor.js';
 import type { ThinkingHandler, ThinkingMode } from '../thinking/types.js';
 import { dispatchThinkingHandler, tagThinkingResponse } from '../thinking/dispatch.js';
@@ -108,7 +109,8 @@ function cachingOfPair(a: LLMProvider, b: LLMProvider, model?: string): PromptCa
  * The request as ONE side can take it: markers only for a side that declares
  * breakpoints, sliced to its own count; stripped for any other side.
  */
-function requestFor(side: LLMProvider, req: LLMRequest): LLMRequest {
+function requestFor(side: LLMProvider, request: LLMRequest): LLMRequest {
+  const req = toolResultStatusRequestFor(side, request);
   const markers = req.cacheMarkers;
   if (markers === undefined) return req;
   const caching = promptCachingFor(side, req.model);
@@ -274,6 +276,9 @@ export function withFallback(
     // exists to prevent. Undeclared means the user/assistant floor on that
     // side, so an undeclared partner clamps the pair to the floor.
     carriesInMessages: carriedByBoth(primary, fallback),
+    ...((primary.carriesToolResultStatus === true || fallback.carriesToolResultStatus === true) && {
+      carriesToolResultStatus: true as const,
+    }),
     // AND, for the same reason the roles are an intersection: either side may
     // serve the call, so the pair constrains generation only if BOTH do. One
     // declared partner and one silent one is a pair whose answer is shaped

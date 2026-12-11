@@ -149,6 +149,7 @@ function guide(
   };
   // Mirror the original complete-only Guide at its actual delegation boundary.
   const existing: LLMProvider = {
+    carriesToolResultStatus: native.carriesToolResultStatus,
     name: native.name,
     async complete(request, hooks) {
       const decision = policy.prepare({

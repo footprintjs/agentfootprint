@@ -73,17 +73,28 @@ function scripted(script: readonly Reply[]) {
 const tool = (name: string) =>
   defineTool({ name, description: `the ${name} tool`, execute: () => `${name} result` });
 
-async function agentRun(): Promise<Snapshot> {
+async function agentRun(failTool = false): Promise<Snapshot> {
   const agent = Agent.create({
-    provider: scripted([
-      { content: '', toolCalls: [{ id: 'c1', name: 'alpha_tool', args: {} }] },
-      { content: 'done' },
-    ]) as never,
+    provider: {
+      ...scripted([
+        { content: '', toolCalls: [{ id: 'c1', name: 'alpha_tool', args: {} }] },
+        { content: 'done' },
+      ]),
+      ...(failTool && { carriesToolResultStatus: true as const }),
+    },
     model: 'mock',
     maxIterations: 4,
   })
     .system('you are a bot')
-    .tool(tool('alpha_tool'))
+    .tool(
+      failTool
+        ? defineTool({
+            name: 'alpha_tool',
+            description: 'A failed lookup.',
+            execute: () => ({ content: 'Lookup failed.', effects: [], status: 'failure' } as const),
+          })
+        : tool('alpha_tool'),
+    )
     .build();
   await agent.run({ message: 'go' });
   return agent.getSnapshot()!;
@@ -223,6 +234,37 @@ function everyRowVerifies(snapshot: Snapshot, epoch: number): void {
     runId: receipt.basis.runId,
   });
 }
+
+it('verifies saved tool results using the request shape witnessed by each receipt', async () => {
+  const reopened = aged(await agentRun(true), []);
+  const epoch = 2;
+  const view = servedAt(reopened, epoch)!;
+  const resultIndex = view.messages.asSent.findIndex((message) => message.role === 'tool');
+  const { toolResultStatus, ...legacyTool } = view.messages.asSent[resultIndex]!;
+  expect(toolResultStatus).toBe('error');
+  everyRowVerifies(reopened, epoch);
+
+  // Represent a legacy mint of the same recorded outcome. Older hashes
+  // covered the result text and tool identity without the new wire bit.
+  const legacy = aged(reopened, []);
+  let rewroteReceipt = false;
+  for (const stored of committedReceipts(legacy)) {
+    const receipt = stored as unknown as {
+      basis: Receipt['basis'];
+      messages: { entries: { hash: string }[] };
+    };
+    if (receipt.basis.epoch === epoch) {
+      receipt.messages.entries[resultIndex]!.hash = receiptHash(
+        receipt.basis.runId,
+        messageDigestInput(legacyTool),
+      );
+      rewroteReceipt = true;
+    }
+  }
+  expect(rewroteReceipt).toBe(true);
+  expect(servedAt(legacy, epoch)?.messages.asSent[resultIndex]).toEqual(legacyTool);
+  everyRowVerifies(legacy, epoch);
+});
 
 // ─── (a) REGRESSION — the vintage the lens hit ────────────────────────
 

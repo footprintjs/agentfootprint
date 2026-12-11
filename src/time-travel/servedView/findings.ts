@@ -96,6 +96,6 @@ export function findingsAt(
   const mode = servedModeOf(readRunConstant(location, 'findingsServe', served));
   // An unknown layout must not run an installed collapse policy over old bytes.
   const collapsed = layoutUnknown ? committed : collapseJudged(committed, ledger, mode);
-  const asSent = collapsed === committed ? history : stripFrameworkFields(collapsed);
+  const asSent = collapsed === committed ? history : stripFrameworkFields(collapsed, false, true);
   return [findings, asSent, lateLayout, recordedBound, layoutUnknown];
 }

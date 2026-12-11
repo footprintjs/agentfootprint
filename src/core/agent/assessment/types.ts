@@ -68,14 +68,15 @@ export type AssessmentPointer =
  *   record holds no row for the call, in the result's own envelope;
  * - `empty-undeclared` — an empty rowset that said nothing about what it
  *   searched: silence recorded as silence;
- * - `call-not-completed` — a tool call of this turn recorded as refused or
- *   failed, with no later completion of the same call by recorded arguments;
+ * - `call-not-completed` — a call of this turn recorded as refused, failed, or
+ *   unexecuted in a settled batch. A later completion of the same tool with
+ *   equal recorded arguments establishes only its own outcome;
  * - `result-cut`, `placed-unread`, `times-without-zone` — this turn's recorded result
  *   lost characters, stayed behind an unread reference, or included times with no zone;
  * - `result-dropped-from-window` — a delivered tool result of this turn was
  *   removed from the model's conversation window before the answer;
  * - `work-not-finished` — an admitted tool result of this turn recorded partial or
- *   pending work, with no later completion of the same call by recorded arguments;
+ *   pending work for its own call occurrence;
  * - `sources-conflict` — two readings the model stood on disagree (a
  *   `ConflictRow` naming a call of this turn, or stamped with this turn while
  *   the record does not place every reading in an earlier turn — a reading it

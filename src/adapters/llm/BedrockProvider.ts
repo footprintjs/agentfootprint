@@ -143,6 +143,7 @@ export function bedrock(options: BedrockProviderOptions = {}): LLMProvider {
     name: 'bedrock',
     promptCaching: (model) => bedrockPromptCaching(cacheFacts(modelOf(model))),
     carriesInMessages: CARRIES_IN_MESSAGES,
+    carriesToolResultStatus: true,
     // The existing boolean describes the wire. The optional model predicate
     // narrows it where the shared Claude table knows a model rejects it.
     carriesForcedToolChoice: true,
