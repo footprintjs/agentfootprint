@@ -2,6 +2,8 @@ import { flowChart, type TypedScope } from 'footprintjs';
 import { describe, expect, it } from 'vitest';
 import { Agent, defineTool } from '../../../src/index.js';
 import { bedrock } from '../../../src/adapters/llm/BedrockProvider.js';
+import { defineSteering } from '../../../src/injection-engine.js';
+import { receiptAt } from '../../../src/time-travel/servedView.js';
 import type { RunConfig } from '../../../src/core/agent/types/configuration.js';
 
 const profile = 'us.anthropic.claude-sonnet-4-6';
@@ -34,6 +36,8 @@ async function command(
   cacheLayout?: RunConfig['cacheLayout'],
   model = profile,
   disabled = false,
+  firstText = 'Segment A.',
+  steeringPolicy?: 'always' | 'never',
 ) {
   const bodies: Body[] = [];
   class Converse {
@@ -58,7 +62,7 @@ async function command(
       },
     },
   });
-  const agent = Agent.create({
+  const builder = Agent.create({
     provider: stream ? provider : { ...provider, stream: undefined },
     model,
     ...(disabled && { caching: 'off' as const }),
@@ -72,12 +76,29 @@ async function command(
         execute: () => 'ok',
       }),
     )
-    .memory(memory('reference', 'Segment A.'))
-    .memory(memory('details', 'Segment B.'))
-    .configure(() => (cacheLayout ? { cacheLayout } : {}))
-    .build();
+    .memory(memory('reference', firstText))
+    .memory(memory('details', 'Segment B.'));
+  if (steeringPolicy)
+    builder.steering(defineSteering({ id: 'guide', prompt: 'Earlier.', cache: steeringPolicy }));
+  const agent = builder.configure(() => (cacheLayout ? { cacheLayout } : {})).build();
   try {
     expect(await agent.run({ message: 'question' })).toBe('done');
+    const body = bodies[0]!;
+    const blocks = [
+      ...body.toolConfig.tools,
+      ...body.system,
+      ...body.messages.flatMap((m) => m.content),
+    ];
+    const count = blocks.filter(
+      (item) => item && typeof item === 'object' && 'cachePoint' in item,
+    ).length;
+    expect(receiptAt(agent.getLastSnapshot(), 1)?.cache.commandPreparations).toMatchObject([
+      {
+        operation: stream ? 'ConverseStream' : 'Converse',
+        points: count,
+        wire: 'unknown',
+      },
+    ]);
   } finally {
     await agent.shutdown();
   }
@@ -92,16 +113,27 @@ describe.each([false, true])('native stock Agent cache layout (stream %s)', (str
     expect(body.system).toEqual([base, long, a, short, b]);
     expect(body.messages[0]!.content.at(-1)).toEqual(short);
   });
-  it('preserves omission, omits a missing target and permits naming the final block', async () => {
+  it('retains the stable layout when a preceding default-policy memory lacks admission', async () => {
     const ordinary = await command(stream);
     expect(ordinary.system).toEqual([base, short, { text: a.text + b.text }]);
     expect(await command(stream, { afterMemory: 'absent' })).toEqual(ordinary);
-    expect((await command(stream, { afterMemory: 'details' })).system).toEqual([
-      base,
-      short,
-      { text: a.text + b.text },
-      short,
-    ]);
+    expect(await command(stream, { afterMemory: 'details' })).toEqual(ordinary);
+    const stableOnly = await command(stream, { stablePrefixTtl: 'long' });
+    expect(stableOnly.system).toEqual([base, long, { text: a.text + b.text }]);
+    expect(await command(stream, { afterMemory: 'details', stablePrefixTtl: 'long' })).toEqual(
+      stableOnly,
+    );
+  });
+  it('requires ordinary admission of the intervening steering block', async () => {
+    const layout = { afterMemory: 'reference' };
+    const admitted = await command(stream, layout, profile, false, 'Segment A.', 'always');
+    expect(admitted.system).toEqual([{ text: base.text + '\n\nEarlier.' }, short, a, short, b]);
+    const refused = await command(stream, layout, profile, false, 'Segment A.', 'never');
+    expect(refused.system).toEqual([base, short, { text: '\n\nEarlier.' + a.text + b.text }]);
+  });
+  it('can end at the last block when that memory immediately follows the admitted prefix', async () => {
+    const end = await command(stream, { afterMemory: 'details' }, profile, false, '');
+    expect(end.system).toEqual([base, short, b, short]);
   });
   it('obeys unsupported, short-only and cache-off routes', async () => {
     const plain = [{ text: base.text + a.text + b.text }];

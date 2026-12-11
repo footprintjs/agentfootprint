@@ -45,8 +45,8 @@ Optional breakpoint layout for a supporting provider and model.
 > `readonly` `optional` **afterMemory?**: `string`
 
 Request a short checkpoint through this mounted memory's single system block.
-Selecting the second of two eligible memories also covers the first memory and
-every intervening byte. A forbidden or unrecognized piece prevents the extra checkpoint.
+Grants only the selected block. All preceding content must already belong to the
+ordinary cacheable prefix. An earlier default-policy memory prevents this checkpoint.
 
 #### stablePrefixTtl?
 

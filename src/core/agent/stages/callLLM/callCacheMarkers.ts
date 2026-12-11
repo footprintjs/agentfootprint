@@ -9,10 +9,17 @@ import type { AgentState } from '../../types.js';
 import { systemPrefixMarkers, type NamedSystemPiece } from './systemCachePrefix.js';
 import type { CallLLMStageDeps } from './types.js';
 
-/** Reuse the recall formatter to verify which mounted memory contributed each piece. */
-function mountedBlocks(scope: TypedScope<AgentState>, memories: readonly MemoryRecallSource[]) {
-  const blocks = new Map<string, string>();
-  const collisions = new Set((scope.activeInjections ?? []).map((injection) => injection.id));
+/** Confirm the selected block came from the mount. An active injection with a
+ * colliding identity cannot authorize a mounted memory anywhere in the prefix. */
+function mountedTarget(
+  scope: TypedScope<AgentState>,
+  memories: readonly MemoryRecallSource[],
+  selectedId: string,
+  prefix: readonly NamedSystemPiece[],
+): string | undefined {
+  const activeIds = new Set((scope.activeInjections ?? []).map((injection) => injection.id));
+  const prefixIds = new Set(prefix.map((piece) => piece.sourceId));
+  let selected: string | undefined;
   for (const memory of memories) {
     const key = memoryInjectionKey(memory.id);
     const evidence = retrievalEvidenceKey(memory.id);
@@ -21,20 +28,19 @@ function mountedBlocks(scope: TypedScope<AgentState>, memories: readonly MemoryR
       memory,
     ]);
     for (const record of records) {
-      const text = record.inject.systemPrompt;
+      if (prefixIds.has(record.id) && activeIds.has(record.id)) return undefined;
+      if (record.id !== selectedId) continue;
       if (
-        record.flavor === 'memory' &&
-        record.id === 'memory:' + memory.id &&
-        retrieval === undefined &&
-        text &&
-        !collisions.has(record.id)
+        selected !== undefined ||
+        record.flavor !== 'memory' ||
+        record.id !== 'memory:' + memory.id ||
+        retrieval !== undefined
       )
-        blocks.set(record.id, text);
-      else collisions.add(record.id);
+        return undefined;
+      selected = record.inject.systemPrompt;
     }
   }
-  for (const id of collisions) blocks.delete(id);
-  return blocks;
+  return selected;
 }
 
 export function callCacheMarkers(
@@ -72,13 +78,16 @@ export function callCacheMarkers(
   const target = (p: NamedSystemPiece) => p.source === 'memory' && p.sourceId === id;
   const end = before.findIndex(target);
   if (
-    end <= stable.boundaryIndex ||
+    // The ordinary cache decision owns every preceding piece. Only the next one is granted here.
+    end !== stable.boundaryIndex + 1 ||
     before.filter(target).length !== 1 ||
     after.filter(target).length !== 1 ||
     joinSystemPrompt(after) !== prompt
   )
     return selected;
-  const blocks = mountedBlocks(scope, deps.layoutMemories);
+  const prefix = before.slice(0, end + 1);
+  if (mountedTarget(scope, deps.layoutMemories, id, prefix) !== before[end]?.rawContent)
+    return selected;
   for (let i = 0; i <= end; i++) {
     const p = before[i];
     const q = after[i];
@@ -88,11 +97,6 @@ export function callCacheMarkers(
       p.source !== q.source ||
       p.sourceId !== q.sourceId ||
       p.rawContent !== q.rawContent
-    )
-      return selected;
-    if (
-      i > stable.boundaryIndex &&
-      (p.source !== 'memory' || !p.sourceId || blocks.get(p.sourceId) !== p.rawContent)
     )
       return selected;
   }
