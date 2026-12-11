@@ -31,6 +31,7 @@ import type { LLMRequest } from '../../provider-contract/types.js';
 
 export class BreakpointCacheStrategy implements CacheStrategy {
   readonly name = 'breakpoints';
+  readonly turnLayout?: { readonly longTtl: boolean };
   private readonly maxBreakpoints: number;
   private readonly reportsUsage: boolean;
   private readonly who: string;
@@ -45,6 +46,7 @@ export class BreakpointCacheStrategy implements CacheStrategy {
     this.maxBreakpoints = declared.maxBreakpoints;
     this.reportsUsage = declared.reportsUsage;
     this.who = who;
+    if (declared.turnLayout) this.turnLayout = declared.turnLayout;
     this.fields = declared.fields;
   }
 

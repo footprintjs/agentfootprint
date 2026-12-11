@@ -293,6 +293,7 @@ export interface CallLLMStageDeps {
    * product is the recording.
    */
   readonly runConfigured?: boolean;
+  readonly layoutMemories?: readonly import('../../memoryRecallInjections.js').MemoryRecallSource[];
   /**
    * "The cursor picks the brain" (9.19.0). Consulted ONCE at the top of the
    * stage with the ADVANCED cursor — `scope.nextSkillCursor ??

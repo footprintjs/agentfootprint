@@ -156,6 +156,8 @@ export interface CacheMarker {
    * cache boundary between them. Absent: the whole prompt is the prefix.
    */
   readonly prefixChars?: number;
+  /** Optional second system cut, bound to the composed prompt and effective model. */
+  readonly turnCheckpoint?: { readonly model: string; readonly promptDigest: string };
   /**
    * Suggested TTL for this marker. Strategies map to provider-specific
    * values (Anthropic: `'short'` → 5min ephemeral, `'long'` → 1h beta).
@@ -203,6 +205,8 @@ export type PromptCaching =
       readonly mode: 'breakpoints';
       /** Breakpoints the wire honours on one request (Anthropic: 4). */
       readonly maxBreakpoints: number;
+      /** Supports a separate per-turn system cut. The adapter declares the stable-prefix TTLs it accepts. */
+      readonly turnLayout?: { readonly longTtl: boolean };
       readonly reportsUsage: boolean;
       /** Optional wire-supported fields. Absent means all marker fields;
        * models such as Bedrock Nova accept system/messages but not tools. */
@@ -231,6 +235,8 @@ export interface CacheStrategy {
    * capability they serve: `'breakpoints'`, `'automatic'`, `'none'`.
    */
   readonly name: string;
+  /** Present on a stock breakpoint strategy whose adapter accepts tiered system cuts. */
+  readonly turnLayout?: { readonly longTtl: boolean };
   /**
    * Decide which agnostic markers reach the request.
    *
