@@ -61,6 +61,7 @@ const HELPER_FILES: Readonly<Record<string, string>> = {
   'BedrockProvider/request.ts': 'history, tool-schema and cache-point request translation',
   'BedrockProvider/response.ts': 'ordinary response projection and tool-argument integrity',
   'BedrockProvider/stream.ts': 'unguarded SDK event assembly; the rigged facade owns dispatch',
+  'BedrockProvider/usage.ts': 'projects reported SDK counters; no client or dispatch',
   'BedrockProvider/types.ts': 'type-only SDK and configuration declarations',
   'BedrockProvider/guardrailConfig.ts':
     'explicit configuration validation and owned AWS field mapping',
@@ -76,6 +77,7 @@ const HELPER_FILES: Readonly<Record<string, string>> = {
     'configured SDK event admission; cancellation uses the shared abort owner',
   'googleGenAI.ts': 'the Google client resolver both Gemini doors share',
   'ollamaErrors.ts': 'bounded wire-error parsing with no provider construction or I/O',
+  'openAIUsage.ts': 'projects reported SDK counters; no client or dispatch',
   'retryAfter.ts': 'Retry-After parsing',
   'systemPromptSplit.ts': 'the pure rule cutting a system prompt at its cache boundary',
   'wireManifest.ts': 'the manifest read back from a serialized body',

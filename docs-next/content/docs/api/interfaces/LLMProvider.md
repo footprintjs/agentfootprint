@@ -12,7 +12,7 @@ Defined in: [src/provider-contract/types/provider.ts:162](https://github.com/foo
 
 > `readonly` `optional` **carriesForcedToolChoice?**: `boolean`
 
-Defined in: [src/provider-contract/types/provider.ts:264](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L264)
+Defined in: [src/provider-contract/types/provider.ts:266](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L266)
 
 v7.26 — whether this adapter puts [LLMRequest.toolChoice](/docs/api/interfaces/LLMRequest#toolchoice) on its
 wire as a forced choice of one named tool.
@@ -74,7 +74,7 @@ because a role only one of them carries is a role the call might drop.
 
 > `readonly` `optional` **carriesNativeOutputSchema?**: `boolean`
 
-Defined in: [src/provider-contract/types/provider.ts:284](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L284)
+Defined in: [src/provider-contract/types/provider.ts:286](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L286)
 
 Whether this adapter puts [LLMRequest.outputFormat](/docs/api/interfaces/LLMRequest#outputformat) on its wire —
 the provider's own structured output, `strategy: 'native'`. **Absence
@@ -83,6 +83,16 @@ quietly vanishes costs the guarantee the strategy was chosen for. Declared
 by `anthropic()`, `browserAnthropic()` and the mock; read with
 `nativeOutputSchemaFor(provider, model)`. A WRAPPER must forward it;
 `withFallback` publishes the AND of its pair.
+
+***
+
+### carriesToolResultStatus?
+
+> `readonly` `optional` **carriesToolResultStatus?**: `true`
+
+Defined in: [src/provider-contract/types/provider.ts:242](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L242)
+
+Accepts the portable tool-result error bit. Absence keeps ordinary requests unchanged.
 
 ***
 
@@ -114,7 +124,7 @@ must consult the same rule before putting cache markers on the wire.
 
 > `readonly` `optional` **supportsAutoNativeOutputSchema?**: (`model`) => `boolean`
 
-Defined in: [src/provider-contract/types/provider.ts:298](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L298)
+Defined in: [src/provider-contract/types/provider.ts:300](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L300)
 
 Positive model knowledge for automatic native output. Unlike explicit
 native support, this must return false for unknown or opaque aliases.
@@ -138,7 +148,7 @@ Wrappers forward it; fallback pairs require both sides to know the model.
 
 > `readonly` `optional` **supportsForcedToolChoice?**: (`model`) => `boolean`
 
-Defined in: [src/provider-contract/types/provider.ts:274](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L274)
+Defined in: [src/provider-contract/types/provider.ts:276](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L276)
 
 Optional model-specific restriction on the forced-choice wire capability.
 Read with `forcedToolChoiceFor(provider, model)`: the wire flag must be
@@ -164,7 +174,7 @@ forward it as a value. `withFallback` intersects both sides per model.
 
 > `readonly` `optional` **supportsNativeOutputSchema?**: (`model`) => `boolean`
 
-Defined in: [src/provider-contract/types/provider.ts:290](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L290)
+Defined in: [src/provider-contract/types/provider.ts:292](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L292)
 
 Optional per-model restriction on [carriesNativeOutputSchema](/docs/api/interfaces/LLMProvider#carriesnativeoutputschema), the
 `supportsForcedToolChoice` twin: both must answer true. A plain function
@@ -263,7 +273,7 @@ adapter decides. A plain function of the model id — it must not use
 
 > **complete**(`req`, `hooks?`): `Promise`\<[`LLMResponse`](/docs/api/interfaces/LLMResponse)\>
 
-Defined in: [src/provider-contract/types/provider.ts:306](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L306)
+Defined in: [src/provider-contract/types/provider.ts:308](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L308)
 
 `hooks` (v7.8) is optional and additive — implementations may declare
 `complete(req)` with no second parameter and stay assignable. A LEAF
@@ -291,7 +301,7 @@ forward it, or everything it wraps goes silently dark — see the
 
 > `optional` **stream**(`req`, `hooks?`): `AsyncIterable`\<[`LLMChunk`](/docs/api/interfaces/LLMChunk)\>
 
-Defined in: [src/provider-contract/types/provider.ts:307](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L307)
+Defined in: [src/provider-contract/types/provider.ts:309](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L309)
 
 #### Parameters
 

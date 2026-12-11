@@ -32,6 +32,30 @@ whole prompt.
 
 ***
 
+### cacheLayout?
+
+> `readonly` `optional` **cacheLayout?**: `object`
+
+Defined in: [src/core/agent/types/configuration.ts:28](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L28)
+
+Optional breakpoint layout for a supporting provider and model.
+
+#### afterMemory?
+
+> `readonly` `optional` **afterMemory?**: `string`
+
+Request a short checkpoint through this mounted memory's single system block.
+Grants only the selected block. All preceding content must already belong to the
+ordinary cacheable prefix. An earlier default-policy memory prevents this checkpoint.
+
+#### stablePrefixTtl?
+
+> `readonly` `optional` **stablePrefixTtl?**: `"long"`
+
+Request a long TTL for existing stable tools and system checkpoints.
+
+***
+
 ### instructions?
 
 > `readonly` `optional` **instructions?**: `string`

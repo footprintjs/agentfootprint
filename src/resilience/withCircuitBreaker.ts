@@ -342,6 +342,7 @@ export function withCircuitBreaker(
     }),
     // And for prompt caching: a breaker never changes what reaches the wire.
     ...(inner.promptCaching !== undefined && { promptCaching: inner.promptCaching }),
+    ...(inner.carriesToolResultStatus === true && { carriesToolResultStatus: true as const }),
     ...(inner.thinkingHandler !== undefined && { thinkingHandler: inner.thinkingHandler }),
     ...(inner.thinkingMode !== undefined && { thinkingMode: inner.thinkingMode }),
     ...(inner.thinkingBinding !== undefined && { thinkingBinding: inner.thinkingBinding }),

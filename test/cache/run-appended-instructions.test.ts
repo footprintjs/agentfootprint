@@ -147,3 +147,26 @@ describe('RunConfig.appendedInstructions', () => {
     expect((f.bodies[0]!.system as Body[]).map((b) => b.text)).toEqual([BASE, '\n\nTier: gold.']);
   });
 });
+
+it('preserves the ordinary Anthropic request when a turn layout is supplied', async () => {
+  const bodies = [];
+  for (const cacheLayout of [
+    undefined,
+    { afterMemory: 'reference', stablePrefixTtl: 'long' } as const,
+  ]) {
+    const { provider, bodies: calls } = fixture(['answer']);
+    const agent = Agent.create({ provider, model: 'claude-haiku-4-5' })
+      .system(BASE)
+      .tool(lookup)
+      .configure(() => ({ appendedInstructions: 'Turn notes.', cacheLayout }))
+      .build();
+    try {
+      expect(await agent.run({ message: 'question' })).toBe('done');
+    } finally {
+      await agent.shutdown();
+    }
+    expect(calls).toHaveLength(1);
+    bodies.push(calls[0]);
+  }
+  expect(bodies[1]).toEqual(bodies[0]);
+});

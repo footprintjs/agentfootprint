@@ -233,7 +233,10 @@ export function requestFactory(environment: RequestEnvironment) {
       }),
       // Only a configured agent reads `scope.resolvedModel` — see the dep's
       // JSDoc for why this is a build-time flag and not a runtime fallback.
-      ...(environment.configuration.runConfigFn && { runConfigured: true }),
+      ...(environment.configuration.runConfigFn && {
+        runConfigured: true,
+        layoutMemories: memories,
+      }),
       // Opt-in system-prompt capture (9.50.0) — value-conditional, so an agent
       // that never asked keeps byte-identical llm_start events.
       ...(environment.configuration.recordSystemPromptValue && { recordSystemPrompt: true }),

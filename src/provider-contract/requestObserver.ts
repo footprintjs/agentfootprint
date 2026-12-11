@@ -209,6 +209,14 @@ export function requestAttempt(
   const scoped: ObservedHooks = {
     ...hooks,
     ...(usage !== undefined && {
+      [USAGE_ATTEMPT]: (event: UsageAttemptObservation) => {
+        if (!active) return undefined;
+        const reportChild = usage(event);
+        if (reportChild === undefined) return undefined;
+        return (value) => {
+          if (active) reportChild(value);
+        };
+      },
       onUsageReported: (value) => {
         if (active) report?.(value);
       },
