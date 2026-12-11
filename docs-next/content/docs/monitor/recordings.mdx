@@ -587,13 +587,21 @@ committed rows, so the two agree:
 
 <CodeFile path="examples/features/73-answer-standing.ts" region="answer-standing" title="examples/features/73-answer-standing.ts (region: answer-standing)" />
 
-Each reason points to a committed row. A tool call recorded as refused or failed
-adds `call-not-completed`. A later completed call of the same tool with equal
-recorded arguments clears it for the earlier call. If the recording lacks the
-arguments for comparison, the reason stays. The standing line names the tool
-when it has a `displayName` and reports whether the call was refused or failed.
+Each reason points to a committed row. A call recorded as refused, failed, or
+unexecuted in a settled batch adds `call-not-completed`. When one frontend tool
+pauses a batch and the run resumes without dispatching its later siblings, each
+unexecuted sibling keeps its own settlement. A later call of the same tool with
+equal recorded arguments establishes only its own outcome. The standing line
+names the tool when it has a `displayName` and describes the recorded outcome.
 
-An admitted tool result that reports `partial` or `pending` adds `work-not-finished` when the call has no recorded failure or refusal. The same retry rule clears this warning when a later call completes with the same recorded tool and arguments. A tool's plain result text supplies no status for this check.
+An admitted tool result that reports `partial` or `pending` adds
+`work-not-finished` when the call has no recorded failure or refusal. That status
+belongs to the original call occurrence. A tool's plain result text supplies no
+status for this check.
+
+A future linked recovery would need a recorded link from the completion to the
+exact earlier occurrence. Continuing an unfinished batch after a pause is a
+separate scheduling decision about which sibling calls may still run.
 
 When the final provider response stops at the model's output limit,
 `answer-output-limit` makes the standing `not-sure`. An earlier draft's stop has
