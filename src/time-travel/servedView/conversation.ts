@@ -40,7 +40,7 @@ export function conversationAt(
     ? [...messagesFromInjections(committedInjections as InjectionRecord[])]
     : undefined;
   const committed: readonly LLMMessage[] = conversation ?? [];
-  const history = stripFrameworkFields(committed);
+  const history = stripFrameworkFields(committed, false, true);
   return [conversation, committed, history];
 }
 

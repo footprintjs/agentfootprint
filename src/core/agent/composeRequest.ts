@@ -19,7 +19,7 @@
  * pieces are), so the rebuild rests entirely on this join being one function.
  */
 
-import type { LLMMessage, LLMRequest } from '../../provider-contract/types.js';
+import type { LLMMessage, LLMProvider, LLMRequest } from '../../provider-contract/types.js';
 import type { ContextRole } from '../../events/types.js';
 
 /**
@@ -108,6 +108,18 @@ export function contributingPieces<T extends SystemPromptPiece>(
 
 type RequestMessage = LLMRequest['messages'][number];
 
+/** Keep a neutral error bit available only for a configured recipient that accepts it. */
+export function requestHistoryFor(
+  provider: LLMProvider,
+  alternatives: readonly { readonly provider: LLMProvider }[] = [],
+) {
+  const projectToolResultStatus =
+    provider.carriesToolResultStatus === true ||
+    alternatives.some((entry) => entry.provider.carriesToolResultStatus === true);
+  return (messages: readonly LLMMessage[]) =>
+    stripFrameworkFields(messages, true, projectToolResultStatus);
+}
+
 /**
  * Drop the fields that exist for the library and never for the model.
  *
@@ -149,11 +161,14 @@ type RequestMessage = LLMRequest['messages'][number];
 export function stripFrameworkFields(
   messages: readonly LLMMessage[],
   reuseProjection = false,
+  projectToolResultStatus = false,
 ): readonly RequestMessage[] {
   if (!messages.some(carriesFrameworkFields)) return messages;
   return messages.map((message) => {
     if (!carriesFrameworkFields(message)) return message;
-    return reuseProjection ? rememberedProjection(message) : stripMessageFields(message);
+    return reuseProjection
+      ? rememberedProjection(message, projectToolResultStatus)
+      : stripMessageFields(message, projectToolResultStatus);
   });
 }
 
@@ -167,21 +182,30 @@ interface MessageProjection {
   readonly input: readonly (readonly [string, unknown])[];
   readonly output: readonly (readonly [string, unknown])[];
   readonly message: RequestMessage;
+  readonly projectToolResultStatus: boolean;
 }
 const projections = new WeakMap<LLMMessage, MessageProjection>();
 
-function rememberedProjection(source: LLMMessage): RequestMessage {
+function rememberedProjection(
+  source: LLMMessage,
+  projectToolResultStatus: boolean,
+): RequestMessage {
   const input = Object.entries(source);
   const prior = projections.get(source);
   if (
-    prior !== undefined &&
+    prior?.projectToolResultStatus === projectToolResultStatus &&
     sameMessageFields(prior.input, input) &&
     sameMessageFields(prior.output, Object.entries(prior.message))
   ) {
     return prior.message;
   }
-  const message = stripMessageFields(source);
-  projections.set(source, { input, output: Object.entries(message), message });
+  const message = stripMessageFields(source, projectToolResultStatus);
+  projections.set(source, {
+    input,
+    output: Object.entries(message),
+    message,
+    projectToolResultStatus,
+  });
   return message;
 }
 
@@ -198,7 +222,7 @@ function sameMessageFields(
   );
 }
 
-function stripMessageFields(m: RequestMessage): RequestMessage {
+function stripMessageFields(m: RequestMessage, projectToolResultStatus: boolean): RequestMessage {
   const {
     injectedBy: _delivered,
     notDispatched: _settled,
@@ -242,7 +266,9 @@ function stripMessageFields(m: RequestMessage): RequestMessage {
   void _staleWireStatus;
   void _occurrenceKey;
   const projected: RequestMessage =
-    m.role === 'tool' && (settledAs === 'failed' || settledAs === 'refused')
+    projectToolResultStatus &&
+    m.role === 'tool' &&
+    (settledAs === 'failed' || settledAs === 'refused')
       ? { ...composed, toolResultStatus: 'error' }
       : composed;
   if (!carriesToolCallKeys(projected.toolCalls)) return projected;

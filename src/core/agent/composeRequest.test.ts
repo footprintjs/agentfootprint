@@ -105,10 +105,18 @@ it('derives the provider tool error from the recorded settlement only', () => {
     { role: 'user', content: 'Ordinary message.', outcome: 'failed' },
   ];
   expect(stripFrameworkFields(history)).toEqual([
+    result,
+    result,
+    result,
+    result,
+    { role: 'user', content: 'Ordinary message.' },
+  ]);
+  expect(stripFrameworkFields(history, true, true)).toEqual([
     { ...result, toolResultStatus: 'error' },
     { ...result, toolResultStatus: 'error' },
     result,
     result,
     { role: 'user', content: 'Ordinary message.' },
   ]);
+  expect(stripFrameworkFields(history, true)).toEqual(stripFrameworkFields(history));
 });

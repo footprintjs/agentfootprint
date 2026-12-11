@@ -75,10 +75,13 @@ const tool = (name: string) =>
 
 async function agentRun(failTool = false): Promise<Snapshot> {
   const agent = Agent.create({
-    provider: scripted([
-      { content: '', toolCalls: [{ id: 'c1', name: 'alpha_tool', args: {} }] },
-      { content: 'done' },
-    ]) as never,
+    provider: {
+      ...scripted([
+        { content: '', toolCalls: [{ id: 'c1', name: 'alpha_tool', args: {} }] },
+        { content: 'done' },
+      ]),
+      ...(failTool && { carriesToolResultStatus: true as const }),
+    },
     model: 'mock',
     maxIterations: 4,
   })

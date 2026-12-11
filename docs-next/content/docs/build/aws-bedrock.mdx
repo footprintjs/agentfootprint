@@ -51,7 +51,11 @@ A tool can declare a failure or denial with a structured
 `{ content, effects: [], status: 'failure' | 'denied' }` result. A JSON string
 returned by a host is still text, even if it contains a property called
 `status`. The adapter reads the typed outcome carried in the request and
-does not parse result text. A saved request view shows the error bit only
+does not parse result text. The neutral request bit is offered only to
+providers that declare `carriesToolResultStatus`. A provider wrapper that
+rebuilds the provider should forward the capability. The shipped retry,
+circuit breaker and fallback wrappers preserve it, with fallback selecting
+the field for each recipient. A saved request view shows the error bit only
 when that message's original receipt verifies it. Older recordings keep
 their original verification.
 

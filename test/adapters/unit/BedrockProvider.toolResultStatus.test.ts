@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import { bedrock } from '../../../src/doors/providers.js';
+import { withCircuitBreaker, withFallback, withRetry } from '../../../src/doors/resilience.js';
 import { checkSubscription } from '../../../examples/features/137-bedrock-tool-result-status.js';
 import { Agent, defineTool } from '../../../src/index.js';
 import type {
   BedrockConverseCommand,
   BedrockStreamEvent,
 } from '../../../src/adapters/llm/BedrockProvider/types.js';
-import type { LLMMessage, LLMRequest } from '../../../src/provider-contract/types.js';
+import type { LLMMessage, LLMProvider, LLMRequest } from '../../../src/provider-contract/types.js';
 
 const plainJson = '{"status":"failure","content":"host text"}';
 const tools = [
@@ -42,7 +43,7 @@ class ConverseStreamCommand {
 const calls = tools.map(({ schema: { name } }) => ({ toolUseId: name, name, input: {} }));
 const usage = { inputTokens: 1, outputTokens: 1 };
 
-async function run(model: string, streaming: boolean) {
+async function run(model: string, streaming: boolean, fallback?: 'decorators' | 'rules') {
   const sent: Array<ConverseCommand | ConverseStreamCommand> = [];
   const requests: LLMRequest[] = [];
   const client = {
@@ -87,7 +88,36 @@ async function run(model: string, streaming: boolean) {
         }
       : undefined,
   };
-  const agent = Agent.create({ provider, model }).tools(tools).build();
+  const primaryRequests: LLMRequest[] = [];
+  const primary: LLMProvider = {
+    name: 'fixture-primary',
+    async complete(request) {
+      primaryRequests.push(request);
+      throw new Error('Use the configured alternate.');
+    },
+  };
+  const decorator = () =>
+    withRetry(withCircuitBreaker(withFallback(primary, provider, { shouldFallback: () => true })));
+  const builder = Agent.create({
+    provider: fallback === 'decorators' ? decorator() : fallback === 'rules' ? primary : provider,
+    model,
+  }).tools(tools);
+  if (fallback === 'rules') {
+    builder.reliability({
+      providers: [
+        { name: 'primary', provider: primary, model },
+        { name: 'alternate', provider, model },
+      ],
+      postDecide: [
+        {
+          when: ({ error, canSwitchProvider }) => error !== undefined && canSwitchProvider,
+          then: 'retry-other',
+          kind: 'fixture-failover',
+        },
+      ],
+    });
+  }
+  const agent = builder.build();
   await agent.run({ message: 'Check the subscription.' });
   const history = agent.getLastSnapshot()!.sharedState.history as readonly LLMMessage[];
   expect(
@@ -101,6 +131,9 @@ async function run(model: string, streaming: boolean) {
   ).toBe(true);
   return {
     messages: requests[1]!.messages.filter((message) => message.role === 'tool'),
+    primaryMessages: primaryRequests.flatMap((request) =>
+      request.messages.filter((message) => message.role === 'tool'),
+    ),
     results: sent[1]!.input.messages
       .flatMap((message) => message.content)
       .flatMap((block) => ('toolResult' in block ? [block.toolResult] : [])),
@@ -108,6 +141,22 @@ async function run(model: string, streaming: boolean) {
 }
 
 describe('recorded tool outcomes on the Bedrock wire', () => {
+  it.each(['decorators', 'rules'] as const)(
+    'keeps ordinary provider requests unchanged when %s select a capable alternate',
+    async (fallback) => {
+      const { messages, primaryMessages, results } = await run('bedrock', false, fallback);
+      expect(primaryMessages).toEqual(
+        messages.map(({ toolResultStatus: _wireStatus, ...message }) => message),
+      );
+      expect(results.map((result) => result.status)).toEqual([
+        'error',
+        'error',
+        undefined,
+        undefined,
+      ]);
+    },
+  );
+
   it.each([
     ['bedrock', false, true],
     ['us.anthropic.claude-sonnet-4-5-20250929-v1:0', true, true],
