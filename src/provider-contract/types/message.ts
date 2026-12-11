@@ -22,11 +22,18 @@ export interface LLMMessage extends MessageRecord {
   /**
    * `role: 'tool'` only: the call did not complete, as the dispatch recorded it (`callOutcomeOf`). `'refused'`: stopped before it ran, or it ran and declared `'denied'`.
    * `'failed'`: it threw, its result was withheld, or it declared `'failure'` / `'invalid'`. Absent: it completed.
-   * Not whether `execute` was entered. Never derived from `content`; read by `checkin.ts` · `buildTrail`; never sent to a provider.
+   * Not whether `execute` was entered. Never derived from `content`; read by `checkin.ts` · `buildTrail`. The provider request projects only `toolResultStatus`.
    */
   readonly outcome?: 'refused' | 'failed';
   /** Tool-only status of an admitted return. Never derived from `content` or sent to a provider. */
   readonly reportedStatus?: ReportedToolStatus;
+  /**
+   * For a provider request's tool message: a recorded failed or refused
+   * outcome, reduced to the wire's single error bit. Supported Bedrock
+   * Converse models receive it as the tool result's status. Content,
+   * incomplete-work statuses and recording reasons are independent.
+   */
+  readonly toolResultStatus?: 'error';
   /**
    * For `role: 'assistant'` only — the tool calls the LLM requested in this
    * turn. Required for providers (Anthropic, OpenAI) that need to round-trip

@@ -5,6 +5,7 @@ import type { CacheCommandReason } from '../../../provider-contract/requestObser
 import { UnsupportedToolChoiceError } from '../../../provider-contract/forcedToolChoice.js';
 import { anthropicTakesForcedToolChoice } from '../anthropicModels.js';
 import { applyCacheMarkers, type BedrockMessagePosition } from '../bedrockCacheWire.js';
+import { supportsBedrockToolResultStatus } from './toolResultStatus.js';
 import type { BedrockCacheFacts } from '../bedrockModels.js';
 import type {
   BedrockConverseCommand,
@@ -47,7 +48,7 @@ export function buildInput(
   const positions: (BedrockMessagePosition | undefined)[] = [];
   const input: BedrockConverseCommand = {
     modelId: model,
-    messages: toBedrockMessages(req.messages, positions),
+    messages: toBedrockMessages(req.messages, positions, supportsBedrockToolResultStatus(model)),
   };
   if (req.systemPrompt) input.system = [{ text: req.systemPrompt }];
   if (req.tools && req.tools.length > 0) {
@@ -81,6 +82,7 @@ export function buildInput(
 function toBedrockMessages(
   messages: readonly LLMMessage[],
   positions: (BedrockMessagePosition | undefined)[],
+  supportsToolResultStatus: boolean,
 ): BedrockMessage[] {
   const result: BedrockMessage[] = [];
   for (const [messageIndex, m] of messages.entries()) {
@@ -113,6 +115,7 @@ function toBedrockMessages(
         toolResult: {
           toolUseId: m.toolCallId ?? '',
           content: [{ text: m.content }],
+          ...(supportsToolResultStatus && m.toolResultStatus === 'error' && { status: 'error' }),
         },
       };
       const last = result[result.length - 1];

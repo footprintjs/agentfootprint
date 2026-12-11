@@ -16,7 +16,7 @@ Defined in: [src/provider-contract/types/message.ts:7](https://github.com/footpr
 
 > `readonly` `optional` **answersAsk?**: [`TypedAnswerMark`](/docs/api/interfaces/TypedAnswerMark)
 
-Defined in: [src/provider-contract/types/message.ts:222](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/message.ts#L222)
+Defined in: [src/provider-contract/types/message.ts:229](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/message.ts#L229)
 
 The library's mark on a person's typed answer: see [TypedAnswerMark](/docs/api/interfaces/TypedAnswerMark).
 
@@ -36,7 +36,7 @@ Recording-only address of a library-observed tool call. Omitted from provider re
 
 > `readonly` `optional` **calls?**: readonly `InnerCallRan`[]
 
-Defined in: [src/provider-contract/types/message.ts:224](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/message.ts#L224)
+Defined in: [src/provider-contract/types/message.ts:231](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/message.ts#L231)
 
 On a `role: 'tool'` message: the calls its tool made through `ctx.tools` that ran (`./innerCalls.ts`); never sent.
 
@@ -54,7 +54,7 @@ Defined in: [src/provider-contract/types/message.ts:9](https://github.com/footpr
 
 > `readonly` `optional` **ephemeral?**: `boolean`
 
-Defined in: [src/provider-contract/types/message.ts:93](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/message.ts#L93)
+Defined in: [src/provider-contract/types/message.ts:100](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/message.ts#L100)
 
 v2.13 — PERSISTENCE flag (NOT a visibility flag). When `true`:
   • The message IS sent to the LLM as part of the next request
@@ -84,7 +84,7 @@ audit-invisible prompts.
 
 > `readonly` `optional` **foldedExempt?**: readonly `string`[]
 
-Defined in: [src/provider-contract/types/message.ts:220](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/message.ts#L220)
+Defined in: [src/provider-contract/types/message.ts:227](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/message.ts#L227)
 
 THE EXEMPTION LINEAGE OF A FOLD — on a compaction summary frame
 (`core/agent/window/summarize.ts` · `buildSummaryMessage`), the lookup
@@ -113,7 +113,7 @@ existed) exempts nothing. Absent when the fold carried no exempt value.
 
 > `readonly` `optional` **injectedBy?**: `object`
 
-Defined in: [src/provider-contract/types/message.ts:113](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/message.ts#L113)
+Defined in: [src/provider-contract/types/message.ts:120](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/message.ts#L120)
 
 v7.21 — WHO let this message into the window.
 
@@ -163,7 +163,7 @@ The injection's description, when it had one.
 
 > `readonly` `optional` **innerOccurrenceReceipt?**: `InnerOccurrenceReceipt`
 
-Defined in: [src/provider-contract/types/message.ts:225](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/message.ts#L225)
+Defined in: [src/provider-contract/types/message.ts:232](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/message.ts#L232)
 
 ***
 
@@ -171,7 +171,7 @@ Defined in: [src/provider-contract/types/message.ts:225](https://github.com/foot
 
 > `readonly` `optional` **notDispatched?**: `object`
 
-Defined in: [src/provider-contract/types/message.ts:165](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/message.ts#L165)
+Defined in: [src/provider-contract/types/message.ts:172](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/message.ts#L172)
 
 9.113.0 — this `role: 'tool'` message answers a call that was NEVER
 DISPATCHED. The library wrote it; no gate judged the call and no tool ran.
@@ -238,7 +238,7 @@ Defined in: [src/provider-contract/types/message.ts:27](https://github.com/footp
 
 `role: 'tool'` only: the call did not complete, as the dispatch recorded it (`callOutcomeOf`). `'refused'`: stopped before it ran, or it ran and declared `'denied'`.
 `'failed'`: it threw, its result was withheld, or it declared `'failure'` / `'invalid'`. Absent: it completed.
-Not whether `execute` was entered. Never derived from `content`; read by `checkin.ts` · `buildTrail`; never sent to a provider.
+Not whether `execute` was entered. Never derived from `content`; read by `checkin.ts` · `buildTrail`. The provider request projects only `toolResultStatus`.
 
 ***
 
@@ -246,7 +246,7 @@ Not whether `execute` was entered. Never derived from `content`; read by `checki
 
 > `readonly` `optional` **replay?**: `MessageReplay`
 
-Defined in: [src/provider-contract/types/message.ts:69](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/message.ts#L69)
+Defined in: [src/provider-contract/types/message.ts:76](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/message.ts#L76)
 
 Replay layout and local consistency evidence (including known loss); JSON/checkpoint safe.
 
@@ -320,7 +320,7 @@ Catalog IDs actually returned by the library adapter. Never sent to a provider.
 
 > `readonly` `optional` **thinkingBlocks?**: readonly `ThinkingBlock`[]
 
-Defined in: [src/provider-contract/types/message.ts:67](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/message.ts#L67)
+Defined in: [src/provider-contract/types/message.ts:74](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/message.ts#L74)
 
 v2.14 — Thinking blocks emitted by the LLM on assistant turns.
 
@@ -372,7 +372,7 @@ For `role: 'tool'` — the tool_use id this result corresponds to.
 
 > `readonly` `optional` **toolCalls?**: readonly `Omit`\<\{ `args`: `Readonly`\<`Record`\<`string`, `unknown`\>\>; `argumentsFailure?`: \{ `reason`: `"invalid-json"` \| `"invalid-argument-shape"` \| `"incomplete-stream"`; \}; `id`: `string`; `name`: `string`; `providerMeta?`: `Readonly`\<`Record`\<`string`, `unknown`\>\>; \}, `"argumentsFailure"`\> & `Pick`\<`LLMMessage`, `"callOccurrenceKey"`\> & `object`[]
 
-Defined in: [src/provider-contract/types/message.ts:44](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/message.ts#L44)
+Defined in: [src/provider-contract/types/message.ts:51](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/message.ts#L51)
 
 For `role: 'assistant'` only — the tool calls the LLM requested in this
 turn. Required for providers (Anthropic, OpenAI) that need to round-trip
@@ -393,7 +393,7 @@ address survives native pause and resume and is stripped before transport.
 
 > `readonly` `optional` **toolChars?**: `number`
 
-Defined in: [src/provider-contract/types/message.ts:197](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/message.ts#L197)
+Defined in: [src/provider-contract/types/message.ts:204](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/message.ts#L204)
 
 THE TOOL-BYTES BOUNDARY (honesty layer 2) — on a `role: 'tool'` message
 whose `content` the library annotated with a note that carries a VALUE
@@ -523,6 +523,19 @@ JSON/checkpoint safe; stripFrameworkFields removes it before transport.
 #### Inherited from
 
 `MessageRecord.toolResultOrigin`
+
+***
+
+### toolResultStatus?
+
+> `readonly` `optional` **toolResultStatus?**: `"error"`
+
+Defined in: [src/provider-contract/types/message.ts:36](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/message.ts#L36)
+
+For a provider request's tool message: a recorded failed or refused
+outcome, reduced to the wire's single error bit. Supported Bedrock
+Converse models receive it as the tool result's status. Content,
+incomplete-work statuses and recording reasons are independent.
 
 ***
 

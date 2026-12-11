@@ -95,3 +95,20 @@ describe('stripFrameworkFields keeps call occurrence keys on the record', () => 
     });
   });
 });
+
+it('derives the provider tool error from the recorded settlement only', () => {
+  const history: readonly LLMMessage[] = [
+    { ...result, outcome: 'failed' },
+    { ...result, outcome: 'refused' },
+    { ...result, reportedStatus: 'pending' },
+    { ...result, toolResultStatus: 'error' },
+    { role: 'user', content: 'Ordinary message.', outcome: 'failed' },
+  ];
+  expect(stripFrameworkFields(history)).toEqual([
+    { ...result, toolResultStatus: 'error' },
+    { ...result, toolResultStatus: 'error' },
+    result,
+    result,
+    { role: 'user', content: 'Ordinary message.' },
+  ]);
+});

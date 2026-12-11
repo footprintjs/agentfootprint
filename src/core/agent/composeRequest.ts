@@ -122,7 +122,9 @@ export function contributingPieces<T extends SystemPromptPiece>(
  * reads it; the model reads the summary's text), `answersAsk` for a typed
  * answer, `calls` for the inner permission sequence, and `outcome` and
  * `reportedStatus` for the recorded settlement. The result origin, execution,
- * and disposition stay in the record too. The `callOccurrenceKey` on a
+ * and disposition stay in the record too. A failed or refused tool message
+ * projects just `toolResultStatus: 'error'` for capable adapters. The
+ * `callOccurrenceKey` on a
  * result or proposed tool call is also record-only. The provider's call ID,
  * arguments and metadata still travel with the proposed call.
  * Messages without any pass through BY REFERENCE, so an agent that delivers,
@@ -212,8 +214,9 @@ function stripMessageFields(m: LLMMessage): LLMMessage {
     answersAsk: _typedAnswer,
     calls: _inner,
     innerOccurrenceReceipt: _innerOccurrence,
-    outcome: _settledAs,
+    outcome: settledAs,
     reportedStatus: _reportedStatus,
+    toolResultStatus: _staleWireStatus,
     callOccurrenceKey: _occurrenceKey,
     ...composed
   } = m;
@@ -233,13 +236,17 @@ function stripMessageFields(m: LLMMessage): LLMMessage {
   void _typedAnswer;
   void _inner;
   void _innerOccurrence;
-  void _settledAs;
   void _reportedStatus;
+  void _staleWireStatus;
   void _occurrenceKey;
-  if (!carriesToolCallKeys(composed.toolCalls)) return composed;
+  const projected: LLMMessage =
+    m.role === 'tool' && (settledAs === 'failed' || settledAs === 'refused')
+      ? { ...composed, toolResultStatus: 'error' }
+      : composed;
+  if (!carriesToolCallKeys(projected.toolCalls)) return projected;
   return {
-    ...composed,
-    toolCalls: composed.toolCalls.map((call) => {
+    ...projected,
+    toolCalls: projected.toolCalls.map((call) => {
       if (!hasOccurrenceKey(call)) return call;
       const { callOccurrenceKey: _key, ...providerCall } = call;
       void _key;
@@ -269,6 +276,7 @@ function carriesFrameworkFields(message: LLMMessage): boolean {
     'innerOccurrenceReceipt' in message ||
     message.outcome !== undefined ||
     message.reportedStatus !== undefined ||
+    'toolResultStatus' in message ||
     hasOccurrenceKey(message) ||
     carriesToolCallKeys(message.toolCalls)
   );
