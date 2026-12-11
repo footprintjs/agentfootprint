@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CacheStrategy } from '../../src/cache/types.js';
-import { Agent, defineTool, receiptAt } from '../../src/index.js';
+import { Agent, defineTool, epochAt, receiptAt } from '../../src/index.js';
 import { defineSkill, skillGraph } from '../../src/doors/context.js';
 import { mock } from '../../src/doors/providers.js';
 import { promptBreakdownAt, recordRun } from '../../src/observe.js';
@@ -97,6 +97,60 @@ describe('prepared prompt breakdown', () => {
     }
     expect(skillSizes.size).toBe(1);
   });
+  it.each([1, 2])(
+    'requires recorded iteration evidence even if call %i has ordinal one',
+    async (epoch) => {
+      const { saved } = await capture('Private question');
+      const call = epochAt(saved, epoch)!;
+      const partial = { runId: saved.runId, commitLog: [call.log[call.callIdx]] };
+      expect(epochAt(partial, 1)?.callRuntimeStageId).toBe(call.callRuntimeStageId);
+      expect(promptBreakdownAt(saved, epoch)).toMatchObject({
+        status: 'measured',
+        call: { runId: saved.runId, epoch },
+      });
+      expect(promptBreakdownAt(partial, 1)).toEqual({
+        status: 'unavailable',
+        reason: 'invalid-evidence',
+      });
+    },
+  );
+
+  it('requires the selected recording to own the receipt before returning counts', async () => {
+    const { saved } = await capture('Short');
+    const { saved: other } = await capture('A distinctly longer question');
+    const foreign = receiptAt(other, 1)!;
+    expect(foreign.basis.runId).not.toBe(saved.runId);
+    expect(foreign.requestMeasurement).not.toEqual(receiptAt(saved, 1)?.requestMeasurement);
+    const crossed = JSON.parse(
+      JSON.stringify(saved, (_key, value) =>
+        value?.basis?.runId === saved.runId && value.basis.epoch === 1 && value.requestMeasurement
+          ? foreign
+          : value,
+      ),
+    );
+    expect(receiptAt(crossed, 1)?.basis.runId).toBe(other.runId);
+    const unavailable = { status: 'unavailable', reason: 'invalid-evidence' };
+    expect(promptBreakdownAt(crossed, 1)).toEqual(unavailable);
+    expect(promptBreakdownAt({ ...saved, runId: undefined }, 1)).toEqual(unavailable);
+  });
+
+  it('refuses a later receipt from the same run at the first call', async () => {
+    const { saved } = await capture('Question');
+    const later = receiptAt(saved, 2)!;
+    const crossed = JSON.parse(
+      JSON.stringify(saved, (_key, value) =>
+        value?.basis?.runId === saved.runId && value.basis.epoch === 1 && value.requestMeasurement
+          ? later
+          : value,
+      ),
+    );
+    expect(receiptAt(crossed, 1)?.basis.epoch).toBe(2);
+    expect(promptBreakdownAt(crossed, 1)).toEqual({
+      status: 'unavailable',
+      reason: 'invalid-evidence',
+    });
+  });
+
   it('keeps even a same-sized preparation rewrite out of attributed content', async () => {
     const cacheStrategy: CacheStrategy = {
       name: 'rewrite',

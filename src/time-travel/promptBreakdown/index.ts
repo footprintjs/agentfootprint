@@ -1,5 +1,5 @@
 import { servedUnderPolicy } from '../../redaction/marker.js';
-import { epochLocations, recordingOf } from '../epochs.js';
+import { epochLocations, readAfterCall, recordingOf } from '../epochs.js';
 import { viewOf } from '../servedView/assembly.js';
 import { readAtCall, readReceipt } from '../servedView/recordReads.js';
 import { messageParts, systemParts } from './provenance.js';
@@ -60,7 +60,13 @@ export function promptBreakdownAt(source: unknown, epoch: number): PromptBreakdo
         read.cause === 'receipt-shape-rejected' ? 'invalid-evidence' : 'no-receipt',
       );
     const { runId, epoch: mintedEpoch } = receipt.basis;
+    // The locator can fall back to an ordinal when the recording lost its fold base.
+    // Only a recorded iteration and the owning snapshot bind a measurement to this call.
+    const ownerRunId = recording && Object.getOwnPropertyDescriptor(recording, 'runId')?.value;
     if (
+      ownerRunId !== runId ||
+      readAfterCall(location, 'iteration') !== epoch ||
+      mintedEpoch !== epoch ||
       !runId ||
       typeof runId !== 'string' ||
       !Number.isSafeInteger(mintedEpoch) ||

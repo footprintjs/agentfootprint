@@ -1,4 +1,4 @@
-# Prepared prompt breakdown
+**Fold** — explain a prepared request from its recorded measurement and component witnesses.
 
 Start with `index.ts`, the optional observer for one recorded call. It uses the receipt's JSON measurement and joins to the usage reader by the receipt's run and epoch within the same recording. A positive redaction marker withholds the projection before any component is reconstructed.
 
