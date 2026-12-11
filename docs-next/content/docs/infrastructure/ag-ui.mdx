@@ -402,6 +402,27 @@ answer: the turn's answer is written whole when no token of it streamed. An
 agent's intermediate draft (`llm_end.content`) is never written — the library
 may be holding it back (answer validation, an output policy).
 
+## Show when an answer is under review
+
+The native observer `agent.on('agentfootprint.agent.route_decided', …)` reports
+`payload.chosen === 'answer-review'` when the run takes the review branch. With
+the default AG-UI projection, the same event arrives as `CUSTOM` named
+`agentfootprint.agent.route_decided`. Its value contains `chosen` and
+`iterIndex`. Enabling `.answerReview()` alone does not produce this signal.
+
+<CodeFile
+  path="examples/features/136-answer-review.ts"
+  region="reviewing-status"
+  title="Reduce the existing route event into a Reviewing status"
+/>
+
+Keep the status per AG-UI run. The example tracks the root agent. A subagent's
+route carries its own `subagentRunId`. With a custom event map, keep the route
+projection from `AG_UI_CUSTOM_EVENTS` to receive this signal. The route is a
+progress update. A normal live stream can already have emitted draft text
+before the review begins, so keep final-answer handling separate from this
+status.
+
 ## A run that continues a pause
 
 A paused run is unfinished work: the next request continues it with
