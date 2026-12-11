@@ -75,12 +75,13 @@ import type {
   RunnerLike,
   UsedSignal,
 } from './types.js';
+import { estimatedJsonTokens } from '../lib/estimatedJsonTokens.js';
 import { runnerLive } from '../core/runnerLive.js';
 
 /** chars ÷ 4 — a serialized-length ESTIMATE, deliberately rough and cheap. */
 function approxTokens(value: unknown): number {
   try {
-    return Math.ceil(JSON.stringify(value).length / 4);
+    return estimatedJsonTokens(JSON.stringify(value).length);
   } catch {
     return 0;
   }

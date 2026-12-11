@@ -13,6 +13,7 @@
     "exporters",
     "context-engineering-recorder",
     "cache-meter",
+    "prepared-prompt-size",
     "streaming",
     "locales",
     "---[Factory]Production---",
