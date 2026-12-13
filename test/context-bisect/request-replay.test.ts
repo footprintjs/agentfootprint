@@ -274,6 +274,67 @@ describe('captured request replay', () => {
     },
   );
 
+  it.each(['complete', 'stream'] as const)(
+    'refuses a missing protected occurrence before planning or dispatch through %s',
+    async (method) => {
+      const { replay, seen } = fixture(method);
+      const runner = replay().armRunner;
+      const beforeRun = vi.fn(() => true);
+      const sparse = moved.slice();
+      // The protected occurrence moves to slot two. map/some skip a hole there.
+      delete sparse[2];
+      const challenger = { id: 'incomplete', systemOrder: sparse };
+      const cases = [arms[0], challenger];
+      expect(() => planAblationRuns({ kind: 'arms', arms: cases })).toThrow(/systemOrder/);
+      await expect(
+        compareStrategyArms({
+          arms: cases,
+          runner,
+          beforeRun,
+          embedder: mockEmbedder(),
+          answerChanged: (a, b) => a !== b,
+        }),
+      ).rejects.toThrow(/systemOrder/);
+      expect(beforeRun).not.toHaveBeenCalled();
+      expect(seen).toHaveLength(0);
+    },
+  );
+
+  it.each(['complete', 'stream'] as const)(
+    'also checks the direct replay runner and capture layout for gaps through %s',
+    async (method) => {
+      const { adapter, replay, seen } = fixture(method);
+      const runner = replay().armRunner;
+      for (const index of [0, 2, 3]) {
+        const sparse = moved.slice();
+        delete sparse[index];
+        await expect(
+          runner({ id: 'incomplete', systemOrder: sparse }, { seed: 0 }),
+        ).rejects.toThrow(/systemOrder/);
+      }
+      const layout = pieces.slice();
+      delete layout[1];
+      expect(() =>
+        createCapturedRequestReplay({
+          method,
+          adapter,
+          separator,
+          systemPieces: layout,
+          requestJson: JSON.stringify({
+            ...request,
+            systemPrompt: layout.map((p) => p.text).join(separator),
+          }),
+        }),
+      ).toThrow(/systemPieces/);
+      expect(seen).toHaveLength(0);
+      await runner(arms[1], { seed: 1 });
+      expect(seen).toHaveLength(1);
+      expect(seen[0].systemPrompt).toBe(
+        [pieces[3], ...pieces.slice(0, 3)].map((p) => p.text).join(separator),
+      );
+    },
+  );
+
   it('cannot infer an ordered arm from manifests alone', () => {
     const arm = { ...arms[0], facets: { model: request.model } };
     const manifest = { llm: { model: request.model } };

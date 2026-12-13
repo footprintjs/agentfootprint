@@ -9,6 +9,7 @@
  * declaration alone, so they throw.
  */
 
+import { promptOccurrences } from '../promptOccurrences.js';
 import { declaredFacetCount } from './facets.js';
 export { declaredFacetCount } from './facets.js';
 import type { StrategyArm } from './types.js';
@@ -106,7 +107,8 @@ export function validateStrategyArms(
   const ordered = arms.some((arm) => arm.systemOrder !== undefined);
   for (const arm of arms) {
     const count = declaredFacetCount(arm.facets);
-    const order = arm.systemOrder;
+    const declared = arm.systemOrder;
+    const order = declared === undefined ? undefined : promptOccurrences(declared, 'systemOrder');
     if (arm.systemPieceRemoval !== undefined && order === undefined) {
       throw new Error(`${PREFIX} systemPieceRemoval requires the resulting systemOrder`);
     }
@@ -115,8 +117,7 @@ export function validateStrategyArms(
     }
     if (
       order !== undefined &&
-      (!Array.isArray(order) ||
-        order.some((id) => typeof id !== 'string' || !id.trim()) ||
+      (order.some((id) => typeof id !== 'string' || !id.trim()) ||
         new Set(order).size !== order.length)
     ) {
       throw new Error(`${PREFIX} systemOrder must list unique, nonempty occurrence names`);

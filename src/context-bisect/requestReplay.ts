@@ -2,6 +2,7 @@ import type { LLMChunk, LLMProvider, LLMRequest, LLMResponse } from '../provider
 import { interventionErrorOf, providerInterventionOf } from '../provider-contract/intervention.js';
 import type { ArmRunner } from './arms/types.js';
 import { armConfigKey } from './arms/validate.js';
+import { promptOccurrences } from './promptOccurrences.js';
 import { takeRequestReplayTicket } from './requestReplayEvidence.js';
 import type { AblationSpec } from './types.js';
 
@@ -73,11 +74,12 @@ function orderedPieces(
   order: readonly string[] | undefined,
 ): readonly CapturedSystemPiece[] {
   if (order === undefined) return original;
+  const names = promptOccurrences(order, 'systemOrder');
   const byId = new Map(original.map((piece) => [piece.id, piece]));
-  if (order.length !== original.length || new Set(order).size !== original.length) {
+  if (names.length !== original.length || new Set(names).size !== original.length) {
     replayRefusal('systemOrder must name each remaining piece exactly once');
   }
-  return order.map((id) => byId.get(id) ?? replayRefusal('systemOrder names an unknown piece'));
+  return names.map((id) => byId.get(id) ?? replayRefusal('systemOrder names an unknown piece'));
 }
 
 async function streamResponse(stream: AsyncIterable<LLMChunk>): Promise<LLMResponse> {
@@ -134,7 +136,9 @@ export function createCapturedRequestReplay(
     replayRefusal('capture contains live signal state or preserved reasoning');
   }
 
-  const pieces = options.systemPieces.map(({ id, text, removable }) => ({ id, text, removable }));
+  const pieces = promptOccurrences(options.systemPieces, 'systemPieces').map(
+    ({ id, text, removable }) => ({ id, text, removable }),
+  );
   if (
     pieces.some(
       ({ id, text }) =>
