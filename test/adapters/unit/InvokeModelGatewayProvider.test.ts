@@ -15,6 +15,10 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
+  cachedAgent,
+  verifiedGateway,
+} from '../../../examples/features/80-invoke-model-gateway.js';
+import {
   invokeModelGateway,
   InvokeModelGatewayError,
   InvokeModelGatewayProvider,
@@ -866,4 +870,101 @@ describe('scenario: an Agent runs a tool loop over the gateway', () => {
       { type: 'tool_result', tool_use_id: 'tu_1', content: 'r-7: active' },
     ]);
   });
+});
+
+describe('operator-declared gateway cache lifetime', () => {
+  const instructions = 'x'.repeat(22_000);
+  const short = { type: 'ephemeral' };
+  const long = { ...short, ttl: '1h' };
+  const plain = { mode: 'breakpoints', maxBreakpoints: 4, reportsUsage: true } as const;
+
+  it('runs the documented server configuration through the streaming route', async () => {
+    const seen: Seen[] = [];
+    const agent = cachedAgent(scriptedFetch([sse([dataLines(TEXT_EVENTS)])], seen), instructions);
+    try {
+      expect(await agent.run({ message: 'question' })).toBe('The code is 42.');
+    } finally {
+      await agent.shutdown();
+    }
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.url).toContain('/model/' + SONNET + '/invoke-with-response-stream');
+    expect(seen[0]!.body.system).toEqual([
+      { type: 'text', text: instructions, cache_control: long },
+    ]);
+    expect(seen[0]!.body.tools).toMatchObject([{ cache_control: long }]);
+    expect(seen[0]!.body.messages).toMatchObject([{ content: [{ cache_control: short }] }]);
+  });
+
+  it.each([false, true])(
+    'keeps placement and requires both declarations (stream=%s)',
+    async (stream) => {
+      async function capture(mode: 'scoped' | 'basic' | 'other' | 'omitted' | 'off' | 'limited') {
+        const seen: Seen[] = [];
+        const reply = stream
+          ? sse([dataLines(TEXT_EVENTS)])
+          : json({
+              ...MESSAGE_REPLY,
+              model: SONNET,
+              content: [{ type: 'text', text: 'done' }],
+              stop_reason: 'end_turn',
+            });
+        const provider = verifiedGateway(scriptedFetch([reply], seen));
+        const agent = Agent.create({
+          provider: {
+            ...provider,
+            ...(!stream && { stream: undefined }),
+            ...(mode === 'basic' && { promptCaching: plain }),
+            ...(mode === 'limited' && {
+              promptCaching: { ...plain, maxBreakpoints: 1, turnLayout: { longTtl: true } },
+            }),
+          },
+          model: SONNET,
+          contextBudget: { systemPrompt: 24_000 },
+          ...(mode === 'off' && { caching: 'off' as const }),
+        })
+          .system(instructions, { cache: 'always' })
+          .tool(defineTool({ ...LOOKUP, execute: () => 'ok' }))
+          .configure(() => ({
+            appendedInstructions: 'This turn only.',
+            ...(mode === 'other' && { model: HAIKU }),
+            ...(mode !== 'omitted' && { cacheLayout: { stablePrefixTtl: 'long' as const } }),
+          }))
+          .build();
+        try {
+          await agent.run({ message: 'question' });
+        } finally {
+          await agent.shutdown();
+        }
+        expect(seen).toHaveLength(1);
+        const { url, body } = seen[0]!;
+        expect(url).toContain(
+          '/model/' +
+            encodeURIComponent(mode === 'other' ? HAIKU : SONNET) +
+            (stream ? '/invoke-with-response-stream' : '/invoke'),
+        );
+        return body;
+      }
+
+      const body = await capture('scoped');
+      expect(body.tools).toMatchObject([{ cache_control: long }]);
+      expect(body.system).toEqual([
+        { type: 'text', text: instructions, cache_control: long },
+        { type: 'text', text: '\n\nThis turn only.' },
+      ]);
+      expect(body.messages).toEqual([
+        { role: 'user', content: [{ type: 'text', text: 'question', cache_control: short }] },
+      ]);
+      const defaults = await capture('basic');
+      expect(await capture('omitted')).toEqual(defaults);
+      expect(
+        JSON.parse(JSON.stringify(body, (key, value) => (key === 'ttl' ? undefined : value))),
+      ).toEqual(defaults);
+      const off = await capture('off');
+      expect(await capture('other')).toEqual(off);
+      expect(JSON.stringify(off)).not.toContain('cache_control');
+      const limited = await capture('limited');
+      expect(JSON.stringify(limited).match(/"cache_control"/g)).toHaveLength(1);
+      expect(limited.system).toEqual(body.system);
+    },
+  );
 });
