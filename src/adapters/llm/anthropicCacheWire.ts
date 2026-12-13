@@ -24,13 +24,15 @@
  * @example
  *   const indexMap: number[] = [];
  *   const body = { model, max_tokens, messages: toAnthropicMessages(req.messages, indexMap) };
- *   if (req.cacheMarkers?.length) applyCacheMarkers(body, req.cacheMarkers, indexMap);
+ *   if (req.cacheMarkers?.length) applyCacheMarkers(body, req.cacheMarkers, indexMap, model);
  *   // ...and on the way back:
  *   return { usage: { input, output, ...readCacheUsage(message.usage) } };
  */
 
-import type { PromptCaching } from '../../cache/types.js';
-import { splitSystemPrompt } from './systemPromptSplit.js';
+import type { CacheMarker, PromptCaching } from '../../cache/types.js';
+import { splitSystemPrompt, splitTurnCheckpoint } from './systemPromptSplit.js';
+
+const MAX_BREAKPOINTS = 4;
 
 // ─── The declaration ────────────────────────────────────────────────
 
@@ -46,7 +48,7 @@ import { splitSystemPrompt } from './systemPromptSplit.js';
  */
 export const ANTHROPIC_PROMPT_CACHING: PromptCaching = Object.freeze({
   mode: 'breakpoints',
-  maxBreakpoints: 4,
+  maxBreakpoints: MAX_BREAKPOINTS,
   reportsUsage: true,
 });
 
@@ -80,6 +82,41 @@ interface MarkableBody {
   messages: Array<{ role: string; content: unknown }>;
 }
 
+type WireMarker = Pick<
+  CacheMarker,
+  'field' | 'boundaryIndex' | 'ttl' | 'prefixChars' | 'turnCheckpoint'
+>;
+
+/** Resolve both offsets on the original text before converting it to blocks.
+ * A named marker can never stand in for the ordinary system breakpoint. */
+function systemBlocks(
+  text: string,
+  stable: WireMarker,
+  control: AnthropicCacheControl,
+  markers: readonly WireMarker[],
+  model: string | undefined,
+) {
+  const cut = splitSystemPrompt(text, stable.prefixChars);
+  if (!cut) return [{ type: 'text', text, cache_control: control }];
+  const first = { type: 'text', text: cut[0], cache_control: control };
+  const system =
+    markers.length <= MAX_BREAKPOINTS ? markers.filter((m) => m.field === 'system') : [];
+  const turn = system.find((m) => m.turnCheckpoint);
+  const parts =
+    model !== undefined &&
+    system.length === 2 &&
+    turn?.ttl === 'short' &&
+    turn.boundaryIndex === stable.boundaryIndex + 1 &&
+    splitTurnCheckpoint(cut, turn, model);
+  if (!parts) return [first, { type: 'text', text: cut[1] }];
+  const [memory, tail] = parts;
+  return [
+    first,
+    { type: 'text', text: memory, cache_control: { type: 'ephemeral' } },
+    ...(tail ? [{ type: 'text', text: tail }] : []),
+  ];
+}
+
 /**
  * Apply `CacheMarker[]` to an Anthropic request body in-place.
  *
@@ -87,8 +124,8 @@ interface MarkableBody {
  *   - `system`: convert from `string` → array of text blocks. A marker with
  *     `prefixChars` cuts the prompt there (`systemPromptSplit.ts`) and marks
  *     the FIRST block, so only the stable prefix is cached and a change after
- *     it rewrites nothing before it. Without one, the whole prompt is one
- *     marked block.
+ *     it rewrites nothing before it. An admitted turn checkpoint marks the next
+ *     block separately. Without a cut the whole prompt is one marked block.
  *   - `tools`: mark the tool at `boundaryIndex` (clamped to last tool).
  *   - `messages`: mark the LAST content block of the LAST message in the
  *     cacheable prefix. Anthropic only honors `cache_control` there.
@@ -99,33 +136,22 @@ interface MarkableBody {
  * all; silently marking its neighbour would claim a boundary nobody asked for.
  *
  * Markers arrive already clamped to the declared `maxBreakpoints` (four, see
- * `ANTHROPIC_PROMPT_CACHING`) by `BreakpointCacheStrategy`, so no enforcement
- * here.
+ * `ANTHROPIC_PROMPT_CACHING`) by `BreakpointCacheStrategy`. A direct request
+ * over that limit cannot add a named point at the expense of ordinary ones.
  */
 export function applyCacheMarkers(
   body: MarkableBody,
-  markers: readonly {
-    field: string;
-    boundaryIndex: number;
-    ttl: 'short' | 'long';
-    prefixChars?: number;
-  }[],
+  markers: readonly WireMarker[],
   messageIndexMap?: MessageIndexMap,
+  model?: string,
 ): void {
   for (const m of markers) {
+    if (m.turnCheckpoint) continue;
     const cacheControl: AnthropicCacheControl =
       m.ttl === 'long' ? { type: 'ephemeral', ttl: '1h' } : { type: 'ephemeral' };
     if (m.field === 'system') {
-      // Convert string system → array form so we can attach cache_control.
       if (typeof body.system === 'string') {
-        const cut = splitSystemPrompt(body.system, m.prefixChars);
-        body.system =
-          cut === undefined
-            ? [{ type: 'text', text: body.system, cache_control: cacheControl }]
-            : [
-                { type: 'text', text: cut[0], cache_control: cacheControl },
-                { type: 'text', text: cut[1] },
-              ];
+        body.system = systemBlocks(body.system, m, cacheControl, markers, model);
       }
     } else if (m.field === 'tools' && body.tools && body.tools.length > 0) {
       const idx = Math.min(m.boundaryIndex, body.tools.length - 1);

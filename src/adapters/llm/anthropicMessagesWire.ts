@@ -225,7 +225,7 @@ export function buildMessagesBody(
   // fields (system / tools / messages) exist to mark. Clamped to the declared
   // `maxBreakpoints` (four) by BreakpointCacheStrategy before we get here.
   if (req.cacheMarkers && req.cacheMarkers.length > 0) {
-    applyCacheMarkers(body, req.cacheMarkers, messageIndexMap);
+    applyCacheMarkers(body, req.cacheMarkers, messageIndexMap, options.model);
   }
   return body;
 }
