@@ -333,7 +333,8 @@ describe('.answerReview() beside the evidence check', () => {
     b.namesAndNumbersFromEvidence({ posture });
 
   it('a replaced draft leaves no witness row; the delivered draft files as an unarmed agent does', async () => {
-    const draft = 'Order 4417 shipped on 2024-03-02.';
+    const draftId = 'DRAFT-ONLY-QZ-735219';
+    const draft = `Order ${draftId} shipped on 2024-03-02.`;
     const final = 'The lookup came back empty.';
     const armed = setup([lookup(), { content: draft }, { content: final }], {
       configure: evidence('assist'),
@@ -347,7 +348,8 @@ describe('.answerReview() beside the evidence check', () => {
     expect(checked(armed.events)).toEqual(['grounded']);
     // The replaced draft is quoted only in the request-only carrier.
     const { evidenceRecovery: _carrier, ...rest } = armed.state();
-    expect(JSON.stringify(rest)).not.toContain('4417');
+    expect(armed.requests[2]!.systemPrompt).toContain(draftId);
+    expect(JSON.stringify(rest)).not.toContain(draftId);
 
     // The same final draft on an unarmed agent files the same.
     const unarmed = setup([lookup(), { content: final }], {

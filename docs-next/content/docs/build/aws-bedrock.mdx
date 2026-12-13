@@ -39,6 +39,33 @@ Converse API's tool_use / tool_result blocks map cleanly to agentfootprint's `To
 
 The mapping holds on **both** paths — `complete()` and `stream()` produce the same `toolCalls` for the same logical response, and a parity test pins them together so they cannot drift apart.
 
+### When a tool pauses for a result
+
+When a tool [pauses for a page result](doc:pausable), a second tool in the
+same reply may never run. On a compatible Claude route, pass these options
+to `bedrock()` to request at most one tool call per model reply.
+
+<CodeFile path="examples/features/bedrock-single-call.ts" region="single-call" title="Request one tool call at a time" />
+
+For both Converse operations the adapter sets
+`additionalModelRequestFields.tool_choice.disable_parallel_tool_use` to
+`true`. The [standard choice](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ToolChoice.html)
+is automatic unless the request names a tool. Omission or `true` preserves
+the default request. No choice is sent without tools. With tools, a request
+for this option on a model the adapter cannot identify as Claude fails before
+the SDK call. This includes opaque application profiles.
+
+Check that the selected route accepts this Claude extension. A model can
+still return no tool calls, and the adapter never silently drops a second
+call or retries without the setting. Check actual tool results. An
+unstarted sibling retains its non-execution record on resume.
+
+For one page action with two targets, give the tool a second optional
+target on the same snapshot. Verify both targets before starting. Present
+them in order and resume once with both outcomes. If the picture changes
+after the first target, report that first display and the incomplete second
+one. Independent tool calls still have separate results.
+
 ### Tool result status and coverage
 
 On recognized Amazon Nova and Anthropic Claude 3 and 4 Converse model routes,
@@ -161,6 +188,13 @@ geography profiles are allowed only where verified for that model; support
 does not guarantee account access, region availability or a working bare
 model endpoint. In particular, Haiku 4.5 on-demand calls require a documented
 geography/global inference profile.
+
+For [Claude Opus 4.8](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-opus-4-8.html),
+the adapter recognizes `us.`, `eu.`, `jp.`, `au.` and `global.` followed by
+`anthropic.claude-opus-4-8`. Pass the full profile ID or its system profile ARN
+as the model. For example, `us.anthropic.claude-opus-4-8` needs no
+`inferenceProfileModels` mapping. Application profiles still need an explicit
+mapping to a supported model or system profile.
 
 | Base model IDs                                                                                                                                                                                                                            | Minimum prefix                    | TTLs              |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ----------------- |

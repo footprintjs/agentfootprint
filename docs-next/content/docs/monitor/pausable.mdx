@@ -56,6 +56,43 @@ Those are different conversations, so the caller picks. Before 8.18.0 the librar
 
 A consent gate is different: a tool's `checkIn` or a middleware's `ask` is answered with a DECISION (`checkInApproved({ request, by })` / `checkInDeclined(...)`), and raises `DecisionRequiredError` when it gets a value instead. The decision names the request it answers (`outcome.checkIn` / `outcome.ask`), so it answers that pause once and no other — see [Check-in](doc:checkin#a-decision-answers-one-request-once).
 
+## Report a page tool result
+
+When a tool pauses with `pauseHere` so a page can perform the read, import
+`resumeToolResult` from `agentfootprint`. Pass its return value as the second
+argument to `agent.resume`. Construct it with the same library instance as
+the resuming agent, after validating the reply. A string, a plain JSON object and a serialized
+copy of the helper result all remain ordinary answers, even if they contain
+`status`, `content` and `effects`.
+
+<CodeFile path="examples/features/page-tool-result.ts" region="page-result" title="examples/features/page-tool-result.ts (region: page-result)" />
+
+The host keeps the expected caller, view, revision and pending call with the
+trusted checkpoint. Authenticate the caller and match the pending call before
+using it. Read current access and view state again at answer time. Return only
+the fields needed for that read. If the revision changed, report the stale read
+as a failure. To answer about a new revision, request a fresh read explicitly.
+Keep page data out of system instructions.
+
+The same result rules apply as for a tool returning a status with empty
+`effects`. The model receives the content. History records `failure` and
+`invalid` as failed and `denied` as refused. Supported Bedrock models also
+receive `toolResult.status` set to `error` for those outcomes. The other
+statuses (`success`, `partial`, `pending`, `absent`) do not set the error flag.
+The helper requires defined content and accepts no proposed effects.
+
+A declared refusal still answers a call that entered. Dropping the question
+with `agent.abandonPause()` supplies no result. A later call in the same batch
+that never started keeps its own `notDispatched` record. Consent gates and
+typed input requests still require their own answers.
+
+### Configuration across the pause
+
+`.configure(fn)` runs once at the start of the run. Resume keeps the original
+run configuration, including `appendedInstructions`. Passing that field to
+`resume` is unsupported. For changing page information use a scoped tool read
+like the one above. Start a new run to resolve a new configuration.
+
 ## Typed asks — a registered component collects the answer
 
 The question has always been prose. Since 9.24.0 an ask can also carry the **typed half**: which screen component should collect the answer, and the props it renders with.

@@ -1515,8 +1515,8 @@ calling if you still want them. Does NOT touch attached recorders
 
 Defined in: [src/core/Agent.ts:576](https://github.com/footprintjs/agentfootprint/blob/main/src/core/Agent.ts#L576)
 
-Continue a run that paused to ask a person something, with their answer.
-
+Continue a paused run with the answer. For a page tool, pass
+`resumeToolResult({ status, content })` to declare its status.
 WHO the resumed run is for is the paused run's caller, read off the
 checkpoint (`agent/callerIdentity.ts`) — never whatever this instance ran
 last; the session is the paused run's. A supplied `sessionId` must match. A

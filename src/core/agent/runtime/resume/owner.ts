@@ -5,6 +5,7 @@ import {
 } from '../../turnResourceCatalog/continuation.js';
 import type { CatalogCapture } from '../../turnResourceCatalog/types.js';
 import { needsSignedReplay } from '../../turnResourceCatalog/signed.js';
+import { pageResultOf } from '../../../resumeToolResult.js';
 import { withdrawProvenWindow } from './provenWindowCheckpoint.js';
 import { startRunRecording } from '../recording/recording.js';
 import { nestedInterruptQuestion, readNestedToolAnswer } from '../../../nestedToolApproval.js';
@@ -321,7 +322,8 @@ export async function resumeLeg(
   // And the answer must be about the thing that was asked. Checked HERE, at
   // the same door and before any state moves, because a resume that has begun
   // is a resume that has already used the value.
-  assertDecisionIsNotStale(checkpoint.pauseData, input);
+  const page = pageResultOf(input);
+  assertDecisionIsNotStale(checkpoint.pauseData, page ? page.content : input);
   const nested =
     checkpoint.pausedBy === 'interrupt' ? nestedInterruptQuestion(checkpoint.pauseData) : undefined;
   if (nested !== undefined) readNestedToolAnswer(nested, input);

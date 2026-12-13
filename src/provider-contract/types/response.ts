@@ -43,13 +43,26 @@ export interface LLMResponse {
     readonly providerMeta?: Readonly<Record<string, unknown>>;
   }[];
   readonly usage: {
+    /** Declare whether attested input excludes cache traffic or already includes it. */
+    readonly inputBasis?: 'fresh' | 'total';
+    /**
+     * Attest that the counters came from the final response for this one provider
+     * attempt. Pair with inputBasis. Include only measured counters, including
+     * real zero, and omit unavailable cache or thinking counts.
+     * For attestation, output includes all generated tokens on this attempt.
+     * Thinking, when supplied, counts a subset of that output exactly once.
+     * Leave final unset when only visible output is known and reasoning may be missing.
+     * The receipt can use this evidence when this attempt reports no usage hook.
+     */
+    readonly final?: true;
     readonly input: number;
     readonly output: number;
     readonly cacheRead?: number;
     readonly cacheWrite?: number;
     /**
      * v2.14 — count of reasoning/thinking tokens used by the model.
-     * Distinct from `output` (which is visible-content tokens).
+     * In an explicitly attested final receipt, this is part of `output`.
+     * Other, unqualified summaries can report visible content separately.
      *
      * Semantics:
      *   - `undefined` — provider doesn't expose / no thinking enabled
@@ -60,10 +73,8 @@ export interface LLMResponse {
      *                   for both Anthropic extended thinking and
      *                   OpenAI o1/o3 reasoning_tokens)
      *
-     * Cost dashboards reading `cost.tick` events should track this
-     * separately from `output` — pricing differs (Anthropic charges
-     * extended thinking at output rates; OpenAI o1/o3 reasoning tokens
-     * are billed as a separate line item).
+     * Check the provider's accounting basis before interpreting cost events.
+     * Never add thinking to an attested output total.
      */
     readonly thinking?: number;
   };

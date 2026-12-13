@@ -10,6 +10,8 @@ The check-in, middleware-ask and credential doors use `access/resumedAdmission.t
 
 Keep credential consent checkpoints in trusted storage because the resume relies on them for the suspended arguments and the original gate record.
 
+A host can use `resumeToolResult` after `pauseHere` to report content and a tool status. Only the issued object opts in. Ordinary answers, including JSON copies, carry no declaration. The same outcome rules as direct dispatch apply to the answered call, and the remaining unexecuted siblings keep their separate records.
+
 ## The plain door marks a person's typed answer
 
 The plain door lands the answer to a tool that already entered. The next tool entry uses the ordinary dispatch gates.

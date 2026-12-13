@@ -32,11 +32,12 @@ import {
   CheckInRecorder,
   InvalidAskComponentError,
   StaleDecisionError,
+  resumeToolResult,
   RunCheckpointError,
   inMemoryArtifacts,
-  type AgentfootprintEvent,
   type RunnerPauseOutcome,
 } from '../../../src/index.js';
+import type { AgentfootprintEvent } from '../../../src/events.js';
 import { mock } from '../../../src/llm-providers.js';
 import { pausedRequest } from '../../helpers/pausedRequest.js';
 
@@ -514,6 +515,16 @@ describe('typed HITL — a decision chosen against a moved artifact is refused a
         },
       }),
     ).rejects.toThrow(StaleDecisionError);
+  });
+
+  it('checks the original choice even when the host declares a page tool status', async () => {
+    const { agent, paused, askedRef } = await pausedPicker();
+    const answer = (from: string) =>
+      resumeToolResult({ status: 'success', content: { value: { from } } });
+    await expect(agent.resume(paused.checkpoint, answer(askedRef + '-other'))).rejects.toThrow(
+      StaleDecisionError,
+    );
+    expect(isPaused(await agent.resume(paused.checkpoint, answer(askedRef)))).toBe(false);
   });
 
   it('accepts the answer chosen against the artifact the ask pinned', async () => {

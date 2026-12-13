@@ -101,6 +101,7 @@ export function bedrock(options: BedrockProviderOptions = {}): LLMProvider {
   const catalogSdk = enrollCatalogSdk(client, Commands);
   const defaultModel = options.defaultModel ?? 'anthropic.claude-sonnet-4-5-20250929-v1:0';
   const defaultMaxTokens = options.defaultMaxTokens ?? 4096;
+  const parallelToolCalls = options.parallelToolCalls;
   const modelOf = (model: string): string => (model === 'bedrock' ? defaultModel : model);
   const cacheFacts = bedrockCacheFactResolver(options.inferenceProfileModels);
 
@@ -111,7 +112,13 @@ export function bedrock(options: BedrockProviderOptions = {}): LLMProvider {
   ): Promise<LLMResponse> {
     throwIfAborted(req.signal);
     const model = modelOf(req.model);
-    const { input, cache } = buildInput(req, model, defaultMaxTokens, cacheFacts(model));
+    const { input, cache } = buildInput(
+      req,
+      model,
+      defaultMaxTokens,
+      cacheFacts(model),
+      parallelToolCalls,
+    );
     if (guardrail !== undefined) input.guardrailConfig = guardrailWire(guardrail, false);
     const command = prepareCacheCommand(hooks, {
       operation: 'Converse',
@@ -158,7 +165,13 @@ export function bedrock(options: BedrockProviderOptions = {}): LLMProvider {
     async *stream(req: LLMRequest, hooks?: LLMCallHooks): AsyncIterable<LLMChunk> {
       throwIfAborted(req.signal);
       const model = modelOf(req.model);
-      const { input, cache } = buildInput(req, model, defaultMaxTokens, cacheFacts(model));
+      const { input, cache } = buildInput(
+        req,
+        model,
+        defaultMaxTokens,
+        cacheFacts(model),
+        parallelToolCalls,
+      );
       if (guardrail !== undefined) input.guardrailConfig = guardrailWire(guardrail, true);
       const command = prepareCacheCommand(hooks, { operation: 'ConverseStream', ...cache });
       let response: BedrockStreamResponse;
@@ -212,7 +225,7 @@ export function bedrock(options: BedrockProviderOptions = {}): LLMProvider {
           const fallback = requestAttempt(hooks, req, provider.name);
           try {
             const final = await completeCommand(req, fallback.hooks, command?.id);
-            fallback.close('response');
+            fallback.close('response', final);
             yield { tokenIndex: 0, content: '', done: true, response: final };
           } finally {
             fallback.close();

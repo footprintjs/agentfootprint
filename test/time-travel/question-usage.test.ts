@@ -434,6 +434,51 @@ describe('question usage receipts', () => {
     });
   });
 
+  it.each([
+    ['response-only', null, null, 1],
+    ['fresh-partial', null, 5, 1],
+    ['fresh-with-zero', 7, 5, 0],
+    ['inclusive', 5, null, 0],
+    ['provisional', 7, 5, 1],
+  ] as const)(
+    'reports each usage subtotal independently for %s',
+    async (mode, total, fresh, totalMissing) => {
+      const provider: LLMProvider = {
+        name: 'fixture-usage',
+        async complete(_request, hooks) {
+          if (mode !== 'response-only') {
+            hooks?.onUsageReported?.({
+              inputBasis: mode === 'inclusive' ? 'total' : 'fresh',
+              input: 5,
+              output: 3,
+              ...(mode !== 'inclusive' && { cacheRead: 2 }),
+              ...((mode === 'fresh-with-zero' || mode === 'provisional') && { cacheWrite: 0 }),
+              final: mode !== 'provisional',
+            });
+          }
+          return {
+            content: 'done',
+            toolCalls: [],
+            stopReason: 'end_turn',
+            usage: { input: 500, output: 300, cacheRead: 200, cacheWrite: 100 },
+          };
+        },
+      };
+      const { saved } = await run(provider, true, MODEL);
+      const { tokens, calls } = questionUsage([saved]);
+      expect(calls[0]!.attempts).toHaveLength(1);
+      expect(tokens.inputTotal).toEqual({ known: total, incomplete: totalMissing });
+      expect(tokens.freshInput).toEqual({
+        known: fresh,
+        incomplete: fresh === null || mode === 'provisional' ? 1 : 0,
+      });
+      expect(tokens.output.known).toBe(mode === 'response-only' ? null : 3);
+      expect(tokens.cacheWrite.known).toBe(
+        mode === 'fresh-with-zero' || mode === 'provisional' ? 0 : null,
+      );
+    },
+  );
+
   it('leaves ordinary receipts unchanged when the opt-in is omitted', async () => {
     const provider = gateway(async () => gatewayResponse());
     const { before, saved } = await run({ ...provider, stream: undefined }, false);

@@ -56,7 +56,7 @@ import {
 } from '../provider-contract/responseAdmission.js';
 import { automaticReplayForbidden } from '../provider-contract/replaySafety.js';
 import { replayAttempts } from './replayAttempt.js';
-import { requestAttempt, type RequestSettlement } from '../provider-contract/requestObserver.js';
+import { requestAttempt } from '../provider-contract/requestObserver.js';
 import { throwIfAborted } from '../lib/abort.js';
 
 /**
@@ -256,15 +256,25 @@ export function withFallback(
     const captured = captureProviderResponse(res);
     return tagsThinking ? tagThinkingResponse(captured, side) : captured;
   };
-  async function* answeredStream(chunks: AsyncIterable<LLMChunk>, side: Side) {
+  async function* answeredStream(
+    chunks: AsyncIterable<LLMChunk>,
+    side: Side,
+    observe: ReturnType<typeof requestAttempt>['observeChunk'],
+  ) {
     for await (const rawChunk of chunks) {
       const chunk = captureProviderChunk(rawChunk);
       if (chunk !== rawChunk) {
+        observe?.(chunk);
         yield chunk;
         continue;
       }
       const response = chunk.response;
-      yield response === undefined ? chunk : { ...chunk, response: answered(response, side) };
+      const delivered =
+        response === undefined ? chunk : { ...chunk, response: answered(response, side) };
+      // A spread or thinking tag can turn accessors into plain fields. Only the
+      // original provider chunk can attest counts. Reuse the response we read.
+      observe?.(chunk, true, response);
+      yield delivered;
     }
   }
   const wrapped: LLMProvider = {
@@ -327,15 +337,13 @@ export function withFallback(
       try {
         const primaryRequest = requestFor(primary, attempts.request);
         const attempt = requestAttempt(attempts.hooks, primaryRequest, primary.name);
-        let settlement: RequestSettlement = 'failed';
         try {
-          const response = attempts.response(
-            answered(await primary.complete(primaryRequest, attempt.hooks), 'primary'),
-          );
-          settlement = 'response';
+          const raw = await primary.complete(primaryRequest, attempt.hooks);
+          const response = attempts.response(answered(raw, 'primary'));
+          attempt.close('response', raw);
           return response;
         } finally {
-          attempt.close(settlement);
+          attempt.close();
         }
       } catch (err) {
         // A cancelled call never moves to the other side, whatever
@@ -352,15 +360,13 @@ export function withFallback(
         reportFellBack(hooks, err);
         const fallbackRequest = requestFor(fallback, attempts.request);
         const attempt = requestAttempt(attempts.hooks, fallbackRequest, fallback.name);
-        let settlement: RequestSettlement = 'failed';
         try {
-          const response = attempts.response(
-            answered(await fallback.complete(fallbackRequest, attempt.hooks), 'fallback'),
-          );
-          settlement = 'response';
+          const raw = await fallback.complete(fallbackRequest, attempt.hooks);
+          const response = attempts.response(answered(raw, 'fallback'));
+          attempt.close('response', raw);
           return response;
         } finally {
-          attempt.close(settlement);
+          attempt.close();
         }
       }
     },
@@ -388,8 +394,8 @@ export function withFallback(
               ? fallback.stream(fallbackReq, attempt.hooks)
               : completeAsStream(fallback, fallbackReq, attempt.hooks),
             'fallback',
+            attempt.observeChunk,
           )) {
-            attempt.observeChunk?.(chunk);
             yield attempts.chunk(chunk);
           }
         } finally {
@@ -408,9 +414,9 @@ export function withFallback(
           for await (const chunk of answeredStream(
             primary.stream(primaryRequest, attempt.hooks),
             'primary',
+            attempt.observeChunk,
           )) {
             yieldedAny = true;
-            attempt.observeChunk?.(chunk);
             yield attempts.chunk(chunk);
           }
         } finally {

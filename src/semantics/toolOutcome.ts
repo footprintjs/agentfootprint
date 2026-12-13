@@ -123,11 +123,9 @@ export interface DispatchSettlement {
  * a tool message written before the mark: `core/trailBeforeOutcomeMarker.ts`),
  * so that second tool still reads not ok, on the careful side; a marked call
  * is never judged by them. The dispatch doors that commit a call's result
- * (the batch loop, `deliveredResult.ts`, and the check-in, ask and credential
- * resumes) ask this function, so one call cannot be judged two
- * ways by which of them it came through. Doors that commit a tool message
- * without asking it: a plain resume (`resume/plain.ts` — the person's answer
- * IS the result, so absent is right); a call a paused batch never dispatched
+ * (the batch loop and the resume handlers) ask this function. A plain
+ * answer declares no status unless the host used `resumeToolResult`.
+ * Doors that commit a tool message without asking it: a call a paused batch never dispatched
  * (`batch/settlementOperations.ts`, marked `notDispatched`, which the trail
  * skips); and the host's notices (`hosting/answeredPause.ts`,
  * `hosting/standingAgent/turn/run.ts`), which read as not completed when
