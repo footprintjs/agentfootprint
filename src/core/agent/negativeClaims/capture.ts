@@ -16,6 +16,8 @@ import { readSemantics } from '../../../semantics/envelope.js';
 import { clockOf } from '../../../time/rows.js';
 import {
   hasOverclaim,
+  negativeReturnSnapshot,
+  reportsNoRead,
   refusalOverclaims,
   returnedDeclarationOf,
   type NegativeOverclaim,
@@ -398,21 +400,8 @@ export function captureNegativeResult(
   tool: Tool,
 ): unknown {
   try {
-    if (!isJsonFaithful(value)) {
-      keepNegativeResultOut(scope, dispatch.resultId);
-      return value;
-    }
-    const copy = structuredClone(value);
-    const keys: string[] = [];
-    const visit = (part: unknown): void => {
-      if (part === null || typeof part !== 'object') return;
-      for (const [key, item] of Object.entries(part)) {
-        keys.push(key);
-        visit(item);
-      }
-    };
-    visit(copy);
-    if (keys.some((key) => runKeepsOut(scope, key))) {
+    const { copy, keptOut } = negativeReturnSnapshot(scope, value);
+    if (keptOut) {
       keepNegativeResultOut(scope, dispatch.resultId);
       return copy;
     }
@@ -430,9 +419,7 @@ export function captureNegativeResult(
     });
     const rowsRead = rowsOf(raw);
     const countedRows = read.rows ?? (sem !== undefined ? rowsRead?.length : undefined);
-    const notRead =
-      envelope?.status !== undefined &&
-      ['invalid', 'denied', 'failure', 'pending'].includes(envelope.status);
+    const notRead = reportsNoRead(envelope?.status);
     if (notRead)
       captureNegativeRefusal(scope, tool.schema.name, raw, dispatch.args, dispatch.resultId);
     replace(scope, dispatch.resultId, (call) => {

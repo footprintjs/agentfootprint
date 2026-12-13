@@ -2,6 +2,7 @@ import { recordServedLimits } from '../../../honesty/libraryResultLimits.js';
 import { callOccurrenceField } from '../../../../../lib/callOccurrence.js';
 import type { ToolResourcesOperations } from '../contracts/operations/resources.js';
 import type { ToolCallsHandlerDeps } from '../contracts/handlerDeps.js';
+import { negativeReturnSnapshot, reportsNoRead } from '../../../negativeClaims/overclaims.js';
 import { pageResultOf } from '../../../../resumeToolResult.js';
 import {
   outcomeField,
@@ -13,7 +14,11 @@ import type { AgentState } from '../../../types.js';
 import { commitSettledToolHistory } from '../../../honesty/settledToolCalls.js';
 import { PauseAnswerRequiredError } from '../../../../pause.js';
 import { argsForPausedCall } from '../batch/paused.js';
-import { pausedNegativeResultId } from '../../../negativeClaims/capture.js';
+import {
+  captureNegativeRefusal,
+  keepNegativeResultOut,
+  pausedNegativeResultId,
+} from '../../../negativeClaims/capture.js';
 import type { LLMMessage } from '../../../../../provider-contract/types.js';
 import { safeStringify } from '../../../validators.js';
 import { isAnswerTo } from '../../../../../tools/typedAnswer.js';
@@ -24,6 +29,7 @@ import type { ResumeResultFrame } from '../contracts/resumeFrames.js';
 import type { ToolCatalogOperations } from '../contracts/operations/catalog.js';
 import type { ToolMiddlewareOperations } from '../contracts/operations/middleware.js';
 import type { ToolArtifactsOperations } from '../contracts/operations/artifacts.js';
+import type { ToolIntegrityOperations } from '../contracts/operations/integrity.js';
 import type { ToolLimitsOperations } from '../contracts/operations/limits.js';
 import type { ToolStepsOperations } from '../contracts/operations/steps.js';
 import type { ToolSettlementOperations } from '../contracts/operations/settlement.js';
@@ -38,6 +44,7 @@ interface ResumePlainLinks {
   readonly afterMoment: ToolMiddlewareOperations['afterMoment'];
   readonly placeResults: ToolArtifactsOperations['placeResults'];
   readonly refuseOverCeiling: ToolLimitsOperations['refuseOverCeiling'];
+  readonly judgeColumns: ToolIntegrityOperations['judgeColumns'];
   readonly capResults: ToolLimitsOperations['capResults'];
   readonly applyStepReturn: ToolStepsOperations['applyStepReturn'];
   readonly settleBatch: ToolSettlementOperations['settleBatch'];
@@ -108,15 +115,21 @@ export function buildResumePlain(
     // A page can declare status only through the host's explicit opt-in.
     // As on direct dispatch, a reported failure is a return, not a throw.
     const page = pageResultOf(input);
-    const refusal =
-      page &&
-      links.refuseOverCeiling(
-        scope,
-        { toolName, toolCallId, iteration },
-        tool,
-        page.content,
-        page.status,
-      );
+    const negativeResultId =
+      deps.negativeClaimsArmed === true ? pausedNegativeResultId(scope) : undefined;
+    // Only the original declaration can identify the refusing call. A later
+    // policy replacement or limit notice cannot supply that evidence.
+    if (page && negativeResultId !== undefined && reportsNoRead(page.status)) {
+      const { copy, keptOut } = negativeReturnSnapshot(scope, { ...page, effects: [] });
+      if (keptOut) keepNegativeResultOut(scope, negativeResultId);
+      else captureNegativeRefusal(scope, toolName, copy.content, args, negativeResultId);
+    }
+    const call = { toolName, toolCallId, iteration, ...occurrence };
+    const overflow = page && links.refuseOverCeiling(scope, call, tool, page.content, page.status);
+    const refusal = overflow ?? (page && links.judgeColumns(scope, call, page.content));
+    if (refusal !== undefined && negativeResultId !== undefined) {
+      keepNegativeResultOut(scope, negativeResultId);
+    }
     const result = refusal ?? (page ? page.content : input);
     const status = refusal === undefined ? page?.status : 'invalid';
     const declaration = status === undefined ? {} : { status };
@@ -130,8 +143,7 @@ export function buildResumePlain(
       iteration,
       args,
       result,
-      negativeResultId:
-        deps.negativeClaimsArmed === true ? pausedNegativeResultId(scope) : undefined,
+      negativeResultId,
       history: [...(scope.history as readonly LLMMessage[])],
       ...(scope.runIdentity && {
         identity: scope.runIdentity as {
@@ -236,7 +248,7 @@ export function buildResumePlain(
       iteration,
       carried: args,
       entered: true,
-      seen: occurrence,
+      seen: overflow === undefined ? occurrence : { ...occurrence, overCeiling: true },
     });
     recordServedLimits(
       scope,
@@ -262,8 +274,8 @@ export function buildResumePlain(
         }),
       },
       true,
-      undefined,
-      deps.negativeClaimsArmed === true ? pausedNegativeResultId(scope) : undefined,
+      page?.status,
+      negativeResultId,
       page ? args : undefined,
     );
     links.bracketSettled(scope, pauseSettlement);
