@@ -43,6 +43,15 @@ export interface LLMResponse {
     readonly providerMeta?: Readonly<Record<string, unknown>>;
   }[];
   readonly usage: {
+    /** Declare whether attested input excludes cache traffic or already includes it. */
+    readonly inputBasis?: 'fresh' | 'total';
+    /**
+     * Attest that the counters came from the final response for this one provider
+     * attempt. Pair with inputBasis. Include only measured counters, including
+     * real zero, and omit unavailable cache or thinking counts.
+     * The receipt can use this evidence when this attempt reports no usage hook.
+     */
+    readonly final?: true;
     readonly input: number;
     readonly output: number;
     readonly cacheRead?: number;

@@ -593,10 +593,28 @@ through `hooks?.onUsageReported?.(report)`. Forward the hooks when wrapping
 a provider or a retry decorator. Include the actual `inputBasis`, preserve
 omitted counters, and set `final` only when the transport establishes a final
 report. Send an updated cumulative report as more counters arrive. Counts
-from successive reports within one attempt are never added together. The
-ordinary `LLMResponse.usage` summary does not declare the input basis and can
-contain defaulted zeros. With response-only usage the receipt keeps the
-attempt's counts unknown.
+from successive reports within one attempt are never added together.
+
+If a provider only receives usage with its final response, it can explicitly
+attest that response's `LLMResponse.usage` with `inputBasis` and `final: true`.
+Supply both measured input and measured output for this single provider
+attempt, including zero only when the transport reported zero. Leave missing
+cache or thinking counters out. Keep both attestation fields absent for a
+normalized summary, an aggregate, or a wrapper whose attempts are opaque.
+
+<CodeFile
+  path="examples/features/attested-response-usage.ts"
+  region="attest-response-usage"
+  title="Report measured usage on a provider's final response"
+/>
+
+On an observed successful completion or yielded terminal stream response,
+the receipt uses that attestation only when the same leaf attempt sent no
+usage callback. Any callback takes priority, including provisional reports
+and reports without counters. A retry or fallback's earlier attempts keep
+their own rows and gaps. Canceled calls, terminal interventions, and
+unattested response summaries supply no response fallback. Report actual
+usage on intervention paths through the hook.
 
 | Final provider report | Total input | Fresh input |
 | --- | ---: | ---: |

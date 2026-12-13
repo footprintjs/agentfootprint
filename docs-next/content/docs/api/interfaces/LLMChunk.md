@@ -4,7 +4,7 @@ title: LLMChunk
 
 # Interface: LLMChunk
 
-Defined in: [src/provider-contract/types/response.ts:118](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L118)
+Defined in: [src/provider-contract/types/response.ts:127](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L127)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/provider-contract/types/response.ts:118](https://github.com/foo
 
 > `readonly` **content**: `string`
 
-Defined in: [src/provider-contract/types/response.ts:121](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L121)
+Defined in: [src/provider-contract/types/response.ts:130](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L130)
 
 Token text. Empty for the terminal chunk (`done: true`).
 
@@ -22,7 +22,7 @@ Token text. Empty for the terminal chunk (`done: true`).
 
 > `readonly` **done**: `boolean`
 
-Defined in: [src/provider-contract/types/response.ts:123](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L123)
+Defined in: [src/provider-contract/types/response.ts:132](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L132)
 
 True only for the final chunk in a stream.
 
@@ -32,7 +32,7 @@ True only for the final chunk in a stream.
 
 > `readonly` `optional` **response?**: [`LLMResponse`](/docs/api/interfaces/LLMResponse)
 
-Defined in: [src/provider-contract/types/response.ts:136](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L136)
+Defined in: [src/provider-contract/types/response.ts:145](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L145)
 
 Authoritative response payload, populated ONLY on the final chunk
 (`done: true`). Carries `toolCalls`, `usage`, `stopReason` — the
@@ -51,7 +51,7 @@ authoritative payload in that case.
 
 > `readonly` `optional` **thinkingDelta?**: `string`
 
-Defined in: [src/provider-contract/types/response.ts:142](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L142)
+Defined in: [src/provider-contract/types/response.ts:151](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L151)
 
 Live thinking text. Nonempty fragments on nonterminal chunks drive
 `agentfootprint.stream.thinking_delta` events under the run's redaction policy.
@@ -63,7 +63,7 @@ Adapters keep signatures, redacted blocks and private data out of this field.
 
 > `readonly` `optional` **thinkingKind?**: [`ThinkingDeltaKind`](/docs/api/type-aliases/ThinkingDeltaKind)
 
-Defined in: [src/provider-contract/types/response.ts:144](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L144)
+Defined in: [src/provider-contract/types/response.ts:153](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L153)
 
 Classification from the provider request. Omit it when neither classification can be confirmed.
 
@@ -73,4 +73,4 @@ Classification from the provider request. Omit it when neither classification ca
 
 > `readonly` **tokenIndex**: `number`
 
-Defined in: [src/provider-contract/types/response.ts:119](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L119)
+Defined in: [src/provider-contract/types/response.ts:128](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L128)

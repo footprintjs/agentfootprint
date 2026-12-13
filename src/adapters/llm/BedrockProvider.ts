@@ -212,7 +212,7 @@ export function bedrock(options: BedrockProviderOptions = {}): LLMProvider {
           const fallback = requestAttempt(hooks, req, provider.name);
           try {
             const final = await completeCommand(req, fallback.hooks, command?.id);
-            fallback.close('response');
+            fallback.close('response', final);
             yield { tokenIndex: 0, content: '', done: true, response: final };
           } finally {
             fallback.close();

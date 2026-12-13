@@ -1,5 +1,13 @@
 /** Private transport boundary; not a replay event or a provider capability. */
-import type { LLMCallHooks, LLMChunk, LLMMessage, LLMRequest, LLMResponse } from './types.js';
+import { readAttestedChunkUsage, readAttestedResponseUsage } from './responseUsage.js';
+import type {
+  LLMCallHooks,
+  LLMChunk,
+  LLMMessage,
+  LLMRequest,
+  LLMResponse,
+  ReportedUsage,
+} from './types.js';
 
 // Symbol.for follows the private inner-run/tool-session seams: a CJS wrapper
 // and an ESM caller in one process see the same hook, never a wire field.
@@ -61,6 +69,7 @@ export type UsageAttemptObservation =
       readonly kind: 'settle';
       readonly id: symbol;
       readonly settlement: RequestSettlement;
+      readonly responseUsage?: ReportedUsage;
     };
 
 type UsageAttemptObserver = (event: UsageAttemptObservation) => LLMCallHooks['onUsageReported'];
@@ -165,8 +174,8 @@ export function requestAttempt(
   provider?: string,
 ): {
   readonly hooks: LLMCallHooks | undefined;
-  readonly observeChunk?: (chunk: LLMChunk) => void;
-  close(settlement?: RequestSettlement): void;
+  readonly observeChunk?: (chunk: LLMChunk, fromRead?: boolean) => void;
+  close(settlement?: RequestSettlement, response?: LLMResponse): void;
 } {
   const prior = hooks as ObservedHooks | undefined;
   const observer = prior?.[REQUEST_OBSERVER];
@@ -205,12 +214,27 @@ export function requestAttempt(
         });
   let refused = false;
   let responded = false;
+  let usageCallbackArrived = false;
+  let delegatedUsage = false;
+  let responseUsage: ReportedUsage | undefined;
+  const mayUseResponse = () =>
+    report !== undefined &&
+    !usageCallbackArrived &&
+    !delegatedUsage &&
+    !refused &&
+    request.signal?.aborted !== true;
+  const captureResponseUsage = (response: LLMResponse) => {
+    if (mayUseResponse()) responseUsage = readAttestedResponseUsage(response);
+  };
   let effective = request;
   const scoped: ObservedHooks = {
     ...hooks,
     ...(usage !== undefined && {
       [USAGE_ATTEMPT]: (event: UsageAttemptObservation) => {
         if (!active) return undefined;
+        // A wrapper's response represents a descendant. Even an unsettled or
+        // over-limit descendant prevents the wrapper from claiming its usage.
+        if (event.kind === 'start') delegatedUsage = true;
         const reportChild = usage(event);
         if (reportChild === undefined) return undefined;
         return (value) => {
@@ -218,7 +242,9 @@ export function requestAttempt(
         };
       },
       onUsageReported: (value) => {
-        if (active) report?.(value);
+        if (!active) return;
+        usageCallbackArrived = true;
+        report?.(value);
       },
     }),
     ...(cacheCommands !== undefined && {
@@ -269,11 +295,13 @@ export function requestAttempt(
         },
       },
     }),
-    ...((hooks?.onResilience !== undefined || attempts !== undefined) && {
+    ...((hooks?.onResilience !== undefined || attempts !== undefined || usage !== undefined) && {
       onResilience: (report) => {
         if (!active) return;
-        if (id !== undefined && (report.kind === 'fell-back' || report.kind === 'retried'))
-          attempts?.({ kind: 'redirect', id });
+        if (report.kind === 'fell-back' || report.kind === 'retried') {
+          delegatedUsage = true;
+          if (id !== undefined) attempts?.({ kind: 'redirect', id });
+        }
         hooks?.onResilience?.(report);
       },
     }),
@@ -289,17 +317,33 @@ export function requestAttempt(
   return {
     hooks: scoped,
     ...((attempts !== undefined || usage !== undefined) && {
-      observeChunk(chunk: LLMChunk) {
-        if (active && chunk.done && chunk.response !== undefined) responded = true;
+      observeChunk(chunk: LLMChunk, fromRead = true) {
+        if (!active || !chunk.done) return;
+        const response = chunk.response;
+        if (response === undefined) return;
+        if (fromRead && !responded && mayUseResponse())
+          responseUsage = readAttestedChunkUsage(chunk, response);
+        responded = true;
       },
     }),
-    close(settlement = 'failed') {
+    close(settlement = 'failed', response) {
       if (!active) return;
       active = false;
       if (id !== undefined) {
         const outcome = refused ? 'not-dispatched' : responded ? 'response' : settlement;
+        if (outcome === 'response' && response !== undefined && !responded)
+          captureResponseUsage(response);
         attempts?.({ kind: 'settle', id, settlement: outcome, request: effective });
-        usage?.({ kind: 'settle', id, settlement: outcome });
+        usage?.({
+          kind: 'settle',
+          id,
+          settlement: outcome,
+          ...(outcome === 'response' &&
+            responseUsage !== undefined &&
+            mayUseResponse() && {
+              responseUsage,
+            }),
+        });
       }
     },
   };

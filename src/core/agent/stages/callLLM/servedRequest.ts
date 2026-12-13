@@ -9,11 +9,7 @@ import type {
   LLMRequest,
   LLMResponse,
 } from '../../../../provider-contract/types.js';
-import {
-  observeRequests,
-  requestAttempt,
-  type RequestSettlement,
-} from '../../../../provider-contract/requestObserver.js';
+import { observeRequests, requestAttempt } from '../../../../provider-contract/requestObserver.js';
 import { sourceLinkPathGrant } from '../../../../redaction/runRedaction.js';
 import { servedHistoryRow, type ServedRow } from '../../receipt/servedRow.js';
 import type { AgentState } from '../../types.js';
@@ -160,13 +156,12 @@ export async function completeObserved(
   signal: AbortSignal | undefined,
 ) {
   const attempt = requestAttempt(hooks, request, provider.name);
-  let settlement: RequestSettlement = 'failed';
   try {
     const response = await untilAborted(provider.complete(request, attempt.hooks), signal);
-    settlement = 'response';
+    attempt.close('response', response);
     return response;
   } finally {
-    attempt.close(settlement);
+    attempt.close();
   }
 }
 

@@ -70,24 +70,24 @@ export function replayAttempts(request: LLMRequest, hooks?: LLMCallHooks) {
     /** Preserve the underlying iterator's cancellation/throw protocol. */
     iterator(
       inner: AsyncIterator<LLMChunk>,
-      observeChunk?: (chunk: LLMChunk) => void,
+      observeChunk?: (chunk: LLMChunk, fromRead?: boolean) => void,
     ): AsyncIterator<LLMChunk> {
       const close = inner.return?.bind(inner);
       const raise = inner.throw?.bind(inner);
       const observe =
         observeChunk === undefined
           ? result
-          : (item: IteratorResult<LLMChunk>) => {
-              if (!item.done) observeChunk(item.value);
+          : (item: IteratorResult<LLMChunk>, fromRead = true) => {
+              if (!item.done) observeChunk(item.value, fromRead);
               return result(item);
             };
       return {
         next: async (...args) => observe(await inner.next(...args)),
         ...(close && {
-          return: async (...args: Parameters<typeof close>) => observe(await close(...args)),
+          return: async (...args: Parameters<typeof close>) => observe(await close(...args), false),
         }),
         ...(raise && {
-          throw: async (...args: Parameters<typeof raise>) => observe(await raise(...args)),
+          throw: async (...args: Parameters<typeof raise>) => observe(await raise(...args), false),
         }),
       };
     },

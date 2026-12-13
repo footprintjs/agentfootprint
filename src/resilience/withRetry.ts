@@ -173,7 +173,7 @@ export function withRetry(provider: LLMProvider, options: WithRetryOptions = {})
         const invocation = requestAttempt(attempts.hooks, attempts.request, provider.name);
         try {
           const raw = await provider.complete(attempts.request, invocation.hooks);
-          invocation.close('response');
+          invocation.close('response', raw);
           const res = attempts.response(raw);
           reportRecovered(hooks, attempt, startedMs, res);
           return res;
