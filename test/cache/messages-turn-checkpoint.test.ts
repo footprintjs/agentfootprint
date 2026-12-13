@@ -1,8 +1,10 @@
 import { flowChart, type TypedScope } from 'footprintjs';
 import { describe, expect, it } from 'vitest';
+import type { LLMCallHooks, LLMRequest } from '../../src/provider-contract/types.js';
 import type { MemoryDefinition } from '../../src/memory/index.js';
 import { Agent, defineTool } from '../../src/index.js';
 import { anthropic, invokeModelGateway } from '../../src/doors/providers.js';
+import { withRetry, withCircuitBreaker } from '../../src/doors/resilience.js';
 import { cacheStrategyFor } from '../../src/cache/index.js';
 import { receiptAt } from '../../src/time-travel/servedView.js';
 
@@ -44,7 +46,7 @@ type Route = 'invoke' | 'invoke-with-response-stream' | 'sdk';
 type Block = { text?: string; cache_control?: { type: string; ttl?: string } };
 type Body = { system: Block[]; tools: Block[]; messages: { content: Block[] }[] };
 
-function transport(route: Route, bodies: Body[]) {
+function transport(route: Route, bodies: Body[], target = { model }) {
   if (route === 'sdk')
     return anthropic({
       _client: {
@@ -60,12 +62,14 @@ function transport(route: Route, bodies: Body[]) {
       },
     });
   return invokeModelGateway({
-    model,
+    get model() {
+      return target.model;
+    },
     baseUrl: 'https://gateway.invalid',
     apiKeyHeader: 'api-key',
     apiKey: 'fixture',
     fetch: async (url, init) => {
-      expect(String(url)).toBe('https://gateway.invalid/model/' + model + '/' + route);
+      expect(String(url)).toBe('https://gateway.invalid/model/' + target.model + '/' + route);
       bodies.push(JSON.parse(String(init?.body)));
       return route === 'invoke'
         ? Response.json(reply)
@@ -86,13 +90,28 @@ async function capture(
     suffix = 'Turn one.',
     override = false,
     declared = true,
+    alias = false,
+    retry = false,
+    reroute = '' as '' | 'recipient' | 'model' | 'asked',
   } = {},
 ) {
   const bodies: Body[] = [];
-  const raw = transport(route, bodies);
-  const provider = {
+  const target = { model };
+  const raw = transport(route, bodies, target);
+  const recipient = reroute === 'recipient' ? transport(route, bodies) : raw;
+  function outgoing(request: LLMRequest) {
+    if (reroute === 'model') target.model = 'other';
+    return reroute === 'asked' ? { ...request, model } : request;
+  }
+  const declaredProvider = {
     ...raw,
-    stream: route === 'invoke-with-response-stream' ? raw.stream : undefined,
+    complete(request: LLMRequest, hooks?: LLMCallHooks) {
+      return recipient.complete(outgoing(request), hooks);
+    },
+    stream:
+      route === 'invoke-with-response-stream'
+        ? (request: LLMRequest, hooks?: LLMCallHooks) => recipient.stream!(outgoing(request), hooks)
+        : undefined,
     promptCaching: {
       mode: 'breakpoints' as const,
       reportsUsage: true,
@@ -100,9 +119,10 @@ async function capture(
       ...(declared && { turnLayout: { longTtl } }),
     },
   };
+  const provider = retry ? withRetry(withCircuitBreaker(declaredProvider)) : declaredProvider;
   const agent = Agent.create({
     provider,
-    model,
+    model: alias ? 'invoke-model-gateway' : model,
     ...(override && { cacheStrategy: cacheStrategyFor(provider, model) }),
   })
     .system(stable, { cache: 'always' })
@@ -133,6 +153,12 @@ async function capture(
       );
     });
     const recorded = receiptAt(agent.getLastSnapshot(), 1)?.cache?.markersApplied ?? [];
+    if (reroute) {
+      // A downstream rewrite invalidates only the named cut after planning.
+      expect(recorded).toHaveLength(4);
+      expect(actual).toHaveLength(3);
+      return body;
+    }
     expect(actual).toHaveLength(recorded.length);
     expect(actual).toEqual(expect.arrayContaining([...recorded]));
     expect(actual.length).toBeLessThanOrEqual(maxBreakpoints);
@@ -148,6 +174,22 @@ async function capture(
 describe.each(['invoke', 'invoke-with-response-stream', 'sdk'] as const)(
   'named memory on %s',
   (route) => {
+    if (route !== 'sdk') {
+      it('resolves the gateway shorthand on the same route, including retries', async () => {
+        const explicit = await capture(route);
+        expect(await capture(route, { alias: true })).toEqual(explicit);
+        expect(await capture(route, { alias: true, retry: true })).toEqual(explicit);
+        expect(await capture(route, { alias: true, longTtl: false })).toEqual(
+          await capture(route, { longTtl: false }),
+        );
+      });
+      it('drops a named cut if the recipient or configured model changes after planning', async () => {
+        const stableOnly = await capture(route, { afterMemory: 'absent' });
+        expect(await capture(route, { reroute: 'recipient' })).toEqual(stableOnly);
+        for (const reroute of ['recipient', 'model', 'asked'] as const)
+          expect(await capture(route, { alias: true, reroute })).toEqual(stableOnly);
+      });
+    }
     it('keeps only the existing stable points long, with a changing unmarked suffix', async () => {
       const body = await capture(route);
       expect(body.system).toEqual([

@@ -1,4 +1,5 @@
 import type { CacheMarker } from '../../../../cache/types.js';
+import { pinCheckpointRoute } from '../../../../provider-contract/checkpointRoute.js';
 import { withRequestSignal } from '../../../../lib/abort.js';
 import {
   forcedToolChoiceFor,
@@ -61,6 +62,7 @@ export function detachProviderInput(
   request: LLMRequest,
   markers: readonly CacheMarker[],
   outputFormat: OutputFormat,
+  provider: LLMProvider,
 ) {
   const detached = structuredClone({
     request: {
@@ -71,6 +73,7 @@ export function detachProviderInput(
     markers: [...markers],
     outputFormat,
   });
+  pinCheckpointRoute(provider, detached.markers);
   if (detached.outputFormat !== undefined) freezeNativeOutputFormat(detached.outputFormat);
   return detached;
 }

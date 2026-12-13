@@ -104,6 +104,7 @@ import type {
   LLMRequest,
   LLMResponse,
 } from '../provider-contract/types.js';
+import { forwardCheckpointRoute } from '../provider-contract/checkpointRoute.js';
 import { refuseObservedRequest } from '../provider-contract/requestObserver.js';
 import { isRequestRefusal } from '../provider-contract/requestRefusal.js';
 import {
@@ -397,7 +398,7 @@ export function withCircuitBreaker(
     }),
   };
 
-  return wrapped;
+  return forwardCheckpointRoute(wrapped, inner);
 }
 
 // ─── Default predicates ──────────────────────────────────────────────

@@ -70,6 +70,11 @@ For a route that supports two checkpoints but only short lifetimes, declare
 `turnLayout: { longTtl: false }` and use `cacheLayout: { afterMemory: 'reference' }`.
 Keep the memory ID and route declaration under server control.
 
+With a fixed declaration for a verified endpoint, you can also set the model ID
+on the gateway and use `model: 'invoke-model-gateway'` on the Agent. The named
+checkpoint uses that gateway's configured model. If your capability resolver
+checks an exact model ID, keep using the full ID on the Agent as shown above.
+
 The named memory must supply one system block immediately after the ordinary
 cacheable prefix. A missing or ambiguous block, an intervening uncached block,
 or a full marker budget leaves the ordinary layout in place.

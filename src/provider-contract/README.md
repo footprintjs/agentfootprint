@@ -9,6 +9,8 @@ see; the agent composes the request, an adapter carries it.
 - `types.ts` — the ports of the hexagonal architecture, in one place
   (`LLMProvider`, `LLMRequest`, `LLMResponse`, `LLMMessage`, `LLMToolSchema`,
   the memory, permission, pricing and credential ports).
+- `checkpointRoute.ts` — binds a named cache checkpoint to the selected native
+  adapter and its resolved model through single-provider wrappers.
 - `forcedToolChoice.ts`, `nativeOutputSchema.ts` — the capability readers
   (`forcedToolChoiceFor`, `nativeOutputSchemaFor`) and the one typed refusal
   each, for a model that does not take a forced tool choice or a native output

@@ -22,6 +22,7 @@
  * {@link assembleAnthropicStream}.
  */
 
+import { checkpointMarkers } from '../../provider-contract/checkpointRoute.js';
 import type { LLMChunk, LLMRequest, LLMResponse } from '../../provider-contract/types.js';
 import {
   applyCacheMarkers,
@@ -125,6 +126,7 @@ export interface AnthropicStreamEvent {
 
 /** How one adapter wants its Messages body built. */
 export interface MessagesBodyOptions {
+  readonly checkpointRoute?: (asked: string) => string;
   /** The model the request goes to, the adapter's shorthand already resolved. */
   readonly model: string;
   /**
@@ -225,7 +227,8 @@ export function buildMessagesBody(
   // fields (system / tools / messages) exist to mark. Clamped to the declared
   // `maxBreakpoints` (four) by BreakpointCacheStrategy before we get here.
   if (req.cacheMarkers && req.cacheMarkers.length > 0) {
-    applyCacheMarkers(body, req.cacheMarkers, messageIndexMap, options.model);
+    const markers = checkpointMarkers(req.cacheMarkers, req.model, options.checkpointRoute);
+    applyCacheMarkers(body, markers, messageIndexMap, options.model);
   }
   return body;
 }
