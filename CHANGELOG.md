@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [21.1.0] - 2026-12-13
+
+### Added
+
+- **Choose tool batching per run and supply fresh guidance on resume.** `RunConfig.parallelToolCalls` overrides a supporting adapter's default across pauses. `Agent.resume` accepts up to 4,096 UTF-8 bytes of trusted `appendedInstructions` for one leg. Mounted route decisions include `subagentRunId` when the run observed the child start. The guides explain how to read partial tool outcomes and rebuild the redaction vocabulary after a merge.
+
+### Fixed
+
+- **Keep pending time arguments out of source declarations.** When a time confirmation requires a tool call with the period omitted, the model now sees that the same arguments must be omitted from `_findings.from`. Sources for absent values still fail validation.
+
 ## [21.0.0] - 2026-12-13
 
 ### Breaking
