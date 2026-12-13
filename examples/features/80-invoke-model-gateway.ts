@@ -141,6 +141,42 @@ const lookup = defineTool<{ id: string }, string>({
   execute: ({ id }) => `${id}: active since 2026-03-01`,
 });
 
+// #region stable-prefix
+export function verifiedGateway(fetch: InvokeModelGatewayFetch) {
+  const gateway = invokeModelGateway({
+    baseUrl: 'https://llm-gateway.example.com/bedrock',
+    apiKeyHeader: 'api-key',
+    apiKey: 'sonnet-key', // Scripted key. Keep real credentials on the server.
+    fetch,
+  });
+  return withRetry({
+    ...gateway,
+    // This server has verified this endpoint and this exact model ID.
+    promptCaching: (model: string) =>
+      model === SONNET
+        ? {
+            mode: 'breakpoints',
+            maxBreakpoints: 4,
+            reportsUsage: true,
+            turnLayout: { longTtl: true },
+          }
+        : undefined,
+  });
+}
+
+export function cachedAgent(fetch: InvokeModelGatewayFetch, instructions: string) {
+  return Agent.create({
+    provider: verifiedGateway(fetch),
+    model: SONNET,
+    contextBudget: { systemPrompt: 24_000 },
+  })
+    .system(instructions, { cache: 'always' })
+    .tool(lookup)
+    .configure(() => ({ cacheLayout: { stablePrefixTtl: 'long' } }))
+    .build();
+}
+// #endregion stable-prefix
+
 export async function run(input: string): Promise<unknown> {
   const log: string[] = [];
 
@@ -256,6 +292,18 @@ if (isCliEntry(import.meta.url)) {
     console.log(`  ${await scopedKeyRefusal()}`);
     console.log('\n— a gateway that never answers —');
     console.log(`  ${await timedOut()}`);
+    console.log('\n— stable system prefix on a verified gateway route —');
+    const scripted = scriptedGateway([]);
+    const cached = cachedAgent(async (url, init) => {
+      const body = JSON.parse(String(init?.body));
+      console.log('  Requested system cache control', body.system[0].cache_control);
+      return scripted(url, init);
+    }, 'You look records up before answering.');
+    try {
+      await cached.run({ message: meta.defaultInput ?? '' });
+    } finally {
+      await cached.shutdown();
+    }
     printResult(answer);
   })().catch((err: unknown) => {
     console.error(err);

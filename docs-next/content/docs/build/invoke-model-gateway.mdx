@@ -24,6 +24,37 @@ The options object is typed `InvokeModelGatewayOptions`:
 | `fetch` | An `InvokeModelGatewayFetch` to use instead of the global `fetch`: an mTLS agent, a proxy, or a test double. |
 | `timeoutMs` | A deadline per request, in ms. Omitted: no deadline. See **Deadline** below. |
 
+## Request one hour for a stable prefix
+
+A gateway can forward some cache controls and ignore others. Verify that your
+endpoint forwards one-hour cache markers for the specific model and operations
+you use. Keep the endpoint, allowed model IDs and cache configuration on the
+server. The gateway adapter leaves caching undeclared by default.
+
+Two settings work together. The provider's `promptCaching` resolver declares
+`turnLayout: { longTtl: true }` for a verified route. The Agent requests
+`stablePrefixTtl: 'long'` for the run. A basic breakpoint declaration alone
+keeps the default lifetime, even when the run requests an hour.
+
+This example wraps the gateway with `withRetry`, which forwards the capability.
+It uses the example's `SONNET` model ID and `lookup` tool, with a scripted fetch
+for offline use. Use the exact model ID in both places. The resolver sees the
+model requested by the Agent, including a per-run override, before the gateway
+expands its shorthand.
+
+<CodeFile path="examples/features/80-invoke-model-gateway.ts" region="stable-prefix" title="Request a one-hour stable prefix" />
+
+On both `invoke` and `invoke-with-response-stream`, existing stable tool and
+system markers get `cache_control: { type: 'ephemeral', ttl: '1h' }`. The
+conversation marker keeps its default lifetime. Appended instructions stay
+after the stable system cut. The same four-marker limit applies. A request
+shows what the client sent. Check the gateway's usage reports for cache hits.
+
+Keep this configuration limited to `stablePrefixTtl`. Declaring `turnLayout`
+also lets the Agent propose a second system checkpoint with `afterMemory`.
+The InvokeModel adapter writes only the first system cut. For a separate
+named memory checkpoint, use a supporting [Bedrock Converse route](doc:aws-bedrock).
+
 ## A key per model
 
 Gateways often scope a key to some models, and asking with the wrong one gets a **403**. Give each model id its own key with a map (as above) or a function. A model the map does not name is refused before any request is sent, and the error lists the ids the map does name. The key itself is never in an error message.
