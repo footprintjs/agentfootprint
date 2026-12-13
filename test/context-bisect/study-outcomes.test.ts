@@ -134,6 +134,21 @@ describe('categorical studies', () => {
     expect(JSON.stringify(result)).not.toContain(privateText);
   });
 
+  it('refuses free-form argument overrides before admission and exposes only the fixed error', async () => {
+    const beforeRun = vi.fn(() => true);
+    const runner = vi.fn(options.runner);
+    const study = createAblationStudy({ ...options, beforeRun, runner });
+    const comparison = study.compare({
+      ...input,
+      specs: [{ kind: 'arg', source: 'x', note: privateText }],
+    });
+    await expect(comparison).rejects.toThrow(/^Outcome comparison unavailable\.$/);
+    await expect(comparison).rejects.not.toHaveProperty('cause');
+    expect(beforeRun).not.toHaveBeenCalled();
+    expect(runner).not.toHaveBeenCalled();
+    expect(study.counts()).toEqual({ logicalRequests: 0, executions: 0, cacheHits: 0 });
+  });
+
   it('rejects undeclared outcomes without caching the bad repetition, and sanitizes thrown errors', async () => {
     let calls = 0;
     const study = createAblationStudy({
