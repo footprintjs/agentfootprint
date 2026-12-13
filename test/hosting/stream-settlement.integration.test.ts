@@ -21,6 +21,7 @@ import { type MemoryDefinition } from '../../src/doors/memory.js';
 import { mock } from '../../src/doors/providers.js';
 import { conversationRedaction } from '../../src/doors/security.js';
 import type { AgentfootprintEvent } from '../../src/events/registry.js';
+import { normalizeMountedRoute } from '../helpers/normalizeMountedRoute.js';
 import { encodeSSE, toSSE, type ToSSEOptions } from '../../src/hosting/stream.js';
 
 const END = 'agentfootprint.agent.turn_end';
@@ -648,10 +649,11 @@ function comparableStartFrames(chunks: readonly string[]): string[] {
     book.set(value, next);
     return next;
   }
+  const mounted = normalizeMountedRoute((id) => `run-${numberFor(runs, id)}`);
   return chunks.map((chunk) => {
     const data = chunk.split('\n')[1];
     if (data === undefined || !data.startsWith('data: ')) throw new Error('Expected an SSE frame');
-    const event = JSON.parse(data.slice('data: '.length)) as AgentfootprintEvent;
+    const event = mounted(JSON.parse(data.slice('data: '.length)) as AgentfootprintEvent);
     const json = JSON.stringify(event, (key, value: unknown) => {
       if (timingFields.has(key) && typeof value === 'number') return 0;
       if (runFields.has(key) && typeof value === 'string') return `run-${numberFor(runs, value)}`;

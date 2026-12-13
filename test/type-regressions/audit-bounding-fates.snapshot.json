@@ -102,6 +102,7 @@
     "routeDecisions.override.reasons[]": "kept",
     "routeDecisions.provisional.chosen": "kept",
     "routeDecisions.provisional.label": "kept",
+    "subagentRunId": "kept",
     "turnIndex": "kept"
   },
   "agentfootprint.agent.run_configured": {

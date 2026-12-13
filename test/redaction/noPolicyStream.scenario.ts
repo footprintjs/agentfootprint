@@ -16,6 +16,7 @@
 import { Agent, askHuman, defineTool, isPaused, Sequence } from '../../src/index.js';
 import { mock } from '../../src/doors/providers.js';
 import type { AgentfootprintEvent } from '../../src/events/registry.js';
+import { normalizeMountedRoute } from '../helpers/normalizeMountedRoute.js';
 
 /** Clock readings and durations: the only values a re-run changes. */
 const VOLATILE =
@@ -40,8 +41,12 @@ function normalize(events: readonly AgentfootprintEvent[]): string {
     }
     return value;
   };
+  const mounted = normalizeMountedRoute((id) => runName('engine:' + id));
   return JSON.stringify(
-    events.map((event) => walk({ type: event.type, payload: event.payload, meta: event.meta }, '')),
+    events.map((raw) => {
+      const event = mounted(raw);
+      return walk({ type: event.type, payload: event.payload, meta: event.meta }, '');
+    }),
     null,
     1,
   );

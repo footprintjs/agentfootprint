@@ -61,6 +61,13 @@ describe('no policy preserves the whole stream with native run identity', () => 
       if (source?.engineRunId !== undefined) source.engineRunId = nativeAlias(source.engineRunId);
       if (source?.logRunId !== undefined) source.logRunId = nativeAlias(source.logRunId);
     }
+    // Only the mounted Sequence opening contributes a native child address.
+    const mountedRoutes = events.filter(
+      (event) =>
+        event.type === 'agentfootprint.agent.route_decided' && event.meta.runId === 'run#3',
+    );
+    expect(mountedRoutes).toHaveLength(1);
+    mountedRoutes[0]!.payload.subagentRunId = 'run#3/agent/0/step-first/seed#2';
     // The fixture ends its resumed Agent first and its Sequence member second.
     const turnEnds = events.filter((event) => event.type === 'agentfootprint.agent.turn_end');
     expect(turnEnds).toHaveLength(2);
@@ -134,6 +141,13 @@ describe('no policy preserves the whole stream with native run identity', () => 
     const observed = normalizeCallOccurrences(JSON.parse(await noPolicyStream(false)));
     const stream = JSON.stringify(observed, null, 1);
     expect(createHash('sha256').update(stream).digest('hex')).toBe(
+      '1981bb0a46cc2abc9c43c7705cbe6e39314fa958794607b098fe73bf0821738d',
+    );
+    // Check the one new field separately and retain the original whole-stream pin.
+    const addition = ',\n   "subagentRunId": "run#3/agent/0/step-first/seed#2"';
+    const unchanged = stream.split(addition);
+    expect(unchanged).toHaveLength(2);
+    expect(createHash('sha256').update(unchanged.join('')).digest('hex')).toBe(
       '52790733eb179248e127f9bcbbada41383547db955d6216d6b83a56b1cb414da',
     );
   });
