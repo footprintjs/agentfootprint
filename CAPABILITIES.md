@@ -22,6 +22,9 @@ not in this table, search `src/index.ts` for the nearest noun before writing cod
 
 | If you are about to build… | It is | Where | Since |
 |---|---|---|---|
+| report explicitly attested token usage from a single provider attempt's final response | `LLMResponse` | `src/provider-contract/types/response.ts` | 20.24.0 |
+| Request at most one Claude tool call per reply on Bedrock | `parallelToolCalls` | `src/adapters/llm/BedrockProvider/types.ts` | 20.24.0 |
+| Resume a paused page tool with a declared result status | `resumeToolResult` | `src/core/resumeToolResult.ts` | 20.24.0 |
 | sending a recorded tool failure or refusal as a native error on supported Bedrock Converse models | `bedrock` | `src/adapters/llm/BedrockProvider.ts` | 20.23.0 |
 | Explain a prepared model call's size by prompt component with byte counts, token estimates and unassigned overhead | `promptBreakdownAt` | `src/time-travel/promptBreakdown/index.ts` | 20.23.0 |
 | model token counts and a dated rate-card estimate for one recorded question, with observed retries and unknown usage | `questionUsage` | `src/time-travel/questionUsage.ts` | 20.23.0 |
