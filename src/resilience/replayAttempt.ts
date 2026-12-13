@@ -50,13 +50,6 @@ export function replayAttempts(request: LLMRequest, hooks?: LLMCallHooks) {
     return answer === original ? item : { ...item, response: answer };
   }
 
-  function result(item: IteratorResult<LLMChunk>): IteratorResult<LLMChunk> {
-    if (item.done) return item;
-    const original = item.value;
-    const value = chunk(original);
-    return { done: false, value };
-  }
-
   return {
     get request(): LLMRequest {
       return current;
@@ -74,13 +67,13 @@ export function replayAttempts(request: LLMRequest, hooks?: LLMCallHooks) {
     ): AsyncIterator<LLMChunk> {
       const close = inner.return?.bind(inner);
       const raise = inner.throw?.bind(inner);
-      const observe =
-        observeChunk === undefined
-          ? result
-          : (item: IteratorResult<LLMChunk>, fromRead = true) => {
-              if (!item.done) observeChunk(item.value, fromRead);
-              return result(item);
-            };
+      function observe(item: IteratorResult<LLMChunk>, fromRead = true): IteratorResult<LLMChunk> {
+        if (item.done) return item;
+        // A provider may compute value on access. Account for the exact chunk we deliver.
+        const original = item.value;
+        observeChunk?.(original, fromRead);
+        return { done: false, value: chunk(original) };
+      }
       return {
         next: async (...args) => observe(await inner.next(...args)),
         ...(close && {

@@ -387,3 +387,37 @@ describe.each(['primary', 'fallback'])('undecorated %s usage', (side) => {
     },
   );
 });
+
+it.each([true, false])(
+  'bills the same yielded value it delivers on retry (first attested: %s)',
+  async (attested) => {
+    let reads = 0;
+    const leaf: LLMProvider = {
+      ...provider(false, async () => response()),
+      stream: () => ({
+        [Symbol.asyncIterator]: () => ({
+          next: async () => ({
+            done: false as const,
+            get value() {
+              const first = ++reads === 1;
+              const input = first ? 91 : 5;
+              const usage = first === attested ? { ...witnessed, input } : { input, output: 3 };
+              return terminal({ ...response(usage), content: 'reply-' + input });
+            },
+          }),
+          return: async () => ({ done: true, value: undefined }),
+        }),
+      }),
+    };
+    const fixture = recording(withRetry(leaf, { maxAttempts: 1 }));
+    try {
+      expect(await fixture.agent.run({ message: 'fixture' })).toBe('reply-91');
+      expect(reads).toBe(1);
+      expect(fixture.read().tokens.freshInput).toEqual(
+        attested ? { known: 91, incomplete: 0 } : { known: null, incomplete: 1 },
+      );
+    } finally {
+      await fixture.stop();
+    }
+  },
+);
