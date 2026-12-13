@@ -39,6 +39,17 @@ Converse API's tool_use / tool_result blocks map cleanly to agentfootprint's `To
 
 The mapping holds on **both** paths — `complete()` and `stream()` produce the same `toolCalls` for the same logical response, and a parity test pins them together so they cannot drift apart.
 
+### When a tool pauses for a result
+
+A single reply can request several tools. The Bedrock adapter has no
+`parallelToolCalls` option. [Converse tool choice](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ToolChoice.html)
+can request a named tool, but it cannot guarantee one call per reply.
+
+If a page action pauses the run, choose sequential mode when your host offers it.
+Ask for one action, return its result, then request the next action in a new model turn.
+On the ordinary pause path, later calls from the same reply receive a
+non-execution result on resume. Check that result before reporting success.
+
 ### Tool result status and coverage
 
 On recognized Amazon Nova and Anthropic Claude 3 and 4 Converse model routes,
@@ -161,6 +172,13 @@ geography profiles are allowed only where verified for that model; support
 does not guarantee account access, region availability or a working bare
 model endpoint. In particular, Haiku 4.5 on-demand calls require a documented
 geography/global inference profile.
+
+For [Claude Opus 4.8](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-opus-4-8.html),
+the adapter recognizes `us.`, `eu.`, `jp.`, `au.` and `global.` followed by
+`anthropic.claude-opus-4-8`. Pass the full profile ID or its system profile ARN
+as the model. For example, `us.anthropic.claude-opus-4-8` needs no
+`inferenceProfileModels` mapping. Application profiles still need an explicit
+mapping to a supported model or system profile.
 
 | Base model IDs                                                                                                                                                                                                                            | Minimum prefix                    | TTLs              |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ----------------- |

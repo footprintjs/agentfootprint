@@ -81,3 +81,72 @@ describe('Bedrock profile cache identity', () => {
     });
   });
 });
+
+describe('Opus 4.8 Converse cache profiles', () => {
+  const base = 'anthropic.claude-opus-4-8';
+  const systemProfile = 'us.' + base;
+
+  it.each([
+    ['us', 'us-east-1'],
+    ['eu', 'eu-central-1'],
+    ['jp', 'ap-northeast-1'],
+    ['au', 'ap-southeast-2'],
+    ['global', 'us-west-2'],
+  ])('uses the exact %s profile and ARN on both operations', async (prefix, region) => {
+    const id = prefix + '.' + base;
+    const { provider, send } = adapter();
+    const facts = bedrockCacheFacts(base);
+    expect(facts).toMatchObject({
+      minimumTokens: 1024,
+      maxBreakpoints: 4,
+      tools: true,
+      longTtl: true,
+    });
+    for (const model of [id, `arn:aws:bedrock:${region}:123456789012:inference-profile/${id}`]) {
+      expect(bedrockCacheFacts(model)).toBe(facts);
+      const req: LLMRequest = {
+        ...request(model),
+        cacheMarkers: [{ field: 'system', boundaryIndex: 0, ttl: 'long', reason: 'fixture' }],
+      };
+      await provider.complete(req);
+      for await (const _chunk of provider.stream!(req)) {
+        /* consume the response */
+      }
+      const [complete, stream] = send.mock.calls
+        .slice(-2)
+        .map(([command]) => (command as { input: object }).input);
+      expect(complete).toMatchObject({
+        modelId: model,
+        system: [{ text: 'cacheable system' }, { cachePoint: { type: 'default', ttl: '1h' } }],
+      });
+      expect(stream).toEqual(complete);
+    }
+  });
+
+  it('keeps declared routes exact and built-in facts authoritative', async () => {
+    const { provider, send } = adapter({
+      [opaque]: base,
+      [applicationArn]: systemProfile,
+      [systemProfile]: 'amazon.nova-lite-v1:0',
+    });
+    for (const model of [
+      opaque,
+      applicationArn,
+      systemProfile,
+      'ca.' + base,
+      'us.' + base + '-other',
+    ])
+      await provider.complete(request(model));
+    const inputs = send.mock.calls.map(([command]) => (command as { input: object }).input);
+    for (const [i, model] of [opaque, applicationArn, systemProfile].entries())
+      expect(inputs[i]).toMatchObject({
+        modelId: model,
+        system: [{ text: 'cacheable system' }, { cachePoint: { type: 'default' } }],
+      });
+    for (const input of inputs.slice(3))
+      expect(input).toMatchObject({ system: [{ text: 'cacheable system' }] });
+    if (typeof provider.promptCaching !== 'function')
+      throw new Error('expected per-model caching facts');
+    expect(provider.promptCaching(systemProfile)).toEqual(provider.promptCaching(base));
+  });
+});
