@@ -15,7 +15,11 @@ const candidate = await readJson(join(directory, 'candidate.json'));
 const source = await readJson(join(directory, 'source-package.json'));
 assert.equal(candidate.protocol, 'agentfootprint.source-candidate.v1');
 assert.equal(candidate.archive.version, source.version);
-assert.equal(source.peerDependencies.footprintjs, '^14.3.0');
+const floor = '14.11.0';
+const foottrace = '3.1.0';
+assert.equal(source.peerDependencies.footprintjs, '^' + floor);
+assert.equal(source.devDependencies.footprintjs, '^' + floor);
+assert.equal(source.dependencies.foottrace, '^' + foottrace);
 const filename = candidate.archive.filename;
 assert.equal(filename, basename(filename));
 assert(filename.endsWith('.tgz'));
@@ -27,8 +31,6 @@ assert.equal(
   candidate.archive.sha256,
 );
 
-const floor = '14.3.0';
-const foottrace = '2.3.2';
 const consumer = await mkdtemp(join(tmpdir(), 'af-engine-floor-'));
 try {
   await writeFile(

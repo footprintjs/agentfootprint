@@ -110,8 +110,10 @@ exclusive capabilities or measured superiority in answer accuracy.
 npm install agentfootprint footprintjs
 ```
 
-Agentfootprint requires FootprintJS `^14.3.0` as a peer, so install it
-explicitly as shown above. Foottrace comes with Agentfootprint as a dependency.
+AgentFootprint requires FootPrintJS `^14.11.0` as a peer and installs Foottrace
+`^3.1.0` as a dependency. If your app also reads records, align its Foottrace
+dependency and run `npm ls foottrace --all` to check that the engine and agent
+share one physical copy. Unsupported evidence stays unknown.
 
 ```typescript
 import { Agent, defineTool } from 'agentfootprint';

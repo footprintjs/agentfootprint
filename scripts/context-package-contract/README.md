@@ -154,15 +154,14 @@ unchanged registry CLI pass, ordinary CI clearance or permission to publish.
 ## Modules and checks
 
 `publishedSetup.mjs` is the pure document constructor for the original source
-with published FootPrint 14.8.0, Foottrace 2.3.2 and ContextFootprint 0.1.1.
+with published FootPrint 14.11.0, Foottrace 3.3.1 and ContextFootprint 0.1.1.
 The source version must agree across the source manifest, lock and package.
-AgentFootprint declares the engine peer/development range `^14.3.0` and the
-Foottrace range `^2.3.2`. FootPrint 14.8.0 declares its own Foottrace peer
+AgentFootprint declares the engine peer/development range `^14.11.0` and the
+Foottrace range `^3.1.0`. FootPrint 14.11.0 declares its own Foottrace peer
 range `^2.3.1 || ^3.1.0`, which the contract checks separately. The temporary roots
-install the exact cohort versions listed above. Earlier Foottrace versions,
-engine 13, the previous cohort's engine 14.0.0, engine prereleases and other
-stable engine versions are outside this cohort. ContextFootprint stays exactly
-0.1.1; it declares no dependency or peer of its own.
+install the exact cohort versions listed above. Other reader and engine versions
+are outside this proof, including versions that satisfy the package ranges.
+ContextFootprint stays exactly at 0.1.1 and has no dependencies or peers.
 `getPublishedInputs(manifestText, lockText)` admits the exact current declared
 ranges and original registry records, retaining their URLs/SRIs and document
 hashes. It performs no install, resolution or archive admission. Other cohorts,
@@ -231,7 +230,7 @@ partial evidence separately from the durable source candidate. Inert fixture
 success is controller proof only. Neither this gate nor a source artifact is
 permission to merge, publish or claim all downstream consumers are compatible.
 
-The separate hosted FootPrint peer-floor check installs the same original package
-in a fresh consumer with exact FootPrint 14.3.0 and Foottrace 2.3.2. It verifies
-the installed pins and runs the existing CJS and ESM public producer probe. The
-floor is separate from the strict cohort and its four installation cases.
+The separate hosted minimum-version check installs the same original package
+in a fresh consumer with FootPrint 14.11.0 and Foottrace 3.1.0. It verifies both
+minimum versions and runs the public CJS and ESM producer probes. The four
+published installation cases still require the exact locked reader, 3.3.1.
