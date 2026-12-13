@@ -36,7 +36,7 @@
     "src/core/agent/evidence/README.md": 639,
     "src/core/agent/findings/answerText.ts": 918,
     "src/core/agent/findings/README.md": 1156,
-    "src/core/agent/negativeClaims/capture.ts": 630,
+    "src/core/agent/negativeClaims/capture.ts": 617,
     "src/core/agent/receipt/receipt.ts": 991,
     "src/core/agent/stages/prepareFinal.ts": 692,
     "src/core/agent/stages/route.ts": 1683,
