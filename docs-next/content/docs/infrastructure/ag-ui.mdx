@@ -482,7 +482,11 @@ Join a `CUSTOM` event named `agentfootprint.agent.route_decided` to
 `SUBAGENT_STARTED` by their top-level `subagentRunId`. The route's `value`
 contains `chosen` and `iterIndex`. The native route payload has no
 `subagentRunId`. A route with no envelope ID has no established subagent.
-This includes root routes and a read that missed the subagent's turn start.
+A route at the root usually has no ID. A reader that misses a nested turn
+start can see the nearest open ancestor's ID. Keep the full ordered stream.
+The example below withholds the ID from its callback unless the observed
+start matches the route's exact subflow path. It leaves the wire events
+unchanged. Re-establish exact opens before attributing resumed turns.
 Treat the ID as opaque and keep the join within the AG-UI run or its
 explicitly restored suspension.
 

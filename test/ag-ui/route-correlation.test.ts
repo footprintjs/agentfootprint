@@ -34,7 +34,20 @@ describe('native route correlation through the public AG-UI serializer', () => {
     const observe = observeRoutes(agUiSerializer(options), (native, envelope) =>
       routes.push({ native, envelope }),
     );
+    const incomplete: Array<string | undefined> = [];
+    const observeIncomplete = observeRoutes(agUiSerializer(options), (_, route) =>
+      incomplete.push(route.subagentRunId),
+    );
     const off = runner.on('*', (native) => {
+      if (native.type === routeName) {
+        // A nested route whose turn_start was missed sees an open parent.
+        const child = {
+          ...native,
+          meta: { ...native.meta, subflowPath: [...native.meta.subflowPath, 'child'] },
+        };
+        const raw = observeIncomplete(child).find((frame) => frame.type === 'CUSTOM');
+        expect(raw?.subagentRunId).toBeDefined();
+      } else observeIncomplete(native);
       for (const frame of observe(native)) {
         if (frame.type === 'SUBAGENT_STARTED') {
           starts.set(
@@ -51,8 +64,11 @@ describe('native route correlation through the public AG-UI serializer', () => {
     }
     expect(new Set(starts.values()).size).toBe(2);
     expect(routes).toHaveLength(2);
+    expect(incomplete).toEqual([undefined, undefined]);
     for (const { native, envelope } of routes) {
-      expect(envelope.subagentRunId).toBe(starts.get(JSON.stringify(native.meta.subflowPath)));
+      const path = JSON.stringify(native.meta.subflowPath);
+      expect(starts.has(path)).toBe(true);
+      expect(envelope.subagentRunId).toBe(starts.get(path));
       expect(envelope.metadata?.agentfootprint).toEqual({
         runtimeStageId: native.meta.runtimeStageId,
         subflowPath: native.meta.subflowPath,

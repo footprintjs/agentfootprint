@@ -23,14 +23,22 @@ export function observeRoutes(
   translation: Pick<AgUiTranslation, 'event'>,
   onRoute: (native: NativeRoute, envelope: RouteEnvelope) => void,
 ) {
+  const open = new Map<string, string>();
   return (native: AgentfootprintEvent) => {
     // Feed the entire run. The serializer needs the turn opens and closes.
     const frames = translation.event(native);
-    if (native.type === routeName) {
-      for (const frame of frames) {
-        if (frame.type === 'CUSTOM' && frame.name === native.type) {
-          onRoute(native, frame);
-        }
+    for (const frame of frames) {
+      if (frame.type === 'SUBAGENT_STARTED') {
+        open.set(frame.subagentRunId, JSON.stringify(native.meta.subflowPath));
+      } else if (frame.type === 'SUBAGENT_FINISHED' || frame.type === 'SUBAGENT_ERROR') {
+        open.delete(frame.subagentRunId);
+      } else if (native.type === routeName && frame.type === 'CUSTOM' && frame.name === routeName) {
+        // The nearest open ancestor alone cannot identify a missing child.
+        const { subagentRunId, ...unattributed } = frame;
+        const exact =
+          subagentRunId !== undefined &&
+          open.get(subagentRunId) === JSON.stringify(native.meta.subflowPath);
+        onRoute(native, exact ? frame : unattributed);
       }
     }
     return frames;
