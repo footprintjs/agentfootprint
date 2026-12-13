@@ -476,6 +476,30 @@ event carries the record's **address** in `metadata.agentfootprint`
 event it came from. A step's path prefixes the paths of everything that ran
 inside it.
 
+### Correlate route decisions
+
+Join a `CUSTOM` event named `agentfootprint.agent.route_decided` to
+`SUBAGENT_STARTED` by their top-level `subagentRunId`. The route's `value`
+contains `chosen` and `iterIndex`. The native route payload has no
+`subagentRunId`. A route with no envelope ID has no established subagent.
+This includes root routes and a read that missed the subagent's turn start.
+Treat the ID as opaque and keep the join within the AG-UI run or its
+explicitly restored suspension.
+
+A host consuming native events can make the same join in process. Create one
+`agUiSerializer({ threadId, runId })` and pass each native event to its
+`event(native)` method, including turn opens and closes. A route-only
+subscription lacks the lifecycle needed for attribution. For shared
+listeners, pass `owns` to admit this run's events. The native
+`meta.runtimeStageId` and `meta.subflowPath` are record coordinates.
+The AG-UI envelope keeps those coordinates in `metadata.agentfootprint`.
+
+<CodeFile
+  path="examples/deploy/ag-ui-route-correlation.ts"
+  region="correlate-native-route"
+  title="Use the existing serializer in a native event listener"
+/>
+
 ## Ids that line up with the record
 
 Every id the adapter mints is `<runId>/<kind>/<n>/<runtimeStageId>` — the
