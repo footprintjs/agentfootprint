@@ -1,3 +1,6 @@
+import { isJsonFaithful } from '../../../lib/jsonFaithful.js';
+import { runKeepsOut } from '../../../redaction/runRedaction.js';
+import type { ToolResultStatus } from '../../../semantics/toolOutcome.js';
 import { refusalIssues } from '../../../semantics/overclaim.js';
 import {
   readCallOccurrenceKey,
@@ -5,6 +8,35 @@ import {
   type CallOccurrenceKey,
 } from '../../../lib/callOccurrence.js';
 import type { NegativeRuntimeCall } from './capture.js';
+
+/** Statuses for which a declaration cannot establish a successful lookup. */
+export function reportsNoRead(status: ToolResultStatus | undefined): boolean {
+  return (
+    status === 'invalid' || status === 'denied' || status === 'failure' || status === 'pending'
+  );
+}
+
+/** A protected key anywhere in the original return rules out precise evidence. */
+function hasPrivateResultKey(scope: object, value: unknown): boolean {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    Object.entries(value).some(
+      ([key, item]) => runKeepsOut(scope, key) || hasPrivateResultKey(scope, item),
+    )
+  );
+}
+
+/** Judge direct and page declarations on the same detached, recordable data. */
+export function negativeReturnSnapshot<T>(scope: object, value: T) {
+  if (!isJsonFaithful(value)) return { copy: value, keptOut: true };
+  try {
+    const copy = structuredClone(value);
+    return { copy, keptOut: hasPrivateResultKey(scope, copy) };
+  } catch {
+    return { copy: value, keptOut: true };
+  }
+}
 
 /** Occurrence evidence kept with the application's validation report. */
 export interface NegativeDeclarationOccurrence {

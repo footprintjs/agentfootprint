@@ -30,7 +30,7 @@ Safe provider intervention evidence; terminal outcomes are never an accepted ans
 
 > `readonly` `optional` **providerRef?**: `string`
 
-Defined in: [src/provider-contract/types/response.ts:71](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L71)
+Defined in: [src/provider-contract/types/response.ts:82](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L82)
 
 ***
 
@@ -38,7 +38,7 @@ Defined in: [src/provider-contract/types/response.ts:71](https://github.com/foot
 
 > `readonly` `optional` **rawThinking?**: `unknown`
 
-Defined in: [src/provider-contract/types/response.ts:86](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L86)
+Defined in: [src/provider-contract/types/response.ts:97](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L97)
 
 v2.14 — Provider-specific raw thinking data, opaque to the
 framework. Providers that support extended thinking populate this
@@ -79,7 +79,7 @@ Leaf-side omissions, also available to standalone callers without hooks.
 
 > `readonly` **stopReason**: `string`
 
-Defined in: [src/provider-contract/types/response.ts:70](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L70)
+Defined in: [src/provider-contract/types/response.ts:81](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L81)
 
 ***
 
@@ -105,9 +105,27 @@ Defined in: [src/provider-contract/types/response.ts:45](https://github.com/foot
 
 > `readonly` `optional` **cacheWrite?**: `number`
 
+#### final?
+
+> `readonly` `optional` **final?**: `true`
+
+Attest that the counters came from the final response for this one provider
+attempt. Pair with inputBasis. Include only measured counters, including
+real zero, and omit unavailable cache or thinking counts.
+For attestation, output includes all generated tokens on this attempt.
+Thinking, when supplied, counts a subset of that output exactly once.
+Leave final unset when only visible output is known and reasoning may be missing.
+The receipt can use this evidence when this attempt reports no usage hook.
+
 #### input
 
 > `readonly` **input**: `number`
+
+#### inputBasis?
+
+> `readonly` `optional` **inputBasis?**: `"fresh"` \| `"total"`
+
+Declare whether attested input excludes cache traffic or already includes it.
 
 #### output
 
@@ -118,7 +136,8 @@ Defined in: [src/provider-contract/types/response.ts:45](https://github.com/foot
 > `readonly` `optional` **thinking?**: `number`
 
 v2.14 — count of reasoning/thinking tokens used by the model.
-Distinct from `output` (which is visible-content tokens).
+In an explicitly attested final receipt, this is part of `output`.
+Other, unqualified summaries can report visible content separately.
 
 Semantics:
   - `undefined` — provider doesn't expose / no thinking enabled
@@ -129,10 +148,8 @@ Semantics:
                   for both Anthropic extended thinking and
                   OpenAI o1/o3 reasoning_tokens)
 
-Cost dashboards reading `cost.tick` events should track this
-separately from `output` — pricing differs (Anthropic charges
-extended thinking at output rates; OpenAI o1/o3 reasoning tokens
-are billed as a separate line item).
+Check the provider's accounting basis before interpreting cost events.
+Never add thinking to an attested output total.
 
 ***
 
@@ -140,7 +157,7 @@ are billed as a separate line item).
 
 > `readonly` `optional` **wireManifest?**: [`WireToolManifest`](/docs/api/interfaces/WireToolManifest)
 
-Defined in: [src/provider-contract/types/response.ts:101](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L101)
+Defined in: [src/provider-contract/types/response.ts:112](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L112)
 
 9.60.0 — what this request ACTUALLY carried, read back from the
 serialized body after every transform (see adapters/llm/wireManifest.ts,

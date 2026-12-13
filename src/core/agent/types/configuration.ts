@@ -54,6 +54,7 @@ export interface RunConfigContext {
 
 /**
  * Per-run configuration resolver — see `AgentBuilder.configure`. Called
- * exactly once per run, synchronously, at the start of the run.
+ * exactly once per run, synchronously, at the start of the run. Resume keeps
+ * the checkpointed configuration. Use a tool read for changing page data.
  */
 export type RunConfigFn = (ctx: RunConfigContext) => RunConfig | undefined;

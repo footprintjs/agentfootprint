@@ -259,6 +259,7 @@
       "renderVerdictTable",
       "reportScriptOutcome",
       "requestInput",
+      "resumeToolResult",
       "runArtifactStoreCase",
       "runArtifactStoreConformance",
       "runbookAsTool",

@@ -19,10 +19,10 @@ export interface BedrockConverseCommand {
   system?: Array<{ text: string } | BedrockCachePoint>;
   toolConfig?: {
     tools: Array<BedrockTool | BedrockCachePoint>;
-    /** v7.26 — Converse's forced choice of one named tool. `{ tool: { name } }`
-     *  is the arm that names it; the API also has `auto` / `any`, which this
-     *  library has no use for and therefore does not model. */
-    toolChoice?: { tool: { name: string } };
+    toolChoice?: { tool: { name: string } } | { auto: Record<string, never> };
+  };
+  additionalModelRequestFields?: {
+    tool_choice: { disable_parallel_tool_use: true };
   };
   inferenceConfig?: {
     maxTokens?: number;
@@ -128,6 +128,13 @@ export interface BedrockProviderOptions {
   readonly defaultModel?: string;
   /** Default max tokens when not in the request. Default 4096. */
   readonly defaultMaxTokens?: number;
+  /**
+   * Set false to ask a recognized Claude route to propose at most one tool
+   * per reply. Applies only when tools are present. The model receives a
+   * request, so check actual calls and handle refusals before reporting success.
+   * Omitted or true leaves both Converse operations unchanged.
+   */
+  readonly parallelToolCalls?: boolean;
   /** @internal Pre-built client for testing. */
   readonly _client?: BedrockClient;
   /**

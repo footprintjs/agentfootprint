@@ -581,33 +581,67 @@ receipt. The reader requires the recording's own run ID and the call's
 recorded iteration to agree with that key. An unbound receipt contributes
 an unknown observation without consulting the rate card. Use the key within
 the same owning recording when displaying the call alongside its prompt
-composition. Each observed provider attempt
-has its own ordinal. The rows preserve reported counts and leave missing
-counts unknown. They record the effective model route where the adapter
-reports it, including the Invoke Model gateway. Anthropic, Bedrock and
-OpenAI-compatible adapters also supply usage when their response reports it.
-A custom provider can forward `onUsageReported` and report cumulative counts
-with their input basis. OpenAI streaming still requires its existing usage
-option.
+composition. In a `QuestionUsage` result, each `QuestionUsageCall` adds
+its call key to the fields of a `CallUsageRecord`. The `ModelUsageAttempt`
+rows each have an ordinal and can retain `ReportedUsage`. Anthropic, Bedrock,
+OpenAI-compatible adapters and the Invoke Model gateway report usage when
+their transport supplies it, and can identify the effective model route.
+OpenAI streaming still requires its usage option.
 
-The `QuestionUsage` has a `QuestionUsageCall` for each matched request.
-Its `CallUsageRecord` retains `ModelUsageAttempt` rows. A provider supplies
-`ReportedUsage`, with input marked as fresh or inclusive of cache traffic.
+A custom provider publishes the latest cumulative counters for that attempt
+through `hooks?.onUsageReported?.(report)`. Forward the hooks when wrapping
+a provider or a retry decorator. Include the actual `inputBasis`, preserve
+omitted counters, and set `final` only when the transport establishes a final
+report. Send an updated cumulative report as more counters arrive. Counts
+from successive reports within one attempt are never added together.
 
-A `UsageSubtotal` holds a known numeric portion and its missing observation
-count. Supply a route-specific `UsageRateCard` in `QuestionUsageOptions`
-to see a `UsageEstimate` alongside each supported attempt.
+If a provider only receives usage with its final response, it can explicitly
+attest that response's `LLMResponse.usage` with `inputBasis` and `final: true`.
+Supply both measured input and measured output for this single provider
+attempt, including zero only when the transport reported zero. Leave missing
+cache or thinking counters out. For these receipts, `output` is the total
+generated token count, including any thinking tokens. The optional `thinking`
+count breaks down that total. For example, with three output tokens including
+two thinking tokens, charge for three output tokens. If the provider gives
+only a visible count, use the usage hook when a measured total becomes
+available or leave the total unknown. Keep both attestation fields absent for a
+normalized summary, an aggregate, or a wrapper whose attempts are opaque.
 
-A subtotal's `known` value covers the retained numeric observations.
-`incomplete` counts observations with missing or incomplete evidence. A
-reported zero contributes zero. A missing rate, usage report or recording
-leaves part of the total unknown. Give each matching route a host rate card
-with a source and effective date to estimate cost. An inclusive input count
-is split for pricing only when the cache buckets establish the split.
-Reasoning tokens are details of generation, so the estimate never adds them
-to output. The estimate describes observed provider attempts. Hidden
-transport retries, billing adjustments and provider invoices remain outside
-the recording. Existing cost events and budgets keep their current behavior.
+<CodeFile
+  path="examples/features/attested-response-usage.ts"
+  region="attest-response-usage"
+  title="Report measured usage on a provider's final response"
+/>
+
+On an observed successful completion or yielded terminal stream response,
+the receipt uses that attestation only when the same leaf attempt sent no
+usage callback. Any callback takes priority, including provisional reports
+and reports without counters. A retry or fallback's earlier attempts keep
+their own rows and gaps. Canceled calls, terminal interventions, and
+unattested response summaries supply no response fallback. Report actual
+usage on intervention paths through the hook.
+
+| Final provider report | Total input | Fresh input |
+| --- | ---: | ---: |
+| Fresh input 5, cache read 2, cache write omitted | Unknown | 5 |
+| Fresh input 5, cache read 2, cache write 0 | 7 | 5 |
+| Inclusive input 5, both cache buckets omitted | 5 | Unknown |
+
+In a `UsageSubtotal`, `known` is the numeric portion from retained
+observations, or `null` when none establish a value. `incomplete` counts
+gaps for that subtotal.
+A provisional report can contribute a known amount and still leave an
+incomplete observation. Completeness is per subtotal. A known input total
+can coexist with unknown cache buckets or an incomplete cost estimate.
+
+Supply a route-specific `UsageRateCard` with a source and effective date in
+`QuestionUsageOptions` to attach a `UsageEstimate` to supported attempts. Pricing uses disjoint fresh input,
+cache reads, cache writes and output. Inclusive input supports that split
+only when both cache buckets establish it. Reasoning is a reported
+breakdown and adds no separate charge. The receipt can include observed
+failed attempts and retries. Hidden transport retries, billing adjustments
+and provider invoices are outside the recording. Existing cost events and
+budgets keep their current behavior.
 
 ## How far an answer stands
 

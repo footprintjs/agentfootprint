@@ -19,6 +19,7 @@ export function buildInput(
   model: string,
   defaultMaxTokens: number,
   cacheFacts: BedrockCacheFacts | undefined,
+  parallelToolCalls?: boolean,
 ): {
   readonly input: BedrockConverseCommand;
   readonly cache: { reason: CacheCommandReason; points: number };
@@ -52,6 +53,9 @@ export function buildInput(
   };
   if (req.systemPrompt) input.system = [{ text: req.systemPrompt }];
   if (req.tools && req.tools.length > 0) {
+    if (parallelToolCalls === false && bedrockClaudeFamily(model) === undefined) {
+      throw new TypeError('bedrock: parallelToolCalls false requires a recognized Claude model.');
+    }
     input.toolConfig = {
       tools: req.tools.map(toBedrockTool),
       // v7.26 — forced choice of one named tool. Nested inside the same guard
@@ -59,6 +63,11 @@ export function buildInput(
       // it on a request that carries no tools.
       ...(req.toolChoice && { toolChoice: { tool: { name: req.toolChoice.name } } }),
     };
+    if (parallelToolCalls === false) {
+      // The typed Converse choice owns the mode. Send only the Claude extension here.
+      input.toolConfig.toolChoice ??= { auto: {} };
+      input.additionalModelRequestFields = { tool_choice: { disable_parallel_tool_use: true } };
+    }
   }
   const inference: BedrockConverseCommand['inferenceConfig'] = {
     maxTokens: req.maxTokens ?? defaultMaxTokens,
@@ -144,6 +153,13 @@ function toBedrockTool(schema: LLMToolSchema): BedrockTool {
   };
 }
 
+function bedrockClaudeFamily(model: string): string | undefined {
+  const route = bedrockModelArn(model);
+  if (route?.kind === 'application-inference-profile') return undefined;
+  const id = route?.id ?? model;
+  return /^(?:[a-z]+\.)?anthropic\./.test(id) ? anthropicModelFamily(id) : undefined;
+}
+
 /**
  * The Converse ToolResultBlock status is documented for Amazon Nova and
  * Claude 3 and 4. Only recognizable Bedrock model routes qualify.
@@ -155,7 +171,7 @@ function supportsBedrockToolResultStatus(model: string): boolean {
 
   const id = arn?.id ?? model;
   if (/^(?:[a-z]+\.)?anthropic\./.test(id)) {
-    const family = anthropicModelFamily(id);
+    const family = bedrockClaudeFamily(model);
     return family !== undefined && /^claude-(?:3-|[a-z]+-4(?:-|$))/.test(family);
   }
 

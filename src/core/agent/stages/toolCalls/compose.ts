@@ -317,6 +317,8 @@ export function composeToolCallOperations(deps: ToolCallsHandlerDeps) {
     endCall,
   });
   const { resumePlain } = buildResumePlain(deps, {
+    refuseOverCeiling,
+    judgeColumns,
     lookupTool,
     peelsReserved,
     afterMoment,

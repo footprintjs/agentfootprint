@@ -96,6 +96,7 @@ export function trackCallUsage(scope: TypedScope<AgentState>) {
           const attempt = attempts.get(event.id);
           if (attempt !== undefined) {
             attempt.settlement = event.settlement;
+            attempt.reported ??= event.responseUsage;
             // Only settlement received under the owning hooks can replace the
             // enclosing row. An outstanding child remains an unknown charge.
             for (let parent = attempt.parent; parent && !parent.superseded; parent = parent.parent)

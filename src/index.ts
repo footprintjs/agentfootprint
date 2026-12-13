@@ -194,8 +194,8 @@ export type { GroupKind, GroupMember, GroupMetadata, GroupTranslator } from './c
 // Pause/Resume primitives — consumer API for human-in-the-loop tools.
 // `PauseRequest` (the throwable signal class) stays internal; consumers
 // detect pauses via `isPauseRequest(err)` / `isPaused(outcome)`.
-// `askHuman` is the HITL-named alias for `pauseHere` — same behavior,
-// reads more naturally inside a tool that's asking a person to decide.
+export { resumeToolResult } from './core/resumeToolResult.js';
+// `askHuman` is the HITL-named alias for `pauseHere`.
 export {
   pauseHere,
   askHuman,
