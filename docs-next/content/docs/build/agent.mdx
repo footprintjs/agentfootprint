@@ -144,8 +144,9 @@ have its own policy text; a canary may want last week's prompt.
 Rebuilding the whole agent per request works and is wasteful. Reaching in and
 mutating one is worse — the trace then describes an agent that no longer exists.
 
-`.configure((ctx) => ({ model?, instructions? }))` resolves **once per run**, at
-the start of the run:
+`.configure(fn)` resolves **once per run**, at the start. `agent.resume` keeps
+the original configuration, including `appendedInstructions`. For page state
+that can change during a pause, [validate a fresh tool read](doc:pausable#report-a-page-tool-result).
 
 <CodeFile path="examples/features/36-per-run-config.ts" region="configure" title="examples/features/36-per-run-config.ts (region: configure)" />
 
@@ -218,9 +219,8 @@ costs nothing in the log.
 
 Tools are the *iteration* axis and already have an owner: `.toolProvider()`,
 consulted every iteration so gates can react to what just happened. `.configure()`
-deliberately does not duplicate it, and does not reach past `model` and
-`instructions` into the rest of the run — `temperature`, `maxTokens` and the tool
-set stay where they were set.
+can set `model`, `instructions`, `appendedInstructions` and `cacheLayout`.
+`temperature`, `maxTokens` and the tool set stay where they were set.
 
 Calling `.configure()` twice throws. A silently-overridden resolver is a config
 that lies.

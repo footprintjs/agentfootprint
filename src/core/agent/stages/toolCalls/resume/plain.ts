@@ -2,7 +2,12 @@ import { recordServedLimits } from '../../../honesty/libraryResultLimits.js';
 import { callOccurrenceField } from '../../../../../lib/callOccurrence.js';
 import type { ToolResourcesOperations } from '../contracts/operations/resources.js';
 import type { ToolCallsHandlerDeps } from '../contracts/handlerDeps.js';
-import { toolResultExecutionField } from '../execution/outcomeField.js';
+import { pageResultOf } from '../../../../resumeToolResult.js';
+import {
+  outcomeField,
+  reportedStatusField,
+  toolResultExecutionField,
+} from '../execution/outcomeField.js';
 import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../../../types.js';
 import { commitSettledToolHistory } from '../../../honesty/settledToolCalls.js';
@@ -32,6 +37,7 @@ interface ResumePlainLinks {
   readonly peelsReserved: ToolCatalogOperations['peelsReserved'];
   readonly afterMoment: ToolMiddlewareOperations['afterMoment'];
   readonly placeResults: ToolArtifactsOperations['placeResults'];
+  readonly refuseOverCeiling: ToolLimitsOperations['refuseOverCeiling'];
   readonly capResults: ToolLimitsOperations['capResults'];
   readonly applyStepReturn: ToolStepsOperations['applyStepReturn'];
   readonly settleBatch: ToolSettlementOperations['settleBatch'];
@@ -99,16 +105,31 @@ export function buildResumePlain(
       links.peelsReserved(tool),
       frame.callOccurrenceKey,
     );
-    // No `error` flag: a human's answer is not a tool failure.
+    // A page can declare status only through the host's explicit opt-in.
+    // As on direct dispatch, a reported failure is a return, not a throw.
+    const page = pageResultOf(input);
+    const refusal =
+      page &&
+      links.refuseOverCeiling(
+        scope,
+        { toolName, toolCallId, iteration },
+        tool,
+        page.content,
+        page.status,
+      );
+    const result = refusal ?? (page ? page.content : input);
+    const status = refusal === undefined ? page?.status : 'invalid';
+    const declaration = status === undefined ? {} : { status };
+    const settled = { ran: true, clean: refusal === undefined, ...declaration };
     const { modelResult: rawPauseResult, toolResultDisposition } = await links.afterMoment(scope, {
-      returned: true,
+      returned: settled.clean,
       ...occurrence,
       ...(tool && { tool }),
       toolName,
       toolCallId,
       iteration,
       args,
-      result: input,
+      result,
       negativeResultId:
         deps.negativeClaimsArmed === true ? pausedNegativeResultId(scope) : undefined,
       history: [...(scope.history as readonly LLMMessage[])],
@@ -130,8 +151,8 @@ export function buildResumePlain(
     const pausePlaced = await links.placeResults(
       scope,
       { toolName, toolCallId, iteration, ...occurrence },
-      { result: input, modelResult: rawPauseResult },
-      true,
+      { result, modelResult: rawPauseResult },
+      settled.clean,
     );
     const pauseCapped = links.capResults(toolName, pausePlaced);
     const modelResult = pauseCapped.modelResult;
@@ -139,15 +160,11 @@ export function buildResumePlain(
     // Step boundary (9.18.0) — THE HITL step ("ask a human, then export"):
     // the tool paused mid-step and the person's answer IS its result, so the
     // step is decided here at the same boundary it would have been inline,
-    // by the same rule (`stepOutcomeOf`). The answer is a value, never a
-    // declared status, so the step advances as 'not-reported' and the model
-    // reads that the step ran and its tool declared no status. The pointer
-    // itself crossed the checkpoint for free (it is committed shared state);
-    // this is the half that has to be wired.
+    // by the same rule (`stepOutcomeOf`). Ordinary answers still declare no status.
     if (deps.stepPlanFor) {
       resultStr = links.applyStepReturn(
         scope,
-        { toolName, toolCallId, iteration, ...occurrence, settled: { ran: true, clean: true } },
+        { toolName, toolCallId, iteration, ...occurrence, settled },
         resultStr,
       );
     }
@@ -174,10 +191,12 @@ export function buildResumePlain(
           toolCallId,
           toolName,
           ...occurrence,
+          ...outcomeField(settled),
+          ...reportedStatusField(settled),
           ...toolResultExecutionField(
             deps.answerLayer,
             'returned',
-            !Object.is(modelResult, pausePlaced.modelResult),
+            !settled.clean || !Object.is(modelResult, pausePlaced.modelResult),
           ),
           ...(toolResultDisposition !== undefined && { toolResultDisposition }),
           ...(answersAsk !== undefined && { answersAsk }),
@@ -189,8 +208,14 @@ export function buildResumePlain(
     const newHistory = pauseSettlement.history;
     commitSettledToolHistory(scope, newHistory);
     // Drives `on-tool-return` triggers, same as every other dispatch path.
-    scope.lastToolResult = { toolName, result: resultStr };
-    appendBatchResult(scope, { toolName, result: resultStr, toolCallId, ...occurrence });
+    scope.lastToolResult = { toolName, result: resultStr, ...declaration };
+    appendBatchResult(scope, {
+      toolName,
+      result: resultStr,
+      toolCallId,
+      ...occurrence,
+      ...declaration,
+    });
     // The person's answer IS the tool's result (the handler's contract
     // above), so it ran by definition.
     await judgeLanded(
@@ -216,7 +241,7 @@ export function buildResumePlain(
     recordServedLimits(
       scope,
       { toolName, toolCallId, ...occurrence },
-      true,
+      settled.clean,
       toolResultDisposition,
       pauseCapped.cut,
     );
@@ -230,6 +255,7 @@ export function buildResumePlain(
         // — the same split the other four paths keep. Capped when a ceiling is
         // configured, because the marker IS the result on every channel.
         result: pauseCapped.result,
+        ...declaration,
         durationMs: Date.now() - startMs,
         ...(pauseCapped.modelResult !== pauseCapped.result && {
           modelResult: pauseCapped.modelResult,
@@ -238,6 +264,7 @@ export function buildResumePlain(
       true,
       undefined,
       deps.negativeClaimsArmed === true ? pausedNegativeResultId(scope) : undefined,
+      page ? args : undefined,
     );
     links.bracketSettled(scope, pauseSettlement);
     typedEmit(scope, 'agentfootprint.agent.iteration_end', {

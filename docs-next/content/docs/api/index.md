@@ -872,6 +872,7 @@ title: agentfootprint
 - [renderVerdictTable](/docs/api/functions/renderVerdictTable)
 - [reportScriptOutcome](/docs/api/functions/reportScriptOutcome)
 - [requestInput](/docs/api/functions/requestInput)
+- [resumeToolResult](/docs/api/functions/resumeToolResult)
 - [runArtifactStoreCase](/docs/api/functions/runArtifactStoreCase)
 - [runArtifactStoreConformance](/docs/api/functions/runArtifactStoreConformance)
 - [runbookAsTool](/docs/api/functions/runbookAsTool)
