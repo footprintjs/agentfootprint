@@ -413,7 +413,7 @@
     "@modelcontextprotocol/sdk": "*",
     "@opentelemetry/api": "*",
     "@yarflam/potion-base-8m": "*",
-    "footprintjs": "^14.3.0",
+    "footprintjs": "^14.11.0",
     "google-auth-library": "*",
     "ioredis": "*",
     "jose": "*",
@@ -529,7 +529,7 @@
     "eslint": "^8.57.1",
     "eslint-config-prettier": "^6.15.0",
     "eslint-plugin-import": "^2.32.0",
-    "footprintjs": "^14.3.0",
+    "footprintjs": "^14.11.0",
     "github-slugger": "^2.0.0",
     "google-auth-library": "^11.0.1",
     "jose": "^6.2.7",
@@ -549,6 +549,6 @@
   },
   "dependencies": {
     "contextfootprint": "0.1.1",
-    "foottrace": "^2.3.2"
+    "foottrace": "^3.1.0"
   }
 }

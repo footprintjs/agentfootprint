@@ -33,7 +33,7 @@ it('holds the optional runtime door to the named engine export', () => {
   );
 });
 
-it('bundles the engine loader without resolving a subpath absent at the peer floor', async () => {
+it('bundles the engine loader even when the continuation subpath is unavailable', async () => {
   const output = await build({
     entryPoints: [file],
     bundle: true,
@@ -42,10 +42,10 @@ it('bundles the engine loader without resolving a subpath absent at the peer flo
     write: false,
     plugins: [
       {
-        name: 'engine-peer-floor',
+        name: 'missing-child-continuation',
         setup(builder) {
           builder.onResolve({ filter: /^footprintjs\/child-continuation$/ }, () => ({
-            errors: [{ text: 'The 14.3.0 peer has no child-continuation export' }],
+            errors: [{ text: 'The child-continuation export is unavailable' }],
           }));
         },
       },

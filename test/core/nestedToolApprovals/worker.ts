@@ -1,3 +1,4 @@
+import { register } from 'node:module';
 import { FlowChartExecutor, flowChart, type FlowchartCheckpoint } from 'footprintjs';
 import {
   Agent,
@@ -26,6 +27,7 @@ type Input = {
   variant: Variant;
   requireApprovals: boolean;
   nested?: boolean;
+  missingChildContinuation?: boolean;
   longGate?: boolean;
   original?: boolean;
   implementation?: string;
@@ -40,6 +42,18 @@ type Input = {
 const raw = process.env.AF_NESTED_APPROVAL_FIXTURE;
 if (raw === undefined) throw new Error('Missing nested-tool fixture input');
 const input = JSON.parse(raw) as Input;
+// The supported engine exports this subpath. Hide only that import in this fresh process.
+if (input.missingChildContinuation) {
+  const loader = `
+    export function resolve(specifier, context, nextResolve) {
+      if (specifier === 'footprintjs/child-continuation') {
+        throw new Error('ERR_PACKAGE_PATH_NOT_EXPORTED: node_modules/footprintjs');
+      }
+      return nextResolve(specifier, context);
+    }
+  `;
+  register('data:text/javascript,' + encodeURIComponent(loader));
+}
 const counts: FinanceCounters = { lookup: 0, orderRead: 0, gateEntries: 0, answers: 0, effects: 0 };
 
 async function runMounted() {
