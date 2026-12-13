@@ -44,11 +44,19 @@ expands its shorthand.
 
 <CodeFile path="examples/features/80-invoke-model-gateway.ts" region="stable-prefix" title="Request a one-hour stable prefix" />
 
-On both `invoke` and `invoke-with-response-stream`, existing stable tool and
-system markers get `cache_control: { type: 'ephemeral', ttl: '1h' }`. The
-conversation marker keeps its default lifetime. Appended instructions stay
-after the stable system cut. The same four-marker limit applies. A request
-shows what the client sent. Check the gateway's usage reports for cache hits.
+On the ordinary single-provider path shown here, both `invoke` and
+`invoke-with-response-stream` send `cache_control: { type: 'ephemeral', ttl: '1h' }`
+on existing stable tool and system markers. The conversation marker keeps its
+default lifetime. The same four-marker limit applies. The Agent skips this automatic
+upgrade when you set an explicit `cacheStrategy`, replay signed history, or use
+a `reliability.providers` chain.
+
+`appendedInstructions` comes last in the system prompt slot. If the Agent
+includes ontology text, it follows those instructions in the final request.
+Both stay outside the stable prefix, even with a one-hour lifetime.
+
+A request shows what the client sent. Check the gateway's usage reports for
+cache hits.
 
 Keep this configuration limited to `stablePrefixTtl`. Declaring `turnLayout`
 also lets the Agent propose a second system checkpoint with `afterMemory`.
