@@ -6,7 +6,7 @@ title: RunConfigFn
 
 > **RunConfigFn** = (`ctx`) => [`RunConfig`](/docs/api/interfaces/RunConfig) \| `undefined`
 
-Defined in: [src/core/agent/types/configuration.ts:60](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L60)
+Defined in: [src/core/agent/types/configuration.ts:67](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L67)
 
 Per-run configuration resolver — see `AgentBuilder.configure`. Called
 exactly once per run, synchronously, at the start of the run. Resume keeps

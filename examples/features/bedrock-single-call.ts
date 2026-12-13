@@ -1,4 +1,5 @@
 /** The transport is local. Inspect what the adapter asks for without an AWS call. */
+import { Agent, defineTool } from '../../src/index.js';
 import { bedrock } from '../../src/doors/providers.js';
 import { isCliEntry, printResult, type ExampleMeta } from '../helpers/cli.js';
 
@@ -51,7 +52,24 @@ export async function run() {
       },
     ],
   });
-  return request;
+  const direct = request;
+  // #region per-run-batching
+  const buildAgent = (pausesForPage: boolean) =>
+    Agent.create({ provider: { ...provider, stream: undefined }, model: 'bedrock' })
+      .configure(() => ({ parallelToolCalls: !pausesForPage }))
+      .tool(
+        defineTool({
+          name: 'point',
+          description: 'Show one or two marks in order.',
+          inputSchema: { type: 'object', properties: {} },
+          execute: () => 'Shown.',
+        }),
+      )
+      .build();
+  await buildAgent(false).run({ message: 'Read in bulk.' });
+  await buildAgent(true).run({ message: 'Compare the two largest groups.' });
+  // #endregion per-run-batching
+  return direct;
 }
 
 if (isCliEntry(import.meta.url)) {

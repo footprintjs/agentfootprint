@@ -97,20 +97,31 @@ export function createComposeStage(config: SystemPromptSlotConfig) {
         );
       }
     }
-    // The run's appended text goes LAST, after every injected piece, so the
+    // Run and resume text follow every injected piece, in that order, so the
     // text in front of it is the same from run to run and stays cached. It
     // is base text the app wrote (`source: 'base'`), told apart from the
     // base prompt by its `sourceId` — the cache mount reads that name and
     // keeps it out of the cross-run prefix (`mountInput.ts · systemSourcesOf`).
-    const appended = args.appendedInstructions;
-    if (appended !== undefined && appended.length > 0) {
+    for (const [sourceId, appended, reason] of [
+      [
+        APPENDED_INSTRUCTIONS_ID,
+        args.appendedInstructions,
+        'Agent.configure() appendedInstructions',
+      ],
+      [
+        'resumeAppendedInstructions',
+        args.resumeAppendedInstructions,
+        'Agent.resume() appendedInstructions',
+      ],
+    ] as const) {
+      if (!appended) continue;
       injections.push({
         contentSummary: truncate(appended, 80),
-        contentHash: fnv1a(`sp:${APPENDED_INSTRUCTIONS_ID}:${appended}`),
+        contentHash: fnv1a(`sp:${sourceId}:${appended}`),
         slot: 'system-prompt',
         source: 'base',
-        sourceId: APPENDED_INSTRUCTIONS_ID,
-        reason: 'Agent.configure() appendedInstructions',
+        sourceId,
+        reason,
         rawContent: appended,
       });
     }

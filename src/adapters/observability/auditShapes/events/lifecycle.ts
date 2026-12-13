@@ -123,6 +123,7 @@ export function lifecycleShapes() {
     }),
 
     'agentfootprint.agent.route_decided': eventShape<'agentfootprint.agent.route_decided'>({
+      subagentRunId: str,
       turnIndex: num,
       iterIndex: num,
       chosen: oneOf(

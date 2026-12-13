@@ -9,7 +9,7 @@ import { pageResultOf } from '../../../resumeToolResult.js';
 import { withdrawProvenWindow } from './provenWindowCheckpoint.js';
 import { startRunRecording } from '../recording/recording.js';
 import { nestedInterruptQuestion, readNestedToolAnswer } from '../../../nestedToolApproval.js';
-import type { AgentRunOptions } from '../runOptions/options.js';
+import type { AgentRunOptions, AgentResumeOptions } from '../runOptions/options.js';
 import { refuseKnownSpentAnswer, refuseMissingPlainAnswer } from '../../resumeAnswer.js';
 import { throughAroundTurn } from '../../aroundTurn/index.js';
 import { resumeStateOf, resumeSessionOf } from '../../resumeCheckpoint.js';
@@ -55,6 +55,7 @@ import {
 import type { AgentOutput } from '../../types.js';
 import { negativeCheckpointOf } from '../../negativeClaims/checkpoint.js';
 import { requestOf } from '../../../requestOfRun.js';
+import { protectsPrompt, splitResumeOptions } from './instructions.js';
 import { withoutTime } from '../../run/withoutTime.js';
 import { resumeRedactionOf } from '../../run/resumeRedaction.js';
 import type { AgentContext } from '../contracts.js';
@@ -67,7 +68,7 @@ export async function resume(
   this: Pick<AgentContext, 'native' | 'resumeOwned'>,
   checkpoint: FlowchartCheckpoint,
   input?: unknown,
-  options?: AgentRunOptions,
+  options?: AgentResumeOptions,
 ): Promise<AgentOutput | RunnerPauseOutcome> {
   this.native.noteResumeTakenUp(checkpoint);
   return this.native.runExecution().withRun((invocation) =>
@@ -85,12 +86,13 @@ export function resumeOwned(
   invocation: RunnerInvocation<AgentRunValues>,
   checkpoint: FlowchartCheckpoint,
   input?: unknown,
-  options?: AgentRunOptions,
+  options?: AgentResumeOptions,
 ): Promise<AgentOutput | RunnerPauseOutcome> {
+  const leg = splitResumeOptions(options);
   return throughAroundTurn(
     this.configuration.aroundTurnPort,
     { kind: 'resume', checkpoint, answer: input, options },
-    () => this.resumeLeg(invocation, checkpoint, input, options),
+    () => this.resumeLeg(invocation, checkpoint, input, leg.options, leg.instructions),
     (legFailed) => finishLeg(invocation.run, legFailed),
     (failure) => this.noteAroundTurnFailed(invocation, failure),
   );
@@ -115,6 +117,7 @@ export async function resumeLeg(
   checkpoint: FlowchartCheckpoint,
   input?: unknown,
   options?: AgentRunOptions,
+  instructions?: string,
 ): Promise<AgentOutput | RunnerPauseOutcome> {
   // Taken up, before anything can refuse: from here every use of a consent
   // decision passes through the one spend a door watching this pause sees
@@ -123,6 +126,12 @@ export async function resumeLeg(
   const citationsEnabled = this.configuration.citationOptions !== undefined;
   checkpoint = resumeCitationCheckpoint(checkpoint, citationsEnabled);
   const state = resumeStateOf(checkpoint);
+  const changeInstructions = (state.resumeAppendedInstructions ?? '') !== (instructions ?? '');
+  if (changeInstructions && protectsPrompt(state)) {
+    throw new TypeError(
+      'Agent.resume cannot change appendedInstructions during immutable signed replay.',
+    );
+  }
   if (
     this.configuration.turnResourceCatalog &&
     needsSignedReplay(Array.isArray(state.history) ? state.history : [], state.requestReplay)
@@ -394,12 +403,13 @@ export async function resumeLeg(
     !!capture &&
     (leg.policy !== undefined || invocation.value.redaction?.privateFields() !== undefined);
   const legCheckpoint: FlowchartCheckpoint =
-    leg.policy === undefined && !coverCatalog
+    leg.policy === undefined && !coverCatalog && !changeInstructions
       ? checkpoint
       : {
           ...checkpoint,
           sharedState: {
             ...checkpoint.sharedState,
+            ...(changeInstructions && { resumeAppendedInstructions: instructions ?? '' }),
             ...(leg.policy && { runRedaction: carriedRunPolicy(leg.policy) }),
             ...(coverCatalog &&
               capture && {

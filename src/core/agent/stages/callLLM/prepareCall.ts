@@ -110,11 +110,8 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
   });
 
   // ── the system-prompt join ────────────────────────────────────────
-  // The pieces are committed (`systemPromptInjections`); THIS STRING IS NOT.
-  // It lives and dies inside this stage, which is why the join is one
-  // exported function rather than four lines here — a reader rebuilding what
-  // the model was served has to apply the identical rule to the identical
-  // records (`composeRequest.ts` · `joinSystemPrompt`).
+  // Only systemPromptInjections are committed. Readers rebuild the served
+  // text from the same pieces with the same joinSystemPrompt function.
   const trustedSystemPrompt = joinSystemPrompt(systemPromptInjections);
   const recoveryPiece =
     deps.hasEvidenceRecovery === true
@@ -334,13 +331,16 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
   });
 
   const startMs = Date.now();
-  // Auto follows the actual provider/model, including cache-selected models
-  // and each reliability fallback. Explicit strategies retain their refusals.
+  const parallel =
+    activeToolSchemas.length && 'resolvedParallelToolCalls' in scope
+      ? scope.resolvedParallelToolCalls
+      : undefined;
   let baseRequest = selectOutputFormat(
     {
       ...(systemPrompt.length > 0 && { systemPrompt }),
       messages: wireMessages,
       ...(activeToolSchemas.length > 0 && { tools: activeToolSchemas }),
+      ...(parallel !== undefined && { parallelToolCalls: parallel }),
       model,
       ...(deps.temperature !== undefined && { temperature: deps.temperature }),
       ...(deps.maxTokens !== undefined && { maxTokens: deps.maxTokens }),
@@ -413,14 +413,14 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
     cachingDisabled: scope.cachingDisabled ?? false,
   });
   const llmRequest = selectOutputFormat(
-    cachePrepared.request,
+    parallel === undefined
+      ? cachePrepared.request
+      : { ...cachePrepared.request, parallelToolCalls: parallel },
     provider,
     deps.nativeOutputAuto === true,
     detached.outputFormat,
   );
-  // Judge the final request on the effective brain/configured model, not
-  // the agent's build-time default. This is before provider I/O and outside
-  // the reliability loop: retrying cannot repair an unsupported contract.
+  // Judge the prepared request on the effective model before dispatch.
   assertForcedRequestSupported(provider, llmRequest);
 
   // ── THE RECEIPT ──────────────────────────────────────────────────────

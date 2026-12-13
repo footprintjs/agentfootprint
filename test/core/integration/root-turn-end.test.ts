@@ -12,6 +12,7 @@ type TurnEnd = AgentfootprintEventMap[typeof TURN_END];
 const TURN_EVENTS = new Set<string>([
   'agentfootprint.agent.turn_start',
   TURN_END,
+  'agentfootprint.agent.route_decided',
   'agentfootprint.stream.llm_start',
   'agentfootprint.stream.llm_end',
   'agentfootprint.stream.token',
@@ -106,7 +107,26 @@ it.each([
         expect(new Set(mountedTurnEvents.map((event) => event.type))).toEqual(TURN_EVENTS);
         for (const event of mountedTurnEvents)
           expect(event.meta.mountedTurn, event.type).toBe(true);
+        const routes = mounted.filter(
+          (event) => event.type === 'agentfootprint.agent.route_decided',
+        );
+        const opened = mounted.find((event) => event.type === 'agentfootprint.agent.turn_start');
+        if (!opened) throw Error('Expected a mounted start.');
+        expect(routes[0]?.payload).toMatchObject({
+          subagentRunId:
+            events === served
+              ? '[REDACTED]'
+              : `${opened.meta.runId}/agent/0/${opened.meta.runtimeStageId}`,
+        });
+        if (turn === 'resumed') {
+          expect(routes).toHaveLength(2);
+          expect(routes[1]?.payload).not.toHaveProperty('subagentRunId');
+        }
         const owning = events.filter((event) => !event.meta.subflowPath.includes('member'));
+        for (const event of owning.filter(
+          (event) => event.type === 'agentfootprint.agent.route_decided',
+        ))
+          expect(event.payload).not.toHaveProperty('subagentRunId');
         for (const event of owning)
           expect(event.meta, event.type).not.toHaveProperty('mountedTurn');
       }

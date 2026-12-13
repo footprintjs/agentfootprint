@@ -60,6 +60,24 @@ still return no tool calls, and the adapter never silently drops a second
 call or retries without the setting. Check actual tool results. An
 unstarted sibling retains its non-execution record on resume.
 
+### Share a provider between runs
+
+Return `parallelToolCalls` from `.configure()` to override the provider
+default for one run. A page that pauses should request `false`. Use `true`
+to allow model batching. Omitting the field inherits the adapter default.
+The resolver runs once. Resume uses the saved choice, including after a
+JSON round trip. A tool-free call needs no batching setting.
+
+<CodeFile path="examples/features/bedrock-single-call.ts" region="per-run-batching" title="Two policies on one provider" />
+
+The Bedrock Claude, Anthropic, browser Anthropic and invoke-model gateway
+adapters implement this request option. A custom adapter must honor the
+request or refuse an unsupported model, then declare
+`carriesParallelToolCalls: true`. Retry and circuit breaker wrappers preserve
+this declaration. A fallback pair needs both providers to support it.
+An undeclared recipient refuses a configured tool-bearing request before
+dispatch. A provider request cannot guarantee that a model will call a tool.
+
 For one page action with two targets, give the tool a second optional
 target on the same snapshot. Verify both targets before starting. Present
 them in order and resume once with both outcomes. If the picture changes

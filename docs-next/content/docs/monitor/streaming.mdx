@@ -123,6 +123,15 @@ agent.on('agentfootprint.stream.tool_end', (e) => {
 
 ## Pause events
 
+For a mounted Agent, `agentfootprint.agent.route_decided` includes
+`payload.subagentRunId` when the native execution observed that child's
+`agentfootprint.agent.turn_start`. Sibling branches have distinct start
+addresses even with identical names. Root decisions and resumed children
+without a start in this leg omit the field. A redaction policy can mask the
+identifier. An AG-UI stream using the native run ID uses the same identifier.
+If the host supplies a different run ID, use the recorded start address
+within that run to join the two streams.
+
 When a tool asks for a human (`pauseHere(...)` / `askHuman(...)`), the run suspends mid-turn. The tool's `tool_start` is followed by `agentfootprint.pause.request`, and `agent.run()` returns a paused outcome (`{ paused: true, checkpoint, pauseData }`). Both `tool_end` and `turn_end` are still pending at that point. `agent.resume(...)` fires `agentfootprint.pause.resume`, then the paused tool's `tool_end` and the rest of the turn events as usual.
 
 ```ts

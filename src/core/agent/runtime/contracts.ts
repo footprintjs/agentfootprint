@@ -1,5 +1,5 @@
 import type { AgentConfiguration } from './configuration/types.js';
-import type { AgentRunOptions } from './runOptions/options.js';
+import type { AgentRunOptions, AgentResumeOptions } from './runOptions/options.js';
 import type { AgentAroundTurnFailedPayload } from '../../../events/payloads/agent.js';
 import type { AgentRunValues } from '../runValues.js';
 import type {
@@ -108,19 +108,20 @@ export interface AgentMethods {
   resume(
     checkpoint: FlowchartCheckpoint,
     input?: unknown,
-    options?: AgentRunOptions,
+    options?: AgentResumeOptions,
   ): Promise<AgentOutput | RunnerPauseOutcome>;
   resumeOwned(
     invocation: RunnerInvocation<AgentRunValues>,
     checkpoint: FlowchartCheckpoint,
     input?: unknown,
-    options?: AgentRunOptions,
+    options?: AgentResumeOptions,
   ): Promise<AgentOutput | RunnerPauseOutcome>;
   resumeLeg(
     invocation: RunnerInvocation<AgentRunValues>,
     checkpoint: FlowchartCheckpoint,
     input?: unknown,
     options?: AgentRunOptions,
+    instructions?: string,
   ): Promise<AgentOutput | RunnerPauseOutcome>;
   checkpoint(): AgentRunCheckpoint | undefined;
   checkpointFor(

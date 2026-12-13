@@ -366,7 +366,7 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
 
   const provider: LLMProvider = {
     name: PROVIDER_NAME,
-    // This wire forwards forced tool choice. System text uses the top-level field.
+    carriesParallelToolCalls: true,
     carriesForcedToolChoice: true,
     supportsForcedToolChoice: (model) => anthropicTakesForcedToolChoice(modelFor(model)),
     thinkingBinding: (model) => anthropicThinkingBinding(modelFor(model), options.thinkingBinding),
@@ -445,11 +445,10 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
   return bindCheckpointRoute(provider, modelFor);
 }
 
-/**
- * Class form of {@link invokeModelGateway}, for code that prefers `new`.
- */
+/** Class form of {@link invokeModelGateway}. */
 export class InvokeModelGatewayProvider implements LLMProvider {
   readonly name = PROVIDER_NAME;
+  readonly carriesParallelToolCalls = true;
   readonly carriesForcedToolChoice = true;
   /** The inner declarations resolve this adapter's shorthand before looking up the model. */
   readonly supportsForcedToolChoice: (model: string) => boolean;

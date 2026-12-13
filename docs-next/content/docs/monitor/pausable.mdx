@@ -81,6 +81,14 @@ receive `toolResult.status` set to `error` for those outcomes. The other
 statuses (`success`, `partial`, `pending`, `absent`) do not set the error flag.
 The helper requires defined content and accepts no proposed effects.
 
+Observe `agentfootprint.stream.tool_end` for `payload.status`, the effective
+result status. Correlate it with `payload.callOccurrenceKey` when present.
+If a size ceiling substitutes an invalid result, the related
+`agentfootprint.tools.result_refused` event preserves the original
+`payload.declaredStatus`. A partial result reaches the model as content
+alone. Include the scope and what remains unread in that content, for
+example “First 20 rows only. The remaining pages were not read.”
+
 A declared refusal still answers a call that entered. Dropping the question
 with `agent.abandonPause()` supplies no result. A later call in the same batch
 that never started keeps its own `notDispatched` record. Consent gates and
@@ -89,9 +97,13 @@ typed input requests still require their own answers.
 ### Configuration across the pause
 
 `.configure(fn)` runs once at the start of the run. Resume keeps the original
-run configuration, including `appendedInstructions`. Passing that field to
-`resume` is unsupported. For changing page information use a scoped tool read
-like the one above. Start a new run to resolve a new configuration.
+run configuration, including `appendedInstructions`. An optional third argument
+to `agent.resume` adds trusted host instructions for this leg after the original
+text. Supply an own string property of at most 4,096 UTF-8 bytes. A second
+pause ends that guidance. Omit it or pass an empty string to resume without it.
+An active signed replay requires the same prompt. Changing or dropping its
+guidance is refused before the decision is spent. Keep page data and user
+replies in the validated tool result. Start a new run to resolve a new configuration.
 
 ## Typed asks — a registered component collects the answer
 

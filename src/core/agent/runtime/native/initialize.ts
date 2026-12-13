@@ -10,6 +10,7 @@ import { hostedTurns } from '../../hostTurn.js';
 import { refuseMountedWrapper, replacedTurnMethods } from '../../aroundTurn/index.js';
 import { componentResources } from '../../componentResources.js';
 import { capturePauseOwnership, abandonStoredPause } from '../../pauseOwnership.js';
+import { entityId } from '../../../entityId.js';
 import { registerRunnerLive, runnerLive } from '../../../runnerLive.js';
 import { agentComponentObservers } from '../../componentObservers.js';
 import { bindScopeComputation, captureLateEmitter } from '../../../../redaction/runRedaction.js';
@@ -76,6 +77,9 @@ export function initializeAgent(
     componentSetup: (component, value, entry) => {
       value.resources = componentResources(component, () => this.toolSessions());
       if (entry?.kind === 'resume') value.resources.expectAnswer();
+      // A component has its own closure even when sibling agents share
+      // a display name or runner. No opening event means no child handle.
+      let mountedStart: string | undefined;
       const observers = agentComponentObservers(component, value, entry, {
         causal: this.configuration.memories.some((memory) => memory.type === 'causal'),
         window: this.configuration.windowStrategy !== undefined,
@@ -96,6 +100,13 @@ export function initializeAgent(
           bindScopeComputation(scope, {
             owner: component,
             ownsTurn: run.own,
+            mountedTurn(type, stageId) {
+              if (type === 'agentfootprint.agent.turn_start') mountedStart = stageId;
+              if (type === 'agentfootprint.agent.turn_end') mountedStart = undefined;
+              if (type === 'agentfootprint.agent.route_decided' && mountedStart)
+                return entityId(run.context.runId, 'agent', 0, mountedStart);
+              return;
+            },
             retired: () => run.retired,
             emit: observers.emit,
           });

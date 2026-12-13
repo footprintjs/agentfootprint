@@ -27,6 +27,9 @@ export function describeProviderDispatch(provider: LLMProvider, request: LLMRequ
 
 /** One capability rule at both request boundaries, before cache or model I/O. */
 export function assertForcedRequestSupported(provider: LLMProvider, request: LLMRequest): void {
+  if (request.parallelToolCalls !== undefined && provider.carriesParallelToolCalls !== true) {
+    throw new TypeError('The selected provider does not support per-run parallelToolCalls.');
+  }
   if (request.toolChoice !== undefined && !forcedToolChoiceFor(provider, request.model)) {
     throw new UnsupportedToolChoiceError({ provider: provider.name, model: request.model });
   }

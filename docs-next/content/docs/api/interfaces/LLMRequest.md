@@ -12,7 +12,7 @@ Defined in: [src/provider-contract/types/request.ts:4](https://github.com/footpr
 
 > `readonly` `optional` **cacheMarkers?**: readonly `CacheMarker`[]
 
-Defined in: [src/provider-contract/types/request.ts:30](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/request.ts#L30)
+Defined in: [src/provider-contract/types/request.ts:32](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/request.ts#L32)
 
 Cache markers (v2.6+) — provider-agnostic prefix-cache hints
 populated by `CacheStrategy.prepareRequest` after the agent's
@@ -29,7 +29,7 @@ cache support (OpenAI auto-cache, Mock, NoOp) ignore it.
 
 > `readonly` `optional` **maxTokens?**: `number`
 
-Defined in: [src/provider-contract/types/request.ts:17](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/request.ts#L17)
+Defined in: [src/provider-contract/types/request.ts:19](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/request.ts#L19)
 
 ***
 
@@ -45,7 +45,7 @@ Defined in: [src/provider-contract/types/request.ts:6](https://github.com/footpr
 
 > `readonly` **model**: `string`
 
-Defined in: [src/provider-contract/types/request.ts:15](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/request.ts#L15)
+Defined in: [src/provider-contract/types/request.ts:17](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/request.ts#L17)
 
 ***
 
@@ -53,7 +53,7 @@ Defined in: [src/provider-contract/types/request.ts:15](https://github.com/footp
 
 > `readonly` `optional` **outputFormat?**: `object`
 
-Defined in: [src/provider-contract/types/request.ts:97](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/request.ts#L97)
+Defined in: [src/provider-contract/types/request.ts:99](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/request.ts#L99)
 
 Constrain the model's TEXT answer to a JSON Schema with the provider's
 own structured output — `.outputSchema(parser, { strategy: 'native' })`.
@@ -76,11 +76,21 @@ The schema is the wire copy `nativeOutputFormat` built; send it as-is.
 
 ***
 
+### parallelToolCalls?
+
+> `readonly` `optional` **parallelToolCalls?**: `boolean`
+
+Defined in: [src/provider-contract/types/request.ts:16](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/request.ts#L16)
+
+Per-request override of the provider's tool batching default.
+
+***
+
 ### signal?
 
 > `readonly` `optional` **signal?**: `AbortSignal`
 
-Defined in: [src/provider-contract/types/request.ts:19](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/request.ts#L19)
+Defined in: [src/provider-contract/types/request.ts:21](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/request.ts#L21)
 
 ***
 
@@ -88,7 +98,7 @@ Defined in: [src/provider-contract/types/request.ts:19](https://github.com/footp
 
 > `readonly` `optional` **stop?**: readonly `string`[]
 
-Defined in: [src/provider-contract/types/request.ts:18](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/request.ts#L18)
+Defined in: [src/provider-contract/types/request.ts:20](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/request.ts#L20)
 
 ***
 
@@ -104,7 +114,7 @@ Defined in: [src/provider-contract/types/request.ts:5](https://github.com/footpr
 
 > `readonly` `optional` **temperature?**: `number`
 
-Defined in: [src/provider-contract/types/request.ts:16](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/request.ts#L16)
+Defined in: [src/provider-contract/types/request.ts:18](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/request.ts#L18)
 
 ***
 
@@ -112,7 +122,7 @@ Defined in: [src/provider-contract/types/request.ts:16](https://github.com/footp
 
 > `readonly` `optional` **thinking?**: `object`
 
-Defined in: [src/provider-contract/types/request.ts:58](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/request.ts#L58)
+Defined in: [src/provider-contract/types/request.ts:60](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/request.ts#L60)
 
 v2.14 — request the LLM emit reasoning/thinking content on this call.
 
@@ -150,7 +160,7 @@ LLM call the agent makes. Leave undefined to call without thinking
 
 > `readonly` `optional` **toolChoice?**: `object`
 
-Defined in: [src/provider-contract/types/request.ts:81](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/request.ts#L81)
+Defined in: [src/provider-contract/types/request.ts:83](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/request.ts#L83)
 
 v7.26 — force the model to answer through one named tool.
 

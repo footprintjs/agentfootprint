@@ -143,6 +143,7 @@ export function browserAnthropic(options: BrowserAnthropicProviderOptions): LLMP
   const provider: LLMProvider = {
     name: 'browser-anthropic',
     carriesInMessages: CARRIES_IN_MESSAGES,
+    carriesParallelToolCalls: true,
     carriesForcedToolChoice: true,
     supportsForcedToolChoice: (model) =>
       anthropicTakesForcedToolChoice(modelOf(model, defaultModel)),
@@ -264,6 +265,7 @@ export function browserAnthropic(options: BrowserAnthropicProviderOptions): LLMP
 export class BrowserAnthropicProvider implements LLMProvider {
   readonly name = 'browser-anthropic';
   readonly carriesInMessages = CARRIES_IN_MESSAGES;
+  readonly carriesParallelToolCalls = true;
   readonly carriesForcedToolChoice = true;
   /** The inner declaration resolves this adapter's shorthand before looking up the model. */
   readonly supportsForcedToolChoice: (model: string) => boolean;

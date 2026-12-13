@@ -59,7 +59,9 @@ export interface AnthropicMessagesBody {
   // (anthropicThinkingWire.ts): a budget, or adaptive.
   thinking?: AnthropicThinkingParam;
   // Emitted only when `parallelToolCalls: false`, or for a forced choice.
-  tool_choice?: { type: 'auto'; disable_parallel_tool_use: true } | { type: 'tool'; name: string };
+  tool_choice?:
+    | { type: 'auto'; disable_parallel_tool_use: true }
+    | { type: 'tool'; name: string; disable_parallel_tool_use?: true };
   // Emitted only for `LLMRequest.outputFormat` (`.outputSchema(s, { strategy:
   // 'native' })`) — Anthropic's structured outputs. Absent on every other body.
   output_config?: { format: { type: 'json_schema'; schema: Record<string, unknown> } };
@@ -201,15 +203,19 @@ export function buildMessagesBody(
   // model — only the COUNT is capped. Guarded on `body.tools`: Anthropic
   // rejects `tool_choice` on a request that carries no tools, and an agent's
   // final answer call often has none.
-  if (options.parallelToolCalls === false && body.tools !== undefined && body.tools.length > 0) {
+  const parallel = req.parallelToolCalls ?? options.parallelToolCalls;
+  if (parallel === false && body.tools !== undefined && body.tools.length > 0) {
     body.tool_choice = { type: 'auto', disable_parallel_tool_use: true };
   }
   // Forced choice of one named tool (`.outputSchema(s, { strategy:
-  // 'tool-forced' })`). Written LAST so it wins over the parallel cap:
-  // capping how many tools a reply may use is a preference, constraining
-  // WHICH tool answers is the contract the run is built on. Same guard.
+  // 'tool-forced' })`). Retain the legacy named choice for adapter defaults.
+  // An explicit single-call request keeps the cap alongside the required name.
   if (req.toolChoice && body.tools !== undefined && body.tools.length > 0) {
-    body.tool_choice = { type: 'tool', name: req.toolChoice.name };
+    body.tool_choice = {
+      type: 'tool',
+      name: req.toolChoice.name,
+      ...(req.parallelToolCalls === false && { disable_parallel_tool_use: true }),
+    };
   }
   // The structured-output format (`strategy: 'native'`), as the agent built
   // it (`core/agent/nativeOutputFormat.ts`): sent as-is, never re-shaped here.

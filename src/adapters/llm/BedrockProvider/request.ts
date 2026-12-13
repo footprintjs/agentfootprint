@@ -19,7 +19,7 @@ export function buildInput(
   model: string,
   defaultMaxTokens: number,
   cacheFacts: BedrockCacheFacts | undefined,
-  parallelToolCalls?: boolean,
+  defaultParallelToolCalls?: boolean,
 ): {
   readonly input: BedrockConverseCommand;
   readonly cache: { reason: CacheCommandReason; points: number };
@@ -46,6 +46,7 @@ export function buildInput(
   ) {
     throw new UnsupportedToolChoiceError({ provider: 'bedrock', model });
   }
+  const parallelToolCalls = req.parallelToolCalls ?? defaultParallelToolCalls;
   const positions: (BedrockMessagePosition | undefined)[] = [];
   const input: BedrockConverseCommand = {
     modelId: model,
