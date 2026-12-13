@@ -78,6 +78,38 @@ describe('native route correlation through the public AG-UI serializer', () => {
         iterIndex: native.payload.iterIndex,
       });
     }
+    const parent = 'prior/agent/0/parent';
+    const toolCallId = 'prior/tool/0/parent';
+    const mount = ['parent'];
+    const reader = agUiSerializer({
+      ...options,
+      resume: {
+        version: 1,
+        runId: 'prior',
+        interruptId: 'prior/interrupt/0/parent',
+        call: { toolCallId, mount, client: false },
+        rootAgent: false,
+        scopes: [
+          { mount: [], steps: [], calls: [] },
+          {
+            mount,
+            subagentRunId: parent,
+            name: 'parent',
+            steps: [],
+            calls: [{ toolCallId, client: false }],
+          },
+        ],
+      },
+    });
+    const native = routes[0]!.native;
+    const delivered: Array<string | undefined> = [];
+    const restore = observeRoutes(reader, (_, frame) => delivered.push(frame.subagentRunId));
+    const first = restore({
+      ...native,
+      meta: { ...native.meta, subflowPath: ['parent', 'missed-child'] },
+    });
+    expect(first.find((e) => e.type === 'CUSTOM')?.subagentRunId).toBe(parent);
+    expect(delivered).toEqual([undefined]);
     const missed = agUiSerializer(options).event(routes[0]!.native);
     expect(missed).toContainEqual(expect.objectContaining({ type: 'CUSTOM', name: routeName }));
     expect(missed.find((event) => event.type === 'CUSTOM')).not.toHaveProperty('subagentRunId');

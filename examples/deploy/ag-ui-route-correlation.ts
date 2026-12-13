@@ -29,7 +29,9 @@ export function observeRoutes(
     const frames = translation.event(native);
     for (const frame of frames) {
       if (frame.type === 'SUBAGENT_STARTED') {
-        open.set(frame.subagentRunId, JSON.stringify(native.meta.subflowPath));
+        // A restored open precedes the first native event and may have no address.
+        const path = frame.metadata?.agentfootprint?.subflowPath;
+        if (path) open.set(frame.subagentRunId, JSON.stringify(path));
       } else if (frame.type === 'SUBAGENT_FINISHED' || frame.type === 'SUBAGENT_ERROR') {
         open.delete(frame.subagentRunId);
       } else if (native.type === routeName && frame.type === 'CUSTOM' && frame.name === routeName) {
