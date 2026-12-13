@@ -67,6 +67,10 @@ import type {
   LLMRequest,
   LLMResponse,
 } from '../../provider-contract/types.js';
+import {
+  bindCheckpointRoute,
+  forwardCheckpointRoute,
+} from '../../provider-contract/checkpointRoute.js';
 import { asContextWindowExceeded } from '../../provider-contract/contextWindow.js';
 import {
   assembleAnthropicStream,
@@ -309,6 +313,7 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
   const fetchImpl: InvokeModelGatewayFetch = options.fetch ?? ((input, init) => fetch(input, init));
   /** The ONE mode function: declared below and used for every body. */
   const modeOf = thinkingModeWith(options.thinkingMode);
+  const modelFor = (asked: string) => gatewayModelOf(asked, options.model) || asked;
 
   /** POST one request; a non-2xx becomes a typed error before anything is read. */
   async function post(
@@ -327,6 +332,7 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
     const preparation = prepareAnthropicReplay(req, modelId, PROVIDER_NAME);
     const body = buildInvokeBody(
       preparation.request,
+      modelFor,
       modelId,
       modeOf,
       defaultMaxTokens,
@@ -358,24 +364,13 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
     return { response, body, bindingFactory, omissions: preparation.omissions };
   }
 
-  const modelFor = (model: string): string => gatewayModelOf(model, options.model);
-  return {
+  const provider: LLMProvider = {
     name: PROVIDER_NAME,
-    // The default message roles match this wire. System text takes the top-level field.
-    // Declaring more could silently drop a system-role injection.
-    //
-    // `tool_choice: { type: 'tool', name }` is part of the Anthropic body this
-    // wire forwards, and a field deployment verified the gateway honours it.
+    // This wire forwards forced tool choice. System text uses the top-level field.
     carriesForcedToolChoice: true,
     supportsForcedToolChoice: (model) => anthropicTakesForcedToolChoice(modelFor(model)),
     thinkingBinding: (model) => anthropicThinkingBinding(modelFor(model), options.thinkingBinding),
-    // `promptCaching` is deliberately ABSENT, for the same reason the line
-    // above is present: a capability is declared where it is true of the
-    // ENDPOINT. The body writes `cache_control` wherever markers point, but no
-    // deployment has verified that a gateway forwards the field to InvokeModel,
-    // so the agent sends none. An operator who has verified theirs declares it:
-    //   { ...invokeModelGateway(opts), promptCaching: { mode: 'breakpoints', maxBreakpoints: 4, reportsUsage: true } }
-    //
+    // Only an operator who verified the endpoint may declare promptCaching.
     // The thinking handler IS declared: `fromAnthropicResponse` passes blocks as `rawThinking`.
     thinkingHandler: anthropicThinkingHandler,
     // Which thinking request each model takes (anthropicThinkingWire.ts); the
@@ -447,6 +442,7 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
       }
     },
   };
+  return bindCheckpointRoute(provider, modelFor);
 }
 
 /**
@@ -465,6 +461,7 @@ export class InvokeModelGatewayProvider implements LLMProvider {
 
   constructor(options: InvokeModelGatewayOptions) {
     this.inner = invokeModelGateway(options);
+    forwardCheckpointRoute(this, this.inner);
     this.thinkingMode = this.inner.thinkingMode!;
     this.supportsForcedToolChoice = this.inner.supportsForcedToolChoice!;
     this.thinkingBinding = this.inner.thinkingBinding!;
@@ -489,6 +486,7 @@ interface InvokeModelBody extends AnthropicMessagesBody {
 
 function buildInvokeBody(
   req: LLMRequest,
+  checkpointRoute: (asked: string) => string,
   modelId: string,
   thinkingMode: (model: string) => ThinkingMode,
   defaultMaxTokens: number,
@@ -499,6 +497,7 @@ function buildInvokeBody(
   return {
     anthropic_version: INVOKE_MODEL_ANTHROPIC_VERSION,
     ...buildMessagesBody(req, {
+      checkpointRoute,
       model: modelId,
       thinkingMode,
       provider: PROVIDER_NAME,
@@ -508,16 +507,14 @@ function buildInvokeBody(
   };
 }
 
-/** The model a request names, the shorthand resolved. A shorthand with no
- *  `model` option stays as it is — `modelIdFor` refuses that request. */
-function gatewayModelOf(asked: string, fallback: string | undefined): string {
-  return asked && asked !== PROVIDER_NAME ? asked : fallback || asked;
+function gatewayModelOf(asked: string, fallback: string | undefined): string | undefined {
+  return asked && asked !== PROVIDER_NAME ? asked : fallback;
 }
 
 function modelIdFor(req: LLMRequest, fallback: string | undefined): string {
   const asked = req.model;
-  if (asked && asked !== PROVIDER_NAME) return asked;
-  if (fallback) return fallback;
+  const id = gatewayModelOf(asked, fallback);
+  if (id) return id;
   throw new InvokeModelGatewayError({
     reason: 'no-model',
     message:

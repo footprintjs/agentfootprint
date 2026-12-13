@@ -5,8 +5,7 @@
  */
 import type { PromptCaching, CacheMarker } from '../../cache/types.js';
 import type { BedrockCacheFacts } from './bedrockModels.js';
-import { sha256Hex } from '../../lib/sha256.js';
-import { splitSystemPrompt } from './systemPromptSplit.js';
+import { splitSystemPrompt, splitTurnCheckpoint } from './systemPromptSplit.js';
 
 export interface BedrockCachePoint {
   cachePoint: { type: 'default'; ttl?: '1h' };
@@ -143,22 +142,9 @@ function namedBlocks(
   marker: CacheMarker,
   model: string | undefined,
 ) {
-  const cut = marker.prefixChars;
-  const text = stable.join('');
-  if (
-    marker.field !== 'system' ||
-    !marker.turnCheckpoint ||
-    marker.turnCheckpoint.model !== model ||
-    cut === undefined ||
-    !Number.isSafeInteger(cut) ||
-    cut <= stable[0].length ||
-    cut > text.length ||
-    marker.turnCheckpoint.promptDigest !== sha256Hex(text)
-  )
-    return undefined;
-  const middle = text.slice(stable[0].length, cut);
-  const tail = text.slice(cut);
-  if (!middle.trim() || (tail && !tail.trim())) return undefined;
+  const parts = splitTurnCheckpoint(stable, marker, model);
+  if (!parts) return undefined;
+  const [middle, tail] = parts;
   return [{ text: middle }, { cachePoint: { type: 'default' } }, ...(tail ? [{ text: tail }] : [])];
 }
 

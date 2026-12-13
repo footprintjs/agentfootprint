@@ -1,3 +1,6 @@
+import type { CacheMarker } from '../../cache/types.js';
+import { sha256Hex } from '../../lib/sha256.js';
+
 /**
  * The one rule for cutting a system prompt at a cache boundary, shared by the
  * breakpoint wires (Anthropic Messages, Bedrock Converse).
@@ -21,4 +24,30 @@ export function splitSystemPrompt(
   const prefix = text.slice(0, prefixChars);
   const rest = text.slice(prefixChars);
   return prefix.trim() === '' || rest.trim() === '' ? undefined : [prefix, rest];
+}
+
+/** Verify the named cut against the final model and entire prompt. Only the
+ * suffix of an existing stable split can be divided. An empty tail is valid. */
+export function splitTurnCheckpoint(
+  stable: readonly [string, string],
+  marker: Pick<CacheMarker, 'field' | 'prefixChars' | 'turnCheckpoint'>,
+  model: string | undefined,
+): readonly [memory: string, tail: string] | undefined {
+  const cut = marker.prefixChars;
+  const text = stable.join('');
+  if (
+    marker.field !== 'system' ||
+    !marker.turnCheckpoint ||
+    marker.turnCheckpoint.model !== model ||
+    cut === undefined ||
+    !Number.isSafeInteger(cut) ||
+    cut <= stable[0].length ||
+    cut > text.length ||
+    marker.turnCheckpoint.promptDigest !== sha256Hex(text)
+  )
+    return undefined;
+  const middle = text.slice(stable[0].length, cut);
+  const tail = text.slice(cut);
+  if (!middle.trim() || (tail && !tail.trim())) return undefined;
+  return [middle, tail];
 }

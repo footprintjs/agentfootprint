@@ -388,7 +388,7 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
     systemPieces,
     baseRequest.systemPrompt ?? '',
   );
-  const detached = detachProviderInput(baseRequest, cacheMarkers, deps.outputFormat);
+  const detached = detachProviderInput(baseRequest, cacheMarkers, deps.outputFormat, provider);
   const citations = prepareCitationProjection(
     scope,
     deps.offerCitations === true &&

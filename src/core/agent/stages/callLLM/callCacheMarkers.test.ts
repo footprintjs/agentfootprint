@@ -6,7 +6,6 @@ import { cacheStrategyFor } from '../../../../cache/cacheStrategyFor.js';
 import type { CacheMarker, PromptCaching } from '../../../../cache/types.js';
 import { memoryInjectionKey } from '../../../../memory/define.types.js';
 import { callCacheMarkers } from './callCacheMarkers.js';
-import type { CallLLMStageDeps } from './types.js';
 import type { NamedSystemPiece } from './systemCachePrefix.js';
 
 const base = { source: 'base', rawContent: 'Base.' };
@@ -29,12 +28,14 @@ function derive({
   caching = capable,
   clash = false,
   override = false,
+  replay,
 }: {
   sent?: readonly NamedSystemPiece[];
   committed?: readonly NamedSystemPiece[];
   caching?: PromptCaching;
   clash?: boolean;
   override?: boolean;
+  replay?: Parameters<typeof callCacheMarkers>[4];
 } = {}) {
   const strategy = cacheStrategyFor({ name: 'synthetic', promptCaching: caching });
   const scope = {
@@ -49,13 +50,23 @@ function derive({
   return callCacheMarkers(
     scope,
     {
+      provider: {
+        name: 'synthetic',
+        async complete() {
+          throw Error('unexpected call');
+        },
+      },
+      model: 'model',
+      maxIterations: 1,
+      cacheStrategy: strategy,
+      toolSchemas: [],
       runConfigured: true,
       layoutMemories: [{ id: 'x' }, { id: 'y' }],
-      cacheStrategyIsOverride: override,
-    } as CallLLMStageDeps,
+      ...(override && { cacheStrategyIsOverride: true }),
+    },
     strategy,
     'model',
-    undefined,
+    replay,
     committed,
     sent,
     joinSystemPrompt(sent),
@@ -94,11 +105,14 @@ describe('named system checkpoint identity', () => {
       expect(candidate).toHaveLength(2);
     }
   });
-  it('retains ordinary markers for nonparticipating breakpoint and automatic strategies and overrides', () => {
+  it('retains ordinary markers for nonparticipating breakpoint and automatic strategies, overrides and replay', () => {
     for (const candidate of [
       derive({ caching: { mode: 'breakpoints', reportsUsage: true, maxBreakpoints: 4 } }),
       derive({ caching: { mode: 'automatic', reportsUsage: true } }),
       derive({ override: true }),
+      derive({
+        replay: { history: [], wire: [], historyPositions: [], additions: [], frozenBefore: 0 },
+      }),
     ]) {
       expect(candidate).toEqual([{ ...marks[0], prefixChars: base.rawContent.length }, marks[1]]);
     }

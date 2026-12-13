@@ -58,10 +58,26 @@ Both stay outside the stable prefix, even with a one-hour lifetime.
 A request shows what the client sent. Check the gateway's usage reports for
 cache hits.
 
-Keep this configuration limited to `stablePrefixTtl`. Declaring `turnLayout`
-also lets the Agent propose a second system checkpoint with `afterMemory`.
-The InvokeModel adapter writes only the first system cut. For a separate
-named memory checkpoint, use a supporting [Bedrock Converse route](doc:aws-bedrock).
+## Add a short checkpoint after memory
+
+If the route also supports a second system checkpoint, use
+`cacheLayout: { afterMemory: 'reference', stablePrefixTtl: 'long' }` in the
+example above with a memory mounted as `reference`. The stable prefix keeps
+its requested hour. The memory block gets a separate short marker. Later
+text, including `appendedInstructions`, stays outside both system checkpoints.
+
+For a route that supports two checkpoints but only short lifetimes, declare
+`turnLayout: { longTtl: false }` and use `cacheLayout: { afterMemory: 'reference' }`.
+Keep the memory ID and route declaration under server control.
+
+With a fixed declaration for a verified endpoint, you can also set the model ID
+on the gateway and use `model: 'invoke-model-gateway'` on the Agent. The named
+checkpoint uses that gateway's configured model. If your capability resolver
+checks an exact model ID, keep using the full ID on the Agent as shown above.
+
+The named memory must supply one system block immediately after the ordinary
+cacheable prefix. A missing or ambiguous block, an intervening uncached block,
+or a full marker budget leaves the ordinary layout in place.
 
 ## A key per model
 

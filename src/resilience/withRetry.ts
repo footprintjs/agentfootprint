@@ -57,6 +57,7 @@ import {
   isProviderInterventionError,
   providerInterventionOf,
 } from '../provider-contract/intervention.js';
+import { forwardCheckpointRoute } from '../provider-contract/checkpointRoute.js';
 import { automaticReplayForbidden } from '../provider-contract/replaySafety.js';
 import { statedRetryAfterMs } from './statedWait.js';
 import { replayAttempts } from './replayAttempt.js';
@@ -318,7 +319,7 @@ export function withRetry(provider: LLMProvider, options: WithRetryOptions = {})
     };
   }
 
-  return wrapped;
+  return forwardCheckpointRoute(wrapped, provider);
 }
 
 /**
