@@ -22,6 +22,9 @@ not in this table, search `src/index.ts` for the nearest noun before writing cod
 
 | If you are about to build… | It is | Where | Since |
 |---|---|---|---|
+| Correlate a mounted agent’s route decisions with its observed start | `subagentRunId` | `src/events/payloads/agent.ts` | 21.1.0 |
+| Control tool batching per run on supporting adapters | `parallelToolCalls` | `src/core/agent/types/configuration.ts` | 21.1.0 |
+| Append trusted host instructions for one resumed leg | `appendedInstructions` | `src/core/agent/runtime/runOptions/options.ts` | 21.1.0 |
 | report explicitly attested token usage from a single provider attempt's final response | `LLMResponse` | `src/provider-contract/types/response.ts` | 20.24.0 |
 | Request at most one Claude tool call per reply on Bedrock | `parallelToolCalls` | `src/adapters/llm/BedrockProvider/types.ts` | 20.24.0 |
 | Resume a paused page tool with a declared result status | `resumeToolResult` | `src/core/resumeToolResult.ts` | 20.24.0 |
