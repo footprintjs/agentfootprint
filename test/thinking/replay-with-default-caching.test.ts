@@ -604,6 +604,12 @@ describe('signed tool turns with native context features', () => {
         const paused = await agent.run({ message: 'Look up the object.' });
         if (!isCheckInPause(paused)) throw new Error('Expected a native check-in');
         const checkpoint = JSON.parse(JSON.stringify(paused.checkpoint));
+        await expect(
+          agent.resume(checkpoint, checkInApproved({ request: paused.checkIn, by: 'fixture' }), {
+            appendedInstructions: 'Change the signed prefix.',
+          }),
+        ).rejects.toThrow(/immutable signed replay/);
+        expect(bodies).toHaveLength(1);
         const answer = await agent.resume(
           checkpoint,
           checkInApproved({ request: paused.checkIn, by: 'fixture' }),

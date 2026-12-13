@@ -300,5 +300,4 @@ export const words1 = {
   skill: true,
   'skill-brains': true,
   skill_activated: true,
-  skill_deactivated: true,
 } as const;

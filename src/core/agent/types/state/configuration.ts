@@ -32,5 +32,7 @@ export interface ConfigurationState {
    *  run (`RunConfig.appendedInstructions`). Same rule: absent unless a
    *  resolver returned it. */
   resolvedAppendedInstructions?: string;
+  resumeAppendedInstructions?: string;
+  resolvedParallelToolCalls?: boolean;
   resolvedCacheLayout?: import('../configuration.js').RunConfig['cacheLayout'];
 }

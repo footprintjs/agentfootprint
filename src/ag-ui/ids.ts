@@ -26,7 +26,7 @@
  * id, as the record serves it, rides `metadata.agentfootprint.toolCallId`.
  */
 
-import { encodeIdentityField } from '../memory/identity/encode.js';
+import { entityId } from '../core/entityId.js';
 
 /** The kinds of entity the adapter mints ids for. */
 export type AgUiIdKind = 'text' | 'reasoning' | 'tool' | 'result' | 'agent' | 'interrupt';
@@ -41,7 +41,7 @@ export interface AgUiIdMinter {
 
 /** Spell one id. Exported for the property test; the minter is the only caller. */
 export function agUiId(runId: string, kind: AgUiIdKind, n: number, address: string): string {
-  return `${encodeIdentityField(runId)}/${kind}/${n}/${address}`;
+  return entityId(runId, kind, n, address);
 }
 
 /** A minter for the AG-UI run `runId`. Refuses an empty run id: it would mint `_` ids. */

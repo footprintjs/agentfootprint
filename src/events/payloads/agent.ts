@@ -237,6 +237,9 @@ export type FixedRouteRationale =
 export type FixedPauseReason = 'stage requested pause';
 
 export interface AgentRouteDecidedPayload {
+  /** Mounted child's native turn identifier when this leg observed its
+   * start. Omitted on root decisions and after a cold continuation. */
+  readonly subagentRunId?: string;
   readonly turnIndex: number;
   readonly iterIndex: number;
   /**

@@ -145,7 +145,9 @@ Rebuilding the whole agent per request works and is wasteful. Reaching in and
 mutating one is worse — the trace then describes an agent that no longer exists.
 
 `.configure(fn)` resolves **once per run**, at the start. `agent.resume` keeps
-the original configuration, including `appendedInstructions`. For page state
+the original configuration, including `appendedInstructions`. The third argument
+to `agent.resume` can append [trusted guidance for one resumed leg](doc:pausable#configuration-across-the-pause).
+For page state
 that can change during a pause, [validate a fresh tool read](doc:pausable#report-a-page-tool-result).
 
 <CodeFile path="examples/features/36-per-run-config.ts" region="configure" title="examples/features/36-per-run-config.ts (region: configure)" />
@@ -219,7 +221,9 @@ costs nothing in the log.
 
 Tools are the *iteration* axis and already have an owner: `.toolProvider()`,
 consulted every iteration so gates can react to what just happened. `.configure()`
-can set `model`, `instructions`, `appendedInstructions` and `cacheLayout`.
+can set `model`, `instructions`, `appendedInstructions`, `cacheLayout` and
+`parallelToolCalls`. The last option controls how many tools a supporting model
+is asked to call in one message.
 `temperature`, `maxTokens` and the tool set stay where they were set.
 
 Calling `.configure()` twice throws. A silently-overridden resolver is a config

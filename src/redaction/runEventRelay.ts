@@ -6,6 +6,7 @@ import type { EventServing } from './served.js';
 const mountedTurnEvents = new Set([
   'agentfootprint.agent.turn_start',
   'agentfootprint.agent.turn_end',
+  'agentfootprint.agent.route_decided',
   'agentfootprint.stream.llm_start',
   'agentfootprint.stream.llm_end',
   'agentfootprint.stream.token',

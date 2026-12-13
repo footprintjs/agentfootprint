@@ -186,6 +186,7 @@ function retirePrivateBinding(privateRun: PrivateRun, bound: NativePrivateRule):
 export interface ScopeComputation {
   readonly owner: object;
   readonly ownsTurn?: boolean;
+  mountedTurn?(type: string, stageId: string): string | undefined;
   retired(): boolean;
   emit(type: string, payload: unknown): void;
 }
@@ -510,6 +511,10 @@ export function emitServed(
   if (computation !== undefined && !computation.retired()) {
     if (computation.ownsTurn === false && entry !== undefined) {
       entry.run.markMountedTurn?.(type, entry.stageId);
+      const subagentRunId = computation.mountedTurn?.(type, entry.stageId);
+      if (subagentRunId !== undefined && type === 'agentfootprint.agent.route_decided') {
+        payload = { ...(payload as object), subagentRunId };
+      }
     }
     computation.emit(type, payload);
   }

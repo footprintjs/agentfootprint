@@ -1,4 +1,5 @@
 import type { ActiveInjection } from '../../../../injection-engine/types.js';
+import type { AgentState } from '../../types.js';
 import { withMemoryRecall } from '../../memoryRecallInjections.js';
 
 /** Shared flat and grouped mount input for the system-prompt slot. */
@@ -15,6 +16,9 @@ export function systemPromptInput(
     ...(parent.resolvedInstructions !== undefined && {
       instructions: parent.resolvedInstructions as string,
     }),
+    ...(parent.resumeAppendedInstructions !== undefined && {
+      resumeAppendedInstructions: parent.resumeAppendedInstructions as string,
+    }),
     ...(parent.resolvedAppendedInstructions !== undefined && {
       appendedInstructions: parent.resolvedAppendedInstructions as string,
     }),
@@ -28,4 +32,16 @@ export function systemPromptInput(
       memoryIds,
     ),
   };
+}
+
+/** Classic turns retain their previous prompt. Recompose once when an
+ * explicit resume instruction changes, including its removal. */
+export function resumeGuidanceChanged(
+  state: Pick<AgentState, 'resumeAppendedInstructions' | 'systemPromptInjections'>,
+): boolean {
+  if (!('resumeAppendedInstructions' in state)) return false;
+  const previous = state.systemPromptInjections?.find(
+    (piece) => piece.source === 'base' && piece.sourceId === 'resumeAppendedInstructions',
+  );
+  return (previous?.rawContent ?? '') !== (state.resumeAppendedInstructions ?? '');
 }

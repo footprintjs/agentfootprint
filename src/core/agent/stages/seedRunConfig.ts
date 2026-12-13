@@ -10,6 +10,12 @@ export function seedRunConfig(
   if (resolved?.instructions !== undefined) scope.resolvedInstructions = resolved.instructions;
   if (typeof resolved?.appendedInstructions === 'string')
     scope.resolvedAppendedInstructions = resolved.appendedInstructions;
+  const parallel = resolved?.parallelToolCalls;
+  if (parallel !== undefined) {
+    if (typeof parallel !== 'boolean')
+      throw new TypeError('Expected parallelToolCalls to be boolean.');
+    scope.resolvedParallelToolCalls = parallel;
+  }
   const layout = resolved?.cacheLayout;
   if (!layout) return;
   const afterMemory =

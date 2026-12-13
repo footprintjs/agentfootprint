@@ -430,12 +430,17 @@ export function makeComposeStage(config: ToolsSlotConfig, prepared: PreparedTool
         const windows =
           config.timeWindows === undefined || args.timeWindows === undefined
             ? undefined
-            : rules.timeWindowsLine(ruled, winningTools, {
-                ...args.timeWindows,
-                ...(config.timeWindows.appZone !== undefined && {
-                  appZone: config.timeWindows.appZone,
-                }),
-              });
+            : rules.timeWindowsLine(
+                ruled,
+                winningTools,
+                {
+                  ...args.timeWindows,
+                  ...(config.timeWindows.appZone !== undefined && {
+                    appZone: config.timeWindows.appZone,
+                  }),
+                },
+                sourcesOf,
+              );
         const limits =
           config.timeLimits === true ? rules.timeLimitsLine(args.timeLimits) : undefined;
         // THE RUN CLOCK (G16) opens the line on every request under `.time()`: the model reads

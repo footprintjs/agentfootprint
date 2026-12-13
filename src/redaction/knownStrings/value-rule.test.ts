@@ -366,3 +366,13 @@ describe('the parts of the rule', () => {
     expect(served.withheldReasons).toEqual({ ok: 1, [SERVED_PLACEHOLDER]: SERVED_PLACEHOLDER });
   });
 });
+
+it('keeps a mounted run id field only on its native decision', () => {
+  const payload = { subagentRunId: 471 };
+  expect(keepKnownValues(payload, 'agentfootprint.stream.tool_progress')).not.toHaveProperty(
+    'subagentRunId',
+  );
+  expect(
+    keepKnownValues({ subagentRunId: 'nested/source' }, 'agentfootprint.agent.route_decided'),
+  ).toEqual({ subagentRunId: SERVED_PLACEHOLDER });
+});

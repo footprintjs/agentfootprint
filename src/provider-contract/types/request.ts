@@ -12,6 +12,8 @@ export interface LLMRequest {
     readonly toolResultStatus?: 'error';
   })[];
   readonly tools?: readonly LLMToolSchema[];
+  /** Per-request override of the provider's tool batching default. */
+  readonly parallelToolCalls?: boolean;
   readonly model: string;
   readonly temperature?: number;
   readonly maxTokens?: number;

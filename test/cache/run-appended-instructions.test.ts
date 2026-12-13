@@ -10,7 +10,7 @@
  * and the conversation breakpoint is kept for the run's own calls.
  */
 import { describe, expect, it } from 'vitest';
-import { Agent, defineTool } from '../../src/index.js';
+import { Agent, defineTool, isPaused, pauseHere, resumeToolResult } from '../../src/index.js';
 import { anthropic } from '../../src/doors/providers.js';
 
 type Body = Record<string, any>;
@@ -169,4 +169,98 @@ it('preserves the ordinary Anthropic request when a turn layout is supplied', as
     bodies.push(calls[0]);
   }
   expect(bodies[1]).toEqual(bodies[0]);
+});
+
+describe('guidance for one resumed leg', () => {
+  const panel = defineTool({
+    name: 'lookup',
+    description: 'Read a page.',
+    inputSchema: { type: 'object', properties: {} },
+    execute: () => pauseHere({ page: 'current' }),
+  });
+  const partial = () =>
+    resumeToolResult({ status: 'partial', content: 'First page only. Other rows were not read.' });
+  const prompt = (body: Body) => body.system.map((part: Body) => part.text).join('');
+
+  it.each([
+    ['classic', undefined],
+    ['dynamic', ''],
+    ['dynamic-grouped', 'Fresh guidance.'],
+  ] as const)('keeps the stable prefix in %s and next guidance %s', async (reactMode, next) => {
+    const f = fixture(['lookup', 'lookup', 'answer']);
+    let resolves = 0;
+    const create = () =>
+      Agent.create({ provider: f.provider, model: 'claude-haiku-4-5', reactMode })
+        .system(BASE)
+        .configure(() => {
+          resolves++;
+          return { appendedInstructions: 'Original.' };
+        })
+        .tool(panel)
+        .build();
+    const one = await create().run({ message: 'read' });
+    if (!isPaused(one)) throw Error('Expected the first page.');
+    const saved = JSON.parse(JSON.stringify(one.checkpoint));
+    const before = JSON.stringify(saved);
+    const restored = create();
+    const ends: unknown[] = [];
+    restored.on('agentfootprint.stream.tool_end', (event) => ends.push(event.payload));
+    const two = await restored.resume(saved, partial(), { appendedInstructions: 'First leg.' });
+    if (!isPaused(two)) throw Error('Expected another page.');
+    expect(JSON.stringify(saved)).toEqual(before);
+    expect(ends).toMatchObject([{ toolCallId: 'c1', status: 'partial' }]);
+    await restored.resume(
+      JSON.parse(JSON.stringify(two.checkpoint)),
+      partial(),
+      next === undefined ? undefined : { appendedInstructions: next },
+    );
+    expect(f.bodies.map(prompt)).toEqual([
+      BASE + '\n\nOriginal.',
+      BASE + '\n\nOriginal.\n\nFirst leg.',
+      BASE + '\n\nOriginal.' + (next ? '\n\n' + next : ''),
+    ]);
+    for (const body of f.bodies) {
+      expect(body.system[0]).toEqual({
+        type: 'text',
+        text: BASE,
+        cache_control: { type: 'ephemeral' },
+      });
+      expect(body.system.slice(1).every((block: Body) => block.cache_control === undefined)).toBe(
+        true,
+      );
+    }
+    expect(resolves).toBe(1);
+  });
+
+  it('rejects invalid guidance without spending the answer and accepts exactly 4096 UTF-8 bytes', async () => {
+    const f = fixture(['lookup', 'answer']);
+    const agent = Agent.create({ provider: f.provider, model: 'claude-haiku-4-5' })
+      .system(BASE)
+      .tool(panel)
+      .build();
+    const one = await agent.run({ message: 'read' });
+    if (!isPaused(one)) throw Error('Expected a page.');
+    const full = 'é'.repeat(2048);
+    let getterReads = 0;
+    for (const option of [
+      { appendedInstructions: full + '!' },
+      { appendedInstructions: 3 },
+      Object.create({ appendedInstructions: 'other' }),
+      {
+        get appendedInstructions() {
+          getterReads++;
+          return 'other';
+        },
+      },
+    ]) {
+      await expect(agent.resume(one.checkpoint, partial(), option)).rejects.toThrow(
+        /appendedInstructions/,
+      );
+    }
+    expect(getterReads).toBe(0);
+    expect(f.bodies).toHaveLength(1);
+    await agent.resume(one.checkpoint, partial(), { appendedInstructions: full });
+    expect(prompt(f.bodies[1]!)).toBe(BASE + '\n\n' + full);
+    expect(f.bodies[1]!.system[0]).toEqual(f.bodies[0]!.system[0]);
+  });
 });

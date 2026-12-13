@@ -1536,7 +1536,7 @@ server-side, and passes the identity it verified as `options.identity`.
 
 ##### options?
 
-`AgentRunOptions`
+`AgentResumeOptions`
 
 #### Returns
 

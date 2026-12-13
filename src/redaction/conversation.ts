@@ -114,6 +114,7 @@ const NAMES = {
     'activeInjections',
     'resolvedInstructions',
     'resolvedAppendedInstructions',
+    'resumeAppendedInstructions',
     'slotCompositions',
     'droppedSummaries',
   ],

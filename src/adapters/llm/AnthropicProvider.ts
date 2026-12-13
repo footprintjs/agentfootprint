@@ -235,6 +235,7 @@ export function anthropic(options: AnthropicProviderOptions = {}): LLMProvider {
   const provider: LLMProvider = {
     name: 'anthropic',
     carriesInMessages: CARRIES_IN_MESSAGES,
+    carriesParallelToolCalls: true,
     carriesForcedToolChoice: true,
     supportsForcedToolChoice: (model) => anthropicTakesForcedToolChoice(modelOf(model)),
     // Preserved thinking's prefix check, per model; an unknown id is bound.
@@ -390,6 +391,7 @@ export function anthropic(options: AnthropicProviderOptions = {}): LLMProvider {
 export class AnthropicProvider implements LLMProvider {
   readonly name = 'anthropic';
   readonly carriesInMessages = CARRIES_IN_MESSAGES;
+  readonly carriesParallelToolCalls = true;
   readonly carriesForcedToolChoice = true;
   /** The inner declaration resolves this adapter's shorthand before looking up the model. */
   readonly supportsForcedToolChoice: (model: string) => boolean;

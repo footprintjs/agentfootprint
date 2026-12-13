@@ -480,8 +480,8 @@ inside it.
 
 Join a `CUSTOM` event named `agentfootprint.agent.route_decided` to
 `SUBAGENT_STARTED` by their top-level `subagentRunId`. The route's `value`
-contains `chosen` and `iterIndex`. The native route payload has no
-`subagentRunId`. A route with no envelope ID has no established subagent.
+contains `chosen` and `iterIndex`. A route without an envelope ID has no
+established AG-UI subagent.
 A route at the root usually has no ID. A reader that misses a nested turn
 start can see the nearest open ancestor's ID. Keep the full ordered stream.
 The example below withholds the ID from its callback unless the observed
@@ -490,10 +490,16 @@ unchanged. Re-establish exact opens before attributing resumed turns.
 Treat the ID as opaque and keep the join within the AG-UI run or its
 explicitly restored suspension.
 
-A host consuming native events can make the same join in process. Create one
+For native listeners, `payload.subagentRunId` identifies a mounted turn
+whose start was observed on this execution leg. Root decisions and resumed
+children without a current start omit it. A redaction policy can mask it.
+The ID uses the native run namespace. An AG-UI run with a different
+`runId` assigns different identifiers.
+
+To obtain the AG-UI identifier from native events, create one
 `agUiSerializer({ threadId, runId })` and pass each native event to its
 `event(native)` method, including turn opens and closes. A route-only
-subscription lacks the lifecycle needed for attribution. For shared
+subscription lacks the lifecycle needed for AG-UI attribution. For shared
 listeners, pass `owns` to admit this run's events. The native
 `meta.runtimeStageId` and `meta.subflowPath` are record coordinates.
 The AG-UI envelope keeps those coordinates in `metadata.agentfootprint`.

@@ -14,9 +14,11 @@ export interface SystemPromptSlotArgs {
   readonly userMessage?: string;
   readonly iteration?: number;
   readonly instructions?: string;
-  /** `RunConfig.appendedInstructions` — the slot appends it LAST. Absent
+  /** `RunConfig.appendedInstructions` — appended before any resume guidance. Absent
    *  unless `.configure()` returned it. */
   readonly appendedInstructions?: string;
+  /** The current resumed leg’s host guidance, after the run’s configured text. */
+  readonly resumeAppendedInstructions?: string;
 }
 
 export interface SystemPromptSlotConfig {

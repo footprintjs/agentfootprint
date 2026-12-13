@@ -293,6 +293,10 @@ export function withFallback(
     // serve the call, so the pair constrains generation only if BOTH do. One
     // declared partner and one silent one is a pair whose answer is shaped
     // some of the time, which is the shape of guarantee nobody can use.
+    ...(primary.carriesParallelToolCalls === true &&
+      fallback.carriesParallelToolCalls === true && {
+        carriesParallelToolCalls: true as const,
+      }),
     carriesForcedToolChoice:
       (primary.carriesForcedToolChoice ?? false) && (fallback.carriesForcedToolChoice ?? false),
     ...(primary.supportsForcedToolChoice !== undefined ||

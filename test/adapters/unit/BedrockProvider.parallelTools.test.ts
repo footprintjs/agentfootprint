@@ -72,6 +72,20 @@ describe.each([false, true])('Bedrock single-tool request (stream: %s)', (stream
     });
   });
 
+  it('overrides either default per request without changing the next one', async () => {
+    const normal = setup(stream, true);
+    const single = setup(stream, false);
+    const named: LLMRequest = { ...request, toolChoice: { type: 'tool', name: 'point' } };
+    for (const req of [request, named, { ...request, tools: [] }]) {
+      const ordinary = await normal.send(req);
+      const restricted = await single.send(req);
+      expect(await normal.send({ ...req, parallelToolCalls: false })).toStrictEqual(restricted);
+      expect(await single.send({ ...req, parallelToolCalls: true })).toStrictEqual(ordinary);
+      expect(await normal.send(req)).toStrictEqual(ordinary);
+      expect(await single.send(req)).toStrictEqual(restricted);
+    }
+  });
+
   it('keeps a named tool and sends no choice at all without tools', async () => {
     const single = setup(stream, false);
     const named: LLMRequest = { ...request, toolChoice: { type: 'tool', name: 'point' } };

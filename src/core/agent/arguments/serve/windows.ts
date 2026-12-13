@@ -20,6 +20,7 @@ import { windowToConvert } from '../../../../time/windows.js';
 import type { ZoneName } from '../../../../time/zone.js';
 import { presentRange, presentSpan } from '../../../../time/present.js';
 import { displayPresentationOf } from '../../../../time/display.js';
+import type { ServeOptions } from './schema.js';
 import { printedValue } from './values.js';
 import { UNKNOWN_ZONE_CLAUSE } from './clock.js';
 import { refusalReason } from './refusals.js';
@@ -49,6 +50,7 @@ function printedArgument(value: unknown): string {
 interface PeriodTool {
   readonly name: string;
   readonly tool: RuledToolLike;
+  readonly sources: boolean;
   readonly forms: ReturnType<typeof periodFormsOf>;
   readonly facts: ReturnType<typeof periodFactsOf>;
 }
@@ -57,6 +59,7 @@ interface PeriodTool {
 function periodToolsOf(
   served: readonly LLMToolSchema[],
   winningTools: ReadonlyMap<string, RuledToolLike>,
+  optionsOf?: (schema: LLMToolSchema) => ServeOptions | undefined,
 ): readonly PeriodTool[] {
   const out: PeriodTool[] = [];
   for (const schema of served) {
@@ -65,7 +68,13 @@ function periodToolsOf(
     if (tool === undefined || rules === undefined || isRefused(rules)) continue;
     const forms = periodFormsOf(rules.period);
     if (forms.length === 0) continue;
-    out.push({ name: schema.name, tool, forms, facts: periodFactsOf(rules.period) });
+    out.push({
+      name: schema.name,
+      tool,
+      forms,
+      sources: optionsOf?.(schema)?.sources === true,
+      facts: periodFactsOf(rules.period),
+    });
   }
   return out;
 }
@@ -214,24 +223,36 @@ function pendingSentence(
   }
   const leftOut = tools.flatMap((pt) => {
     const args = [...new Set(pt.forms.flatMap((f) => formArguments(f).map((a) => a.argument)))];
-    return args.length === 0 ? [] : [{ name: pt.name, args: args.join(', ') }];
+    // A source describes a value the model passes, never a later confirmation or default.
+    const where = pt.sources ? ' of both the call and _findings.from' : '';
+    return args.length === 0
+      ? []
+      : [{ name: pt.name, omission: args.join(', ') + ' left out' + where }];
   });
   if (leftOut.length === 0) return undefined;
   const unread = (windows.pendingUnread ?? []).filter((q) => pending.includes(q));
+  const declarations = tools.some((pt) => pt.sources)
+    ? ' For tools with source declarations, each _findings.from entry names a key you actually send. ' +
+      'Copy the argument name into "argument", never its value. Give omitted time arguments no entry, ' +
+      'even when the person gave a time or the tool declares a default.'
+    : '';
   if (unread.length > 0) {
-    return unreadSentence(
-      pending,
-      windows.pendingZones ?? [],
-      unread,
-      leftOut.map((c) => `${c.name} with ${c.args} left out`).join(', or '),
+    return (
+      unreadSentence(
+        pending,
+        windows.pendingZones ?? [],
+        unread,
+        leftOut.map((c) => `${c.name} with ${c.omission}`).join(', or '),
+      ) + declarations
     );
   }
-  const calls = leftOut.map((c) => `${c.name} is called with ${c.args} left out`);
+  const calls = leftOut.map((c) => `${c.name} is called with ${c.omission}`);
   return (
     `The window for ${quotes} is not settled yet: ${formClause(pending, windows.pendingZones)} ` +
     `${calls.join(', or ')} (or the call is refused with the reason). So the next step is that ` +
     'call — not a question about the time in the reply, and not a window written into the call, ' +
-    'which would run unconfirmed.'
+    'which would run unconfirmed.' +
+    declarations
   );
 }
 
@@ -421,8 +442,9 @@ export function timeWindowsLine(
   served: readonly LLMToolSchema[],
   winningTools: ReadonlyMap<string, RuledToolLike>,
   windows: ServedWindows,
+  optionsOf?: (schema: LLMToolSchema) => ServeOptions | undefined,
 ): string | undefined {
-  const tools = periodToolsOf(served, winningTools);
+  const tools = periodToolsOf(served, winningTools, optionsOf);
   // The control window is the person's turn's, served whether or not a period tool is (G14); the
   // other halves speak about period tools only.
   if (tools.length === 0) return controlSentence(tools, windows);

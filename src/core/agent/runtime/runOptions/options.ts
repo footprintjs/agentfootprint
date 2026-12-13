@@ -94,3 +94,13 @@ export interface AgentRunOptions extends RunOptions {
    */
   redact?: RedactionPolicy;
 }
+
+/** Extra options on the checkpoint resume door only. */
+export interface AgentResumeOptions extends AgentRunOptions {
+  /**
+   * Trusted host guidance for this resumed leg. At most 4,096 UTF-8 bytes.
+   * Follows the original configured text. Supply it again on another resume
+   * if still needed. Keep page data and user replies in the tool result.
+   */
+  readonly appendedInstructions?: string;
+}

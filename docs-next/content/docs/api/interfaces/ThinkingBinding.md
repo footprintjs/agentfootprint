@@ -4,7 +4,7 @@ title: ThinkingBinding
 
 # Interface: ThinkingBinding
 
-Defined in: [src/provider-contract/types/provider.ts:313](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L313)
+Defined in: [src/provider-contract/types/provider.ts:315](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L315)
 
 A provider's answer to `thinkingBinding`: the fact, and who stated it.
 
@@ -14,7 +14,7 @@ A provider's answer to `thinkingBinding`: the fact, and who stated it.
 
 > `readonly` `optional` **appStatement?**: `"failed"`
 
-Defined in: [src/provider-contract/types/provider.ts:335](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L335)
+Defined in: [src/provider-contract/types/provider.ts:337](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L337)
 
 The app's statement for this id was asked and could not be used (it threw or answered something else).
 
@@ -24,7 +24,7 @@ The app's statement for this id was asked and could not be used (it threw or ans
 
 > `readonly` **binding**: `"unknown"` \| `"bound"` \| `"unbound"`
 
-Defined in: [src/provider-contract/types/provider.ts:319](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L319)
+Defined in: [src/provider-contract/types/provider.ts:321](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L321)
 
 `bound`: a thinking block is valid only under the system prompt, tool list
 and earlier messages it was written under. `unbound`: it is not. `unknown`:
@@ -36,7 +36,7 @@ the provider cannot tell for this model id (an id its table cannot place).
 
 > `readonly` **by**: `"app"` \| `"provider"`
 
-Defined in: [src/provider-contract/types/provider.ts:321](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L321)
+Defined in: [src/provider-contract/types/provider.ts:323](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L323)
 
 `provider`: the adapter's own knowledge. `app`: the application stated it.
 
@@ -46,7 +46,7 @@ Defined in: [src/provider-contract/types/provider.ts:321](https://github.com/foo
 
 > `readonly` `optional` **family?**: `string`
 
-Defined in: [src/provider-contract/types/provider.ts:327](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L327)
+Defined in: [src/provider-contract/types/provider.ts:329](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L329)
 
 The model family the provider resolved the id to, when it knows it. Two
 ids of one family read each other's reasoning bindings (a dated id and its
@@ -58,7 +58,7 @@ alias); a block written by another family is not checked against this one.
 
 > `readonly` `optional` **model?**: `string`
 
-Defined in: [src/provider-contract/types/provider.ts:333](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L333)
+Defined in: [src/provider-contract/types/provider.ts:335](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/provider.ts#L335)
 
 The model id the provider resolved the asked id to — an adapter's
 shorthand (`'anthropic'`) becomes the id it actually sends. Absent: the

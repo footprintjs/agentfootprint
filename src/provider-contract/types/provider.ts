@@ -240,6 +240,8 @@ export interface LLMProvider {
   readonly carriesInMessages?: readonly WireRole[];
   /** Accepts the portable tool-result error bit. Absence keeps ordinary requests unchanged. */
   readonly carriesToolResultStatus?: true;
+  /** Honors both values of LLMRequest.parallelToolCalls or refuses an unsupported model. */
+  readonly carriesParallelToolCalls?: true;
   /**
    * v7.26 — whether this adapter puts {@link LLMRequest.toolChoice} on its
    * wire as a forced choice of one named tool.

@@ -6,7 +6,7 @@ title: RunConfig
 
 Defined in: [src/core/agent/types/configuration.ts:11](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L11)
 
-What `.configure(fn)` may change for one run. Both fields are
+What `.configure(fn)` may change for one run. All fields are
 optional; returning `{}` (or nothing) means "use the built defaults",
 which is exactly what an agent without `.configure()` does.
 
@@ -21,7 +21,7 @@ and it is consulted every iteration rather than once per run.
 
 Defined in: [src/core/agent/types/configuration.ts:26](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L26)
 
-Text for THIS run only, placed at the END of the system prompt — after
+Text for THIS run only, before optional per-resume guidance and after
 the base prompt and every injected piece. Use it for what changes from
 one run to the next but not within a run (the request being answered, a
 routing decision, the viewer's state): the stable text in front of it
@@ -36,7 +36,7 @@ whole prompt.
 
 > `readonly` `optional` **cacheLayout?**: `object`
 
-Defined in: [src/core/agent/types/configuration.ts:28](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L28)
+Defined in: [src/core/agent/types/configuration.ts:35](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L35)
 
 Optional breakpoint layout for a supporting provider and model.
 
@@ -73,3 +73,16 @@ Replaces the base system prompt set by `.system(...)` for this run.
 Defined in: [src/core/agent/types/configuration.ts:13](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L13)
 
 Model id for every LLM call in this run.
+
+***
+
+### parallelToolCalls?
+
+> `readonly` `optional` **parallelToolCalls?**: `boolean`
+
+Defined in: [src/core/agent/types/configuration.ts:33](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L33)
+
+Override the adapter default for tool-bearing requests in this run and
+its resumptions. False requests at most one call per reply. True restores
+the model's normal batching. A provider must explicitly support this
+setting. It does not change how a received batch executes.

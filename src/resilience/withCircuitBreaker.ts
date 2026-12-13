@@ -325,6 +325,7 @@ export function withCircuitBreaker(
     }),
     // Likewise for the forced tool choice — a breaker decides WHETHER to
     // call, never what the wire can express.
+    ...(inner.carriesParallelToolCalls === true && { carriesParallelToolCalls: true as const }),
     ...(inner.carriesForcedToolChoice !== undefined && {
       carriesForcedToolChoice: inner.carriesForcedToolChoice,
     }),

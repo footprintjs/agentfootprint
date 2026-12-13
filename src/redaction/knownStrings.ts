@@ -63,6 +63,7 @@ type StringLiterals<T, D extends number = 0> = [D] extends [never]
 // Native occurrence evidence is scoped to its typed owner. Its keys are not
 // generic vocabulary for application data such as progress and tool results.
 type NativeEvidenceField =
+  | 'subagentRunId'
   | 'innerOccurrence'
   | 'innerOccurrenceReceipt'
   | 'artifactReads'
@@ -162,6 +163,7 @@ export function keepKnownValues(value: unknown, envelope?: string): unknown {
 }
 
 function isAddressField(envelope: string | undefined, key: string): boolean {
+  if (envelope === 'agentfootprint.agent.route_decided' && key === 'subagentRunId') return true;
   if (envelope === 'runbookInvocations' && key === 'forwardInnerToolEvents') return true;
   return (
     (envelope === 'agentfootprint.stream.inner_tool_start' ||

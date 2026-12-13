@@ -59,7 +59,7 @@ import { mountHostTurn } from './hostEnd/chart.js';
 import { mountAgentMemoryReads } from './memoryReads.js';
 import { integrityRail, integrityRailInto } from './integrityFindings.js';
 import { withMemoryRecall } from './memoryRecallInjections.js';
-import { systemPromptInput } from './runtime/slots/systemPromptInput.js';
+import { resumeGuidanceChanged, systemPromptInput } from './runtime/slots/systemPromptInput.js';
 import {
   breakFinalStage,
   breakFinalWithValidationStage,
@@ -373,11 +373,9 @@ export function buildAgentChart(deps: AgentChartDeps): FlowChart {
     // Classic-vs-Dynamic difference:
     //   • dynamic — pick all 3 EVERY turn (activations can change per turn:
     //     a skill fires, a rule matches, a tool-return steers the next turn).
-    //   • classic — pick all 3 on the FIRST turn, then ONLY messages. The
-    //     static slots aren't re-selected, so their turn-1 outputs persist in
-    //     scope (that IS the cache — the flat builder has no per-turn reset),
-    //     and only the message list rebuilds each iteration. The Lens shows
-    //     this directly: after turn 1 only the Messages branch lights up.
+    //   • classic — the static slots persist after the first turn. Only
+    //     messages rebuild unless the host changed a resume instruction,
+    //     in which case the system slot refreshes once as well.
     .addSelectorFunction(
       'Context',
       ((scope: TypedScope<AgentState>) => {
@@ -385,7 +383,7 @@ export function buildAgentChart(deps: AgentChartDeps): FlowChart {
         const includeStatic = reactMode === 'dynamic' || firstTurn;
         return select(scope, [
           {
-            when: () => includeStatic,
+            when: () => includeStatic || resumeGuidanceChanged(scope),
             then: SUBFLOW_IDS.SYSTEM_PROMPT,
             label: 'engineer system-prompt',
           },

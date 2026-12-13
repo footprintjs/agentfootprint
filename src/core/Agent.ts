@@ -6,8 +6,8 @@ import type { AgentNativeBindings } from './agent/runtime/native/bindings.js';
 import type { AgentRunValues } from './agent/runValues.js';
 import * as nativeOperations from './agent/runtime/native/operations.js';
 import { classifyOutcome } from './agent/runtime/observations/owner.js';
-import type { AgentRunOptions } from './agent/runtime/runOptions/options.js';
-export type { AgentRunOptions } from './agent/runtime/runOptions/options.js';
+import type { AgentRunOptions, AgentResumeOptions } from './agent/runtime/runOptions/options.js';
+export type { AgentRunOptions, AgentResumeOptions } from './agent/runtime/runOptions/options.js';
 import { type AroundTurn } from './agent/aroundTurn/index.js';
 import type {
   CompletedAgentTurn,
@@ -576,7 +576,7 @@ export class Agent extends RunnerBase<AgentInput, AgentOutput, AgentRunValues> {
   resume(
     checkpoint: FlowchartCheckpoint,
     input?: unknown,
-    options?: AgentRunOptions,
+    options?: AgentResumeOptions,
   ): Promise<AgentOutput | RunnerPauseOutcome> {
     return getAgentRuntime(this).resume(checkpoint, input, options);
   }

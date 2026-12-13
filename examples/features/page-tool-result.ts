@@ -56,6 +56,7 @@ export async function run(): Promise<unknown> {
     return agent.resume(
       paused.checkpoint,
       resumeToolResult({ status: 'failure', content: 'View changed.' }),
+      { appendedInstructions: 'Ask before reading another revision.' },
     );
   }
   return agent.resume(

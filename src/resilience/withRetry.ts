@@ -133,6 +133,7 @@ export function withRetry(provider: LLMProvider, options: WithRetryOptions = {})
     // Same wire, same forced-choice answer. Dropping this one degrades to
     // "not declared", which is a REFUSAL — a wrapped Anthropic provider would
     // start refusing `strategy: 'tool-forced'` it can perfectly well do.
+    ...(provider.carriesParallelToolCalls === true && { carriesParallelToolCalls: true as const }),
     ...(provider.carriesForcedToolChoice !== undefined && {
       carriesForcedToolChoice: provider.carriesForcedToolChoice,
     }),

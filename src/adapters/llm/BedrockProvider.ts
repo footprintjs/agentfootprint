@@ -156,6 +156,7 @@ export function bedrock(options: BedrockProviderOptions = {}): LLMProvider {
     carriesToolResultStatus: true,
     // The existing boolean describes the wire. The optional model predicate
     // narrows it where the shared Claude table knows a model rejects it.
+    carriesParallelToolCalls: true,
     carriesForcedToolChoice: true,
     supportsForcedToolChoice: (model) => anthropicTakesForcedToolChoice(modelOf(model)),
     thinkingMode: () => 'none',
@@ -251,6 +252,7 @@ export function bedrock(options: BedrockProviderOptions = {}): LLMProvider {
 export class BedrockProvider implements LLMProvider {
   readonly name = 'bedrock';
   readonly carriesInMessages = CARRIES_IN_MESSAGES;
+  readonly carriesParallelToolCalls = true;
   readonly carriesForcedToolChoice = true;
   readonly thinkingMode: (model: string) => 'none' = () => 'none';
   readonly supportsForcedToolChoice: (model: string) => boolean;
