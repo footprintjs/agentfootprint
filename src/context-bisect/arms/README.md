@@ -26,7 +26,7 @@ for an incoherent comparison:
 
 What IS shared is the statistics: `AblationRunStats`, `similarityStats`,
 `costStatsFrom`, `resolveSamples`, `probeFlipped`, `defaultOutcomeComparator`.
-Nothing in `ablation.ts`, `bisect.ts`, `rerun.ts` or `cost.ts` changed.
+All assessed controls use the zero-flip rule in `../baseline.ts`.
 
 An arm may still *contain* removals (`StrategyArm.ablations`), applied by the
 unchanged `applyAblations` through `applyArm`. Composition, not union.
@@ -37,9 +37,10 @@ For a removal the library performs the intervention. For a substitution it
 cannot — construction is the consumer's code. What it can do is check: 9.41.0's
 `agentfootprint.agent.run_configured` names the strategies a run used, and
 `ArmFacets` is deliberately that same vocabulary. Hand each run's manifest back
-through `ArmRunResult.manifest` and an arm whose runs contradict its declaration
-gets **no verdict at all** — a difference between two arms that were secretly
-one configuration is not evidence about either. `matchArm` runs the same
+through `ArmRunResult.manifest`. Each repetition needs matching evidence on both
+arms. The collector copies the relevant fields before asking for the next run.
+Missing, contradictory or indistinguishable configurations leave the comparison
+`inconclusive`. `matchArm` runs the same
 comparison offline, so N recorded runs group into arms by what each run says
 about itself.
 
@@ -66,6 +67,7 @@ instruments and an embedding statistic must not veto a real decision flip.
 |---|---|
 | `types.ts` | the types + the full design argument |
 | `validate.ts` | six teaching refusals, all before the first model call |
+| `facets.ts` | validate supported configuration fields before collection |
 | `manifest.ts` | project / label / verify / match against the run manifest (read out of a run by `recorders/observability/recordedManifest.ts` · `manifestFromEvents`) |
 | `probe.ts` | collect runs, score them, build the null band |
 | `verdict.ts` | the three tiers, phrased for a substitution |

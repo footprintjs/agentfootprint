@@ -9,7 +9,9 @@
  * declaration alone, so they throw.
  */
 
-import type { ArmFacets, StrategyArm } from './types.js';
+import { declaredFacetCount } from './facets.js';
+export { declaredFacetCount } from './facets.js';
+import type { StrategyArm } from './types.js';
 
 /** Message prefix — every refusal names the door the caller used. */
 const PREFIX = 'compareStrategyArms:';
@@ -23,8 +25,15 @@ const PREFIX = 'compareStrategyArms:';
  */
 export function armConfigKey(arm: StrategyArm): string {
   const facets = canonical(arm.facets ?? {});
-  const ablations = [...(arm.ablations ?? [])].map(canonical).sort().join('|');
-  return `${facets}::${ablations}`;
+  const ablations = [
+    ...(arm.ablations ?? []),
+    ...(arm.systemPieceRemoval === undefined ? [] : [arm.systemPieceRemoval]),
+  ]
+    .map(canonical)
+    .sort()
+    .join('|');
+  const order = arm.systemOrder === undefined ? '' : `::${JSON.stringify(arm.systemOrder)}`;
+  return `${facets}::${ablations}${order}`;
 }
 
 /** Stable, sorted, depth-first rendering of a plain value. */
@@ -41,23 +50,6 @@ function canonical(value: unknown): string {
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([k, v]) => `${k}:${canonical(v)}`);
   return `{${entries.join(',')}}`;
-}
-
-/** How many facet leaves an arm declares — 0 means it names no configuration. */
-export function declaredFacetCount(facets: ArmFacets | undefined): number {
-  if (facets === undefined) return 0;
-  let count = 0;
-  for (const [key, value] of Object.entries(facets)) {
-    if (value === undefined) continue;
-    if (key === 'memory' && typeof value === 'object') {
-      count += Object.values(value as Record<string, unknown>).filter(
-        (v) => v !== undefined,
-      ).length;
-      continue;
-    }
-    count += 1;
-  }
-  return count;
 }
 
 /**
@@ -111,9 +103,26 @@ export function validateStrategyArms(
   //    run manifest and cannot be told apart from the incumbent. The BASELINE
   //    arm may name nothing — "the configuration as it stands" is a real arm,
   //    and it is the factual one.
+  const ordered = arms.some((arm) => arm.systemOrder !== undefined);
   for (const arm of arms) {
+    const count = declaredFacetCount(arm.facets);
+    const order = arm.systemOrder;
+    if (arm.systemPieceRemoval !== undefined && order === undefined) {
+      throw new Error(`${PREFIX} systemPieceRemoval requires the resulting systemOrder`);
+    }
+    if (ordered && order === undefined) {
+      throw new Error(`${PREFIX} every arm must declare systemOrder in a request-order study`);
+    }
+    if (
+      order !== undefined &&
+      (!Array.isArray(order) ||
+        order.some((id) => typeof id !== 'string' || !id.trim()) ||
+        new Set(order).size !== order.length)
+    ) {
+      throw new Error(`${PREFIX} systemOrder must list unique, nonempty occurrence names`);
+    }
     if (arm.id === resolved) continue;
-    if (declaredFacetCount(arm.facets) === 0 && (arm.ablations ?? []).length === 0) {
+    if (order === undefined && count === 0 && (arm.ablations ?? []).length === 0) {
       throw new Error(
         `${PREFIX} arm '${arm.id}' declares no configuration — no facets and no ablations. An ` +
           `arm that names nothing cannot be checked against the run manifest and cannot be told ` +
@@ -124,7 +133,7 @@ export function validateStrategyArms(
   }
 
   // 6. THE incoherent-spec refusal: two arms that are the same configuration.
-  //    Comparing an arm with itself measures seed variance and would report it
+  //    Comparing an arm with itself measures run-to-run variance and would report it
   //    as a difference between strategies.
   const byConfig = new Map<string, string>();
   for (const arm of arms) {
@@ -133,7 +142,7 @@ export function validateStrategyArms(
     if (twin !== undefined) {
       throw new Error(
         `${PREFIX} arms '${twin}' and '${arm.id}' declare the SAME configuration — comparing an ` +
-          `arm with itself measures seed-to-seed variance, not a difference between strategies. ` +
+          `arm with itself measures run-to-run variance, not a difference between strategies. ` +
           `Change one arm's facets, or raise \`samples\` on a single arm if variance is what you ` +
           `want to see.`,
       );

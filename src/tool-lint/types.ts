@@ -97,9 +97,9 @@ export interface AnalyzeToolCatalogOptions {
    */
   readonly embedder?: Embedder;
   /**
-   * Pairs with similarity ≥ this are `confusable`. Default 0.85 — a
-   * STARTING point calibrated for real sentence embedders (where
-   * unrelated tool descriptions typically land 0.3–0.7).
+   * The mock only ranks pairs unless you supply a finite threshold.
+   * Other embedders retain the default gate at 0.85. Calibrate for your
+   * own catalog before relying on that cutoff.
    *
    * ⚠ Per-embedder calibration is REQUIRED (RFC-002 §3): absolute
    * cosine ranges differ by embedder. The test/demo `mockEmbedder`
@@ -110,7 +110,7 @@ export interface AnalyzeToolCatalogOptions {
   readonly confusabilityThreshold?: number;
   /**
    * Pairs within this band BELOW the threshold are `watch` (advisory —
-   * never fail the gate). Default 0.05.
+   * never fail the gate). Default 0.05 or 0.02 for the built-in mock.
    */
   readonly watchBand?: number;
   /**
@@ -129,7 +129,11 @@ export interface AnalyzeToolCatalogOptions {
 
 /** The similarity section of a report. */
 export interface SimilarityReport {
-  /** False when no embedder was supplied — similarity was skipped. */
+  /** Declared mock, unknown calibration or no embedder. Absent on older reports. */
+  readonly calibration?: 'mock' | 'unknown' | 'none';
+  /** Threshold gates classify pairs and can fail the lint. Absent on older reports. */
+  readonly gate?: 'off' | 'advisory' | 'threshold';
+  /** False without an embedder or two distinct tool names. */
   readonly analyzed: boolean;
   readonly confusable: readonly ConfusablePairFinding[];
   readonly watch: readonly ConfusablePairFinding[];
@@ -139,6 +143,7 @@ export interface SimilarityReport {
    * Empty when `analyzed` is false.
    */
   readonly ranked: readonly SimilarityPair[];
+  /** Suggested starting values when advisory. Active only with gate 'threshold'. */
   readonly thresholds: {
     readonly confusabilityThreshold: number;
     readonly watchBand: number;

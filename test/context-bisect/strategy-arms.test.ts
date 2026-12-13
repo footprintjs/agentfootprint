@@ -29,11 +29,11 @@ import {
   verdictForArm,
   type AblationRunStats,
   type ArmRunner,
-  type Embedder,
   type NullBand,
   type RunManifestLike,
   type StrategyArm,
 } from '../../src/context-bisect';
+import type { Embedder } from '../../src/context-bisect/types.js';
 import { Agent } from '../../src/index.js';
 import { mock } from '../../src/llm-providers.js';
 import type { AgentfootprintEvent } from '../../src/events/registry.js';
@@ -65,7 +65,7 @@ function scriptedRunner(
     if (answers === undefined) throw new Error(`no script for arm '${arm.id}'`);
     const output = answers[seed % answers.length];
     const more = extra?.(arm.id, seed);
-    return more === undefined ? output : { output, ...more };
+    return { output, manifest: { memories: [{ retrieval: arm.id }] }, ...more };
   };
 }
 
@@ -249,9 +249,17 @@ describe('the manifest bridge', () => {
 });
 
 describe('checkArmApplication — absence of evidence is not evidence of absence', () => {
-  it('no manifest reported → checked:false, and no arm is punished for it', () => {
+  it('no manifest reported → no application evidence', () => {
     const app = checkArmApplication(RERANK, []);
-    expect(app).toEqual({ manifestsSeen: 0, checked: false, applied: false, mismatches: [] });
+    expect(app).toEqual({
+      armId: 'rerank',
+      manifestsSeen: 0,
+      checked: false,
+      applied: false,
+      mismatches: [],
+      evidence: 'absent',
+      repetitions: [],
+    });
   });
 
   it('an arm of pure removals declares nothing a manifest names → checked:false', () => {
@@ -329,7 +337,14 @@ describe('verdictForArm — the tiers, in refusal order', () => {
     baselineStats: stats(0, 1),
     band: band(0.9),
     outsideNullBand: true,
-    application: { manifestsSeen: 0, checked: false, applied: false, mismatches: [] },
+    baselineApplication: checkArmApplication(
+      TOP_K,
+      Array(3).fill({ memories: [{ retrieval: 'topK' }] }),
+    ),
+    application: checkArmApplication(
+      RERANK,
+      Array(3).fill({ memories: [{ retrieval: 'rerank' }] }),
+    ),
     ...over,
   });
 
@@ -401,10 +416,10 @@ describe('nullBandFrom — what "placebo" means for a substitution', () => {
     expect(band.note).toContain('further from the reference');
   });
 
-  it('a perfectly reproducible baseline yields a DEGENERATE band, and says so', () => {
+  it('a DEGENERATE band describes observed spread without promising determinism', () => {
     const band = nullBandFrom('topK', stats(1, 0), true);
     expect(band.degenerate).toBe(true);
-    expect(band.note).toContain('only as strong as the determinism');
+    expect(band.note).toMatch(/zero similarity spread.*Future runs may vary/);
   });
 
   it('a custom comparator turns the band into a REPORT, never a veto', () => {
@@ -459,7 +474,7 @@ describe('compareStrategyArms', () => {
 
     expect(result.baselineStable).toBe(false);
     expect(result.arms.find((a) => a.armId === 'rerank')?.verdict?.verdict).toBe('inconclusive');
-    expect(result.summary).toContain('no arm comparison is trustworthy');
+    expect(result.summary).toMatch(/reference in 1\/3 reruns — no arm comparison is trustworthy/);
   });
 
   it('REGRESSION: the null band really gates — a majority flip inside it is inconclusive', async () => {
@@ -606,6 +621,7 @@ function realAgentRunner(
     const events: AgentfootprintEvent[] = [];
     agent.on('*', (e) => events.push(e));
     const output = await agent.run({ message: 'the same question' });
+    if (typeof output !== 'string') throw new Error('Expected a completed answer');
     return { output, manifest: manifestFromEvents(events) };
   };
 }

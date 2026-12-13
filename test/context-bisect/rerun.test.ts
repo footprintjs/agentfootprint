@@ -193,7 +193,8 @@ describe('rerunWithoutSources — causal tier (checkBaseline)', () => {
       checkBaseline: true,
     });
     expect(result.verdict?.verdict).toBe('inconclusive');
-    expect(result.whatChanged.summary).toContain('unstable scenario');
+    expect(result.whatChanged.summary).toContain('did not reproduce the reference in 3/3 reruns');
+    expect(result.verdict?.claim).toContain('did not reproduce the reference in 3/3 reruns');
   });
 });
 
@@ -244,4 +245,22 @@ describe('removableSources', () => {
       expect(rankOf(rows[i].id)).toBeGreaterThan(rankOf(rows[i - 1].id));
     }
   });
+});
+
+it('shares admission between the optional baseline and its removal', async () => {
+  const ids: number[] = [];
+  await expect(
+    rerunWithoutSources({
+      ...common(),
+      ignore: ['vip-override-fact'],
+      samples: 2,
+      checkBaseline: true,
+      runner: async (specs) => {
+        ids.push(specs.length);
+        return originalAnswer;
+      },
+      beforeRun: (next) => next.runsUsed < 3,
+    }),
+  ).rejects.toMatchObject({ reason: 'refused', runsUsed: 3 });
+  expect(ids).toEqual([0, 0, 1]);
 });

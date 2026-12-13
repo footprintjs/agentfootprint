@@ -171,6 +171,7 @@ describe('restoration tier — via localizeContextBug', () => {
     const c = report.dropped?.find((d) => d.id === 'override');
     expect(c?.verdict?.verdict).toBe('inconclusive');
     expect(c?.verdict?.claim).toContain('un-restored');
+    expect(c?.verdict?.claim).toContain('did not reproduce the reference in 3/3 reruns');
     expect(c?.verdict?.claim).toContain('restoration');
     expect(
       report.honestyFlags.some((f) => f.flag === 'baseline-unstable' && /un-restored/.test(f.note)),
@@ -279,13 +280,13 @@ describe('restoration tier — via localizeContextBug', () => {
     ).rejects.toThrow('runner exploded');
   });
 
-  it('samples: NaN falls back to the default (no NaN leaking into the verdict)', async () => {
-    const stats = await runRestorationProbe(
-      { rerun: { runner: async () => 'x', originalOutput: 'x', samples: NaN as number }, embedder },
-      [],
-    );
-    expect(Number.isFinite(stats.samples)).toBe(true);
-    expect(stats.samples).toBe(3); // CONTEXT_BISECT_DEFAULTS.samples
+  it('rejects a nonfinite sample count before restoration', async () => {
+    await expect(
+      runRestorationProbe(
+        { rerun: { runner: async () => 'x', originalOutput: 'x', samples: NaN }, embedder },
+        [],
+      ),
+    ).rejects.toThrow('samples');
   });
 });
 

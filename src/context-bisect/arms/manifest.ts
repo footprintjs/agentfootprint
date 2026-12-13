@@ -33,7 +33,7 @@ import type {
   ManifestMemoryLike,
   RunManifestLike,
 } from '../../recorders/observability/recordedManifest.js';
-import { declaredFacetCount } from './validate.js';
+import { declaredFacetCount } from './facets.js';
 import type { ArmFacetMismatch, ArmFacets, StrategyArm } from './types.js';
 
 /**
@@ -97,7 +97,7 @@ export function checkArmApplied(
   manifest: RunManifestLike,
 ): readonly ArmFacetMismatch[] {
   const facets = arm.facets;
-  if (facets === undefined) return [];
+  if (facets === undefined || declaredFacetCount(facets) === 0) return [];
   const out: ArmFacetMismatch[] = [];
 
   compare(out, 'provider', facets.provider, manifest.llm?.provider);
@@ -148,6 +148,7 @@ export function checkArmApplied(
  * recorded runs into arms by what each run's own manifest says.
  *
  * Rules, all conservative:
+ * - request-order arms require per-request evidence and cannot match here;
  * - only arms that DECLARE facets are candidates (an arm naming nothing matches
  *   every run and would swallow the whole study);
  * - a candidate matches when the manifest contradicts none of its facets;
@@ -161,7 +162,12 @@ export function matchArm(
   manifest: RunManifestLike,
 ): StrategyArm | undefined {
   const fits = arms
-    .filter((arm) => declaredFacetCount(arm.facets) > 0)
+    .filter(
+      (arm) =>
+        declaredFacetCount(arm.facets) > 0 &&
+        arm.systemOrder === undefined &&
+        arm.systemPieceRemoval === undefined,
+    )
     .filter((arm) => checkArmApplied(arm, manifest).length === 0)
     .map((arm) => ({ arm, specificity: declaredFacetCount(arm.facets) }))
     .sort((a, b) => b.specificity - a.specificity);

@@ -185,17 +185,11 @@ export async function runToolLintCli(
     return 2;
   }
 
-  // Without --threshold the mock-embedder similarity is REPORT-ONLY:
-  // rank pairs at an unreachable threshold (no 'confusable'/'watch'
-  // verdicts) so only the relative-ordering section prints.
   const gateOnSimilarity = args.threshold !== undefined;
-  const threshold = args.threshold ?? Infinity;
-  const watchBand = args.watchBand ?? (gateOnSimilarity ? MOCK_EMBEDDER_CALIBRATION.watchBand : 0);
-
   const report = await analyzeToolCatalog(catalog, {
     ...(args.similarity ? { embedder: mockEmbedder() } : {}),
-    confusabilityThreshold: threshold,
-    watchBand,
+    ...(args.threshold !== undefined ? { confusabilityThreshold: args.threshold } : {}),
+    ...(args.watchBand !== undefined ? { watchBand: args.watchBand } : {}),
     failOn: args.strict ? 'warn' : 'error',
   });
 

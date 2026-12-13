@@ -8,7 +8,7 @@
  *
  *   D7 — `llmEdgeWeigher`     influence-weighted LLM-call slice edges
  *   D8 — `localizeContextBug` trigger → slice → ranked suspects → ablation
- *   D9 — `bisectCulprits`     seeded multi-culprit bisection + variance
+ *   D9 — `bisectCulprits`     repeated multi-culprit bisection + variance
  *
  * §B2 claim tiers (spelled out on every type): weights/scores are
  * embedding-geometry PROXIES; ablation verdicts are the ONLY causal
@@ -17,6 +17,15 @@
  * @beta Beta feature (RFC-003 Part B). The API works and is tested, but
  * may change before GA.
  */
+
+export {
+  planAblationRuns,
+  AblationRunStopped,
+  type AblationStudy,
+  type AblationRunPlan,
+  type AblationRunBudget,
+  type PendingAblationRun,
+} from './runBudget.js';
 
 export {
   llmEdgeWeigher,
@@ -67,6 +76,18 @@ export {
   sliceToBacktrackTrace,
   type SliceToBacktrackTraceOptions,
 } from './sliceToBacktrackTrace.js';
+
+export {
+  createAblationStudy,
+  type OutcomeStudyOptions,
+  type RemovalStudy,
+  type StudyComparison,
+  type StudyCounts,
+  type StudyScope,
+  type StudyScore,
+  type TextRemovalStudy,
+  type TextStudyOptions,
+} from './study/index.js';
 
 export {
   ablationForSuspect,

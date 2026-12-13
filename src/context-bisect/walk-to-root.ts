@@ -39,14 +39,22 @@
  * instruction` — where flat single-trigger localize does not. FLAT only — grouped's run-level
  * `lastToolResult` lives outside the per-scope inner logs (deferred, degrade-flagged below).
  */
+import { assessBaseline } from './baseline.js';
+import {
+  fixedRerun,
+  openRunBudget,
+  planAblationRuns,
+  type AblationRunBudget,
+} from './runBudget.js';
 import type { Embedder } from '../influence-core/index.js';
-import { ablationForSuspect, runAblationProbe, probeFlipped, verdictFor } from './ablation.js';
+import { ablationForSuspect, measureAblation, probeFlipped, verdictFor } from './ablation.js';
 import { defaultSuspectClassifier, type SuspectClassifier } from './localize.js';
 import { shortlistEarlyCulprits } from './loop-recall.js';
 import { assembleTrajectory } from './trajectory.js';
 import type { LoopFrame, Trajectory } from './trajectory.js';
 import type {
   AblationRerun,
+  AblationRunStats,
   AblationVerdict,
   ContextBugArtifacts,
   HonestyFlag,
@@ -98,6 +106,8 @@ export interface RootCauseHop {
 }
 
 export interface RootCausePath {
+  /** Unchanged run evidence, absent on a correlational walk. */
+  readonly baseline?: AblationRunStats;
   /** Symptom → … in walk order. */
   readonly hops: readonly RootCauseHop[];
   /** The DEEPEST ablation-convicted hop (CAUSAL). Absent without a flip / without a rerun. */
@@ -106,7 +116,7 @@ export interface RootCausePath {
   readonly truncated?: { readonly byHops: boolean; readonly byAblations: boolean };
 }
 
-export interface WalkToRootOptions {
+export interface WalkToRootOptions extends AblationRunBudget {
   readonly embedder: Embedder;
   /** The convict tier. Without it the walk is correlational and `root` is absent. */
   readonly rerun?: AblationRerun;
@@ -120,7 +130,6 @@ export interface WalkToRootOptions {
   /** Total ablation-probe budget across the whole walk. Default 24. */
   readonly maxAblations?: number;
   readonly classifier?: SuspectClassifier;
-  readonly signal?: AbortSignal;
   /**
    * Joined variable lives (`traceVariable` / `joinVariableSlice`), one per state
    * key you want the walk to be able to descend DETERMINISTICALLY along.
@@ -260,9 +269,12 @@ export async function walkTrajectory(
   trajectory: Trajectory,
   opts: WalkToRootOptions,
 ): Promise<RootCausePath> {
-  const beamK = opts.beamK ?? 2;
-  const maxHops = opts.maxHops ?? 8;
-  const maxAblations = opts.maxAblations ?? 24;
+  const { rerun: owner, beamK = 2, maxHops = 8, maxAblations = 24 } = opts;
+  const rerun = owner && fixedRerun(owner);
+  const gate = openRunBudget(
+    opts,
+    planAblationRuns({ kind: 'walk', rerun, beamK, maxHops, maxAblations }),
+  );
   const classify = opts.classifier ?? defaultSuspectClassifier;
   const honestyFlags: HonestyFlag[] = [...trajectory.honestyFlags];
 
@@ -279,12 +291,18 @@ export async function walkTrajectory(
   const variableOf = (key: string): AgentVariableSlice | undefined => variables.get(key);
 
   // Baseline stability (the un-ablated scenario must reproduce for any ablation verdict to be trusted).
-  let baselineStable = true;
+  let baseline: AblationRunStats | undefined;
   let ablationsUsed = 0;
-  if (opts.rerun) {
-    const baseline = await runAblationProbe({ embedder: opts.embedder, rerun: opts.rerun }, []);
+  if (rerun) {
+    baseline = assessBaseline(await measureAblation({ embedder: opts.embedder, rerun }, [], gate));
     ablationsUsed++;
-    baselineStable = !probeFlipped(baseline);
+  }
+  const baselineStable = baseline?.baselineCheck?.stable === true;
+  if (baseline && !baselineStable) {
+    honestyFlags.push({
+      flag: 'baseline-unstable',
+      note: `The unchanged outcome differed from the reference in ${baseline.flips}/${baseline.samples} runs. The walk cannot establish a causal root.`,
+    });
   }
 
   const hops: RootCauseHop[] = [];
@@ -321,7 +339,7 @@ export async function walkTrajectory(
     let chosen: { suspectId: string; kind: SuspectKind } = beam[0];
     let chosenVerdict: AblationVerdict | undefined;
     let convicted = false;
-    if (opts.rerun) {
+    if (rerun) {
       for (const cand of beam) {
         if (ablationsUsed >= maxAblations) {
           byAblations = true;
@@ -329,9 +347,7 @@ export async function walkTrajectory(
         }
         const spec = ablationForSuspect(suspectFor(cand.suspectId, cand.kind));
         if (spec === undefined) continue;
-        const stats = await runAblationProbe({ embedder: opts.embedder, rerun: opts.rerun }, [
-          spec,
-        ]);
+        const stats = await measureAblation({ embedder: opts.embedder, rerun }, [spec], gate);
         ablationsUsed++;
         if (baselineStable && probeFlipped(stats)) {
           chosen = cand;
@@ -422,7 +438,7 @@ export async function walkTrajectory(
 
   // Terminal honesty note: a rerun ran but the walk ended without a causal root, AND the last hop
   // had a descendable provenance writer (so it's "could-not-convict", not "untracked-origin").
-  if (opts.rerun && root === undefined && hops.length > 0) {
+  if (rerun && root === undefined && hops.length > 0) {
     const last = hops[hops.length - 1];
     if (last.note === undefined && last.writtenBy !== undefined) {
       hops[hops.length - 1] = { ...last, note: 'overdetermined-or-incomplete' };
@@ -431,6 +447,7 @@ export async function walkTrajectory(
 
   return {
     hops,
+    ...(baseline && { baseline }),
     ...(root ? { root } : {}),
     honestyFlags,
     ...(byHops || byAblations ? { truncated: { byHops, byAblations } } : {}),

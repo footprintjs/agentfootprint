@@ -33,13 +33,25 @@ export function formatToolCatalogReport(
       `${summary.errors} errors · ${summary.warnings} warnings`,
   );
 
+  const legacy = similarity.calibration === undefined || similarity.gate === undefined;
   if (similarity.analyzed) {
     lines.push(
       '',
-      `confusability (threshold ${similarity.thresholds.confusabilityThreshold}, ` +
-        `watch band ${similarity.thresholds.watchBand}):`,
+      legacy
+        ? 'similarity (calibration and gate not recorded)'
+        : `similarity calibration ${similarity.calibration} · gate ${similarity.gate}`,
     );
-    if (similarity.confusable.length === 0 && similarity.watch.length === 0) {
+    const { confusabilityThreshold, watchBand } = similarity.thresholds;
+    if (similarity.gate === 'advisory') {
+      lines.push('  ranked pairs only, no threshold applied');
+    } else if (Number.isFinite(confusabilityThreshold) && Number.isFinite(watchBand)) {
+      lines.push(`confusability (threshold ${confusabilityThreshold}, watch band ${watchBand}):`);
+    }
+    if (
+      similarity.gate === 'threshold' &&
+      similarity.confusable.length === 0 &&
+      similarity.watch.length === 0
+    ) {
       lines.push('  no pairs at or near the threshold');
     }
     for (const pair of similarity.confusable) {
@@ -63,8 +75,15 @@ export function formatToolCatalogReport(
         lines.push(`    ${pair.similarity.toFixed(4)}  ${pair.a} <> ${pair.b}`);
       }
     }
+  } else if (legacy) {
+    lines.push('', 'confusability: skipped (reason not recorded)');
   } else {
-    lines.push('', 'confusability: skipped (no embedder supplied — structural rules only)');
+    lines.push(
+      '',
+      similarity.calibration === 'none'
+        ? 'confusability: skipped (no embedder supplied — structural rules only)'
+        : `confusability: skipped (fewer than two distinct tools, calibration ${similarity.calibration}, gate off)`,
+    );
   }
 
   if (structural.length > 0) {

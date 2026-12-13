@@ -124,40 +124,40 @@ describe('verdictFor — the removal tier keeps its exact sentences', () => {
     similarity: { mean: 0.5, min: 0.4, max: 0.6, stdev: 0.1 },
   });
 
-  it('ablating: all four sentences byte-identical', () => {
+  it('ablating: all four sentences reflect the reference comparison', () => {
     expect(verdictFor('X', stats(3), true)).toEqual({
       verdict: 'confirmed',
       claim:
-        'NEEDED IN THIS CONTEXT: ablating X flipped the outcome in 3/3 seeded reruns ' +
+        'NEEDED IN THIS CONTEXT: ablating X flipped the outcome in 3/3 reruns ' +
         "(mean similarity to original 0.500 ± 0.100). This doesn't by itself show it's the root cause.",
     });
     expect(verdictFor('X', stats(1), true)).toEqual({
       verdict: 'inconclusive',
       claim:
-        'INCONCLUSIVE: ablating X flipped only 1/3 seeded reruns — below majority; ' +
+        'INCONCLUSIVE: ablating X flipped only 1/3 reruns — below majority; ' +
         'raise samples or check scenario stability.',
     });
     expect(verdictFor('X', stats(0), true)).toEqual({
       verdict: 'not-confirmed',
       claim:
-        'NOT CONFIRMED: ablating X did not change the outcome in 3 seeded reruns — ' +
+        'NOT CONFIRMED: ablating X did not change the outcome in 3 reruns — ' +
         'its ranking remains a correlational proxy only.',
     });
     expect(verdictFor('X', stats(3), false)).toEqual({
       verdict: 'inconclusive',
       claim:
-        'INCONCLUSIVE: the un-ablated baseline itself changed outcome across seeded reruns — ' +
+        'INCONCLUSIVE: the un-ablated baseline did not reproduce the reference — ' +
         'no ablation verdict for X is trustworthy on an unstable scenario.',
     });
   });
 
-  it('restoring: the mirror words are untouched too', () => {
+  it('restoring: the mirror names the un-restored baseline', () => {
     expect(verdictFor('dropped "d1"', stats(3), true, 'restoring').claim).toBe(
-      'NEEDED IN THIS CONTEXT: restoring dropped "d1" flipped the outcome in 3/3 seeded reruns ' +
+      'NEEDED IN THIS CONTEXT: restoring dropped "d1" flipped the outcome in 3/3 reruns ' +
         "(mean similarity to original 0.500 ± 0.100). This doesn't by itself show it's the root cause.",
     );
     expect(verdictFor('dropped "d1"', stats(3), false, 'restoring').claim).toBe(
-      'INCONCLUSIVE: the un-restored baseline itself changed outcome across seeded reruns — ' +
+      'INCONCLUSIVE: the un-restored baseline did not reproduce the reference — ' +
         'no restoration verdict for dropped "d1" is trustworthy on an unstable scenario.',
     );
   });

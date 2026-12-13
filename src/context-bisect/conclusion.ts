@@ -25,18 +25,22 @@
  */
 
 import {
-  isRemovable,
   pairsOf,
   probeFlipped,
+  referenceMiss,
   resolvePairSearchTop,
   runAblationProbe,
+  measureAblation,
   suspectLabel,
   type ProbeConfig,
 } from './ablation.js';
+import type { RunGate } from './runBudget.js';
 import type { CausalNode } from 'foottrace';
 
+import { distinctRemovals } from './intervention.js';
 import { stageRole } from '../lib/conventions.js';
 import type {
+  AblationRunStats,
   BisectionProbe,
   ContextBugConclusion,
   ContextBugConclusionKind,
@@ -60,7 +64,9 @@ export interface ConcludeReportInput {
   readonly removable: readonly Suspect[];
   readonly dropped: readonly RestoredCandidate[] | undefined;
   readonly baselineStable: boolean;
+  readonly baseline?: AblationRunStats;
   readonly config: ProbeConfig;
+  readonly gate?: RunGate;
   /** What the record shows about two items. Absent, no two items are treated as linked. */
   readonly relation?: SuspectRelation;
 }
@@ -106,20 +112,6 @@ export function relationFromSlice(
   };
 }
 
-/**
- * Keep the first suspect per label. One item can reach the slice through more than
- * one step, and removing it is the same removal each time, so it counts once.
- */
-function distinct(suspects: readonly Suspect[]): readonly Suspect[] {
-  const seen = new Set<string>();
-  return suspects.filter((suspect) => {
-    const label = suspectLabel(suspect);
-    if (seen.has(label)) return false;
-    seen.add(label);
-    return true;
-  });
-}
-
 /** A whole number from 1, or the default for anything else. */
 function resolveMaxNamedFlips(config: ProbeConfig): number {
   const raw = config.rerun.maxNamedFlips ?? CONTEXT_BISECT_DEFAULTS.maxNamedFlips;
@@ -130,6 +122,7 @@ function resolveMaxNamedFlips(config: ProbeConfig): number {
 async function searchPairs(
   items: readonly Suspect[],
   config: ProbeConfig,
+  gate?: RunGate,
 ): Promise<{
   readonly search: ContextBugPairSearch;
   readonly flipping: readonly (readonly [Suspect, Suspect])[];
@@ -139,10 +132,12 @@ async function searchPairs(
   let runsUsed = 0;
   for (const pair of pairsOf(items)) {
     const specs = pair.flatMap((suspect) => (suspect.ablation ? [suspect.ablation] : []));
-    const stats = await runAblationProbe(config, specs);
+    const stats = gate
+      ? await measureAblation(config, specs, gate)
+      : await runAblationProbe(config, specs);
     const flipped = probeFlipped(stats);
     runsUsed += stats.samples;
-    probes.push({ ablated: pair.map((suspect) => suspectLabel(suspect)), stats, flipped });
+    probes.push({ ablated: pair.map((suspect) => suspectLabel(suspect)), specs, stats, flipped });
     if (flipped) flipping.push(pair);
   }
   return { search: { top: items.length, probes, runsUsed }, flipping };
@@ -151,8 +146,8 @@ async function searchPairs(
 /** Read a report's verdicts together. Runs the pair search when no single removal flipped it. */
 export async function concludeReport(input: ConcludeReportInput): Promise<ContextBugConclusion> {
   const { suspects, dropped, baselineStable, config, relation } = input;
-  const removable = distinct(input.removable).length;
-  const reported = distinct(suspects.filter(isRemovable));
+  const removable = distinctRemovals(input.removable).length;
+  const reported = distinctRemovals(suspects);
   const tested = reported.filter((suspect) => suspect.verdict !== undefined);
   const flipped = tested.filter((suspect) => suspect.verdict?.verdict === 'confirmed');
   const mixed = tested.filter((suspect) => suspect.verdict?.verdict === 'inconclusive').length;
@@ -222,7 +217,7 @@ export async function concludeReport(input: ConcludeReportInput): Promise<Contex
     return conclude(
       'inconclusive',
       [],
-      'The unchanged run gave different answers across reruns, so no removal can be trusted.',
+      `The unchanged run ${referenceMiss(input.baseline)}, so no removal can be trusted.`,
     );
   }
 
@@ -304,6 +299,17 @@ export async function concludeReport(input: ConcludeReportInput): Promise<Contex
     );
   }
 
+  if (
+    reported.length < 2 &&
+    removable > reported.length &&
+    resolvePairSearchTop(config.rerun) >= 2
+  ) {
+    return conclude(
+      'inconclusive',
+      [],
+      'Only one removal was tested. A pair requires two individual controls.',
+    );
+  }
   if (reported.length < 2) {
     return conclude(
       'none-found',
@@ -314,7 +320,15 @@ export async function concludeReport(input: ConcludeReportInput): Promise<Contex
     );
   }
 
-  const paired = reported.slice(0, resolvePairSearchTop(config.rerun));
+  const top = reported.slice(0, resolvePairSearchTop(config.rerun));
+  const paired = top.filter((item) => item.verdict?.verdict === 'not-confirmed');
+  if (top.length >= 2 && paired.length < 2) {
+    return conclude(
+      'inconclusive',
+      [],
+      'A pair needs two tested removals that each left the answer unchanged.',
+    );
+  }
   if (paired.length < 2) {
     return conclude(
       'none-found',
@@ -324,7 +338,7 @@ export async function concludeReport(input: ConcludeReportInput): Promise<Contex
     );
   }
 
-  const { search, flipping } = await searchPairs(paired, config);
+  const { search, flipping } = await searchPairs(paired, config, input.gate);
   if (flipping.length === 1) {
     const pair = flipping[0];
     return conclude(

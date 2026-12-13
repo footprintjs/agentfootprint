@@ -1,5 +1,5 @@
 /**
- * The arm probe — seeded runs in, shared statistics out.
+ * The arm probe — runs in, shared statistics out.
  *
  * Split in two on purpose. `collectArmRuns` only RUNS (it cannot know the
  * reference yet: when no prior answer was supplied, the reference IS the
@@ -15,6 +15,13 @@
  * spec types apart.
  */
 
+import {
+  openRunBudget,
+  planAblationRuns,
+  fixedTarget,
+  type AblationRunBudget,
+  type RunGate,
+} from '../runBudget.js';
 import { cosineSimilarity } from '../../lib/cosine.js';
 import { costStatsFrom, similarityStats } from '../ablation.js';
 import type { RunManifestLike } from '../../recorders/observability/recordedManifest.js';
@@ -26,10 +33,12 @@ import type {
   NullBand,
   StrategyArm,
 } from './types.js';
+import { armConfigKey } from './validate.js';
 import { checkArmApplied } from './manifest.js';
-import { declaredFacetCount } from './validate.js';
+import { declaredFacetCount } from './facets.js';
+import type { RequestOrderCheck, OrderRepetition } from './requestOrder.js';
 
-/** The raw harvest of one arm's seeded runs — no scoring yet. */
+/** The raw harvest of one arm's runs — no scoring yet. */
 export interface ArmRuns {
   readonly answers: readonly string[];
   readonly loops: readonly number[];
@@ -38,7 +47,7 @@ export interface ArmRuns {
 }
 
 /**
- * Call the consumer's runner once per seed (0..samples-1) for ONE arm and
+ * Call the consumer's runner once per repetition (0..samples-1) for ONE arm and
  * normalize the two return shapes (`string` | `{output, cost?, manifest?}`) —
  * the same normalization `runAblationProbe` performs, so a bare-string runner
  * costs the caller nothing in ceremony.
@@ -47,13 +56,44 @@ export async function collectArmRuns(
   arm: StrategyArm,
   runner: ArmRunner,
   samples: number,
-): Promise<ArmRuns> {
+  budget: AblationRunBudget = {},
+): Promise<ArmRuns & { readonly application: ArmApplication }> {
+  const gate = openRunBudget(budget, planAblationRuns({ kind: 'collection', samples }));
+  return measureArm(prepareArm(arm), runner, samples, gate);
+}
+
+export async function measureArm(
+  { arm, original }: ReturnType<typeof prepareArm>,
+  runner: ArmRunner,
+  samples: number,
+  gate: RunGate,
+  order?: RequestOrderCheck,
+): Promise<ArmRuns & { readonly application: ArmApplication }> {
+  // A policy always sees exactly what will run. Existing unguarded factories
+  // can still use a Map keyed by the original arm object.
+  const target = gate.guarded || order !== undefined ? arm : original;
+  const expected = target === original ? armConfigKey(arm) : undefined;
+  const invoke = order?.run ?? runner;
+  const changed = () =>
+    expected !== undefined && (target.id !== arm.id || armConfigKey(target) !== expected);
   const answers: string[] = [];
   const loops: number[] = [];
   const tokens: number[] = [];
   const manifests: RunManifestLike[] = [];
-  for (let seed = 0; seed < samples; seed++) {
-    const raw = await runner(arm, { seed });
+  const slots: (RunManifestLike | undefined)[] = [];
+  for (let rep = 0; rep < samples; rep++) {
+    const drifted = changed();
+    const raw = await gate({ kind: 'arm', arm }, rep, () => invoke(target, { rep, seed: rep }));
+    const reported = typeof raw === 'string' ? undefined : raw.manifest;
+    // A runner may reuse a mutable event object on its next call.
+    const manifest = reported == null ? undefined : snapshotManifest(reported);
+    // A mismatch already prevents a claim. A stale matching manifest cannot
+    // turn a changed declaration into evidence that the original arm ran.
+    if ((drifted || changed()) && (!manifest || !checkArmApplied(arm, manifest).length)) {
+      throw new Error('Strategy arm changed during collection.');
+    }
+    slots.push(manifest);
+    if (manifest) manifests.push(manifest);
     if (typeof raw === 'string') {
       answers.push(raw);
       continue;
@@ -61,13 +101,19 @@ export async function collectArmRuns(
     answers.push(raw.output);
     if (raw.cost?.loops !== undefined) loops.push(raw.cost.loops);
     if (raw.cost?.tokens !== undefined) tokens.push(raw.cost.tokens);
-    if (raw.manifest !== undefined) manifests.push(raw.manifest);
   }
-  return { answers, loops, tokens, manifests };
+  gate.check();
+  return {
+    answers,
+    loops,
+    tokens,
+    manifests,
+    application: assessArmApplication(arm, slots, order?.repetitions(arm.id, samples)),
+  };
 }
 
 /**
- * Score one arm's harvested answers against the reference: similarity per seed
+ * Score one arm's harvested answers against the reference: similarity per repetition
  * (mean/min/max/stdev) plus the outcome-flip count. Shape-identical to what an
  * ablation probe reports.
  */
@@ -95,7 +141,7 @@ export async function scoreArmRuns(
 }
 
 /**
- * Build the inert-intervention control from the baseline arm's OWN seeded runs.
+ * Build the inert-intervention control from the baseline arm's OWN runs.
  * See {@link NullBand} for why leave-one-out does not transfer and this does.
  */
 export function nullBandFrom(
@@ -110,50 +156,95 @@ export function nullBandFrom(
       `embedding-similarity band is a different instrument and must not veto its findings. The ` +
       `control on that axis is the baseline arm's own flip count, which must be zero.`
     : degenerate
-    ? `The baseline arm '${baselineArmId}' reproduced identically on every seed (spread 0), so ` +
-      `the floor is a hard ${similarity.min.toFixed(3)}: any change clears it. That is honest ` +
-      `for a deterministic scenario and only as strong as the determinism.`
+    ? `The baseline arm '${baselineArmId}' had zero similarity spread in these runs. ` +
+      `The observed floor is ${similarity.min.toFixed(
+        3,
+      )}. Check the baseline flip count separately. Future runs may vary.`
     : `A challenger must sit further from the reference than the baseline arm '${baselineArmId}' ` +
-      `ever did across its own seeds (floor ${similarity.min.toFixed(
+      `ever did across its own runs (floor ${similarity.min.toFixed(
         3,
       )}, spread ±${similarity.stdev.toFixed(3)}).`;
   return { baselineArmId, similarity, floor: similarity.min, degenerate, gates, note };
 }
 
-/**
- * Did this arm actually take effect? Compares every manifest the runner
- * reported against the arm's declared facets.
- *
- * `checked: false` — and therefore no refusal — in exactly two cases, both of
- * which are absence of evidence rather than evidence of absence: the runner
- * reported no manifest, or the arm declares only ablations (no manifest names a
- * tool catalog). Refusing a verdict in either case would punish a consumer for
- * a capture they were never required to make.
- */
+// Validate before cloning, since structuredClone drops hidden properties.
+export function prepareArm(original: StrategyArm) {
+  declaredFacetCount(original.facets);
+  return { arm: fixedTarget(original), original };
+}
+
+// Copy only the nested fields used by the reader. Other run metadata may not be cloneable.
+function snapshotManifest(manifest: RunManifestLike): RunManifestLike {
+  return {
+    ...manifest,
+    ...(manifest.llm && { llm: { ...manifest.llm } }),
+    ...(manifest.skillGraph && { skillGraph: { ...manifest.skillGraph } }),
+    ...(manifest.memories && { memories: manifest.memories.map((row) => ({ ...row })) }),
+  };
+}
+
+/** Supply one entry per repetition, including undefined for any missing manifest. */
 export function checkArmApplication(
   arm: StrategyArm,
-  manifests: readonly RunManifestLike[],
+  manifests: readonly (RunManifestLike | undefined)[],
+): ArmApplication {
+  return assessArmApplication(arm, manifests);
+}
+
+function assessArmApplication(
+  arm: StrategyArm,
+  manifests: readonly (RunManifestLike | undefined)[],
+  orders?: readonly OrderRepetition[],
 ): ArmApplication {
   const declares = declaredFacetCount(arm.facets) > 0;
-  if (!declares || manifests.length === 0) {
-    return { manifestsSeen: manifests.length, checked: false, applied: false, mismatches: [] };
-  }
-  // EVERY run must agree — one seed that quietly built the incumbent is enough
-  // to poison the arm's numbers, and it would be invisible in an average.
+  const verifiable =
+    orders !== undefined ||
+    (declares &&
+      arm.systemOrder === undefined &&
+      arm.systemPieceRemoval === undefined &&
+      !arm.ablations?.length);
   const mismatches: ArmFacetMismatch[] = [];
   const seen = new Set<string>();
-  for (const manifest of manifests) {
-    for (const mismatch of checkArmApplied(arm, manifest)) {
-      const key = `${mismatch.facet}=${mismatch.observed ?? '<absent>'}`;
+  let manifestsSeen = 0;
+  const repetitions = Array.from(manifests, (manifest, rep) => {
+    if (manifest == null) return 'absent' as const;
+    manifestsSeen++;
+    const differences = checkArmApplied(arm, manifest);
+    for (const mismatch of differences) {
+      const key = JSON.stringify([mismatch.facet, mismatch.observed]);
       if (seen.has(key)) continue;
       seen.add(key);
       mismatches.push(mismatch);
     }
-  }
+    const order = orders?.[rep];
+    if (order?.mismatch && !seen.has(order.mismatch.facet)) {
+      seen.add(order.mismatch.facet);
+      mismatches.push(order.mismatch);
+    }
+    if (differences.length || order?.state === 'contradicted') return 'contradicted' as const;
+    if (order?.state === 'absent') return 'absent' as const;
+    return verifiable ? ('matched' as const) : ('unverifiable' as const);
+  });
+  const checked =
+    (declares || orders !== undefined) && manifestsSeen > 0 && !repetitions.includes('absent');
+  const none =
+    orders === undefined ? !manifestsSeen : repetitions.every((state) => state === 'absent');
+  const evidence = mismatches.length
+    ? 'contradicted'
+    : none
+    ? 'absent'
+    : !verifiable
+    ? 'unverifiable'
+    : checked
+    ? 'verified'
+    : 'partial';
   return {
-    manifestsSeen: manifests.length,
-    checked: true,
-    applied: mismatches.length === 0,
+    armId: arm.id,
+    manifestsSeen,
+    checked,
+    applied: evidence === 'verified',
+    evidence,
+    repetitions,
     mismatches,
   };
 }

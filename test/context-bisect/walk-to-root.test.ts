@@ -151,6 +151,33 @@ describe('functional/gate — walks from the PROXIMATE to the ROOT instruction',
     expect(path.hops[0].verdict?.verdict).not.toBe('confirmed');
   });
 
+  it.each([2, 3])(
+    'one control flip in %i repetitions rules out the planted root',
+    async (samples) => {
+      const path = await walkTrajectory(t, {
+        embedder,
+        beamK: 1,
+        rerun: {
+          ...rerun,
+          samples,
+          runner: async (specs, run) =>
+            specs.length === 0 && run.seed === 1 ? 'FLIPPED' : rerun.runner(specs, run),
+          outcomeChanged: (a, b) => a !== b,
+        },
+      });
+      expect(path.root).toBeUndefined();
+      expect(path.hops.some((h) => h.verdict?.verdict === 'confirmed')).toBe(false);
+      expect(path.honestyFlags).toContainEqual(
+        expect.objectContaining({ flag: 'baseline-unstable' }),
+      );
+      expect(path.baseline).toMatchObject({
+        samples,
+        flips: 1,
+        baselineCheck: { rule: 'zero-flips', stable: false },
+      });
+    },
+  );
+
   it('without a rerun the walk is CORRELATIONAL — hops but no causal root', async () => {
     const path = await walkTrajectory(t, { embedder, beamK: 1 });
     expect(path.root).toBeUndefined();

@@ -176,3 +176,21 @@ describe('coerceCatalog — the zero-buy-in shapes', () => {
     expect(() => coerceCatalog([GOOD_TOOL, { description: 'nameless' }])).toThrow('tools[1]');
   });
 });
+
+it('shares finite mock thresholds and the actual gate with JSON readers', async () => {
+  const file = withTempJson([GOOD_TOOL, { ...GOOD_TOOL, name: 'lookup_records' }]);
+  for (const [flags, code, gate] of [
+    [[], 0, 'advisory'],
+    [['--threshold', '0.8'], 1, 'threshold'],
+  ] as const) {
+    const { io, out } = captured();
+    expect(await runToolLintCli([file, '--json', ...flags], io)).toBe(code);
+    const { similarity } = JSON.parse(out.join('\n'));
+    expect(similarity).toMatchObject({
+      calibration: 'mock',
+      gate,
+      thresholds: { confusabilityThreshold: code === 0 ? 0.94 : 0.8, watchBand: 0.02 },
+    });
+    expect(similarity.ranked).toHaveLength(1);
+  }
+});

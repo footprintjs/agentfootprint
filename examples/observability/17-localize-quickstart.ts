@@ -11,7 +11,7 @@
  * `localizeContextBug` then:
  *   trigger (the answer-producing LLM call) → causal slice over the commit
  *   log → influence-weighted ranking → counterfactual ABLATION (rebuild the
- *   agent without each suspect, 3 seeded reruns).
+ *   agent without each suspect, 3 reruns).
  *
  * Headline: the planted fact is the top suspect AND the only one confirmed
  * — ablating it flips APPROVED → DECLINED — while the benign decoy comes
