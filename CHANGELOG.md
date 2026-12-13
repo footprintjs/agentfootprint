@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [21.0.0] - 2026-12-13
+
+### Breaking
+
+- **Use a shared Foottrace reader for saved records.** AgentFootprint now requires a newer FootPrintJS peer and the current major release of Foottrace.
+
+  Migration: Update FootPrintJS and any direct Foottrace dependency to the ranges in the package manifest. Refresh your lockfile and run `npm ls foottrace --all` to confirm that the agent and engine share one copy. Older records may lack evidence that the new reader needs. Keep those answers unknown.
+
 ## [20.24.0] - 2026-12-13
 
 ### Added
