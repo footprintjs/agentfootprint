@@ -121,11 +121,13 @@ export interface ArmFacets {
 /**
  * One configuration under test.
  *
- * `facets` is what the run manifest should say about this arm; `ablations` is
- * anything this arm additionally REMOVES, applied by the unchanged removal
- * machinery (`applyArm`). An arm needs at least one of the two — except the
- * baseline arm, which may declare nothing at all and mean "the configuration as
- * it stands".
+ * For a configuration comparison, a challenger declares `facets` to check
+ * against the manifest or `ablations` to apply with `applyArm`, or both.
+ * The baseline may omit both. A manifest alone cannot verify a removal.
+ *
+ * For captured request replay, every arm including the baseline must give
+ * its complete `systemOrder`. Order alone can distinguish two arms.
+ * The baseline must replay the unchanged capture on every repetition.
  */
 export interface StrategyArm {
   /** Stable label. Appears in every verdict sentence and keys the readout. */
@@ -156,21 +158,18 @@ export interface ArmRunResult {
 }
 
 /**
- * Consumer-supplied arm runner: BUILD the agent under `arm`'s configuration,
- * run the same scenario, return the output.
+ * Run one repetition of the same scenario under a declared arm.
  *
- * The engine takes a factory, not an instance — the same shape `AblationRunner`
- * already has, and the reason a strategy comparison fits here at all. Contract,
- * identical in spirit to `AblationRunner`:
+ * - For ordinary configurations, build a fresh agent and provider per call.
+ *   Apply `arm.ablations` with `applyArm` at construction. Return the run's
+ *   manifest for each repetition so the declared facets can be checked.
+ * - For ordered comparisons, reuse one captured request and its adapter.
+ *   Forward the repetition object unchanged to the replay runner. Return
+ *   that call's fresh result even when no configuration facets are declared.
+ * - Use `arm.id` for lookup. Ordered and budgeted comparisons pass a frozen copy.
  * - `run.rep` indexes repetitions within each arm. The legacy `run.seed`
  *   is the same index. Equal indices across arms do not imply matched draws.
- * - Build a FRESH agent/provider per call (scripted mock providers are
- *   stateful).
- * - Apply `arm.ablations` with `applyArm` at construction.
- * - Bare strings retain observations. Every repetition of both arms needs
- *   evidence for its declared facets. Ordered comparisons also require the
- *   fresh replay result for that repetition, even with no facets declared.
- * - Use arm.id for lookup. Ordered and budgeted comparisons pass a frozen copy.
+ * - A bare string preserves the answer and supplies no verification evidence.
  */
 export type ArmRunner = (
   arm: StrategyArm,

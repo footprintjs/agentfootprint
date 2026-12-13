@@ -31,7 +31,7 @@ All assessed controls use the zero-flip rule in `../baseline.ts`.
 An arm may still *contain* removals (`StrategyArm.ablations`), applied by the
 unchanged `applyAblations` through `applyArm`. Composition, not union.
 
-## The library declares and verifies; it cannot apply
+## Verifying configuration substitutions
 
 For a removal the library performs the intervention. For a substitution it
 cannot — construction is the consumer's code. What it can do is check: 9.41.0's
@@ -43,6 +43,17 @@ Missing, contradictory or indistinguishable configurations leave the comparison
 `inconclusive`. `matchArm` runs the same
 comparison offline, so N recorded runs group into arms by what each run says
 about itself.
+
+### Replaying an ordered request
+
+Every arm supplies a complete `systemOrder`, including the unchanged baseline.
+Use the same captured request and adapter for every repetition. Return each
+fresh result from the replay runner with its original repetition object.
+`requestOrder.ts` checks the result against the declaration for that repetition
+and distinguishes the requests by their actual bytes at the adapter input.
+Two arms may use the same model. The configuration manifest alone cannot
+identify their order. Use `arm.id` for lookup because ordered and budgeted
+comparisons pass frozen copies.
 
 ## What "placebo" means here
 
