@@ -8,7 +8,7 @@ export const meta: ExampleMeta = {
   title: 'Read explicitly attested usage from a final provider response',
   group: 'features',
   description:
-    'A local provider attests measured counters for a single response without reporting them through a hook.',
+    'A local provider simulates attested counters for a single response without reporting them through a hook.',
   defaultInput: 'When does the library open?',
   providerSlots: [],
   tags: ['features', 'observability', 'tokens'],
@@ -18,7 +18,7 @@ export const meta: ExampleMeta = {
 const provider: LLMProvider = {
   name: 'fixture-provider',
   async complete() {
-    // The fixture's transport measured each supplied counter on this attempt.
+    // Simulated counters. A live adapter must use measured values from this attempt.
     return {
       content: 'The library opens at 9 a.m.',
       toolCalls: [],

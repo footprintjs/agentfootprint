@@ -87,6 +87,14 @@ describe.each([false, true])('explicit response usage (streaming: %s)', (streami
     expect(result.tokens.inputTotal).toEqual({ known: null, incomplete: 1 });
   });
 
+  it('counts the thinking breakdown once in total output', async () => {
+    const result = await run(
+      provider(streaming, async () => response({ ...witnessed, thinking: 2 })),
+    );
+    expect(result.tokens.output).toEqual({ known: 3, incomplete: 0 });
+    expect(result.tokens.thinking).toEqual({ known: 2, incomplete: 0 });
+  });
+
   it('uses the actual basis and keeps explicit zero', async () => {
     const result = await run(
       provider(streaming, async () => response({ ...witnessed, inputBasis: 'total' })),
@@ -184,6 +192,7 @@ it.each([
   { ...witnessed, input: '5' },
   { ...witnessed, input: undefined },
   { ...witnessed, output: -1 },
+  { ...witnessed, thinking: 4 },
 ])('withholds usage without both attestations and numeric input/output: %j', async (usage) => {
   const result = await run(provider(false, async () => response(usage as LLMResponse['usage'])));
   expect(result.calls[0]!.attempts[0]!.reported).toBeUndefined();
@@ -339,3 +348,42 @@ it.each([false, true])(
     expect(settled?.responseUsage).toEqual(cancel ? undefined : witnessed);
   },
 );
+
+describe.each(['primary', 'fallback'])('undecorated %s usage', (side) => {
+  it.each([true, false])('retains only plain stream observations (getter: %s)', async (getter) => {
+    const other = provider(false, async () => response());
+    const leaf = {
+      ...other,
+      async *stream() {
+        const chunk = terminal();
+        yield getter
+          ? Object.defineProperty(chunk, 'response', { enumerable: true, get: () => response() })
+          : chunk;
+      },
+    };
+    const pair = side === 'primary' ? withFallback(leaf, other) : withFallback(other, leaf);
+    const result = await run(pair);
+    expect(result.calls[0]!.attempts[0]!.reported).toEqual(getter ? undefined : witnessed);
+  });
+
+  it.each([true, false])(
+    'tags thinking without admitting a computed count (getter: %s)',
+    async (getter) => {
+      const leaf = {
+        ...provider(false, async () => {
+          const raw = { ...response(), rawThinking: [{ type: 'thinking', thinking: 'fixture' }] };
+          return getter
+            ? Object.defineProperty(raw, 'usage', { enumerable: true, get: () => witnessed })
+            : raw;
+        }),
+        thinkingHandler: { id: 'first', normalize: () => [] },
+      };
+      const other = provider(false, async () => {
+        throw new Error('use other leaf');
+      });
+      const pair = side === 'primary' ? withFallback(leaf, other) : withFallback(other, leaf);
+      const result = await run(pair);
+      expect(result.calls[0]!.attempts.at(-1)!.reported).toEqual(getter ? undefined : witnessed);
+    },
+  );
+});

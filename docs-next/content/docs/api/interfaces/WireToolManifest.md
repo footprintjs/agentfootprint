@@ -4,7 +4,7 @@ title: WireToolManifest
 
 # Interface: WireToolManifest
 
-Defined in: [src/provider-contract/types/response.ts:114](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L114)
+Defined in: [src/provider-contract/types/response.ts:116](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L116)
 
 The structural record of what one request actually carried on the wire.
 
@@ -14,7 +14,7 @@ The structural record of what one request actually carried on the wire.
 
 > `readonly` `optional` **outputFormat?**: `"json_schema"`
 
-Defined in: [src/provider-contract/types/response.ts:124](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L124)
+Defined in: [src/provider-contract/types/response.ts:126](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L126)
 
 Present only when the serialized body carried a structured-output format
 (Anthropic's `output_config.format`) — its `type`, read back from the
@@ -28,6 +28,6 @@ request went out unconstrained.
 
 > `readonly` **toolNames**: readonly `string`[]
 
-Defined in: [src/provider-contract/types/response.ts:116](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L116)
+Defined in: [src/provider-contract/types/response.ts:118](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types/response.ts#L118)
 
 Tool names as they appear in the serialized body, in wire order.

@@ -599,7 +599,12 @@ If a provider only receives usage with its final response, it can explicitly
 attest that response's `LLMResponse.usage` with `inputBasis` and `final: true`.
 Supply both measured input and measured output for this single provider
 attempt, including zero only when the transport reported zero. Leave missing
-cache or thinking counters out. Keep both attestation fields absent for a
+cache or thinking counters out. For these receipts, `output` is the total
+generated token count, including any thinking tokens. The optional `thinking`
+count breaks down that total. For example, with three output tokens including
+two thinking tokens, charge for three output tokens. If the provider gives
+only a visible count, use the usage hook when a measured total becomes
+available or leave the total unknown. Keep both attestation fields absent for a
 normalized summary, an aggregate, or a wrapper whose attempts are opaque.
 
 <CodeFile

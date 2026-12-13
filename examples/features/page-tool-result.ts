@@ -42,7 +42,11 @@ export async function run(): Promise<unknown> {
   if (!isPaused(paused)) throw new Error('Expected the page read to pause.');
 
   const current = readCurrentView();
-  if (!current.canRead || current.viewer !== pending.viewer || current.view !== pending.view) {
+  if (current.viewer !== pending.viewer || current.view !== pending.view) {
+    // Leave this checkpoint untouched for the matching viewer and view.
+    throw new Error('This page does not own the pending read.');
+  }
+  if (!current.canRead) {
     return agent.resume(
       paused.checkpoint,
       resumeToolResult({ status: 'denied', content: 'Read denied.' }),

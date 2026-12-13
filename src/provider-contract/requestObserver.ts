@@ -174,7 +174,7 @@ export function requestAttempt(
   provider?: string,
 ): {
   readonly hooks: LLMCallHooks | undefined;
-  readonly observeChunk?: (chunk: LLMChunk, fromRead?: boolean) => void;
+  readonly observeChunk?: (chunk: LLMChunk, fromRead?: boolean, captured?: LLMResponse) => void;
   close(settlement?: RequestSettlement, response?: LLMResponse): void;
 } {
   const prior = hooks as ObservedHooks | undefined;
@@ -317,9 +317,9 @@ export function requestAttempt(
   return {
     hooks: scoped,
     ...((attempts !== undefined || usage !== undefined) && {
-      observeChunk(chunk: LLMChunk, fromRead = true) {
+      observeChunk(chunk: LLMChunk, fromRead = true, captured?: LLMResponse) {
         if (!active || !chunk.done) return;
-        const response = chunk.response;
+        const response = captured ?? chunk.response;
         if (response === undefined) return;
         if (fromRead && !responded && mayUseResponse())
           responseUsage = readAttestedChunkUsage(chunk, response);

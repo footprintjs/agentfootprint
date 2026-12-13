@@ -20,6 +20,7 @@ export function readAttestedResponseUsage(response: object): ReportedUsage | und
     const cacheRead = count(read('cacheRead'));
     const cacheWrite = count(read('cacheWrite'));
     const thinking = count(read('thinking'));
+    if (thinking !== undefined && thinking > output) return undefined;
     return {
       inputBasis,
       final: true,
