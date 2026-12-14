@@ -10,6 +10,18 @@ The object form of [AgentArtifactsOptions.recordings](/docs/api/interfaces/Agent
 
 ## Properties
 
+### accountEvidence?
+
+> `readonly` `optional` **accountEvidence?**: `boolean`
+
+Defined in: [src/core/agent/types/artifacts.ts:102](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L102)
+
+Capture explanation facts incrementally for eligible runs. Parts layout
+only. Uses a v3 index and requires a store that retains SHA-256 digests.
+Default false. Unsupported captures use the ordinary whole read.
+
+***
+
 ### label?
 
 > `readonly` `optional` **label?**: `string`
@@ -29,7 +41,7 @@ would be overruling the name you chose.
 
 > `readonly` `optional` **layout?**: `"whole"` \| `"parts"`
 
-Defined in: [src/core/agent/types/artifacts.ts:134](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L134)
+Defined in: [src/core/agent/types/artifacts.ts:140](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L140)
 
 How the recording is stored. Default `'whole'`: one `recording/run`
 artifact, exactly as before.
@@ -92,7 +104,7 @@ a plain recording unchanged — adopt the reader first, then pack.
 
 > `readonly` `optional` **trustBoundaries?**: () => `TrustBoundaryRecorder`
 
-Defined in: [src/core/agent/types/artifacts.ts:141](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L141)
+Defined in: [src/core/agent/types/artifacts.ts:147](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L147)
 
 Create a fresh recorder for each invocation, typically with
 `trustBoundaryRecorder` from `agentfootprint/observe`. Its snapshot contains

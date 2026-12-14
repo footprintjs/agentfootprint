@@ -68,9 +68,10 @@ already holds. `subflowPayloads.ts` owns the rule.
   JSON text) and charges the restored bytes against `maxBytes` as it measures
   them; `sizes.restoredBytes` reports stored plus restored, as the index
   states it.
-- **Formats.** The writer writes index format 2 with part format 2. The reader
-  admits format 1 (filed by 18.2 and 18.3: payloads in the row) and format 2,
-  each with its own parts, never a mix; an index spelled
+- **Formats.** The default writer uses format 2 for both index and parts.
+  A format 3 envelope adds optional evidence around a complete format 2 index.
+  The reader also admits format 1 with its original parts. A known format
+  with an invalid shape is `invalid-index`. An index spelled
   `agentfootprint.recording.index.v<N>` for another N is `unsupported-format`.
   An 18.2 or 18.3 reader refuses a format-2 index at open as `invalid-index`.
   A whole recording's in-memory cut is format 1, so its reads are unchanged.
@@ -195,3 +196,34 @@ if (saved.status === 'ready') {
   recorded value.
 
 Tests: `test/recorders/observability/recordingParts/`.
+
+## Optional explanation part
+
+Use the agent's own recording options to capture during execution.
+
+```ts
+const agent = Agent.create({
+  provider, model,
+  artifacts: { store, recordings: { layout: 'parts', accountEvidence: true } },
+}).build();
+```
+
+Use a store that returns the requested SHA-256 digests. An eligible recording
+adds one ordinary, scoped part before the index. A v3 envelope binds this part
+to the exact v2 index. Older readers report an unsupported format. Deploy
+readers before enabling writers. The evidence part contains sensitive data
+and needs the same controls and retention as the recording.
+
+The hosted account operation checks the index and **all** dependent tickets
+on every request, including cache hits. A cold read fetches the index and the
+evidence part, checks the binding and reads current declarations. Both the
+stored projection and its expansion must fit the account budget. A lost,
+changed or mismatched part makes the account unavailable. The replay reader
+can still open the underlying history independently.
+
+Without a [complete capture](../accountEvidence/README.md), or if the store's
+declared scope budget has room for the ordinary recording only, filing uses
+the ordinary index. In this case the existing account ceiling applies to the
+whole recording. Inspect `opened.sizes.accountEvidence` to see whether the
+extra part was saved. If even the ordinary recording cannot fit, the writer
+refuses before its first put. No limit was raised.

@@ -46,6 +46,12 @@ export interface PartSource {
   ): Promise<{ readonly present: true } | { readonly refused: FetchRefusal }>;
 }
 
+// A store can reuse the object it returned from head(). Snapshot the
+// identity now, before another async operation can change that object.
+export function detachedTicket(meta: ArtifactMeta): ArtifactMeta {
+  return { ...meta, ...(meta.origin && { origin: { ...meta.origin } }) };
+}
+
 /** The payload of one artifact `get`, decoded to text when it is text. */
 export type FetchedPayload =
   | { readonly text: string }
@@ -78,7 +84,8 @@ export async function fetchPayload(
     got.kind !== meta.kind ||
     got.mediaType !== meta.mediaType ||
     got.bytes !== meta.bytes ||
-    got.digest !== meta.digest
+    got.digest !== meta.digest ||
+    got.origin?.runId !== meta.origin?.runId
   ) {
     return { refused: 'changed' };
   }
@@ -98,6 +105,7 @@ export async function fetchPayload(
 export function storeSource(
   artifacts: SavedRecordingArtifacts,
   runId: string | undefined,
+  requireDigest = false,
 ): PartSource {
   /** `head` the entry's ref and check its ticket against the entry, before any `get`. */
   const ticket = async (
@@ -113,12 +121,12 @@ export function storeSource(
       meta.kind !== RECORDING_PART_ARTIFACT_KIND ||
       meta.mediaType !== RECORDING_MEDIA_TYPE ||
       meta.bytes !== entry.bytes ||
-      (meta.digest !== undefined && meta.digest !== entry.digest) ||
+      ((requireDigest || meta.digest !== undefined) && meta.digest !== entry.digest) ||
       meta.origin?.runId !== runId
     ) {
       return { refused: 'changed' };
     }
-    return meta;
+    return detachedTicket(meta);
   };
   return {
     async check(entry, signal) {

@@ -9,8 +9,7 @@
  * lives with it too: `readInvocation` serves those `payloads` beside the
  * result, and the root marks the step instead of holding a second copy.
  *
- * The cost is stated on the option: N + 2 store writes per turn instead of
- * one, and as many artifacts in the scope.
+ * The optional evidence part adds one store write to the usual N + 2.
  *
  * Run:  npm run example examples/features/133-recording-in-parts.ts
  */
@@ -58,7 +57,9 @@ export async function run(input: string): Promise<unknown> {
     }),
     model: 'mock',
     reactMode: 'dynamic-grouped',
-    artifacts: { store, recordings: { layout: 'parts' } }, // index + base part + parts
+    // #region evidence
+    artifacts: { store, recordings: { layout: 'parts', accountEvidence: true } },
+    // #endregion evidence
   })
     .tool(pages)
     .build();
@@ -79,6 +80,7 @@ export async function run(input: string): Promise<unknown> {
   // #endregion read
 
   assert.equal(opened.layout, 'parts');
+  assert.ok(opened.sizes.accountEvidence);
   assert.equal(call.status, 'ready');
   assert.equal(handed?.status, 'ready');
   await agent.shutdown();

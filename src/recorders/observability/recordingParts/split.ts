@@ -54,6 +54,7 @@ import {
   type IndexUnmounted,
   type RecordingIndex,
 } from './format.js';
+import { accountEvidenceOf, type AccountEvidence } from '../accountEvidence.js';
 import { walkRecordedInvocations } from './invocations.js';
 import { packPart } from './packing.js';
 import { cutPayloads, type MovedPayloads, type PayloadCut } from './subflowPayloads.js';
@@ -73,6 +74,7 @@ export interface SplitRecording {
   readonly base: PartText;
   readonly parts: readonly PartText[];
   readonly draft: IndexDraft;
+  readonly evidence?: AccountEvidence;
 }
 
 /** How to cut. */
@@ -132,19 +134,16 @@ export async function splitRecording(
   recording: unknown,
   options: SplitRecordingOptions = {},
 ): Promise<SplitRecording> {
-  // The bounds first, from the iterative walk's counts, before anything
-  // recursive runs: serializing a deep tree overflows the stack at a depth that
-  // depends on the runtime, so a recording past a bound would otherwise be
-  // `unserializable` on one Node and `over-limit` on another.
+  // Count iteratively first so stack limits cannot change the refusal.
   refuseOverLimit(recording);
-  let text: string | undefined;
-  try {
-    text = toWireJson(recording);
-  } catch {
-    throw new RecordingSplitError('unserializable');
-  }
-  if (text === undefined) throw new RecordingSplitError('unserializable');
-  return splitRecordingData(JSON.parse(text) as unknown, options);
+  const text = serialize(() => toWireJson(recording));
+  // Check the exact detached wire copy before the first digest await.
+  const data: unknown = JSON.parse(text);
+  const evidence = accountEvidenceOf(recording, data);
+  const split = await splitRecordingData(data, options);
+  return evidence && split.draft.complete && evidence.runId === split.draft.snapshotRunId
+    ? { ...split, evidence }
+    : split;
 }
 
 /**

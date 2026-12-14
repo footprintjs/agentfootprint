@@ -95,6 +95,12 @@ export interface AgentRecordingsOptions {
    */
   readonly packed?: boolean;
   /**
+   * Capture explanation facts incrementally for eligible runs. Parts layout
+   * only. Uses a v3 index and requires a store that retains SHA-256 digests.
+   * Default false. Unsupported captures use the ordinary whole read.
+   */
+  readonly accountEvidence?: boolean;
+  /**
    * How the recording is stored. Default `'whole'`: one `recording/run`
    * artifact, exactly as before.
    *

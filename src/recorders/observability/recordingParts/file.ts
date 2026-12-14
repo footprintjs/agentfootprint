@@ -48,6 +48,9 @@ import type {
   SweptArtifact,
 } from '../../../artifacts/types.js';
 import { utf8Length } from '../../../lib/utf8.js';
+import type { AccountEvidence } from '../accountEvidence.js';
+import { accountCost, accountPart, envelope } from './accountPart.js';
+import { RECORDING_PARTS_LIMITS } from './format.js';
 import { recordingIndexText, splitRecording, type PartText, type SplitRecording } from './split.js';
 import { RecordingSplitError } from './splitError.js';
 
@@ -133,6 +136,7 @@ export async function fileRecordingParts(
   const swept: SweptArtifact[] = [];
   const written: ArtifactMeta[] = [];
 
+  let requireDigest = false;
   const put = async (kind: string, part: PartText): Promise<ArtifactMeta> => {
     const input: PutArtifactInput = {
       kind,
@@ -154,7 +158,10 @@ export async function fileRecordingParts(
     // The index carries the writer's own digests; a store that keeps none is
     // checked on its byte count, and the reader verifies every part by its own hash.
     const digest = result.meta.digest;
-    if (result.meta.bytes !== part.bytes || (digest !== undefined && digest !== part.digest)) {
+    if (
+      result.meta.bytes !== part.bytes ||
+      ((requireDigest || digest !== undefined) && digest !== part.digest)
+    ) {
       throw new Stop('store-mismatch');
     }
     const mine = new Set(written.map((meta) => meta.ref));
@@ -177,14 +184,24 @@ export async function fileRecordingParts(
     // Refuse up front, before any put, when the store states a budget the
     // whole filing cannot fit in: retention would otherwise evict the scope's
     // other artifacts to admit early parts, and then the filing would stop.
-    if (!(await fitsBudget(store, scope, split))) throw new Stop('would-not-fit');
+    const facts = split.evidence;
+    const matching = runId === undefined || runId === facts?.runId || runId === facts?.ownerRunId;
+    const evidence = await planEvidence(store, scope, split, matching ? facts : undefined);
+    requireDigest = evidence !== undefined;
     const base = await put(RECORDING_PART_ARTIFACT_KIND, split.base);
     const parts: ArtifactMeta[] = [];
     for (const part of split.parts) parts.push(await put(RECORDING_PART_ARTIFACT_KIND, part));
-    const text = recordingIndexText(split.draft, {
+    let text = recordingIndexText(split.draft, {
       base: base.ref,
       parts: parts.map((meta) => meta.ref),
     });
+    if (evidence !== undefined) {
+      const part = await accountPart(text, evidence);
+      const meta = await put(RECORDING_PART_ARTIFACT_KIND, part);
+      parts.push(meta);
+      text = envelope(text, { ref: meta.ref, bytes: part.bytes, digest: part.digest });
+      if (utf8Length(text) > RECORDING_PARTS_LIMITS.indexBytes) throw new Stop('would-not-fit');
+    }
     const indexPart: PartText = {
       text,
       bytes: utf8Length(text),
@@ -242,30 +259,39 @@ const MINTED_LENGTH_REF = `art_${'0'.repeat(22)}`;
  * EMPTY scope, the same thing the whole layout's up-front refusal proves; a
  * filing may still evict older artifacts to make room, as a whole one does.
  */
-async function fitsBudget(
+async function planEvidence(
   store: ArtifactStore,
   scope: ArtifactScope,
   split: SplitRecording,
-): Promise<boolean> {
+  evidence?: AccountEvidence,
+): Promise<AccountEvidence | undefined> {
   if (typeof store.scopeBudget !== 'function') {
     warnNoBudget(store);
-    return true;
   }
-  const budget = await store.scopeBudget(scope);
-  if (budget === null || budget === undefined) return true;
+  const budget =
+    typeof store.scopeBudget === 'function' ? await store.scopeBudget(scope) : undefined;
+  if (!evidence && !budget) return undefined;
   const index = recordingIndexText(split.draft, {
     base: MINTED_LENGTH_REF,
     parts: split.parts.map(() => MINTED_LENGTH_REF),
   });
-  const bytes = split.parts.reduce(
-    (sum, part) => sum + part.bytes,
-    split.base.bytes + utf8Length(index),
-  );
-  const count = split.parts.length + 2;
-  return (
-    (budget.maxBytes === undefined || bytes <= budget.maxBytes) &&
-    (budget.maxCount === undefined || count <= budget.maxCount)
-  );
+  const bodyBytes = split.parts.reduce((sum, part) => sum + part.bytes, split.base.bytes);
+  const fits = (bytes: number, count: number) =>
+    (budget?.maxBytes === undefined || bodyBytes + bytes <= budget.maxBytes) &&
+    (budget?.maxCount === undefined || split.parts.length + 2 + count <= budget.maxCount);
+  if (!fits(utf8Length(index), 0)) throw new Stop('would-not-fit');
+  // An optional acceleration must never evict the only copy that fits.
+  // Decide before writing anything. Without the companion the original
+  // v2 reader still enforces its own whole-recording byte ceiling.
+  if (evidence) {
+    const extra = accountCost(index, MINTED_LENGTH_REF, evidence);
+    if (
+      extra.indexBytes <= RECORDING_PARTS_LIMITS.indexBytes &&
+      fits(extra.bytes + extra.indexBytes, 1)
+    )
+      return evidence;
+  }
+  return undefined;
 }
 
 /** Stores already warned about, so each instance is named once. */

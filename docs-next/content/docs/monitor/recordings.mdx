@@ -292,10 +292,32 @@ the whole layout's up-front refusal proves; a filing can still evict older
 artifacts to make room, as a whole recording can. The refusal's sentence names
 its case in parentheses, for example `(would-not-fit)` or `(store-refused)`.
 
+#### Explain a large saved answer
+
+Enable `accountEvidence` on the parts writer when you serve saved answer accounts.
+Use readers that understand the v3 index before enabling the writer. Older
+readers decline that format. The store must return the requested SHA-256
+digests and enforce the same access and retention rules for all parts.
+
+<CodeFile path="examples/features/133-recording-in-parts.ts" region="evidence" title="Collect explanation facts while the agent runs" />
+
+For a complete eligible run this adds one write. The account reader checks
+every part's metadata, then reads only the index and the evidence on a cache
+miss. It applies the current host declarations. The stored evidence and its
+expansion must both fit the host's byte limit. Lost or changed evidence
+makes the account unavailable. The regular history and replay limits remain.
+
+Check `opened.sizes.accountEvidence` for the stored evidence size. If absent,
+the account needs the full recording. This includes older runs, redacted or
+resumed captures, unsupported evidence, and scopes with room only for the
+original parts. The compact input has limits of 32,768 events, 2 MiB stored
+and 8 MiB expanded.
+
 **Gotchas:**
 
-- Saving in parts costs N + 2 awaited store writes on the way out of `run()`
-  (N invocation parts, the base part and the index) instead of one.
+- Saving in parts normally costs N + 2 awaited writes at the end of `run()`
+  (N invocation parts, the base part and the index). If the recording includes
+  account evidence, allow for one additional artifact and write.
 - A custom store without `scopeBudget` gets no up-front check. Each put is
   judged alone, so parts that each fit but together do not can evict the scope's
   other artifacts before the filing stops: a 100 KB scope holding a 60 KB
@@ -315,7 +337,7 @@ its case in parentheses, for example `(would-not-fit)` or `(store-refused)`.
   no input would be wrong.
 - `complete: false` means the run's tree and its results disagree. Every result
   is still stored, but the Lens's lazy reader refuses such a recording whole.
-- The parts layout costs artifacts. A small run takes three (the index, the base
+- Without account evidence, a small run in parts takes three (the index, the base
   part and one part) instead of one. A store that keeps 256 artifacts per scope
   then holds about 85 small recordings instead of 256, before anything else the
   conversation stores. A large run takes two artifacts plus one per part: with
