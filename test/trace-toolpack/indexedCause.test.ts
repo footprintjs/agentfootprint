@@ -264,4 +264,36 @@ describe('producer-issued indexed cause', () => {
       db.close();
     }
   });
+
+  it('rechecks the owning scope after the final verified writer row', async () => {
+    const db = new DatabaseSync(':memory:');
+    try {
+      const { ticket, ref } = await filed(db);
+      const grant = new AbortController();
+      let reads = 0;
+      const opened = await openIndexedCause({
+        db: {
+          exec: (sql) => db.exec(sql),
+          prepare(sql) {
+            // The second SELECT confirms the row after proof verification.
+            if (++reads === 2) queueMicrotask(() => grant.abort());
+            return db.prepare(sql);
+          },
+        },
+        scope,
+        ticket,
+        ref,
+        permit: (q) => !grant.signal.aborted || 'key' in q || 'commitIdx' in q,
+      });
+      if (opened.status !== 'ready') throw Error(opened.reason);
+      expect(await opened.latestWriter('llmLatestContent')).toEqual({
+        status: 'unknown',
+        reason: 'unavailable',
+      });
+      expect(reads).toBe(2);
+      expect(grant.signal.aborted).toBe(true);
+    } finally {
+      db.close();
+    }
+  });
 });

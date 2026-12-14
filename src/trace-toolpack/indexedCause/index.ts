@@ -108,16 +108,21 @@ export async function openIndexedCause(
         if (signal?.aborted) return unknown('cancelled');
         try {
           const context = Object.freeze({ signal: signal ?? new AbortController().signal });
-          const request = Object.freeze({ address, revision, before: commits, key });
+          const owner = Object.freeze({ address, revision });
+          const request = Object.freeze({ ...owner, before: commits, key });
           const { writer } = await host.loadWriter(request, context);
           if (context.signal.aborted) return unknown('cancelled');
+          // A scope grant can expire independently of a writer or field grant
+          // while a verified lookup is being delivered to this caller.
+          if (!host.permit(request, context) || !host.permit(owner, context))
+            return unknown('unavailable');
           if (!writer) return unknown('not-collected');
-          const commit = Object.freeze({ address, revision, ...writer });
+          const commit = Object.freeze({ ...owner, ...writer });
           const target = Object.freeze({ ...commit, key });
           if (
-            !host.permit(request, context) ||
             !host.permit(commit, context) ||
             !host.permit(target, context) ||
+            !host.permit(owner, context) ||
             context.signal.aborted
           )
             return unknown('unavailable');
