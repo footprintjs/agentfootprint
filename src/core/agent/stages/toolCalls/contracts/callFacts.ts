@@ -19,6 +19,8 @@ export interface ResumedCallFacts extends PendingDatasetLimits, ListingCapture {
   /** Settlement at the tool boundary, before the framework reads or delivers the result. */
   toolResultExecution?: LLMMessage['toolResultExecution'];
   toolFailureCategory?: LLMMessage['toolFailureCategory'];
+  /** Keep a pending job unsettled even when a result check replaces the delivered status. */
+  pendingAtReturn?: true;
   /** The declared argument's value as the model proposed it — read before `execute`. */
   proposed?: unknown;
   /** The declared argument's value handed to `execute` — read just before it ran. */

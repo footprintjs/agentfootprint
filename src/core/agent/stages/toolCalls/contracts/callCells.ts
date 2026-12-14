@@ -47,6 +47,8 @@ export interface CallArguments {
 export interface CallExecution extends PendingDatasetLimits, ListingCapture {
   resultFinalizer?: NativeResultFinalizer;
   denied: boolean;
+  /** Independent of call admission. The tool already ran when a result rule denied it. */
+  deniedByHook?: true;
   executed: boolean;
   toolResultExecution?: LLMMessage['toolResultExecution'];
   toolFailureCategory?: LLMMessage['toolFailureCategory'];

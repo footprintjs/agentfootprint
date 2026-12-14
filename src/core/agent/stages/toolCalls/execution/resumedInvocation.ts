@@ -358,6 +358,7 @@ export function buildResumedInvocation(
       // judged exactly as an inline one's.
       const envelope = readExecutedResult(tool, result, codeRunSlot, declaredFailure);
       if (envelope !== undefined) {
+        if (seen !== undefined && envelope.status === 'pending') seen.pendingAtReturn = true;
         // Coverage (this release) before the ceiling, for the same reason the
         // effects are judged even when the payload is refused: the boundary a
         // tool declared is not the channel that can overflow, and a limit

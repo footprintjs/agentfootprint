@@ -141,7 +141,8 @@ export function landCallResult(
     frame.outcome.toolEnvelope !== undefined &&
     frame.execution.executed &&
     !frame.outcome.error &&
-    !frame.execution.denied
+    !frame.execution.denied &&
+    !frame.execution.deniedByHook
   ) {
     frame.delivery.resultStr += frame.applyToolEffects(
       scope,

@@ -85,8 +85,10 @@ export function buildToolMiddlewareOperations(
         captureNegativeRefusal(scope, call.toolName, delivered, call.args);
     }
     if (verdict.kind === 'deny') {
-      if (!call.returned) return { modelResult: delivered };
-      return { modelResult: delivered, toolResultDisposition: 'withheld' };
+      // A rule can veto effects even when it saw a ceiling or column refusal.
+      // Only a returned value can be recorded as withheld from the model.
+      if (!call.returned) return { modelResult: delivered, deniedByHook: true };
+      return { modelResult: delivered, deniedByHook: true, toolResultDisposition: 'withheld' };
     }
     return {
       modelResult: delivered,

@@ -64,6 +64,7 @@ export function buildToolObservationsOperations(
     declaredStatus: string | undefined = given.status,
     negativeResultId?: string,
     refusalArgs?: Readonly<Record<string, unknown>>,
+    pendingAtReturn?: true,
   ): void => {
     const payload = withEntered(given, ran);
     if (deps.negativeClaimsArmed === true) {
@@ -88,8 +89,9 @@ export function buildToolObservationsOperations(
       ledger.maxCalls,
       // A tool that declared `pending` returned before its own work settled —
       // read off what the TOOL declared, before a ceiling or contract refusal
-      // rewrote the bracket's status.
-      declaredStatus !== 'pending' && payload.status !== 'pending',
+      // rewrote the bracket's status. Executing resumes carry this fact
+      // separately so refusal checks above still see the delivered status.
+      !pendingAtReturn && declaredStatus !== 'pending' && payload.status !== 'pending',
     );
     if (next !== prior) scope.toolCallLedger = next;
   };
