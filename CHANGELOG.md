@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [21.4.0] - 2026-12-14
+
+### Added
+
+- **Explain an eligible recording without loading its entire history.** Set `artifacts.recordings` to `{ layout: 'parts', accountEvidence: true }` on the agent. The recorder collects explanation facts during the run. Account reads check every dependent ticket and apply the current declarations. Older readers decline the new index format. An incomplete snapshot that exceeds the field budget can also return partial backward evidence. A host using per-write read prefixes can also set `onCauseReady` to index commit and field names in SQLite. The existing cause tools can follow a selected field without loading every commit. The host authorizes each read. A partial walk reports gaps and never establishes a root cause.
+
 ## [21.3.0] - 2026-12-14
 
 ### Added
