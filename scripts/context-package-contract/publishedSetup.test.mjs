@@ -1,25 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { getPublishedInputs, sourceProductionManifest, consumerProductionManifest } from './publishedSetup.mjs';
+import { getPublishedInputs, packedEnginePairs, sourceProductionManifest, consumerProductionManifest } from './publishedSetup.mjs';
 
 function fixture() {
   const manifest = {
     name: 'agentfootprint', version: '15.0.0-rc.0', type: 'commonjs',
     dependencies: { contextfootprint: '0.1.1', foottrace: '^3.4.0', unrelated: '^7.1.0' },
-    devDependencies: { footprintjs: '^14.11.0', typescript: '~5.4.5' },
-    peerDependencies: { footprintjs: '^14.11.0', 'required-peer': '^4.0.0' },
+    devDependencies: { footprintjs: '^14.11.0 || ^15.0.0', typescript: '~5.4.5' },
+    peerDependencies: { footprintjs: '^14.11.0 || ^15.0.0', 'required-peer': '^4.0.0' },
     peerDependenciesMeta: { 'optional-peer': { optional: true } },
     optionalDependencies: { 'optional-library': '^3.0.0' },
     scripts: { build: 'original build' }, exports: { '.': './dist/index.js' },
   };
-  const versions = { footprintjs: '14.11.0', foottrace: '3.4.0', contextfootprint: '0.1.1' };
+  const versions = { footprintjs: '15.0.0', foottrace: '3.4.0', contextfootprint: '0.1.1' };
   const packages = Object.fromEntries(Object.entries(versions).map(([name, version], i) => [
     `node_modules/${name}`,
     { version, resolved: `https://registry.npmjs.org/${name}/-/${name}-${version}.tgz`,
       integrity: `sha512-${Buffer.alloc(64, i + 1).toString('base64')}`,
-      ...(name === 'footprintjs' ? { dev: true, peerDependencies: { foottrace: '^2.3.1 || ^3.1.0' } } : {}) },
+      ...(name === 'footprintjs' ? { dev: true, peerDependencies: { foottrace: '^3.1.0' } } : {}) },
   ]));
   const lock = { name: manifest.name, version: manifest.version, lockfileVersion: 3,
     packages: { '': structuredClone(manifest), ...packages } };
@@ -27,6 +28,35 @@ function fixture() {
 }
 const admit = ({ manifest, lock }) => getPublishedInputs(JSON.stringify(manifest), JSON.stringify(lock));
 const artifact = () => ({ path: '/tmp/original source#15.tgz', sha256: 'a'.repeat(64), sourceVersion: '15.0.0-rc.0' });
+
+test('the packed consumers exercise the existing engine floor and the locked stable major', () => {
+  const read = (path) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+  const inputs = getPublishedInputs(read('package.json'), read('package-lock.json'));
+  const { manifest, selected } = inputs;
+  assert.equal(manifest.peerDependencies.footprintjs, '^14.11.0 || ^15.0.0');
+  assert.equal(manifest.devDependencies.footprintjs, manifest.peerDependencies.footprintjs);
+  assert.equal(selected.footprintjs.version, '15.0.0');
+  assert.equal(manifest.dependencies.foottrace, '^3.4.0');
+  assert.equal(selected.foottrace.version, '3.4.0');
+  assert.deepEqual(packedEnginePairs(inputs), [
+    { footprintjs: '14.11.0', foottrace: '3.4.0' },
+    { footprintjs: '15.0.0', foottrace: '3.4.0' },
+  ]);
+  const docs = JSON.parse(read('docs-next/package-lock.json')).packages;
+  assert.equal(docs['node_modules/agentfootprint'].peerDependencies.footprintjs, manifest.peerDependencies.footprintjs);
+  assert.equal(docs['node_modules/footprintjs'].version, selected.footprintjs.version);
+  assert.equal(docs['node_modules/footprintjs'].integrity, selected.footprintjs.integrity);
+});
+
+test('refuses prerelease, narrowed or unreviewed engine ranges even when both documents agree', () => {
+  for (const extra of ['15.0.0-rc.0', '^15.0.0-rc.0', '15.0.0-rc.1', '15.0.0', '^16.0.0']) {
+    const f = fixture();
+    for (const pkg of [f.manifest, f.lock.packages['']]) {
+      pkg.peerDependencies.footprintjs = pkg.devDependencies.footprintjs = '^14.11.0 || ' + extra;
+    }
+    assert.throws(() => admit(f), /engine range/);
+  }
+});
 
 test('refuses the coherent previous engine 13 and Foottrace 2.0 cohort', () => {
   const f = fixture();
@@ -65,8 +95,8 @@ test('refuses earlier Foottrace 2.0 even when its source ranges and engine peer 
   assert.throws(() => admit(f), TypeError);
 });
 
-test('refuses earlier prereleases and unselected stable engine archives', () => {
-  for (const version of ['13.0.0', '14.0.0', '14.2.0', '14.3.0-rc.0', '14.3.0-rc.1', '14.3.0', '14.3.1', '14.6.0', '14.8.0-rc.0', '14.8.0', '14.8.1', '14.10.0', '14.10.1', '14.11.0-rc.0', '14.11.1']) {
+test('refuses prereleases and unselected stable archives including the older supported floor in the source lock', () => {
+  for (const version of ['13.0.0', '14.0.0', '14.2.0', '14.3.0-rc.0', '14.3.0-rc.1', '14.3.0', '14.3.1', '14.6.0', '14.8.0-rc.0', '14.8.0', '14.8.1', '14.10.0', '14.10.1', '14.11.0-rc.0', '14.11.0', '14.11.1', '15.0.0-rc.0', '15.0.1']) {
     const f = fixture(), row = f.lock.packages['node_modules/footprintjs'];
     row.version = version;
     row.resolved = `https://registry.npmjs.org/footprintjs/-/footprintjs-${version}.tgz`;
@@ -125,7 +155,7 @@ test('keeps selected published records and original document identities, includi
 test('promotes the required engine peer into a detached exact production setup without losing unrelated constraints', () => {
   const f = fixture(), before = JSON.stringify(f), held = admit(f);
   const temporary = sourceProductionManifest(held);
-  assert.deepEqual(temporary.dependencies, { contextfootprint: '0.1.1', foottrace: '3.4.0', unrelated: '^7.1.0', footprintjs: '14.11.0' });
+  assert.deepEqual(temporary.dependencies, { contextfootprint: '0.1.1', foottrace: '3.4.0', unrelated: '^7.1.0', footprintjs: '15.0.0' });
   assert.equal(Object.hasOwn(temporary, 'devDependencies'), false);
   assert.deepEqual(temporary.peerDependencies, f.manifest.peerDependencies);
   assert.deepEqual(temporary.optionalDependencies, f.manifest.optionalDependencies);
@@ -142,7 +172,7 @@ test('uses a neutral consumer and original archive URL without relabel, alias, o
   const held = admit(fixture()), pack = artifact(), before = structuredClone(pack);
   const consumer = consumerProductionManifest(held, pack);
   assert.deepEqual(consumer, { name: 'agentfootprint-context-package-consumer', private: true, type: 'module',
-    dependencies: { agentfootprint: pathToFileURL(pack.path).href, footprintjs: '14.11.0', foottrace: '3.4.0' } });
+    dependencies: { agentfootprint: pathToFileURL(pack.path).href, footprintjs: '15.0.0', foottrace: '3.4.0' } });
   assert.deepEqual(pack, before);
   assert.equal(Object.hasOwn(consumer, 'overrides'), false);
   assert.equal(Object.hasOwn(consumer, 'devDependencies'), false);
@@ -169,6 +199,9 @@ for (const [name, mutate] of [
   ['linked selected input', (f) => { f.lock.packages['node_modules/foottrace'].link = true; }],
   ['nested duplicate', (f) => { f.lock.packages['node_modules/other/node_modules/foottrace'] = { ...f.lock.packages['node_modules/foottrace'] }; }],
   ['optional selected input', (f) => { f.manifest.optionalDependencies.footprintjs = '14.11.0'; }],
+  ['previous dual-major reader range on the locked engine', (f) => {
+    f.lock.packages['node_modules/footprintjs'].peerDependencies.foottrace = '^2.3.1 || ^3.1.0';
+  }],
   ['previous published engine peer on the current engine', (f) => {
     f.lock.packages['node_modules/footprintjs'].peerDependencies.foottrace = '^2.3.1';
   }],
