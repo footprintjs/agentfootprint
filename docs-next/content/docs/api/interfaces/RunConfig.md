@@ -36,7 +36,7 @@ whole prompt.
 
 > `readonly` `optional` **cacheLayout?**: `object`
 
-Defined in: [src/core/agent/types/configuration.ts:35](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L35)
+Defined in: [src/core/agent/types/configuration.ts:51](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L51)
 
 Optional breakpoint layout for a supporting provider and model.
 
@@ -53,6 +53,26 @@ ordinary cacheable prefix. An earlier default-policy memory prevents this checkp
 > `readonly` `optional` **stablePrefixTtl?**: `"long"`
 
 Request a long TTL for existing stable tools and system checkpoints.
+
+***
+
+### currentTurnData?
+
+> `readonly` `optional` **currentTurnData?**: () => \{ `revision`: `string`; `source`: `string`; `text`: `string`; \} \| `undefined`
+
+Defined in: [src/core/agent/types/configuration.ts:36](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L36)
+
+Beta. Read the current authorized host observations after conversation
+history on an unbound InvokeModelGateway model. Supply short, stable
+source and revision IDs (1–64 ASCII letters, digits, dots, underscores or
+hyphens) and 1–8192 UTF-8 bytes of untrusted text. Never put policy here.
+The synchronous reader is checked again at each send. An absent result,
+a changed frame or an unsupported route stops the request. No host
+function or frame is carried by a saved checkpoint.
+
+#### Returns
+
+\{ `revision`: `string`; `source`: `string`; `text`: `string`; \} \| `undefined`
 
 ***
 
@@ -80,7 +100,7 @@ Model id for every LLM call in this run.
 
 > `readonly` `optional` **parallelToolCalls?**: `boolean`
 
-Defined in: [src/core/agent/types/configuration.ts:33](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L33)
+Defined in: [src/core/agent/types/configuration.ts:49](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L49)
 
 Override the adapter default for tool-bearing requests in this run and
 its resumptions. False requests at most one call per reply. True restores

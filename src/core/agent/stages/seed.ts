@@ -219,14 +219,9 @@ export interface SeedStageDeps {
    * confused. Absent → treated as the agent's own run.
    */
   readonly isOwnRun?: (scope: object) => boolean;
-  /**
-   * Per-run config resolver from `.configure()`. Seed is where run-level
-   * facts are decided AND committed (identity, iteration budget, turn
-   * number all land here), so this rides the same commit rather than
-   * inventing a second place a run can change itself. Undefined when the
-   * consumer never called `.configure()` — and then nothing extra is
-   * written, so the commit log is byte-identical to earlier releases.
-   */
+  /** Store the reader only in the current run's ephemeral values. */
+  readonly bindTurnData?: (read: NonNullable<RunConfig['currentTurnData']>) => void;
+  /** Resolve once at seed. Only the recorded settings enter the commit log. */
   readonly resolveRunConfig?: (input: AgentInput) => RunConfig | undefined;
   /**
    * The message chain (`.messageMiddleware(...)`), walked here at the
@@ -768,7 +763,7 @@ function seedFrom(
     }
   }
 
-  if (deps.resolveRunConfig) seedRunConfig(scope, deps.resolveRunConfig(args));
+  if (deps.resolveRunConfig) seedRunConfig(scope, deps.resolveRunConfig(args), deps.bindTurnData);
 
   typedEmit(scope, 'agentfootprint.agent.turn_start', {
     turnIndex: 0,

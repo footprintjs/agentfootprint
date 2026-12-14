@@ -87,6 +87,7 @@ import {
   FINDINGS_DATA_FRAME_PREFIX,
   NATIVE_RECOVERY_FRAME_PREFIX,
   TURN_CATALOG_FRAME_PREFIX,
+  TURN_DATA_FRAME_PREFIX,
 } from '../../src/lib/saidByPerson.js';
 import { timeLine } from '../../src/core/agent/arguments/serve.js';
 import { figuresConclusionLine } from '../../src/core/agent/evidence/figures.js';
@@ -343,6 +344,13 @@ const SITES: Readonly<Record<string, readonly Site[]>> = {
     },
     { cls: 'never-in-history', why: 'wire translation: a tool-result turn in the vendor shape' },
   ],
+  'src/provider-contract/currentTurnData.ts': [
+    {
+      cls: 'never-in-history',
+      why: 'Only the gateway appends this authorized host observation, after preparing the saved conversation.',
+      opening: TURN_DATA_FRAME_PREFIX,
+    },
+  ],
   'src/adapters/llm/BedrockProvider/catalog.ts': [
     {
       cls: 'never-in-history',
@@ -485,7 +493,7 @@ describe("every `role: 'user'` producer in src/ is classified", () => {
     // marker below instead.
     expect(framed.length + requestOnly.size).toBe(LIBRARY_AUTHORED_PREFIXES.length);
     for (const opening of requestOnly) expect(LIBRARY_AUTHORED_PREFIXES).toContain(opening);
-    expect(LIBRARY_AUTHORED_PREFIXES).toHaveLength(12);
+    expect(LIBRARY_AUTHORED_PREFIXES).toHaveLength(13);
   });
 
   it('the registry cannot be extended at runtime by a consumer', () => {
@@ -493,7 +501,7 @@ describe("every `role: 'user'` producer in src/ is classified", () => {
     // array every reader in this library holds.
     expect(Object.isFrozen(LIBRARY_AUTHORED_PREFIXES)).toBe(true);
     expect(() => (LIBRARY_AUTHORED_PREFIXES as string[]).push('[mine')).toThrow();
-    expect(LIBRARY_AUTHORED_PREFIXES).toHaveLength(12);
+    expect(LIBRARY_AUTHORED_PREFIXES).toHaveLength(13);
   });
 });
 

@@ -76,6 +76,11 @@ export function initializeAgent(
     },
     componentSetup: (component, value, entry) => {
       value.resources = componentResources(component, () => this.toolSessions());
+      // The latest native view can outlive this leg. Retire both the reader and its pinned bytes.
+      if (this.configuration.runConfigFn)
+        component.onFinalize(() => {
+          delete value.currentTurnData;
+        });
       if (entry?.kind === 'resume') value.resources.expectAnswer();
       // A component has its own closure even when sibling agents share
       // a display name or runner. No opening event means no child handle.

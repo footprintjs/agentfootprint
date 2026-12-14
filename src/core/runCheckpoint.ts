@@ -95,6 +95,8 @@ import {
 } from '../redaction/innerCallPolicyCarrier.js';
 import type { SourceEvidenceIndex } from '../artifacts/sourceEvidence/types.js';
 import {
+  TURN_DATA_EXPIRED,
+  validateTurnDataMarker,
   answerReviewCheckpointFrom,
   sourceDeclarationCorrectionOf,
   sourceEvidenceOf,
@@ -145,7 +147,7 @@ export class RunCheckpointError extends Error {
       `[agent run] failed at iteration ${checkpoint.failurePoint?.iteration ?? '?'} ` +
         `${describeFailurePoint(checkpoint.failurePoint)}. ` +
         `Last-good checkpoint captured at iteration ${checkpoint.lastCompletedIteration}. ` +
-        `${resumeAdvice(cause)} ` +
+        `${checkpoint.currentTurnDataRequired ? TURN_DATA_EXPIRED : resumeAdvice(cause)} ` +
         `Underlying error: ${cause.message}`,
     );
     this.name = 'RunCheckpointError';
@@ -267,6 +269,7 @@ function statusOf(err: unknown): number | undefined {
  * ```
  */
 export function canResume(error: unknown): boolean {
+  if (error instanceof RunCheckpointError && error.checkpoint.currentTurnDataRequired) return false;
   return notResumableBecause(error) === undefined;
 }
 
@@ -469,19 +472,13 @@ export function buildCheckpoint(
   };
 }
 
-/**
- * Validate a checkpoint at deserialization time. Catches forward-
- * incompatible payloads (someone tries to resume a v3 checkpoint on
- * a v1 runtime, or a corrupted JSON blob).
- *
- * Returns the checkpoint typed-narrowed; throws TypeError on
- * unknown shape.
- */
+/** Validate a deserialized checkpoint. Unknown versions and malformed carriers throw TypeError. */
 export function validateCheckpoint(value: unknown): AgentRunCheckpoint {
   if (!value || typeof value !== 'object') {
     throw new TypeError('[resumeOnError] checkpoint is not an object.');
   }
   const c = value as Partial<AgentRunCheckpoint>;
+  validateTurnDataMarker(c);
   const execution = Object.getOwnPropertyDescriptor(c, 'completedCodeExecution');
   if (execution !== undefined && !Object.hasOwn(execution, 'value'))
     throw new TypeError('[resumeOnError] checkpoint completedCodeExecution must be data.');

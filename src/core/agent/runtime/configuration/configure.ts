@@ -191,6 +191,11 @@ export function configureAgent(
       ? { ...evidenceGate, toolsOffAfterRevision: true }
       : evidenceGate;
   applySkillContext(config, opts.provider, opts.model, opts.skillContext, skillBrains);
+  if (opts.readSkillDescription !== undefined) {
+    if (opts.readSkillDescription !== 'compact')
+      throw new TypeError("Agent: readSkillDescription must be 'compact'.");
+    config.readSkillDescription = opts.readSkillDescription;
+  }
   config.limitsTravelWithTheAnswerValue = limitsTravelWithTheAnswer === true;
   config.scriptTravel = scriptTravel;
   config.appliedRecipes = recipes;

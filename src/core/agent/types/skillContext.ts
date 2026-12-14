@@ -29,4 +29,13 @@ export interface AgentSkillContextOptions {
    *   Agent.create({ provider, model, skillContext: 'declared' }); // stated by the app
    */
   readonly skillContext?: 'listed' | 'declared';
+
+  /**
+   * Show only the role-visible skill ids in the ordinary `read_skill` description.
+   * This omits the cursor, reachability hints and skill summaries. Choose it when
+   * ids alone distinguish the skills. Outstanding routing menus and decision
+   * trees retain their guidance. Skill loading, permissions and the graph gate
+   * still follow their existing rules. Omit to keep the detailed description.
+   */
+  readonly readSkillDescription?: 'compact';
 }

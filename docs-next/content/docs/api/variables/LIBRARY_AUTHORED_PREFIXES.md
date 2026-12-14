@@ -6,7 +6,7 @@ title: LIBRARY_AUTHORED_PREFIXES
 
 > `const` **LIBRARY\_AUTHORED\_PREFIXES**: readonly `string`[]
 
-Defined in: [src/lib/saidByPerson.ts:170](https://github.com/footprintjs/agentfootprint/blob/main/src/lib/saidByPerson.ts#L170)
+Defined in: [src/lib/saidByPerson.ts:174](https://github.com/footprintjs/agentfootprint/blob/main/src/lib/saidByPerson.ts#L174)
 
 Every opening this library puts on a `role: 'user'` message it wrote itself.
 

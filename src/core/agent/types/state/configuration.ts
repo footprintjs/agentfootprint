@@ -34,5 +34,6 @@ export interface ConfigurationState {
   resolvedAppendedInstructions?: string;
   resumeAppendedInstructions?: string;
   resolvedParallelToolCalls?: boolean;
+  resolvedCurrentTurnData?: boolean;
   resolvedCacheLayout?: import('../configuration.js').RunConfig['cacheLayout'];
 }

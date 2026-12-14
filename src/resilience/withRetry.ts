@@ -57,6 +57,7 @@ import {
   isProviderInterventionError,
   providerInterventionOf,
 } from '../provider-contract/intervention.js';
+import { forwardTurnDataRetry, checkTurnDataRetry } from '../provider-contract/currentTurnData.js';
 import { forwardCheckpointRoute } from '../provider-contract/checkpointRoute.js';
 import { automaticReplayForbidden } from '../provider-contract/replaySafety.js';
 import { statedRetryAfterMs } from './statedWait.js';
@@ -171,6 +172,7 @@ export function withRetry(provider: LLMProvider, options: WithRetryOptions = {})
       // not a recovered fact.
       const startedMs = Date.now();
       for (let attempt = 1; ; attempt++) {
+        checkTurnDataRetry(hooks, provider);
         const invocation = requestAttempt(attempts.hooks, attempts.request, provider.name);
         try {
           const raw = await provider.complete(attempts.request, invocation.hooks);
@@ -256,6 +258,7 @@ export function withRetry(provider: LLMProvider, options: WithRetryOptions = {})
       const attempts = replayAttempts(req, hooks);
       const startedMs = Date.now();
       for (let attempt = 1; ; attempt++) {
+        checkTurnDataRetry(hooks, provider);
         const invocation = requestAttempt(attempts.hooks, attempts.request, provider.name);
         try {
           const iterator = attempts.iterator(
@@ -320,6 +323,7 @@ export function withRetry(provider: LLMProvider, options: WithRetryOptions = {})
     };
   }
 
+  forwardTurnDataRetry(wrapped, provider);
   return forwardCheckpointRoute(wrapped, provider);
 }
 

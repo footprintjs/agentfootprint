@@ -6,7 +6,7 @@ title: canResume
 
 > **canResume**(`error`): `boolean`
 
-Defined in: [src/core/runCheckpoint.ts:269](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpoint.ts#L269)
+Defined in: [src/core/runCheckpoint.ts:271](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpoint.ts#L271)
 
 Can `agent.resumeOnError(checkpoint)` plausibly succeed for this failure?
 

@@ -1091,6 +1091,24 @@ it re-seeds context every turn by design, so there is no classic-grouped.)
 
 ***
 
+### readSkillDescription?
+
+> `readonly` `optional` **readSkillDescription?**: `"compact"`
+
+Defined in: [src/core/agent/types/skillContext.ts:40](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/skillContext.ts#L40)
+
+Show only the role-visible skill ids in the ordinary `read_skill` description.
+This omits the cursor, reachability hints and skill summaries. Choose it when
+ids alone distinguish the skills. Outstanding routing menus and decision
+trees retain their guidance. Skill loading, permissions and the graph gate
+still follow their existing rules. Omit to keep the detailed description.
+
+#### Inherited from
+
+`AgentSkillContextOptions.readSkillDescription`
+
+***
+
 ### readTracking?
 
 > `readonly` `optional` **readTracking?**: `RetentionPolicy`

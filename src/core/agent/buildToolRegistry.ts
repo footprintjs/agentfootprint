@@ -321,6 +321,7 @@ export interface BuildToolRegistryOptions {
    * gate. Absent — `declared` — and not one line here changes.
    */
   readonly listedScopedTools?: true;
+  readonly readSkillDescription?: 'compact';
 }
 
 /**
@@ -404,13 +405,14 @@ export function buildToolRegistry(
     }
   }
 
-  // buildReadSkillTool returns undefined when skills is empty; the length
-  // check left of the ternary short-circuits so the non-null assertion is safe.
-  const readSkillEntries: readonly ToolRegistryEntry[] =
-    skills.length > 0
-      ? // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        [{ name: 'read_skill', tool: buildReadSkillTool(skills)! }]
-      : [];
+  // Match the static schema used for cache planning to the ordinary offer.
+  const { readSkillDescription } = options;
+  const reader = skills.length
+    ? buildReadSkillTool(skills, readSkillDescription && { readSkillDescription })
+    : undefined;
+  const readSkillEntries: readonly ToolRegistryEntry[] = reader
+    ? [{ name: 'read_skill', tool: reader }]
+    : [];
 
   // ── `present` — the hand-to-the-screen tool (9.22.0) ────────────────
   // Auto-attached as a FULL citizen (schema offered + dispatchable) ONLY

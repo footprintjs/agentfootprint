@@ -25,6 +25,22 @@ export interface RunConfig {
    */
   readonly appendedInstructions?: string;
   /**
+   * Beta. Read the current authorized host observations after conversation
+   * history on an unbound InvokeModelGateway model. Supply short, stable
+   * source and revision IDs (1–64 ASCII letters, digits, dots, underscores or
+   * hyphens) and 1–8192 UTF-8 bytes of untrusted text. Never put policy here.
+   * The synchronous reader is checked again at each send. An absent result,
+   * a changed frame or an unsupported route stops the request. No host
+   * function or frame is carried by a saved checkpoint.
+   */
+  readonly currentTurnData?: () =>
+    | {
+        readonly source: string;
+        readonly revision: string;
+        readonly text: string;
+      }
+    | undefined;
+  /**
    * Override the adapter default for tool-bearing requests in this run and
    * its resumptions. False requests at most one call per reply. True restores
    * the model's normal batching. A provider must explicitly support this

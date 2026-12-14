@@ -5,11 +5,24 @@ import type { AgentState, RunConfig } from '../types.js';
 export function seedRunConfig(
   scope: TypedScope<AgentState>,
   resolved: RunConfig | undefined,
+  bindTurnData?: (read: NonNullable<RunConfig['currentTurnData']>) => void,
 ): void {
   if (resolved?.model !== undefined) scope.resolvedModel = resolved.model;
   if (resolved?.instructions !== undefined) scope.resolvedInstructions = resolved.instructions;
   if (typeof resolved?.appendedInstructions === 'string')
     scope.resolvedAppendedInstructions = resolved.appendedInstructions;
+  let read: RunConfig['currentTurnData'];
+  try {
+    read = resolved?.currentTurnData;
+  } catch {
+    throw new TypeError('Current turn data reader is unavailable.');
+  }
+  if (read !== undefined) {
+    if (typeof read !== 'function' || !bindTurnData)
+      throw new TypeError('Expected a current turn data reader.');
+    bindTurnData(read);
+    scope.resolvedCurrentTurnData = true;
+  }
   const parallel = resolved?.parallelToolCalls;
   if (parallel !== undefined) {
     if (typeof parallel !== 'boolean')

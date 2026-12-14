@@ -1,0 +1,40 @@
+---
+title: Current-turn data (beta)
+description: Supply a changing dashboard selection to the gateway while keeping the user's questions and prior turns intact.
+---
+
+A viewer asks “Which region is selected?”, switches from East to West and asks “And now?”. Use `currentTurnData` to send the current selection with each question. Keep the rules for interpreting dashboard labels in `.system()`.
+
+<CodeFile path="examples/features/current-turn-data.ts" region="selection" title="Two selections and a revoked grant" />
+
+Run `npm run example examples/features/current-turn-data.ts` in the repository. The example uses a scripted gateway response and inspects the actual outgoing messages. No account or network is needed.
+
+## Supply a current view
+
+In `.configure()`, return a synchronous `currentTurnData` function. Scope it to the authenticated viewer and conversation. Each read must check that the viewer still has access and that the data can be sent to the configured route. Return an object with these three fields.
+
+| Field | Value |
+| --- | --- |
+| `source` | A host identifier such as `dashboard` |
+| `revision` | The version of the displayed view, such as `r2` |
+| `text` | The authorized data, from 1 to 8,192 UTF-8 bytes |
+
+Each identifier must contain 1 to 64 ASCII letters, digits, dots, underscores or hyphens. Change the revision when the view changes. The Agent reads the view during preparation and checks it again before the gateway sends, including on retries. Keep the view stable while answering a question. If the view changes during a send attempt, start a fresh turn with the new view.
+
+When the viewer loses access, return `undefined` to refuse the request. For an ordinary turn that never needs this data, omit `currentTurnData` altogether. Tool permissions remain the host's responsibility.
+
+## What the model receives
+
+The gateway adds one final user-role message after the reusable conversation, including any tool result. It labels the JSON as untrusted host data and keeps the human question separate. The next turn supplies its own view. The extra message stays out of checkpoint history. Answers and tool results can still repeat data, so apply your normal retention rules to them.
+
+The request receipt identifies the extra message under `messages.requestOnly` with reason `current-turn-data`. On a cache-enabled route, the ordinary conversation checkpoint precedes the extra message. Changes to earlier system instructions, tool definitions or history can still break reuse. Only the provider's usage reports establish cache hits.
+
+## Supported gateway
+
+Use [invokeModelGateway](/docs/build/invoke-model-gateway) directly or with `withRetry`, and use the same verified model ID on the Agent and gateway. The example uses `us.anthropic.claude-sonnet-4-6`. This beta requires a route known to allow changes after signed thinking. A bound or unknown route cannot safely accept the extra message.
+
+This beta supports the factory function and its single-recipient retry decorator. A fallback provider, a wrapper replacing the transport methods, or a different recipient cannot accept the data. Put transport customizations in the factory's injected fetch and keep the same destination. Check access again inside any host-managed delay.
+
+## Recovering from an interruption
+
+An armed turn stores only a replay restriction on its checkpoint. A saved pause or failed request cannot restore the original reader. Start a new turn with a fresh authorization decision. A completed turn can supply ordinary history to the next question using `continueFrom`. Keep trusted checkpoint fields intact. Errors from a data-bearing request omit gateway body excerpts and transport error text to avoid echoing the observation into logs.

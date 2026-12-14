@@ -176,6 +176,19 @@ describe('read_skill offer — the builder', () => {
     expect(d).toContain('  - beta:');
     expect(d).not.toContain('Not reachable from here');
   });
+
+  it('respects hidden off-route descriptions even when compact is requested', () => {
+    const schema = buildReadSkillTool(skills, {
+      grantable: ['beta'],
+      showRefusable: false,
+      readSkillDescription: 'compact',
+    })!.schema;
+    expect(schema.description).toContain('beta');
+    expect(schema.description).not.toContain('alpha');
+    expect(schema.inputSchema).toMatchObject({
+      properties: { id: { enum: ['alpha', 'beta', 'gamma'] } },
+    });
+  });
 });
 
 // ─── 1b. UNIT + SCENARIO — a decision TREE is offered nothing it would refuse ──

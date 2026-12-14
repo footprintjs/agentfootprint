@@ -256,6 +256,9 @@ export function seedFactory(environment: SeedEnvironment) {
       // ("upgrade the model when the message is long") instead of having to
       // restate them.
       ...(environment.configuration.runConfigFn && {
+        bindTurnData: (read: NonNullable<RunConfig['currentTurnData']>) => {
+          run.value.currentTurnData = { read };
+        },
         resolveRunConfig: (input: AgentInput): RunConfig | undefined => {
           const ctx: RunConfigContext = {
             message: input.message,

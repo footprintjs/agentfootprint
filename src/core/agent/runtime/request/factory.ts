@@ -235,6 +235,7 @@ export function requestFactory(environment: RequestEnvironment) {
       // JSDoc for why this is a build-time flag and not a runtime fallback.
       ...(environment.configuration.runConfigFn && {
         runConfigured: true,
+        currentTurnData: () => run.value.currentTurnData,
         layoutMemories: memories,
       }),
       // Opt-in system-prompt capture (9.50.0) — value-conditional, so an agent

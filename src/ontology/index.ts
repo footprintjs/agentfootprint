@@ -47,3 +47,10 @@ export type {
   OntologySource,
   OntologySpec,
 } from './types.js';
+export {
+  defineSystemTopology,
+  type SystemTopology,
+  type SystemTopologyAccess,
+  type SystemTopologyLevel,
+  type SystemTopologyView,
+} from './systemTopology.js';
