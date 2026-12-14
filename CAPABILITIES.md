@@ -22,6 +22,7 @@ not in this table, search `src/index.ts` for the nearest noun before writing cod
 
 | If you are about to build… | It is | Where | Since |
 |---|---|---|---|
+| matching MCP request attempts to the outer tool call when sibling calls share a provider ID | `callOccurrenceKey` | `src/events/payloads/mcpRequests.ts` | 21.3.0 |
 | Preview ablation runner counts and stop a study before the next invocation | `planAblationRuns` | `src/context-bisect/runBudget.ts` | 21.2.0 |
 | Reuse removal trials and score multiple decisions without keeping answer text | `createAblationStudy` | `src/context-bisect/study/index.ts` | 21.2.0 |
 | Compare prompt order or remove a named prompt piece from a captured adapter request | `createCapturedRequestReplay` | `src/context-bisect/requestReplay.ts` | 21.2.0 |
