@@ -22,6 +22,10 @@ not in this table, search `src/index.ts` for the nearest noun before writing cod
 
 | If you are about to build… | It is | Where | Since |
 |---|---|---|---|
+| Preview ablation runner counts and stop a study before the next invocation | `planAblationRuns` | `src/context-bisect/runBudget.ts` | 21.2.0 |
+| Reuse removal trials and score multiple decisions without keeping answer text | `createAblationStudy` | `src/context-bisect/study/index.ts` | 21.2.0 |
+| Compare prompt order or remove a named prompt piece from a captured adapter request | `createCapturedRequestReplay` | `src/context-bisect/requestReplay.ts` | 21.2.0 |
+| Find the tools offered at a recorded model call, including tools that never ran | `offeredToolCandidates` | `src/context-bisect/offeredTools.ts` | 21.2.0 |
 | Correlate a mounted agent’s route decisions with its observed start | `subagentRunId` | `src/events/payloads/agent.ts` | 21.1.0 |
 | Control tool batching per run on supporting adapters | `parallelToolCalls` | `src/core/agent/types/configuration.ts` | 21.1.0 |
 | Append trusted host instructions for one resumed leg | `appendedInstructions` | `src/core/agent/runtime/runOptions/options.ts` | 21.1.0 |

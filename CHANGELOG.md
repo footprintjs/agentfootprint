@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [21.2.0] - 2026-12-14
+
+### Added
+
+- **Preview and limit ablation runs.** `planAblationRuns` reports fixed counts or adaptive upper bounds. Use `maxRuns`, `beforeRun` or an abort signal to stop before the next runner invocation. Invalid counts now fail before the baseline, including zero probe and culprit limits. Use `pairSearchTop: 0` to disable pairs. Count provider attempts and enforce billing limits at the provider boundary.
+
+- **Reuse controlled removal runs and compare outcomes without retaining answers.** `createAblationStudy` in `agentfootprint/observe` scores several decisions from the same repetitions. An opt-in code mode skips text similarity. Each comparison needs at least two samples per side.
+
+- **Replay and compare captured prompt orders.** Verify the unchanged adapter request byte for byte, test a declared order on every repetition, and remove an exact named system piece from an admitted capture. The context localizer can show the logical tool catalog at its selected call, including tools that never ran.
+
+### Changed
+
+- **Distinguish repetitions from provider seeds.** Each counterfactual runner receives a zero-based `rep` and the existing `seed` alias. Reports describe observed repetitions without assuming a provider honored a seed.
+
+- **Keep mock tool similarity advisory.** Catalog lint reports the declared calibration and gate. Pass a finite `confusabilityThreshold` or CLI `--threshold` to classify mock scores. Other embedders retain the 0.85 default gate. Structural errors and strict warnings still fail independently. The formatter preserves saved verdicts from older reports.
+
+### Fixed
+
+- **Require a stable baseline before attributing an answer change.** A single changed control now blocks a causal finding, including on a walk back to the root. Configuration comparisons retain the answers and require evidence for every declared facet on every run of both arms. Ordered comparisons also verify each replay. Unknown strategy facets are rejected before collection.
+
+- **Keep distinct removals separate in a context investigation.** Sources with the same display label can point to different data. Within the run limit, the search tests distinct removal targets independently and shares one result across repeated references to the same target. A pair can be named as a cause only after both individual removals leave the answer unchanged. Named reruns keep the source IDs resolved at the start.
+
 ## [21.1.0] - 2026-12-13
 
 ### Added
