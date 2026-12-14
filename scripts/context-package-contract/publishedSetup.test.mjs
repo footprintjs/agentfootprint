@@ -1,15 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { getPublishedInputs, sourceProductionManifest, consumerProductionManifest } from './publishedSetup.mjs';
+import { getPublishedInputs, packedEnginePairs, sourceProductionManifest, consumerProductionManifest } from './publishedSetup.mjs';
 
 function fixture() {
   const manifest = {
     name: 'agentfootprint', version: '15.0.0-rc.0', type: 'commonjs',
     dependencies: { contextfootprint: '0.1.1', foottrace: '^3.1.0', unrelated: '^7.1.0' },
-    devDependencies: { footprintjs: '^14.11.0', typescript: '~5.4.5' },
-    peerDependencies: { footprintjs: '^14.11.0', 'required-peer': '^4.0.0' },
+    devDependencies: { footprintjs: '^14.11.0 || 15.0.0-rc.0', typescript: '~5.4.5' },
+    peerDependencies: { footprintjs: '^14.11.0 || 15.0.0-rc.0', 'required-peer': '^4.0.0' },
     peerDependenciesMeta: { 'optional-peer': { optional: true } },
     optionalDependencies: { 'optional-library': '^3.0.0' },
     scripts: { build: 'original build' }, exports: { '.': './dist/index.js' },
@@ -27,6 +28,33 @@ function fixture() {
 }
 const admit = ({ manifest, lock }) => getPublishedInputs(JSON.stringify(manifest), JSON.stringify(lock));
 const artifact = () => ({ path: '/tmp/original source#15.tgz', sha256: 'a'.repeat(64), sourceVersion: '15.0.0-rc.0' });
+
+test('the exact engine candidate is an additional peer, never a replacement for the locked proof', () => {
+  const read = (path) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+  const inputs = getPublishedInputs(read('package.json'), read('package-lock.json'));
+  const { manifest, selected } = inputs;
+  assert.equal(manifest.peerDependencies.footprintjs, '^14.11.0 || 15.0.0-rc.0');
+  assert.equal(manifest.devDependencies.footprintjs, manifest.peerDependencies.footprintjs);
+  assert.equal(selected.footprintjs.version, '14.11.0');
+  assert.equal(selected.foottrace.version, '3.3.1');
+  assert.deepEqual(packedEnginePairs(inputs), [
+    { footprintjs: '14.11.0', foottrace: '3.1.0' },
+    { footprintjs: '15.0.0-rc.0', foottrace: '3.3.1' },
+  ]);
+  const docs = JSON.parse(read('docs-next/package-lock.json')).packages;
+  assert.equal(docs['node_modules/agentfootprint'].peerDependencies.footprintjs, manifest.peerDependencies.footprintjs);
+  assert.equal(docs['node_modules/footprintjs'].version, '14.11.0');
+});
+
+test('refuses a widened or different engine candidate even if both source files agree', () => {
+  for (const extra of ['^15.0.0-rc.0', '15.0.0-rc.1', '15.0.0', '^15.0.0']) {
+    const f = fixture();
+    for (const pkg of [f.manifest, f.lock.packages['']]) {
+      pkg.peerDependencies.footprintjs = pkg.devDependencies.footprintjs = '^14.11.0 || ' + extra;
+    }
+    assert.throws(() => admit(f), /engine range/);
+  }
+});
 
 test('refuses the coherent previous engine 13 and Foottrace 2.0 cohort', () => {
   const f = fixture();
@@ -65,8 +93,8 @@ test('refuses earlier Foottrace 2.0 even when its source ranges and engine peer 
   assert.throws(() => admit(f), TypeError);
 });
 
-test('refuses earlier prereleases and unselected stable engine archives', () => {
-  for (const version of ['13.0.0', '14.0.0', '14.2.0', '14.3.0-rc.0', '14.3.0-rc.1', '14.3.0', '14.3.1', '14.6.0', '14.8.0-rc.0', '14.8.0', '14.8.1', '14.10.0', '14.10.1', '14.11.0-rc.0', '14.11.1']) {
+test('refuses prereleases including the allowed peer and unselected stable archives in the source lock', () => {
+  for (const version of ['13.0.0', '14.0.0', '14.2.0', '14.3.0-rc.0', '14.3.0-rc.1', '14.3.0', '14.3.1', '14.6.0', '14.8.0-rc.0', '14.8.0', '14.8.1', '14.10.0', '14.10.1', '14.11.0-rc.0', '14.11.1', '15.0.0-rc.0', '15.0.0']) {
     const f = fixture(), row = f.lock.packages['node_modules/footprintjs'];
     row.version = version;
     row.resolved = `https://registry.npmjs.org/footprintjs/-/footprintjs-${version}.tgz`;

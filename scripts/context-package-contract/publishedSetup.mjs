@@ -4,9 +4,11 @@ import { isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { assertRecord } from './protocol.mjs';
 
+const engineCandidate = '15.0.0-rc.0';
+const readerFloor = '3.1.0';
 const COHORT = Object.freeze({
-  footprintjs: Object.freeze({ version: '14.11.0', range: '^14.11.0', foottracePeerRange: '^2.3.1 || ^3.1.0' }),
-  foottrace: Object.freeze({ version: '3.3.1', range: '^3.1.0' }),
+  footprintjs: Object.freeze({ version: '14.11.0', range: '^14.11.0 || ' + engineCandidate, foottracePeerRange: '^2.3.1 || ^3.1.0' }),
+  foottrace: Object.freeze({ version: '3.3.1', range: '^' + readerFloor }),
   contextfootprint: Object.freeze({ version: '0.1.1', range: '0.1.1' }),
 });
 const sha256 = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
@@ -118,6 +120,15 @@ function inputs(value) {
     requireThat(value.selected[name]?.version === expected.version, `${name} input`);
   }
   return value;
+}
+
+/** Separate public hosts for the very same pack. Neither changes the ordinary source install. */
+export function packedEnginePairs(value) {
+  const { selected } = inputs(value);
+  return [
+    { footprintjs: selected.footprintjs.version, foottrace: readerFloor },
+    { footprintjs: engineCandidate, foottrace: selected.foottrace.version },
+  ];
 }
 
 /** A detached temporary manifest, never a replacement for either original source document. */
