@@ -2,12 +2,14 @@
  * The types of a report's overall reading. See `conclusion.ts`.
  */
 
-import type { AblationRunStats, RestoredCandidate, Suspect } from './types.js';
+import type { AblationSpec, AblationRunStats, RestoredCandidate, Suspect } from './types.js';
 
 /** One executed probe: what was removed together, and what happened. */
 export interface BisectionProbe {
   /** Labels of the suspects ablated together ([] = the baseline probe). */
   readonly ablated: readonly string[];
+  /** Exact removals in runner order. Older probes may carry display labels only. */
+  readonly specs?: readonly AblationSpec[];
   readonly stats: AblationRunStats;
   /** Majority-of-N outcome flip. */
   readonly flipped: boolean;

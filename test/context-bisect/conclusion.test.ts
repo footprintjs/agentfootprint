@@ -279,7 +279,7 @@ describe('report.conclusion — no item flips the answer alone', () => {
 });
 
 describe('report.conclusion — when the reruns cannot support a reading', () => {
-  it('inconclusive: the unchanged run changes across reruns', async () => {
+  it('inconclusive: the unchanged runs all miss the reference', async () => {
     const s = scenario(ids(3), () => true);
     const original = await s.run();
     const report = await localizeContextBug({
@@ -297,7 +297,7 @@ describe('report.conclusion — when the reruns cannot support a reading', () =>
     expect(c.kind).toBe('inconclusive');
     expect(c.named).toEqual([]);
     expect(c.pairSearch).toBeUndefined();
-    expect(c.statement).toContain('no removal can be trusted');
+    expect(c.statement).toMatch(/reference in 2\/2 reruns, so no removal can be trusted/);
   });
 
   it('inconclusive: an item flips some reruns but not a majority', async () => {

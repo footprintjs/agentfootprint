@@ -520,6 +520,13 @@ const LEDGER: Readonly<Record<string, readonly Entry[]>> = {
   ],
 
   // ── the host, the operator or the developer reads these; no model does ──
+  'src/context-bisect/study/index.ts': [
+    {
+      kind: 'not-model-facing',
+      count: 1,
+      why: 'Outcome mode rejects argument overrides before collection. The comparison catches the diagnostic and returns a fixed error to the host without a cause.',
+    },
+  ],
   'src/adapters/code/local.ts': [
     {
       kind: 'not-model-facing',
@@ -1519,12 +1526,13 @@ describe('every model-facing-shaped literal in src/ is accounted for', () => {
         // Both catalog checks retain the same host diagnostic in the cause.
         // Answer review: one request-only system instruction (ephemeral 30→31)
         // and two developer refusals (notModelFacing 168→170), three new files.
-        files: 139,
-        total: 244,
+        // Outcome studies reject free-form overrides before invoking the runner.
+        files: 140,
+        total: 245,
         registry: 7,
         ephemeral: 31,
         unrepaired: 36,
-        notModelFacing: 170,
+        notModelFacing: 171,
         unrepairedEntries: 21,
       });
       // And the ledger's own total is the number of literals the scan flagged —

@@ -165,6 +165,21 @@ export {
   assembleTrajectory,
   assignCostVerdicts,
   bisectCulprits,
+  planAblationRuns,
+  AblationRunStopped,
+  type AblationStudy,
+  type AblationRunPlan,
+  type AblationRunBudget,
+  type PendingAblationRun,
+  createAblationStudy,
+  type OutcomeStudyOptions,
+  type RemovalStudy,
+  type StudyComparison,
+  type StudyCounts,
+  type StudyScope,
+  type StudyScore,
+  type TextRemovalStudy,
+  type TextStudyOptions,
   bucketByAnchors,
   shortlistEarlyCulprits,
   walkToRoot,
@@ -401,3 +416,17 @@ export {
   type RerunTurnOptions,
   type SendOptions,
 } from './recorded-chat/index.js';
+
+export {
+  createCapturedRequestReplay,
+  type CapturedAblationRunner,
+  type CapturedRequestReplay,
+  type CapturedRequestReplayOptions,
+  type CapturedSystemPiece,
+  type SystemPieceRemoval,
+} from './context-bisect/requestReplay.js';
+
+export {
+  offeredToolCandidates,
+  type OfferedToolCandidates,
+} from './context-bisect/offeredTools.js';

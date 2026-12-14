@@ -4,7 +4,7 @@
  * Takes the EXACT scenario from example 05 (the planted-fact hunt: a
  * misleading 'vip-override-fact' makes a refunds agent approve a
  * 47-day-old refund; `localizeContextBug` confirms it by ablation,
- * 3/3 seeded reruns flip) and serializes the report into agentThinkingUI's
+ * 3/3 reruns flip) and serializes the report into agentThinkingUI's
  * `BacktrackTrace` contract — the shape `<BacktrackView>`/`<BacktrackOverlay>`
  * render as the scrubbable "why?" board:
  *

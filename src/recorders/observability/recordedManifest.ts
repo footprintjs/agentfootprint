@@ -23,7 +23,7 @@
 export interface CapturedEventLike {
   readonly type: string;
   readonly payload: unknown;
-  readonly meta: { readonly runtimeStageId: string };
+  readonly meta: { readonly runtimeStageId: string; readonly runId?: string };
 }
 
 // ─── The manifest, structurally ──────────────────────────────────────

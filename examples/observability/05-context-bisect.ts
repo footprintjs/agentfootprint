@@ -14,11 +14,11 @@
  *     trigger (the last LLM call) → causal slice over the commit log
  *     → D7 influence weights on every LLM parent edge → ranked suspects
  *     → counterfactual ablation: rebuild the agent WITHOUT each suspect
- *       (the `applyAblations` construction seam), 3 seeded reruns each
+ *       (the `applyAblations` construction seam), 3 reruns each
  *
  *   THE HEADLINE: the planted fact is the top-ranked ablatable suspect
  *   AND the only one confirmed — ablating it flips
- *   APPROVED → DECLINED in 3/3 seeded reruns, while the benign style fact
+ *   APPROVED → DECLINED in 3/3 reruns, while the benign style fact
  *   and the lookup tool come back NOT CONFIRMED. Scores are proxies;
  *   verdicts are the causal tier (§B2) — the report says so itself.
  *
@@ -69,7 +69,7 @@ export const meta: ExampleMeta = {
   description:
     'A planted misleading FACT injection makes a refunds agent approve a 47-day-old refund; ' +
     'localizeContextBug slices the run, ranks suspects with influence-weighted LLM edges, and ' +
-    'CONFIRMS the fact via counterfactual ablation (3/3 seeded reruns flip APPROVED → DECLINED) ' +
+    'CONFIRMS the fact via counterfactual ablation (3/3 reruns flip APPROVED → DECLINED) ' +
     'while the benign fact and the tool come back not-confirmed. Part 2 shows labeled control ' +
     'edges on a plain decide() chart in honest correlational mode (no rerun, no causal claims).',
   defaultInput: null,
@@ -248,7 +248,7 @@ export interface ContextBisectResult {
   topSuspect: string;
   /** Part 1: its causal verdict claim, verbatim. */
   verdictClaim: string;
-  /** Part 1: flips across the seeded reruns of the confirmed suspect. */
+  /** Part 1: flips across the reruns of the confirmed suspect. */
   flips: string;
   part1Report: ContextBugReport;
   part2Report: ContextBugReport;
@@ -309,7 +309,7 @@ export async function run(_input?: string | null): Promise<ContextBisectResult> 
     '',
     `FOUND + CONFIRMED: the planted '${confirmed.detail?.injectionId}' is the top ablatable ` +
       `suspect and the only one confirmed — ablating it flips APPROVED → DECLINED in ` +
-      `${confirmed.runs?.flips}/${confirmed.runs?.samples} seeded reruns.`,
+      `${confirmed.runs?.flips}/${confirmed.runs?.samples} reruns.`,
   );
 
   // ── Part 2: the credit fixture — control edges, correlational mode ───────

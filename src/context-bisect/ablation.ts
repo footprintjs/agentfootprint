@@ -17,7 +17,7 @@
  *      injections and memory entries.
  *
  *   3. **The probe engine** — `runAblationProbe` calls the consumer's
- *      runner N seeded times, measures embedding similarity to the
+ *      runner N times, measures embedding similarity to the
  *      original output, counts outcome flips, and returns variance —
  *      never a single-run verdict (D9 discipline).
  *
@@ -25,6 +25,16 @@
  * score elsewhere is a correlational proxy.
  */
 
+import {
+  fixedTarget,
+  fixedRerun,
+  openRunBudget,
+  planAblationRuns,
+  type AblationRunBudget,
+  resolveSamples,
+  type RunGate,
+} from './runBudget.js';
+export { resolvePairSearchTop, resolveSamples } from './runBudget.js';
 import { cosineSimilarity } from '../lib/cosine.js';
 import type { Embedder } from '../influence-core/index.js';
 import type {
@@ -87,14 +97,6 @@ export function suspectLabel(suspect: Suspect): string {
 /** Every pair of `items`, keeping their order. */
 export function pairsOf<T>(items: readonly T[]): readonly (readonly [T, T])[] {
   return items.flatMap((first, i) => items.slice(i + 1).map((second) => [first, second] as const));
-}
-
-/** How many top-ranked items the pair search uses: a whole number, 0 or more. */
-export function resolvePairSearchTop(rerun: AblationRerun): number {
-  const raw = rerun.pairSearchTop ?? CONTEXT_BISECT_DEFAULTS.pairSearchTop;
-  return Number.isFinite(raw)
-    ? Math.max(0, Math.floor(raw))
-    : CONTEXT_BISECT_DEFAULTS.pairSearchTop;
 }
 
 // ─── The seam: apply specs to agent-construction inputs ──────────────
@@ -169,13 +171,6 @@ export function applyAblations<
 
 // ─── The probe engine (D9 stats) ─────────────────────────────────────
 
-/** Resolve the seeded-rerun count: default on non-finite, floor, clamp to >= 2
- *  (no single-run verdicts — D9). Shared by the ablation + restoration probes. */
-export function resolveSamples(samples: number | undefined): number {
-  const raw = samples ?? CONTEXT_BISECT_DEFAULTS.samples;
-  return Math.max(2, Number.isFinite(raw) ? Math.floor(raw) : CONTEXT_BISECT_DEFAULTS.samples);
-}
-
 /** Median of a numeric sample (mean of the two middles for even length). */
 export function median(values: readonly number[]): number {
   if (values.length === 0) return 0;
@@ -188,7 +183,7 @@ function costRange(values: readonly number[]): CostRange {
   return { median: median(values), min: Math.min(...values), max: Math.max(...values) };
 }
 
-/** Build a probe's CostStats from per-seed loop/token samples — undefined when
+/** Build a probe's CostStats from per-run loop/token samples — undefined when
  *  the runner reported no cost (keeps quality-only behavior byte-identical). */
 export function costStatsFrom(
   samples: number,
@@ -205,6 +200,11 @@ export function costStatsFrom(
 
 export function similarityStats(values: readonly number[]): SimilarityStats {
   if (values.length === 0) return { mean: 0, min: 0, max: 0, stdev: 0 };
+  // Repeated floating-point addition can even move a constant mean below its minimum.
+  const first = values[0];
+  if (values.every((value) => value === first)) {
+    return { mean: first, min: first, max: first, stdev: 0 };
+  }
   const mean = values.reduce((sum, v) => sum + v, 0) / values.length;
   const variance = values.reduce((sum, v) => sum + (v - mean) ** 2, 0) / values.length;
   return {
@@ -230,13 +230,13 @@ export function defaultOutcomeComparator(
 }
 
 /** Resolved probe configuration shared by D8 and D9. */
-export interface ProbeConfig {
+export interface ProbeConfig extends AblationRunBudget {
   readonly rerun: AblationRerun;
   readonly embedder: Embedder;
 }
 
 /**
- * Run ONE probe: call the consumer's runner with `specs` once per seed
+ * Run ONE probe: call the consumer's runner with `specs` once per repetition
  * (0..samples-1), measure each output's embedding similarity to the
  * original, and count outcome flips. Variance is always reported.
  *
@@ -246,29 +246,43 @@ export async function runAblationProbe(
   config: ProbeConfig,
   specs: readonly AblationSpec[],
 ): Promise<AblationRunStats> {
+  const rerun = fixedRerun(config.rerun);
+  const gate = openRunBudget(config, planAblationRuns({ kind: 'probe', samples: rerun.samples }));
+  return measureAblation({ rerun, embedder: config.embedder }, specs, gate);
+}
+
+export async function measureAblation(
+  config: ProbeConfig,
+  input: readonly AblationSpec[],
+  gate: RunGate,
+): Promise<AblationRunStats> {
+  const specs = fixedTarget(input);
   const samples = resolveSamples(config.rerun.samples);
   const flipThreshold = config.rerun.flipThreshold ?? CONTEXT_BISECT_DEFAULTS.flipThreshold;
   const outcomeChanged =
     config.rerun.outcomeChanged ?? defaultOutcomeComparator(config.embedder, flipThreshold);
 
   const similarities: number[] = [];
-  const loopsPerSeed: number[] = [];
-  const tokensPerSeed: number[] = [];
+  const loopsPerRun: number[] = [];
+  const tokensPerRun: number[] = [];
   let flips = 0;
   const originalVec = await config.embedder.embed({ text: config.rerun.originalOutput });
-  for (let seed = 0; seed < samples; seed++) {
+  for (let rep = 0; rep < samples; rep++) {
     // Normalize string | { output, cost } — backward-compatible (one ablation,
     // two readouts: output for the flip, cost for the second score).
-    const raw = await config.rerun.runner(specs, { seed });
+    const raw = await gate({ kind: 'ablation', specs }, rep, () =>
+      config.rerun.runner(specs, { rep, seed: rep }),
+    );
     const output = typeof raw === 'string' ? raw : raw.output;
     const cost = typeof raw === 'string' ? undefined : raw.cost;
-    if (cost?.loops !== undefined) loopsPerSeed.push(cost.loops);
-    if (cost?.tokens !== undefined) tokensPerSeed.push(cost.tokens);
+    if (cost?.loops !== undefined) loopsPerRun.push(cost.loops);
+    if (cost?.tokens !== undefined) tokensPerRun.push(cost.tokens);
     const outputVec = await config.embedder.embed({ text: output });
     similarities.push(cosineSimilarity(originalVec, outputVec));
     if (await outcomeChanged(config.rerun.originalOutput, output)) flips++;
+    gate.check();
   }
-  const cost = costStatsFrom(samples, loopsPerSeed, tokensPerSeed);
+  const cost = costStatsFrom(samples, loopsPerRun, tokensPerRun);
   return {
     samples,
     flips,
@@ -277,8 +291,18 @@ export async function runAblationProbe(
   };
 }
 
+// A prior answer can differ from every rerun even when all reruns agree.
+export function referenceMiss(baseline?: AblationRunStats): string {
+  const count = baseline ? ` in ${baseline.flips}/${baseline.samples} reruns` : '';
+  return `did not reproduce the reference${count}`;
+}
+
 /** Majority-flip rule shared by D8 verdicts and D9 probes. */
 export function probeFlipped(stats: AblationRunStats): boolean {
+  return majority(stats);
+}
+
+export function majority(stats: Pick<AblationRunStats, 'flips' | 'samples'>): boolean {
   return stats.flips * 2 > stats.samples;
 }
 
@@ -294,8 +318,9 @@ export function verdictFor(
   baselineStable: boolean,
   /** The counterfactual intervention. `'ablating'` (default) for present
    *  suspects; `'restoring'` for missing-context candidates (interface #3).
-   *  Default keeps every claim string byte-identical to before. */
+   *  The count, when available, belongs to the baseline, never the intervention. */
   action: 'ablating' | 'restoring' = 'ablating',
+  baseline?: AblationRunStats,
 ): AblationVerdict {
   const baselineWord = action === 'ablating' ? 'un-ablated' : 'un-restored';
   const tierWord = action === 'ablating' ? 'ablation' : 'restoration';
@@ -303,7 +328,7 @@ export function verdictFor(
     return {
       verdict: 'inconclusive',
       claim:
-        `INCONCLUSIVE: the ${baselineWord} baseline itself changed outcome across seeded reruns — ` +
+        `INCONCLUSIVE: the ${baselineWord} baseline ${referenceMiss(baseline)} — ` +
         `no ${tierWord} verdict for ${label} is trustworthy on an unstable scenario.`,
     };
   }
@@ -312,7 +337,7 @@ export function verdictFor(
       verdict: 'confirmed',
       claim:
         `NEEDED IN THIS CONTEXT: ${action} ${label} flipped the outcome in ` +
-        `${stats.flips}/${stats.samples} seeded reruns (mean similarity to original ` +
+        `${stats.flips}/${stats.samples} reruns (mean similarity to original ` +
         `${stats.similarity.mean.toFixed(3)} ± ${stats.similarity.stdev.toFixed(3)}). ` +
         `This doesn't by itself show it's the root cause.`,
     };
@@ -321,14 +346,14 @@ export function verdictFor(
     return {
       verdict: 'inconclusive',
       claim:
-        `INCONCLUSIVE: ${action} ${label} flipped only ${stats.flips}/${stats.samples} seeded ` +
+        `INCONCLUSIVE: ${action} ${label} flipped only ${stats.flips}/${stats.samples} ` +
         `reruns — below majority; raise samples or check scenario stability.`,
     };
   }
   return {
     verdict: 'not-confirmed',
     claim:
-      `NOT CONFIRMED: ${action} ${label} did not change the outcome in ${stats.samples} seeded ` +
+      `NOT CONFIRMED: ${action} ${label} did not change the outcome in ${stats.samples} ` +
       `reruns — its ranking remains a correlational proxy only.`,
   };
 }

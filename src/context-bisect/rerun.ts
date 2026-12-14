@@ -6,7 +6,7 @@
  * (plain ids — injection id, tool name, or step id), and hand it the SAME
  * `AblationRunner` the localizer's causal mode already uses. It resolves the
  * ids to their `AblationSpec`s, runs the existing `runAblationProbe` (N ≥ 2
- * seeded reruns — never a single-run diff), and returns
+ * reruns — never a single-run diff), and returns
  * `{ answer, answers, removed, whatChanged, runs }`. Companion
  * `removableSources(report)` gives a UI the toggle vocabulary.
  *
@@ -23,6 +23,13 @@
  * scenario is probed too and `verdictFor` produces the causal-tier claim —
  * the same discipline as `localizeContextBug`'s causal mode.
  */
+import { assessBaseline } from './baseline.js';
+import {
+  fixedTarget,
+  openRunBudget,
+  planAblationRuns,
+  type AblationRunBudget,
+} from './runBudget.js';
 import type { Embedder } from '../influence-core/index.js';
 import type {
   AblationRunner,
@@ -34,13 +41,20 @@ import type {
   SimilarityStats,
   SuspectKind,
 } from './types.js';
-import { ablationForSuspect, probeFlipped, runAblationProbe, verdictFor } from './ablation.js';
+import {
+  ablationForSuspect,
+  probeFlipped,
+  measureAblation,
+  referenceMiss,
+  verdictFor,
+} from './ablation.js';
+import { interventionKey } from './intervention.js';
 import { suspectLabel } from './localize.js';
 
 /** A source to remove: a plain id (resolved against the report's suspects) or an explicit spec. */
 export type IgnoredSource = string | AblationSpec;
 
-export interface RerunWithoutSourcesOptions {
+export interface RerunWithoutSourcesOptions extends AblationRunBudget {
   /** The completed run's localizer report — where the suspects and their ablation specs live. */
   readonly report: ContextBugReport;
   /**
@@ -55,7 +69,7 @@ export interface RerunWithoutSourcesOptions {
   /**
    * The consumer's counterfactual runner — the SAME `AblationRunner` contract
    * the localizer's causal mode uses (fresh agent + provider per call, apply
-   * the specs with `applyAblations` at construction, thread `seed`). Works
+   * the specs with `applyAblations` at construction, use `rep` to select a repetition). Works
    * with mock providers ($0) and real ones alike.
    */
   readonly runner: AblationRunner;
@@ -63,7 +77,7 @@ export interface RerunWithoutSourcesOptions {
   readonly originalAnswer: string;
   /** Embedder for the similarity readout + the default comparator. `mockEmbedder()` is fine offline. */
   readonly embedder: Embedder;
-  /** Seeded re-runs. Default 3; clamped to ≥ 2 (never single-run claims). */
+  /** Reruns. Default 3; clamped to ≥ 2 (never single-run claims). */
   readonly samples?: number;
   /** Did the answer CHANGE? Default: embedding similarity < `flipThreshold`.
    *  Strongly recommended with `mockEmbedder`: pass a domain comparator. */
@@ -80,7 +94,7 @@ export interface RerunWithoutSourcesOptions {
 
 /** What changed between the original run and the re-runs — OBSERVED tier. */
 export interface WhatChanged {
-  /** A MAJORITY of the seeded re-runs produced a changed answer. */
+  /** A MAJORITY of the reruns produced a changed answer. */
   readonly answerFlipped: boolean;
   /** Re-runs whose answer changed / total re-runs. */
   readonly flips: number;
@@ -94,9 +108,9 @@ export interface WhatChanged {
 }
 
 export interface RerunWithoutSourcesResult {
-  /** The re-run's answer — seed 0 of the seeded re-runs. */
+  /** The re-run's answer — repetition 0 of the reruns. */
   readonly answer: string;
-  /** Every seeded re-run's answer, in seed order (`answers[0] === answer`). */
+  /** Every rerun's answer, in repetition order (`answers[0] === answer`). */
   readonly answers: readonly string[];
   /** The resolved ablation specs the runner received — one per distinct ignored source. */
   readonly removed: readonly AblationSpec[];
@@ -107,7 +121,7 @@ export interface RerunWithoutSourcesResult {
   readonly baseline?: AblationRunStats;
   /**
    * The CAUSAL-tier claim — present only with `checkBaseline: true` (§B2: a
-   * causal verdict needs seeded reruns AND a stable baseline). Without it the
+   * causal verdict needs reruns AND a stable baseline). Without it the
    * result stops at `whatChanged`, honestly observational.
    */
   readonly verdict?: AblationVerdict;
@@ -163,12 +177,6 @@ function resolveIgnored(
       );
     }
 
-    // Dedup by the RESOLVED suspect (first wins) — two aliases of one source
-    // (injectionId vs runtimeStageId) must collapse to a single spec.
-    const resolvedKey = suspect.detail?.injectionId ?? suspect.detail?.toolName ?? suspect.source;
-    if (seenIds.has(resolvedKey)) continue;
-    seenIds.add(resolvedKey);
-
     const spec = suspect.ablation ?? ablationForSuspect(suspect);
     if (spec === undefined) {
       throw new Error(
@@ -176,6 +184,9 @@ function resolveIgnored(
           `ablation spec.`,
       );
     }
+    const key = interventionKey(spec);
+    if (seenIds.has(key)) continue;
+    seenIds.add(key);
     removed.push(spec);
     resolvedIds.push(entry);
   }
@@ -192,15 +203,20 @@ function resolveIgnored(
 export async function rerunWithoutSources(
   options: RerunWithoutSourcesOptions,
 ): Promise<RerunWithoutSourcesResult> {
-  const { removed, resolvedIds } = resolveIgnored(options.report, options.ignore);
+  const { removed, resolvedIds } = fixedTarget(resolveIgnored(options.report, options.ignore));
   const label = `sources [${resolvedIds.join(', ')}]`;
 
-  const samples = options.samples;
+  const { samples, checkBaseline, embedder, runner: invoke } = options;
+  const runner: AblationRunner = (specs, run) => Reflect.apply(invoke, options, [specs, run]);
+  const gate = openRunBudget(
+    options,
+    planAblationRuns({ kind: 'removal', samples, checkBaseline }),
+  );
   const answers: string[] = [];
   // Capture each re-run's answer with ZERO extra runs (wrap the consumer's runner).
   const capturing: AblationRunner = async (specs, run) => {
-    const raw = await options.runner(specs, run);
-    answers[run.seed] = typeof raw === 'string' ? raw : raw.output;
+    const raw = await runner(specs, run);
+    answers[run.rep ?? run.seed] = typeof raw === 'string' ? raw : raw.output;
     return raw;
   };
   const rerunConfig = {
@@ -212,40 +228,41 @@ export async function rerunWithoutSources(
   };
 
   let baseline: AblationRunStats | undefined;
-  if (options.checkBaseline === true) {
+  if (checkBaseline === true) {
     // Baseline FIRST, un-captured (baseline answers are not surfaced).
-    baseline = await runAblationProbe(
-      { rerun: { ...rerunConfig, runner: options.runner }, embedder: options.embedder },
-      [],
+    baseline = assessBaseline(
+      await measureAblation({ rerun: { ...rerunConfig, runner }, embedder }, [], gate),
     );
   }
-  const runs = await runAblationProbe({ rerun: rerunConfig, embedder: options.embedder }, removed);
+  const runs = await measureAblation({ rerun: rerunConfig, embedder }, removed, gate);
 
   const flipped = probeFlipped(runs);
-  const baselineChecked = options.checkBaseline === true;
-  const baselineStable = baseline !== undefined ? !probeFlipped(baseline) : true;
+  const baselineChecked = baseline !== undefined;
+  const baselineStable = baseline?.baselineCheck?.stable === true;
   const mean = runs.similarity.mean;
 
   let summary: string;
   if (baselineChecked && !baselineStable) {
     summary =
-      'The unchanged scenario itself gave different answers across seeded re-runs — no removal ' +
+      `The unchanged scenario ${referenceMiss(baseline)} — no removal ` +
       'claim is trustworthy on an unstable scenario (see verdict).';
   } else if (flipped && baselineChecked) {
     summary =
-      `Removing ${label} changed the answer in ${runs.flips}/${runs.samples} seeded re-runs ` +
+      `Removing ${label} changed the answer in ${runs.flips}/${runs.samples} reruns ` +
       `(mean similarity to the original ${mean.toFixed(3)}). The unchanged scenario stayed ` +
       'stable — see verdict for the causal claim.';
   } else if (flipped) {
     summary =
-      `Removing ${label} changed the answer in ${runs.flips}/${runs.samples} seeded re-runs ` +
+      `Removing ${label} changed the answer in ${runs.flips}/${runs.samples} reruns ` +
       `(mean similarity ${mean.toFixed(3)}). Baseline stability was not checked — pass ` +
       'checkBaseline: true for a causal-tier verdict.';
+  } else if (runs.flips > 0) {
+    summary = `Removing ${label} changed the answer in ${runs.flips}/${runs.samples} reruns. This falls short of a majority.`;
   } else {
     summary =
       `Removing ${label} did not change the answer in ${runs.samples - runs.flips}/${
         runs.samples
-      } ` + 'seeded re-runs — as far as these re-runs can see, those sources were not driving it.';
+      } ` + 'reruns — as far as these re-runs can see, those sources were not driving it.';
   }
 
   const whatChanged: WhatChanged = {
@@ -258,7 +275,7 @@ export async function rerunWithoutSources(
   };
 
   const verdict: AblationVerdict | undefined = baselineChecked
-    ? verdictFor(label, runs, baselineStable)
+    ? verdictFor(label, runs, baselineStable, 'ablating', baseline)
     : undefined;
 
   return {
@@ -285,12 +302,12 @@ export interface RemovableSource {
   readonly stageName: string;
   /** The suspect's proxy score (correlational — sizes an Influence Map node, never convicts). */
   readonly score: number;
-  /** The spec `rerunWithoutSources` will send for this id. */
+  /** Pass this spec to disambiguate sources that share the same id. */
   readonly spec: AblationSpec;
 }
 
 /**
- * The report's removable sources, ranked order, de-duplicated by id (first =
+ * The report's removable sources, ranked order, de-duplicated by removal (first =
  * highest-ranked occurrence wins). Excludes kind `'stage'` (nothing to remove)
  * and `'arg'` (the library cannot filter run input — the runner must override
  * it; pass an explicit `kind: 'arg'` spec to `ignore` if yours does).
@@ -305,8 +322,9 @@ export function removableSources(report: ContextBugReport): readonly RemovableSo
     const spec = suspect.ablation ?? ablationForSuspect(suspect);
     if (spec === undefined) continue;
     const id = suspect.detail?.injectionId ?? suspect.detail?.toolName ?? suspect.source;
-    if (seen.has(id)) continue;
-    seen.add(id);
+    const key = interventionKey(spec);
+    if (seen.has(key)) continue;
+    seen.add(key);
     out.push({
       id,
       kind: suspect.kind,

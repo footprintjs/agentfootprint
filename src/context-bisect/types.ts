@@ -24,7 +24,7 @@
  *
  *   - **CAUSAL** — ablation verdicts ONLY. A suspect earns `verdict:
  *     'confirmed'` exclusively by counterfactual evidence: the consumer's
- *     `AblationRunner` re-ran the scenario WITHOUT the suspect N seeded
+ *     `AblationRunner` re-ran the scenario WITHOUT the suspect N
  *     times and the outcome flipped (with baseline stability checked and
  *     variance reported — never a single-run verdict).
  *
@@ -154,11 +154,11 @@ export interface SimilarityStats {
   readonly mean: number;
   readonly min: number;
   readonly max: number;
-  /** Population standard deviation across the N seeded reruns. */
+  /** Population standard deviation across the N reruns. */
   readonly stdev: number;
 }
 
-/** Min/median/max of a cost metric across a probe's seeded reruns. */
+/** Min/median/max of a cost metric across a probe's reruns. */
 export interface CostRange {
   readonly median: number;
   readonly min: number;
@@ -166,7 +166,7 @@ export interface CostRange {
 }
 
 /**
- * Per-probe COST (loops/tokens) across its seeded reruns — the second readout
+ * Per-probe COST (loops/tokens) across its reruns — the second readout
  * (proposal 004). Present on `AblationRunStats` ONLY when the runner reported
  * `RunCost`. Absent otherwise (quality-only, byte-identical to before).
  */
@@ -176,9 +176,16 @@ export interface CostStats {
   readonly tokens?: CostRange;
 }
 
-/** Evidence from N seeded ablation reruns of one probe. */
+/** Evidence from N ablation reruns of one probe. */
 export interface AblationRunStats {
-  /** Seeded reruns performed (the consumer's runner was called N times). */
+  /** Present on an assessed baseline. A reference taken from the first run leaves N−1 comparisons. */
+  readonly baselineCheck?: {
+    readonly rule: 'zero-flips';
+    readonly reference: 'prior-run' | 'baseline-arm';
+    readonly comparisons: number;
+    readonly stable: boolean;
+  };
+  /** Reruns performed (the consumer's runner was called N times). */
   readonly samples: number;
   /** Runs where `outcomeChanged(original, ablated)` was true. */
   readonly flips: number;
@@ -193,7 +200,7 @@ export type AblationVerdictKind = 'confirmed' | 'not-confirmed' | 'inconclusive'
 
 /**
  * The ONLY causal claim in the report (§B2). `'confirmed'` = ablating the
- * suspect flipped the outcome in a MAJORITY of N seeded reruns while the
+ * suspect flipped the outcome in a MAJORITY of N reruns while the
  * un-ablated baseline stayed stable. `'inconclusive'` = mixed flips, or an
  * unstable baseline (the scenario itself doesn't reproduce — no ablation
  * verdict is trustworthy then). `'not-confirmed'` = no flip observed; the
@@ -213,13 +220,13 @@ export interface AblationVerdict {
  * A missing-context candidate (interface #3): a unit that was available for the
  * turn but never reached the model. The mirror of a `Suspect`'s ablation
  * verdict — `confirmed` here means RESTORING the unit flipped the outcome in a
- * majority of seeded reruns on a stable baseline. Without a restoration runner
+ * majority of reruns on a stable baseline. Without a restoration runner
  * it carries only `id`/`content` (a candidate, not a causal claim).
  */
 export interface RestoredCandidate {
   readonly id: string;
   readonly content?: string;
-  /** Seeded restoration-probe stats (causal tier only). */
+  /** Restoration-probe stats (causal tier only). */
   readonly runs?: AblationRunStats;
   /** Restoration verdict (causal tier only). */
   readonly verdict?: AblationVerdict;
@@ -294,7 +301,7 @@ export interface CostVerdict {
   readonly loopsSaved: number;
   /** Tokens saved by removal. */
   readonly tokensSaved: number;
-  /** Sign stable across seeds AND a placebo band existed to clear. When false,
+  /** Sign stable across runs AND a placebo band existed to clear. When false,
    *  `reducedCostOnRemoval` is not trustworthy (treat as no cost evidence). */
   readonly stable: boolean;
 }
@@ -345,10 +352,9 @@ export type AblationSpec =
  * Contract:
  * - `specs` may be empty — that is the BASELINE probe (re-run unchanged);
  *   its outputs measure the scenario's natural variance.
- * - `run.seed` varies 0..N-1 across the N samples of one probe. Thread it
- *   into any stochastic knob (sampling temperature seed, mock script
- *   selection) so reruns are deterministic-but-distinct; ignore it for
- *   fully deterministic scenarios.
+ * - `run.rep` is the zero-based repetition within a probe. `run.seed` is
+ *   its compatibility alias. Neither establishes that a provider accepted a
+ *   random seed. A caller invoking a runner directly can still omit rep.
  * - Build a FRESH agent/provider per call — scripted mock providers are
  *   stateful (replies consume in order).
  */
@@ -372,7 +378,7 @@ export interface RunCost {
  */
 export type AblationRunner = (
   specs: readonly AblationSpec[],
-  run: { readonly seed: number },
+  run: { readonly rep?: number; readonly seed: number },
 ) => Promise<string | { readonly output: string; readonly cost?: RunCost }>;
 
 /**
@@ -389,7 +395,7 @@ export interface AblationRerun {
   readonly runner: AblationRunner;
   /** The original (buggy) output the reruns are compared against. */
   readonly originalOutput: string;
-  /** Seeded reruns per probe. Default 3. Never below 2 (no single-run verdicts — D9). */
+  /** Reruns per probe. Default 3. Never below 2 (no single-run verdicts — D9). */
   readonly samples?: number;
   /** Outcome-flip comparator. Default: similarity < `flipThreshold`. */
   readonly outcomeChanged?: OutcomeComparator;
@@ -472,6 +478,8 @@ export interface ContextBugReport {
    * items that can.
    */
   readonly suspects: readonly Suspect[];
+  /** Tools offered at the selected framework call, independent of executions. */
+  readonly offeredTools?: import('./offeredTools.js').OfferedToolCandidates;
   /** The overall reading. Present only when a re-runner was supplied. */
   readonly conclusion?: ContextBugConclusion;
   /**
@@ -503,7 +511,7 @@ export const CONTEXT_BISECT_DEFAULTS = {
   maxSuspects: 12,
   /** Chars of written content embedded per step text (D7). */
   maxTextChars: 2000,
-  /** Seeded reruns per ablation probe (D9 — never single-run verdicts). */
+  /** Reruns per ablation probe (D9 — never single-run verdicts). */
   samples: 3,
   /** Default similarity floor for the default outcome comparator. */
   flipThreshold: 0.8,

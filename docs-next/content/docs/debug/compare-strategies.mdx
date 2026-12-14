@@ -1,6 +1,6 @@
 ---
 title: Compare two strategies
-description: "Scorer A versus scorer B, topK versus a re-ranker — the same seeded-rerun discipline as ablation, with the run manifest checking that the arm you declared is the arm that ran."
+description: "Scorer A versus scorer B, topK versus a re-ranker — the same repeated-run discipline as ablation, with the run manifest checking that the arm you declared is the arm that ran."
 ---
 
 <Callout type="warn" title="Beta">
@@ -13,7 +13,7 @@ description: "Scorer A versus scorer B, topK versus a re-ranker — the same see
 
 Removing a tool leaves an agent that is strictly *smaller*, and `applyAblations` performs that removal by filtering the inputs the agent is built from. "Removing" a retrieval strategy leaves nothing coherent: *no retrieval at all* and *the library default* are two different experiments, and neither one is what **topK vs re-rank** means.
 
-So `AblationSpec` did **not** grow a fifth arm. `StrategyArm` is a sibling type. The two share every statistic — seeded reruns clamped to at least two, similarity mean/min/max/stdev, majority-flip counting, the cost readout — and share no search machinery, because [`bisectCulprits`](doc:localize-context-bug) searches *subsets of removals* and would happily report "minimal culprit set = `{scorer swap}`", which is the wrong tier of claim: an arm is an alternative configuration, not a culprit.
+So `AblationSpec` did **not** grow a fifth arm. `StrategyArm` is a sibling type. The two share every statistic — reruns clamped to at least two, similarity mean/min/max/stdev, majority-flip counting, the cost readout — and share no search machinery, because [`bisectCulprits`](doc:localize-context-bug) searches *subsets of removals* and would happily report "minimal culprit set = `{scorer swap}`", which is the wrong tier of claim: an arm is an alternative configuration, not a culprit.
 
 An arm may still *contain* removals. `StrategyArm.ablations` holds ordinary `AblationSpec`s, and `applyArm` applies them through the unchanged `applyAblations`.
 
@@ -77,10 +77,16 @@ for (const arm of result.arms) {
 A confirmed arm reads:
 
 ```
-CAUSAL: switching from baseline arm 'topK' to 'rerank' changed the answer in 3/3 seeded
+CAUSAL: switching from baseline arm 'topK' to 'rerank' changed the answer in 3/3
 reruns (mean similarity to the reference 0.214 ± 0.031), outside the baseline arm's own
 band (floor 1.000), on a baseline that reproduced. Bounded by this scenario and this comparator.
 ```
+
+## Repetitions and provider seeds
+
+The runner receives `rep` starting at zero for each arm. The legacy `seed` field carries the same repetition index. For code also invoked by older callers, use `rep ?? seed`. With a provider that has no seed control, make fresh requests and treat the answers as separate samples. Matching indices across arms do not establish matched random draws. Record a real provider seed separately when supported.
+
+Use `planAblationRuns({ kind: 'arms', arms, samples: 3 })` to count runs before comparison. The same [budget controls](doc:localize-context-bug) also work as the fourth argument of `collectArmRuns`.
 
 ## Reading the result
 
@@ -88,30 +94,34 @@ band (floor 1.000), on a baseline that reproduced. Bounded by this scenario and 
 
 | field | what it says |
 |---|---|
-| `reference` | the answer everything was measured against — `from: 'prior-run'` when you passed `originalAnswer`, `from: 'baseline-arm'` when the incumbent's own seed-0 answer became the reference |
-| `baselineStable` | the incumbent reproduced on **every** seed. `false` ⇒ every verdict is `inconclusive` |
+| `reference` | the answer everything was measured against — `from: 'prior-run'` when you passed `originalAnswer`, `from: 'baseline-arm'` when the incumbent's own first answer became the reference |
+| `baselineStable` | the incumbent reproduced on **every** repetition. `false` ⇒ every verdict is `inconclusive` |
 | `nullBand` | the `NullBand` described below |
 | `arms` | one `ArmOutcome` per arm, declaration order, the baseline included |
 | `runsUsed` | consumer-runner invocations spent |
 | `summary` | plain-language recap — presentation only; read the fields as data |
 
-Each `ArmOutcome` carries `runs` (the same `AblationRunStats` an ablation probe reports), every seeded `answers` entry, `outsideNullBand`, an `application` record, and — for challengers only — the `verdict`.
+Each `ArmOutcome` carries `runs` (the same `AblationRunStats` an ablation probe reports), every `answers` entry, `outsideNullBand`, an `application` record, and — for challengers only — the `verdict`.
 
-`ArmApplication` is the manifest check: `manifestsSeen`, `checked` (were the declared facets really compared?), `applied`, and a list of `ArmFacetMismatch` rows, each naming the `facet`, what the arm `declared`, and what the run `observed`. Read `checked` first: `false` means the runner reported no manifest, or the arm declares only removals, and nothing was concluded either way.
+Read `application.evidence` on **both** arms. Each `ArmApplication` reports `manifestsSeen` and one entry per repetition in `repetitions`. Only `verified` sets `applied` to true.
 
-The inputs are `StrategyArm` — an `id`, optional `ArmFacets` (whose `memory` member is an `ArmMemoryFacet`), and optional `ablations`. Your runner is an `ArmRunner`, returning a string or an `ArmRunResult` (`output`, plus optional `cost` and `manifest`). A manifest is typed structurally as `RunManifestLike` (its memory rows as `ManifestMemoryLike`), satisfied by the real `AgentRunConfiguredPayload` — `context-bisect` is a leaf and does not import the event registry to read one payload. `manifestFromEvents` pulls it out of a run's captured events for you.
+For a configuration comparison, `checked` requires declared facets and a manifest for every run. A missing manifest leaves an `absent` slot. A missing or different declared field in a supplied manifest leaves a `contradicted` slot and an `ArmFacetMismatch`. Missing or contradictory evidence makes the comparison `inconclusive`. Unknown facet names are rejected before the first run.
 
-Assembling your own loop instead? `collectArmRuns` runs one arm N seeded times and hands back an `ArmRuns` harvest; `scoreArmRuns` turns that into statistics against a reference; `nullBandFrom`, `checkArmApplication` and `verdictForArm` (which takes an `ArmVerdictContext`) are the remaining pieces, in that order.
+For [ordered replay](#prompt-order-and-captured-requests), each repetition needs a fresh result from the captured request runner. This can verify a reorder or a named piece removal even without configuration facets. If you also declare facets, the manifest must verify them. Two arms can use the same model and still issue different request bytes.
+
+For a configuration comparison, the inputs are `StrategyArm` — an `id`, optional `ArmFacets` (whose `memory` member is an `ArmMemoryFacet`), and optional `ablations`. Your runner is an `ArmRunner`, returning a string or an `ArmRunResult` (`output`, plus optional `cost` and `manifest`). A manifest is typed structurally as `RunManifestLike` (its memory rows as `ManifestMemoryLike`), satisfied by the real `AgentRunConfiguredPayload` — `context-bisect` is a leaf and does not import the event registry to read one payload. `manifestFromEvents` pulls it out of a run's captured events for you.
+
+For a custom configuration loop, `collectArmRuns` returns the observed `ArmRuns` plus an `application` record. Keep both. Pass the control as `baselineApplication` and the challenger as `application` in the `ArmVerdictContext` for `verdictForArm`. If you call `checkArmApplication` yourself, pass an entry for every repetition, using `undefined` for a missing manifest. The compact `manifests` list alone loses those positions.
 
 ## What the library can apply, and what it can only check
 
-For a removal the library performs the intervention. For a substitution it cannot — replacing a scorer happens inside *your* construction code, which no library can reach into. What it can do is **verify**, because [the run manifest](doc:observability) (`agentfootprint.agent.run_configured`) names the strategies a run used.
+Use `applyArm` to perform ordinary removals. The configuration manifest alone cannot verify those removals. For a substitution such as replacing a scorer, your factory builds the new configuration and [the run manifest](doc:observability) (`agentfootprint.agent.run_configured`) records the strategies the run used.
 
 `ArmFacets` is deliberately that same vocabulary — `provider`, `model`, `reactMode`, `window`, `scorer`, `routing`, `continuity`, `evidenceGate`, and a `memory` facet carrying `strategy` / `retrieval` / `embedderId`. Hand each run's manifest back on `ArmRunResult.manifest` and:
 
 - `checkArmApplied` compares what the arm **declared** against what the run **reported**, field by field. An absent manifest field is a *contradiction*, not a wildcard — the manifest's own rule is that absence means "not configured".
-- An arm whose runs contradict its declaration gets **no verdict at all**. A difference measured between two arms that were secretly one configuration is not evidence about either — and that mis-wiring is invisible to bookkeeping, which is exactly what it looks like when a runner quietly ignores its arm.
-- `matchArm` runs the same comparison offline: hand it a recorded run's manifest and it says which declared arm that run belongs to. `armFacetsFromManifest` and `armLabel` give you a stable grouping key for N saved runs; `RUN_CONFIGURED_EVENT` is the event name it reads.
+- A contradiction in the baseline affects all challengers. A contradiction in a challenger affects that comparison. In a configuration comparison, if both groups include a configuration fitting both declarations, the comparison is also `inconclusive`.
+- `matchArm` groups configurations by recorded facets. A manifest alone cannot identify or verify a prompt order. Use `compareStrategyArms` with the replay runner for that check. `armFacetsFromManifest` and `armLabel` give you a stable grouping key for saved configurations. `RUN_CONFIGURED_EVENT` names the event.
 
 ## What "placebo" means for a substitution
 
@@ -124,14 +134,14 @@ That gives two axes and two controls, and they are not interchangeable:
 | the flip comparator | the baseline arm's own **flip count** | must be **zero** — one un-intervened flip marks the scenario unstable and every verdict becomes `inconclusive` |
 | embedding similarity | the baseline arm's own **similarity spread** (`NullBand`) | a challenger's mean must fall **below** `nullBand.floor` |
 
-`NullBand.gates` says whether the similarity band participated. It only gates when the flip comparator *is* the similarity comparator: pass your own `answerChanged` and the two become different instruments, so the band is reported and never allowed to veto a real decision flip. `NullBand.degenerate` marks a baseline that reproduced identically on every seed — an honest hard floor, and only as strong as that determinism.
+`NullBand.gates` says whether the similarity band participated. It only gates when the flip comparator *is* the similarity comparator: pass your own `answerChanged` and the two become different instruments, so the band is reported and never allowed to veto a real decision flip. `NullBand.degenerate` means the similarity scores had zero observed spread. It does not establish deterministic output. Check `baselineStable` separately for agreement with the reference.
 
 ## Verdict tiers
 
 Same three tiers as an ablation verdict, evaluated in refusal order — the first that applies wins:
 
 1. **unstable baseline** → `inconclusive`
-2. **the arm did not take effect** (the manifest disagreed) → `inconclusive`
+2. **incomplete, contradicted or indistinguishable configuration or replay evidence** → `inconclusive`
 3. **majority flip, but inside the null band** → `inconclusive`
 4. **majority flip, outside the band, stable baseline** → `confirmed` — a causal claim, bounded by this scenario and this comparator
 5. **minority flips** → `inconclusive`
@@ -144,13 +154,68 @@ Everything knowable from the declaration is refused before a single model call �
 - fewer than two arms ("for one configuration's own variance, probe it with `runAblationProbe`");
 - a blank or duplicated arm id;
 - a `baselineArmId` naming no arm;
-- a challenger that declares nothing — it could not be checked against the manifest and could not be told apart from the incumbent;
-- **two arms declaring the same configuration** — comparing an arm with itself measures seed variance, not a difference between strategies. `armConfigKey` decides sameness, and it ignores authoring order (field order, and the order of ids inside a spec).
+- a challenger with no facets, ablations or `systemOrder` declaration, or a request-order comparison missing an order on any arm,
+- two arms declaring the same configuration. `armConfigKey` ignores object field order and the order of IDs inside an ordinary removal spec. It preserves the order of prompt occurrences in `systemOrder`.
 
-`declaredFacetCount` is the helper behind those last two.
+Use `declaredFacetCount` to count configuration facets separately from removals and prompt order.
 
 ## Cost
 
-Exactly `samples × arms` runner calls, reported as `runsUsed`. The incumbent is one of the arms, not a surcharge: its one probe supplies the stability gate, the null band, and its own row. If your runner reports `RunCost`, each arm also carries a loops/tokens range — one run, two readouts.
+For an exact run count, call `planAblationRuns` with `kind: 'arms'`, `arms` and `samples`. A `maxRuns` limit below this count stops the study before the first run.
 
-The lower-level pieces are exported too, for a consumer assembling their own loop: `collectArmRuns` (run an arm N seeded times), `scoreArmRuns` (score answers against a reference), `nullBandFrom`, `checkArmApplication` and `verdictForArm`.
+Use `arm.id` for lookup. In `compareStrategyArms`, the runner receives a detached, frozen copy for an ordered comparison or whenever you supply `maxRuns`, `signal` or `beforeRun`. Only an ordinary comparison without those settings passes the original object. Keep it unchanged throughout the study. A changed declaration can contradict the evidence or stop collection.
+
+A completed comparison uses exactly `samples × arms` runner calls, reported as `runsUsed`. The incumbent is one of the arms, not a surcharge: its one probe supplies the stability gate, the null band, and its own row. If your runner reports `RunCost`, each arm also carries a loops/tokens range — one run, two readouts.
+
+The lower-level pieces are exported too, for a consumer assembling their own loop: `collectArmRuns` (run an arm N times), `scoreArmRuns` (score answers against a reference), `nullBandFrom`, `checkArmApplication` and `verdictForArm`.
+
+## Prompt order and captured requests
+
+Use `createCapturedRequestReplay` when your application builds the prompt itself or you have an authorized,
+exact capture at the `LLMRequest` adapter input. Supply the original JSON bytes, the same adapter and method,
+and a complete ordered layout of the system prompt in `CapturedRequestReplayOptions`. Use study-local names for each occurrence. For example,
+keep `base`, `run-append`, and `resume-append` distinct from injection occurrences, even when their text matches.
+The helper checks the unchanged reconstruction byte for byte before it can call the adapter.
+
+<CodeFile path="examples/observability/31-captured-prompt-order.ts" region="study" title="Compare two orders of the same pieces" />
+
+Each arm declares the complete `systemOrder` it expects. The comparison fixes all arm declarations before
+sampling. Every repetition must return its own replay result from the same capture. When wrapping the
+replay runner, forward the repetition object unchanged and return that call's result. A previously retained
+response cannot verify a new repetition. The baseline must issue the unchanged captured request on every
+repetition to support a causal verdict. Messages, tool definitions, and settings stay fixed for a pure reorder. For removal, also declare an exact `systemPieceRemoval` and list the remaining order.
+Mark a `CapturedSystemPiece` as `removable: true` in the captured layout to allow its removal.
+The `CapturedRequestReplay` exposes both runners. Call its `CapturedAblationRunner` with a
+`SystemPieceRemoval` or an ordinary `tool` spec. Tool removal requires a uniquely named,
+unforced tool and a request with no earlier tool calls or results.
+
+The byte check covers the provider-neutral adapter input. If you need to compare provider SDK commands or
+HTTP payloads, capture them separately with the actual adapter. The helper refuses changes to requests
+with cache markers. Captures with preserved reasoning, provider replay metadata, or vendor tool-call
+metadata are outside this recipe. The helper invokes the selected adapter method once per repetition.
+It never executes a returned tool call or falls back from streaming to completion. Adapter retries
+or transport-side decisions remain the adapter's responsibility. Keep the exact capture
+private and use the same authorized adapter configuration for the whole study.
+
+For a different text variant, use the ordinary arm runner to construct that variant explicitly.
+The configuration manifest can verify the fields it records. A host-handled `{ kind: 'arg', … }` can
+carry a changed scenario input, with the change applied by your runner. It supplies no order proof.
+A capture without a native commit snapshot can be used for the request recipe above. To run the
+[localizer](doc:localize-context-bug), also supply the actual snapshot and committed trigger.
+
+## Leading mode rules with a stable cache prefix
+
+Choose the fixed rules for the mode on the host. Use a run configuration to put those rules at the start
+of the base instruction block and keep changing view data in the appended instructions.
+
+```ts
+builder.configure(({ defaults, message }) => ({
+  instructions: [modeRules, defaults.instructions].filter(Boolean).join('\n\n'),
+  appendedInstructions: guidanceFor(message),
+}));
+```
+
+Keep the same base bytes for turns that should share a prefix. The cache strategy for the selected provider
+and model controls whether a marker is emitted. For supported Bedrock ConverseStream models, the stable
+block can precede the cache point while the changing guidance follows it. On a different pipeline or
+adapter, inspect its own request before making the same cache claim.

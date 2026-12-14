@@ -3,7 +3,7 @@
  *
  * Pattern: sibling spec type, shared statistics.
  * Role:    answer "scorer A versus scorer B", "topK versus a re-ranker",
- *          "sliding-window versus token-budget" with the SAME seeded-rerun
+ *          "sliding-window versus token-budget" with the SAME repeated-run
  *          discipline the ablation tier uses — and without pretending a
  *          substitution is a removal.
  *
@@ -42,9 +42,8 @@
  *
  * So: sibling TYPE, shared STATISTICS. `AblationRunStats`, `SimilarityStats`,
  * `resolveSamples`, `similarityStats`, `costStatsFrom`, `probeFlipped` and
- * `defaultOutcomeComparator` are reused verbatim; nothing in `ablation.ts`,
- * `bisect.ts`, `rerun.ts` or `cost.ts` changed, so the four existing spec arms
- * behave identically (pinned by test/context-bisect/ablation-union-pinned).
+ * `defaultOutcomeComparator` are reused. The four existing spec arms remain
+ * distinct from substitutions (see test/context-bisect/ablation-union-pinned).
  *
  * ## What the library can and cannot DO with an arm
  *
@@ -57,13 +56,14 @@
  * retrieval / embedder, the graph's posture and classifier, and the evidence
  * posture. {@link ArmFacets} is deliberately that same vocabulary, so a run's
  * own manifest — not the experimenter's bookkeeping — says which arm it belonged
- * to, and an arm whose runs contradict its declaration gets no verdict at all.
+ * to. A contradiction makes the comparison inconclusive.
  *
  * An arm may ALSO carry `ablations`: removals ride inside an arm through the
  * unchanged removal machinery (`applyArm` → `applyAblations`). Composition, not
  * union — each type still means exactly one thing.
  */
 
+import type { AblationRunBudget } from '../runBudget.js';
 import type { RunManifestLike } from '../../recorders/observability/recordedManifest.js';
 import type { Embedder } from '../../influence-core/index.js';
 import type {
@@ -100,9 +100,8 @@ export interface ArmMemoryFacet {
  *
  * Every field here has a counterpart in `AgentRunConfiguredPayload`, and that
  * is the whole point: a facet a consumer declares is a facet the engine can
- * CHECK against the run that actually happened. A configuration difference the
- * manifest cannot name (a prompt tweak, a temperature) is not expressible here
- * on purpose — declaring it would produce an arm label nothing can verify.
+ * CHECK against the run that actually happened. Request-order arms declare
+ * `StrategyArm.systemOrder` separately and verify it against each replay.
  */
 export interface ArmFacets {
   /** `LLMProvider.name` of the effective provider. */
@@ -122,16 +121,22 @@ export interface ArmFacets {
 /**
  * One configuration under test.
  *
- * `facets` is what the run manifest should say about this arm; `ablations` is
- * anything this arm additionally REMOVES, applied by the unchanged removal
- * machinery (`applyArm`). An arm needs at least one of the two — except the
- * baseline arm, which may declare nothing at all and mean "the configuration as
- * it stands".
+ * For a configuration comparison, a challenger declares `facets` to check
+ * against the manifest or `ablations` to apply with `applyArm`, or both.
+ * The baseline may omit both. A manifest alone cannot verify a removal.
+ *
+ * For captured request replay, every arm including the baseline must give
+ * its complete `systemOrder`. Order alone can distinguish two arms.
+ * The baseline must replay the unchanged capture on every repetition.
  */
 export interface StrategyArm {
   /** Stable label. Appears in every verdict sentence and keys the readout. */
   readonly id: string;
   readonly facets?: ArmFacets;
+  /** Exact ordered occurrence names checked on each captured request replay. */
+  readonly systemOrder?: readonly string[];
+  /** Named system piece removal on the same captured request. Requires systemOrder. */
+  readonly systemPieceRemoval?: import('../requestReplay.js').SystemPieceRemoval;
   /** Removals this arm also applies — the four `AblationSpec` kinds, unchanged. */
   readonly ablations?: readonly AblationSpec[];
 }
@@ -139,12 +144,12 @@ export interface StrategyArm {
 // ─── The runner ──────────────────────────────────────────────────────
 
 /**
- * What one seeded run of one arm reported back.
+ * What one run of one arm reported back.
  *
  * `manifest` is the connection to 9.41.0: capture it with
  * `agent.on('agentfootprint.agent.run_configured', e => …)` inside the runner
- * (or hand the run's captured events to `manifestFromEvents`). Supplying it
- * turns "the experimenter says this run was arm B" into a checked fact.
+ * (or hand the run's captured events to `manifestFromEvents`). Return one
+ * manifest per repetition so each declaration can be checked.
  */
 export interface ArmRunResult {
   readonly output: string;
@@ -153,23 +158,22 @@ export interface ArmRunResult {
 }
 
 /**
- * Consumer-supplied arm runner: BUILD the agent under `arm`'s configuration,
- * run the same scenario, return the output.
+ * Run one repetition of the same scenario under a declared arm.
  *
- * The engine takes a factory, not an instance — the same shape `AblationRunner`
- * already has, and the reason a strategy comparison fits here at all. Contract,
- * identical in spirit to `AblationRunner`:
- * - `run.seed` varies 0..N-1 within ONE arm. Thread it into any stochastic
- *   knob so reruns are deterministic-but-distinct.
- * - Build a FRESH agent/provider per call (scripted mock providers are
- *   stateful).
- * - Apply `arm.ablations` with `applyArm` at construction.
- * - Returning a bare string is fine; the object form additionally unlocks the
- *   cost readout and the manifest check.
+ * - For ordinary configurations, build a fresh agent and provider per call.
+ *   Apply `arm.ablations` with `applyArm` at construction. Return the run's
+ *   manifest for each repetition so the declared facets can be checked.
+ * - For ordered comparisons, reuse one captured request and its adapter.
+ *   Forward the repetition object unchanged to the replay runner. Return
+ *   that call's fresh result even when no configuration facets are declared.
+ * - Use `arm.id` for lookup. Ordered and budgeted comparisons pass a frozen copy.
+ * - `run.rep` indexes repetitions within each arm. The legacy `run.seed`
+ *   is the same index. Equal indices across arms do not imply matched draws.
+ * - A bare string preserves the answer and supplies no verification evidence.
  */
 export type ArmRunner = (
   arm: StrategyArm,
-  run: { readonly seed: number },
+  run: { readonly rep?: number; readonly seed: number },
 ) => Promise<string | ArmRunResult>;
 
 // ─── Arm application (the manifest check) ────────────────────────────
@@ -187,16 +191,17 @@ export interface ArmFacetMismatch {
 
 /** Did the arm the consumer DECLARED match the runs that actually happened? */
 export interface ArmApplication {
-  /** How many of this arm's seeded runs reported a manifest. */
+  /** The declaration this evidence was checked against. */
+  readonly armId?: string;
+  /** Application evidence for the whole arm, including any requested removals. */
+  readonly evidence?: 'verified' | 'partial' | 'absent' | 'contradicted' | 'unverifiable';
+  /** One entry per repetition in runner order, including missing configuration or request evidence. */
+  readonly repetitions?: readonly ('matched' | 'absent' | 'contradicted' | 'unverifiable')[];
+  /** How many of this arm's runs reported a manifest. */
   readonly manifestsSeen: number;
-  /**
-   * The declared facets were really compared against a manifest. FALSE when the
-   * runner reported none, or when the arm declares only `ablations` (no
-   * manifest names a tool catalog). Read this BEFORE `applied`.
-   */
+  /** Every repetition supplied the evidence required for its declared facets and request order. */
   readonly checked: boolean;
-  /** Every seen manifest agreed with every declared facet. Meaningless when
-   *  `checked` is false. */
+  /** Every repetition verified all declared interventions. */
   readonly applied: boolean;
   readonly mismatches: readonly ArmFacetMismatch[];
 }
@@ -211,7 +216,7 @@ export interface ArmApplication {
  * has no such population — leaving an arm out leaves an experiment, not a
  * control. What does transfer is the placebo IDEA, in a stronger form: the
  * inert intervention is RE-RUNNING THE SAME CONFIGURATION, and the engine
- * already pays for it (the baseline arm's own seeded runs). Its similarity
+ * already pays for it (the baseline arm's own runs). Its similarity
  * spread against the reference is the null distribution a challenger must fall
  * outside of; `floor` is the strictest point of it.
  *
@@ -227,15 +232,13 @@ export interface ArmApplication {
  */
 export interface NullBand {
   readonly baselineArmId: string;
-  /** The baseline arm's own similarity to the reference across its seeds. */
+  /** The baseline arm's own similarity to the reference across its runs. */
   readonly similarity: SimilarityStats;
   /** The floor a challenger's mean similarity must fall BELOW to be
-   *  distinguishable from seed-to-seed noise (`similarity.min`). */
+   *  distinguishable from run-to-run noise (`similarity.min`). */
   readonly floor: number;
-  /** The baseline reproduced EXACTLY on every seed (zero spread). The band is
-   *  then a hard floor that any change clears — honest for a deterministic
-   *  scenario, and only as strong as that determinism (a mock provider is
-   *  reproducible in a way a real one is not). */
+  /** Zero observed similarity spread. This cannot establish exact answer equality
+   * or deterministic provider behavior. */
   readonly degenerate: boolean;
   /** The band participated in the verdicts (default comparator only). */
   readonly gates: boolean;
@@ -252,7 +255,7 @@ export interface ArmOutcome {
   /** The same per-probe statistics the ablation tier reports (samples, flips,
    *  similarity mean/min/max/stdev, and `cost` when the runner reported one). */
   readonly runs: AblationRunStats;
-  /** Every seeded answer, in seed order. */
+  /** Every answer, in repetition order. */
   readonly answers: readonly string[];
   /** Mean similarity to the reference fell below the null band's floor. Always
    *  false for the baseline arm — an arm cannot be outside its own band. */
@@ -271,12 +274,12 @@ export interface StrategyComparison {
    * The answer every arm's similarity and flip count was measured against.
    * `'prior-run'` — the caller's `originalAnswer`, i.e. the run that actually
    * happened. `'baseline-arm'` — no prior answer was supplied, so the baseline
-   * arm's seed-0 answer became the reference; that seed then contributes a
+   * arm's first answer became the reference; that run then contributes a
    * trivially identical comparison and stability rests on the remaining N−1.
    */
   readonly reference: { readonly from: 'prior-run' | 'baseline-arm'; readonly text: string };
   readonly baselineArmId: string;
-  /** The baseline arm reproduced the reference on EVERY seed. False ⇒ every
+  /** The baseline arm reproduced the reference on EVERY run. False ⇒ every
    *  verdict is `'inconclusive'`; nothing is trustworthy on an unstable
    *  scenario. */
   readonly baselineStable: boolean;
@@ -289,7 +292,7 @@ export interface StrategyComparison {
   readonly summary: string;
 }
 
-export interface CompareStrategyArmsOptions {
+export interface CompareStrategyArmsOptions extends AblationRunBudget {
   /** At least two, distinct, each non-baseline arm declaring something. */
   readonly arms: readonly StrategyArm[];
   readonly runner: ArmRunner;
@@ -299,9 +302,9 @@ export interface CompareStrategyArmsOptions {
   /** Which arm is the incumbent. Default: the first arm. */
   readonly baselineArmId?: string;
   /** The answer the run that actually happened produced. Omit for a fresh A/B
-   *  — the baseline arm's seed-0 answer becomes the reference. */
+   *  — the baseline arm's first answer becomes the reference. */
   readonly originalAnswer?: string;
-  /** Seeded runs PER ARM. Default 3; clamped to ≥ 2 (never single-run claims). */
+  /** Runs PER ARM. Default 3; clamped to ≥ 2 (never single-run claims). */
   readonly samples?: number;
   /** Did the answer CHANGE? Default: embedding similarity < `flipThreshold`.
    *  Passing one turns the null band OFF as a gate (see {@link NullBand}). */

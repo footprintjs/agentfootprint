@@ -38,9 +38,9 @@ interface NamedTool {
  *
  * @example inside an ArmRunner
  * ```ts
- * const runner: ArmRunner = async (arm, { seed }) => {
+ * const runner: ArmRunner = async (arm) => {
  *   const { tools, injections } = applyArm(arm, { tools: ALL_TOOLS, injections: ALL_FACTS });
- *   const agent = buildAgent({ retrieval: arm.facets?.memory?.retrieval, tools, injections, seed });
+ *   const agent = buildAgent({ retrieval: arm.facets?.memory?.retrieval, tools, injections });
  *   const events: AgentfootprintEvent[] = [];
  *   agent.on('*', (e) => events.push(e));
  *   const output = await agent.run(question);

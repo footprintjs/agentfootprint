@@ -17,7 +17,7 @@
  *                    scored by max-product path weight × per-item semantic
  *                    refinement. CORRELATIONAL tier — and marked so.
  *   5. ABLATE      — optional: the consumer's `AblationRunner` re-runs the
- *                    scenario without each top suspect, N seeded times.
+ *                    scenario without each top suspect, N times.
  *                    Verdicts (the ONLY causal claims, §B2) + variance. The
  *                    report's `conclusion` then reads the verdicts together,
  *                    trying pairs when no single removal flipped the answer.
@@ -31,6 +31,14 @@
  * `trace_slice`, `get_value`) over the same artifacts bag.
  */
 
+import { assessBaseline } from './baseline.js';
+import {
+  fixedLocalization,
+  openRunBudget,
+  planAblationRuns,
+  type AblationRunBudget,
+  type RunGate,
+} from './runBudget.js';
 import type { StageSnapshot } from 'footprintjs/advanced';
 import type { CausalNode, CommitBundle, ValueBasis } from 'foottrace';
 import { causalChain, commitValueAtWithBasis } from 'foottrace';
@@ -45,16 +53,19 @@ import {
 import {
   ablationForSuspect,
   isRemovable,
-  runAblationProbe,
+  measureAblation,
+  referenceMiss,
   suspectLabel,
   verdictFor,
 } from './ablation.js';
 import { concludeReport, relationFromSlice } from './conclusion.js';
 import { assignCostVerdicts } from './cost.js';
+import { distinctRemovals, mapRemovalResults, rankedRows } from './intervention.js';
 import { llmEdgeWeigher, stepOutputText } from './llmEdgeWeigher.js';
 import type { LoopRecallShortlist } from './loop-recall.js';
 import { findDroppedContext, type ContextUnit } from './missingContext.js';
-import { runRestorationProbe, type RestorationRerun } from './restoration.js';
+import { llmCallIdsFromEvents, offeredToolCandidates } from './offeredTools.js';
+import { measureRestoration, type RestorationRerun } from './restoration.js';
 import type {
   AblationRerun,
   AblationRunStats,
@@ -71,29 +82,7 @@ import type {
 import { CONTEXT_BISECT_DEFAULTS } from './types.js';
 
 export { formatContextBugReport } from './format.js';
-
-// ─── LLM-call id extraction ──────────────────────────────────────────
-
-/**
- * Extract LLM-call step ids from captured typed events: the
- * `meta.runtimeStageId` of every `agentfootprint.stream.llm_start`
- * envelope, deduplicated in event order. Collect events with
- * `agent.on('*', (e) => events.push(e))`.
- */
-export function llmCallIdsFromEvents(
-  events: readonly { readonly type: string; readonly meta: { readonly runtimeStageId: string } }[],
-): string[] {
-  const ids: string[] = [];
-  const seen = new Set<string>();
-  for (const event of events) {
-    if (event.type !== 'agentfootprint.stream.llm_start') continue;
-    const id = event.meta.runtimeStageId;
-    if (seen.has(id)) continue;
-    seen.add(id);
-    ids.push(id);
-  }
-  return ids;
-}
+export { llmCallIdsFromEvents } from './offeredTools.js';
 
 // ─── Classification (suspect extraction) ─────────────────────────────
 
@@ -325,12 +314,14 @@ function buildEdgePath(node: CausalNode, info: Map<string, PathInfo>): EdgePathS
 
 // ─── Options ─────────────────────────────────────────────────────────
 
-export interface LocalizeContextBugOptions {
+export interface LocalizeContextBugOptions extends AblationRunBudget {
   readonly artifacts: ContextBugArtifacts;
   /** Injected embedder (D6) — wrap in `embeddingCache(...)`. */
   readonly embedder: Embedder;
   /** Explicit trigger step (runtimeStageId). Wins over everything. */
   readonly atStep?: string;
+  /** Include the logical tool menu when the selected run owns the snapshot. */
+  readonly offeredToolsForRun?: string;
   /** Custom trigger strategy — consulted when `atStep` is absent. */
   readonly trigger?: (artifacts: ContextBugArtifacts) => string | undefined;
   /**
@@ -419,10 +410,14 @@ function reorderByShortlist(
 export async function localizeContextBug(
   options: LocalizeContextBugOptions,
 ): Promise<ContextBugReport> {
+  const { rerun, missingContext, maxSuspects } = fixedLocalization(options);
+  const gate = openRunBudget(
+    options,
+    planAblationRuns({ kind: 'localize', rerun, missingContext, maxSuspects }),
+  );
   const { artifacts, embedder } = options;
   const maxDepth = options.maxDepth ?? CONTEXT_BISECT_DEFAULTS.maxDepth;
   const maxNodes = options.maxNodes ?? CONTEXT_BISECT_DEFAULTS.maxNodes;
-  const maxSuspects = options.maxSuspects ?? CONTEXT_BISECT_DEFAULTS.maxSuspects;
   const index = buildArtifactIndex(artifacts);
 
   // Normalize the pluggable scorer: a bare `InfluenceScorer` function, a named
@@ -470,6 +465,14 @@ export async function localizeContextBug(
         'pass a runtimeStageId of a step that committed (see snapshot.commitLog).',
     );
   }
+
+  const offeredRunId = options.offeredToolsForRun;
+  const offeredTools =
+    offeredRunId === undefined
+      ? undefined
+      : offeredRunId === artifacts.snapshot.runId
+      ? offeredToolCandidates(artifacts.events ?? [], { runId: offeredRunId, runtimeStageId: step })
+      : { state: 'unavailable' as const };
 
   // ── 2 + 3. Slice, then weigh (two-pass over the same evidence) ─────
   const keysReadOf = (id: string): string[] => index.readsOf.get(id) ?? [];
@@ -615,41 +618,36 @@ export async function localizeContextBug(
   // An item that can't be removed can't be tested, so it follows the ones that can.
   const removable = reordered.filter(isRemovable);
   // The report keeps enough removable items to spend the removal budget, so raising it always works.
-  const ranked: Suspect[] = [
-    ...removable,
-    ...reordered.filter((suspect) => !isRemovable(suspect)),
-  ].slice(0, Math.max(maxSuspects, Math.min(options.rerun?.maxSuspects ?? 0, removable.length)));
+  const maxAblations = rerun?.maxSuspects ?? 5;
+  const ranked = rankedRows(
+    [...removable, ...reordered.filter((suspect) => !isRemovable(suspect))],
+    Math.max(maxSuspects, Math.min(rerun?.maxSuspects ?? 0, removable.length)),
+    rerun ? maxAblations : 0,
+  );
 
-  // ── Slice stats + honesty flags ─────────────────────────────────────
   const sliceStats = buildSliceStats(root, nodes, maxDepth, maxNodes);
   const honestyFlags = buildHonestyFlags(artifacts, index, sliceStats, llmCallIds.length);
 
-  // ── 5b. Missing-context tier (interface #3) ─────────────────────────
-  // Independent of ablation: finds what was available but never sent, and —
-  // with a restoration runner — confirms each by restoration (the causal mirror).
-  const missing = options.missingContext
-    ? await runMissingContextTier(options.missingContext, embedder)
+  // Restoration shares the run budget with the later removal probes.
+  const missing = missingContext
+    ? await runMissingContextTier(missingContext, embedder, gate)
     : undefined;
   const dropped = missing?.candidates;
   // A restoration verdict (even not-confirmed) is a causal-tier statement.
   const restorationRan = dropped?.some((d) => d.verdict !== undefined) ?? false;
-  // Mirror ablation's honesty: an unstable un-restored baseline (the buggy
-  // output itself not reproducing) invalidates every restoration verdict —
-  // surface it as a machine-readable flag, not just inside each claim string.
   const restorationFlags: HonestyFlag[] =
     missing?.baseline !== undefined && !missing.baselineStable
       ? [
           {
             flag: 'baseline-unstable',
             note:
-              `the un-restored baseline changed outcome in ${missing.baseline.flips}/${missing.baseline.samples} ` +
-              'seeded reruns — all restoration verdicts are inconclusive.',
+              `the un-restored baseline ${referenceMiss(missing.baseline)}. ` +
+              'All restoration verdicts are inconclusive.',
           },
         ]
       : [];
 
-  // ── 5. Ablate (the causal tier) ─────────────────────────────────────
-  if (options.rerun === undefined) {
+  if (rerun === undefined) {
     return {
       step,
       stepName: root.stageName,
@@ -658,6 +656,7 @@ export async function localizeContextBug(
       mode: restorationRan ? 'causal' : 'correlational',
       rankedBy,
       suspects: ranked,
+      ...(offeredTools !== undefined && { offeredTools }),
       ...(dropped ? { dropped } : {}),
       sliceStats,
       honestyFlags: [...honestyFlags, ...restorationFlags],
@@ -665,12 +664,10 @@ export async function localizeContextBug(
     };
   }
 
-  const probeConfig = { rerun: options.rerun, embedder };
-  const maxAblations = options.rerun.maxSuspects ?? 5;
+  const probeConfig = { rerun, embedder };
 
-  // Baseline first: an unstable scenario invalidates every verdict.
-  const baseline = await runAblationProbe(probeConfig, []);
-  const baselineStable = baseline.flips === 0;
+  const baseline = assessBaseline(await measureAblation(probeConfig, [], gate));
+  const baselineStable = baseline.baselineCheck.stable;
   const flags = baselineStable
     ? honestyFlags
     : [
@@ -678,38 +675,31 @@ export async function localizeContextBug(
         {
           flag: 'baseline-unstable' as const,
           note:
-            `the un-ablated baseline changed outcome in ${baseline.flips}/${baseline.samples} ` +
-            'seeded reruns — all ablation verdicts are inconclusive.',
+            `the un-ablated baseline ${referenceMiss(baseline)}. ` +
+            'All ablation verdicts are inconclusive.',
         },
       ];
 
   const withVerdicts: Suspect[] = [];
-  let ablated = 0;
-  for (const suspect of ranked) {
-    if (
-      suspect.ablation === undefined ||
-      suspect.ablation.kind === 'arg' ||
-      ablated >= maxAblations
-    ) {
-      withVerdicts.push(suspect);
-      continue;
-    }
-    ablated++;
-    const stats = await runAblationProbe(probeConfig, [suspect.ablation]);
-    const verdict = verdictFor(suspectLabel(suspect), stats, baselineStable);
+  for (const suspect of distinctRemovals(ranked)) {
+    if (withVerdicts.length >= maxAblations) break;
+    if (!suspect.ablation) continue;
+    const stats = await measureAblation(probeConfig, [suspect.ablation], gate);
+    const verdict = verdictFor(suspectLabel(suspect), stats, baselineStable, 'ablating', baseline);
     withVerdicts.push({ ...suspect, runs: stats, verdict });
   }
 
-  // Two-score localization (proposal 004): when the runner reported cost, read
-  // the SECOND score (loops/tokens saved on removal) from the same reruns, with
-  // a leave-one-out placebo control. No-op when no cost was reported.
-  const withCost = assignCostVerdicts(withVerdicts, baseline);
+  // Aliases share one observation and cannot serve as each other's cost placebo.
+  const measured = assignCostVerdicts(withVerdicts, baseline);
+  const withCost = mapRemovalResults(ranked, measured, baseline);
   const conclusion = await concludeReport({
     suspects: withCost,
     removable,
     dropped,
+    baseline,
     baselineStable,
     config: probeConfig,
+    gate,
     relation: relationFromSlice(nodes, llmCallIds),
   });
 
@@ -721,6 +711,7 @@ export async function localizeContextBug(
     mode: 'causal',
     rankedBy,
     suspects: withCost,
+    ...(offeredTools !== undefined && { offeredTools }),
     conclusion,
     ...(dropped ? { dropped } : {}),
     sliceStats,
@@ -740,17 +731,11 @@ interface MissingContextTierResult {
   readonly baselineStable: boolean;
 }
 
-/**
- * Interface #3 tier: find context available but not sent, and — with a
- * restoration runner — confirm each by restoration (the mirror of ablation).
- * Without a runner, returns the dropped units as candidates (no verdicts).
- * Only the first `maxCandidates` dropped units are probed (REAL LLM re-runs);
- * the rest are listed as bare candidates (`verdict`/`runs` undefined), exactly
- * like the ablation tier leaves over-budget suspects verdict-less.
- */
+/** Probe the first dropped units and leave later candidates untested. */
 async function runMissingContextTier(
   missing: NonNullable<LocalizeContextBugOptions['missingContext']>,
   embedder: Embedder,
+  gate: RunGate,
 ): Promise<MissingContextTierResult> {
   const { dropped } = findDroppedContext(missing.available, missing.sent);
   const asCandidate = (u: ContextUnit): RestoredCandidate =>
@@ -765,8 +750,8 @@ async function runMissingContextTier(
   const config = { rerun: missing.rerun, embedder };
   const maxCandidates = missing.rerun.maxCandidates ?? 5;
   // Baseline: restoring nothing must reproduce the buggy output (stable).
-  const baseline = await runRestorationProbe(config, []);
-  const baselineStable = baseline.flips === 0;
+  const baseline = assessBaseline(await measureRestoration(config, [], gate));
+  const baselineStable = baseline.baselineCheck.stable;
 
   const out: RestoredCandidate[] = [];
   let restored = 0;
@@ -776,8 +761,8 @@ async function runMissingContextTier(
       continue;
     }
     restored++;
-    const runs = await runRestorationProbe(config, [unit]);
-    const verdict = verdictFor(`dropped "${unit.id}"`, runs, baselineStable, 'restoring');
+    const runs = await measureRestoration(config, [unit], gate);
+    const verdict = verdictFor(`dropped "${unit.id}"`, runs, baselineStable, 'restoring', baseline);
     out.push({ ...asCandidate(unit), runs, verdict });
   }
   return { candidates: out, baseline, baselineStable };

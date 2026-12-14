@@ -96,6 +96,19 @@ Calibrate once against one pair you know is confusable and one you know is
 fine, then gate.
 </Callout>
 
+The programmatic lint and CLI JSON both report `similarity.calibration`
+and `similarity.gate`. A declared `mock` embedder stays advisory by default,
+including through this library's `embeddingCache`. Pass a finite
+`confusabilityThreshold` to gate on mock scores. Other embedders keep the
+0.85 default threshold and 0.05 watch band. Their calibration is `unknown`,
+including when an external wrapper hides the embedder ID. Choose a cutoff
+for your own catalog.
+
+The gate is `advisory` for ranking only, `threshold` for classification or
+`off` without two distinct tools or an embedder. No embedder gives
+calibration `none`. Structural rules still apply. Older saved reports
+can lack both fields. The formatter keeps their scores and original verdict.
+
 ## Use a real embedder from code
 
 ```ts
@@ -158,10 +171,59 @@ tool's name (split into words) plus its description. High similarity means high
 overlap in meaning — a proxy for "could be mixed up", not a measurement of any
 particular model.
 
-If your agents run on agentfootprint, `toolChoiceRecorder` measures the same
-thing live, per LLM call: which tools were offered, which was chosen, and how
-decisive the choice was. It uses the same text and the same embedding cache, so
-the build-time lint and the runtime margins agree.
+The catalog lint compares tools to each other. At runtime,
+`toolChoiceRecorder` compares those same tool descriptions to the context
+of a particular call and records which tools the model chose.
+
+## Score an already captured choice
+
+You can score a single captured call without starting an Agent. Use the user
+prompt, the ordered menu of unique tool names and descriptions shown on that
+call, and the names the model proposed, including any it proposed more than
+once. For a later call in the same turn, include the latest preceding
+assistant text. Leave out the reply to the call you are scoring.
+
+```js
+import { buildChoiceContext, confusabilityText, scoreMargin } from 'agentfootprint/observe';
+import { mockEmbedder } from 'agentfootprint/memory';
+
+export async function scoreCapturedChoice({
+  userPrompt, latestAssistantText, offered, chosen, embedder, maxSlotChars, marginThreshold,
+}) {
+  if (!offered.length) return { skipped: 'no-menu' };
+  const names = [...new Set(chosen)];
+  if (!names.length) return { skipped: 'nothing-chosen' };
+  const menu = new Set(offered.map(tool => tool.name));
+  if (names.some(name => !menu.has(name))) return { skipped: 'chosen-not-offered' };
+
+  const score = await scoreMargin({
+    contextText: buildChoiceContext({ userPrompt, latestAssistantText, maxSlotChars }),
+    candidates: offered.map(tool => ({ name: tool.name, text: confusabilityText(tool) })),
+    chosen: names,
+    embedder,
+    marginThreshold,
+  });
+  return { score };
+}
+
+const result = await scoreCapturedChoice({
+  userPrompt: 'What is the current stock?',
+  offered: [
+    { name: 'stock_now', description: 'Read the current inventory.' },
+    { name: 'stock_history', description: 'Read past inventory by date.' },
+  ],
+  chosen: ['stock_now'],
+  embedder: mockEmbedder(),
+});
+```
+
+The mock runs offline. An external embedder may send these texts to its
+service. To reproduce a recorder score, use the same embedder and settings.
+`score.margin` compares the best chosen tool with the best unchosen tool.
+It is undefined when every tool was chosen. Ties keep menu order. The
+`no-menu` label is local to this example because the recorder omits those
+calls. A margin measures text similarity and cannot establish why the model
+chose a tool or whether it executed.
 
 ## Examples
 

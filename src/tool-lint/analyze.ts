@@ -30,6 +30,7 @@
  * fixtures assert ordering, never absolute scores).
  */
 
+import { sourceEmbedderId } from '../influence-core/cache.js';
 import type { Tool } from '../tools/tools.js';
 import { pairwiseSimilarity, type SimilarityPair } from '../influence-core/index.js';
 import { defaultStructuralRules } from './rules.js';
@@ -104,8 +105,20 @@ export async function analyzeToolCatalog(
   tools: readonly CatalogTool[],
   options: AnalyzeToolCatalogOptions = {},
 ): Promise<ToolCatalogReport> {
-  const confusabilityThreshold = options.confusabilityThreshold ?? DEFAULT_CONFUSABILITY_THRESHOLD;
-  const watchBand = options.watchBand ?? DEFAULT_WATCH_BAND;
+  const { embedder, confusabilityThreshold: requested } = options;
+  const calibration =
+    embedder === undefined ? 'none' : sourceEmbedderId(embedder) === 'mock' ? 'mock' : 'unknown';
+  const mock = calibration === 'mock';
+  const confusabilityThreshold =
+    requested === undefined
+      ? mock
+        ? MOCK_EMBEDDER_CALIBRATION.confusabilityThreshold
+        : DEFAULT_CONFUSABILITY_THRESHOLD
+      : requested;
+  const watchBand =
+    options.watchBand ?? (mock ? MOCK_EMBEDDER_CALIBRATION.watchBand : DEFAULT_WATCH_BAND);
+  if (!Number.isFinite(confusabilityThreshold) || !Number.isFinite(watchBand))
+    throw new RangeError('Tool similarity thresholds must be finite');
   const rules = options.rules ?? defaultStructuralRules;
   const failOn = options.failOn ?? 'error';
 
@@ -138,16 +151,18 @@ export async function analyzeToolCatalog(
   let ranked: readonly SimilarityPair[] = [];
   const confusable: ConfusablePairFinding[] = [];
   const watch: ConfusablePairFinding[] = [];
-  const analyzed = options.embedder !== undefined && unique.length >= 2;
-  if (options.embedder !== undefined && unique.length >= 2) {
+  const analyzed = embedder !== undefined && unique.length >= 2;
+  const gate = !analyzed ? 'off' : mock && requested === undefined ? 'advisory' : 'threshold';
+  if (analyzed) {
     const byName = new Map(unique.map((tool) => [tool.name, tool]));
     const result = await pairwiseSimilarity({
       items: unique.map((tool) => ({ id: tool.name, text: confusabilityText(tool) })),
-      embedder: options.embedder,
+      embedder,
       ...(options.signal ? { signal: options.signal } : {}),
     });
     ranked = result.pairs;
-    for (const pair of result.pairs) {
+    // A model identifier alone says nothing about calibration for this catalog.
+    for (const pair of gate === 'threshold' ? ranked : []) {
       if (pair.similarity >= confusabilityThreshold) {
         confusable.push({
           kind: 'confusable',
@@ -184,6 +199,8 @@ export async function analyzeToolCatalog(
     toolCount: tools.length,
     similarity: {
       analyzed,
+      calibration,
+      gate,
       confusable,
       watch,
       ranked,

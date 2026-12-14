@@ -81,6 +81,16 @@ export interface EmbeddingCacheStats {
 
 const DEFAULT_MAX_ENTRIES = 1024;
 
+// CJS and ESM share only this key. The declaration lives on the cache and
+// does not change its public ID or durable-store fingerprint.
+const sourceId = Symbol.for('agentfootprint.embeddingCache.sourceId.v1');
+
+export function sourceEmbedderId(
+  embedder: Embedder & { readonly [sourceId]?: string },
+): string | undefined {
+  return embedder[sourceId] ?? embedder.id;
+}
+
 /**
  * Wrap an embedder with a bounded, content-hash-keyed LRU cache.
  * See module docs for keying, bounds, and concurrency semantics.
@@ -104,6 +114,10 @@ export class EmbeddingCache implements Embedder {
       throw new Error(`EmbeddingCache: maxEntries must be a positive integer (got ${maxEntries})`);
     }
     this.inner = inner;
+    Object.defineProperty(this, sourceId, {
+      enumerable: false,
+      get: () => sourceEmbedderId(inner),
+    });
     this.maxEntries = maxEntries;
     this.dimensions = inner.dimensions;
   }

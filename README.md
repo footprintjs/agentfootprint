@@ -262,7 +262,7 @@ A: decision ← [control: "DTI above the 0.43 affordability ceiling"] ← dti 0.
    (decide() evidence + the causal slice — every hop is a real recorded edge)
 
 Q: Did removing a piece of context change the outcome in these reruns?
-A: ablating fact 'vip-override' flipped the outcome in 3/3 seeded reruns
+A: ablating fact 'vip-override' flipped the outcome in 3/3 reruns
    (localizeContextBug — evidence from those counterfactual trials)
 
 Q: Does this exported bundle pass its integrity check?

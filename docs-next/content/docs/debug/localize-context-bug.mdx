@@ -79,9 +79,9 @@ CONCLUSION (one-cause): Removing injection 'vip-override' flipped the answer, an
 
 SUSPECTS (4, ranked by correlational proxy score):
  1. [injection 'vip-override'] — score 0.787
-    verdict: NEEDED IN THIS CONTEXT: ablating injection 'vip-override' flipped the outcome in 3/3 seeded reruns. This doesn't by itself show it's the root cause.
+    verdict: NEEDED IN THIS CONTEXT: ablating injection 'vip-override' flipped the outcome in 3/3 reruns. This doesn't by itself show it's the root cause.
  2. [injection 'style-rule']  — score 0.746
-    verdict: NOT CONFIRMED: ablating injection 'style-rule' did not change the outcome in 3 seeded reruns.
+    verdict: NOT CONFIRMED: ablating injection 'style-rule' did not change the outcome in 3 reruns.
 ```
 
 Items that can't be removed, like a plain stage, are listed after the items that can, because they can't be tested. The harness doesn't trust the ranking anyway. It trusts the **verdict**: here, the planted fact is the one thing that changed the answer when removed.
@@ -121,6 +121,12 @@ Things to watch for:
 - **`one-path` doesn't say which link is wrong.** The earliest item isn't always the fault. A correct instruction can lead to a tool that returns bad data. `conclusion.links` shows each link: `code` means only fixed steps lie between the two items, and `model-or-tool` means the later one came after a call that read the earlier one, which shows it could have depended on it, not that it did.
 
 For a search over larger groups, pass the ranked suspects to `bisectCulprits`.
+
+## Set a run budget
+
+From `agentfootprint/observe`, call `planAblationRuns({ ...options, kind: 'localize' })` before starting. Its `AblationRunPlan` counts runner invocations, including baselines, possible pairs and any configured restoration of dropped units. The default removal bound is 48. An `AblationStudy` with kind `arms`, `removal` or `probe` gives an exact count before reuse. A raw `collection` keeps even one observation. A verdict needs at least two. The `bisect`, `walk` and `localize` plans return upper bounds.
+
+Use the top-level `AblationRunBudget` options `maxRuns`, `signal` and `beforeRun`. A fixed study that cannot fit refuses before work. Adaptive studies can finish under budget. Return true from the optional hook to admit a fresh invocation. Its `PendingAblationRun` identifies the arm, removal specs or restoration units, the zero-based `rep` and prior `runsUsed`. A refusal, cancellation or exhausted run budget throws `AblationRunStopped` with the reason and count. It produces no partial verdict. Keep paid-request limits at the provider, since a runner can retry or call several models. Pass cancellation to in-flight work separately.
 
 ## Correlational vs causal — pick your cost
 
@@ -209,3 +215,38 @@ Everything is exported from `agentfootprint/observe`: `localizeContextBug`, `Loc
 - [Observability](doc:observability) — the trace this debugger reads: the full event taxonomy
 - [Debugging](doc:debug) — the three debug surfaces (live status, logs, replay) this sits on top of
 - [Testing](doc:testing) — the mocks-first `$0` runs the ablation re-runs are built on
+
+### Tools offered on the selected call
+
+Pass the recorded call's run ID as `offeredToolsForRun` and select its committed step with `atStep`.
+The run ID must match the snapshot's own run ID. The report's `offeredTools` lists the logical menu
+from that exact `llm_start`, including tools that never ran. An observed empty catalog differs from
+an unavailable or ambiguous catalog. Missing or mismatched run identity yields an unavailable catalog. This evidence stays
+separate from ranked execution suspects and adds zero reruns. To test removing an offered tool, pass its
+name in a typed `AblationSpec` with `{ kind: 'tool', ignoredTools: [candidate.name] }`.
+The event catalog alone cannot establish that a tool may be removed. Use a runner that checks the actual
+request for a unique, unforced tool and an eligible history before applying the spec. Use `offeredToolCandidates` directly
+for the same `OfferedToolCandidates` read when you have the events and exact call scope but lack the
+committed snapshot. Check provider-side changes separately.
+
+### Score two decisions without keeping answers
+
+Does removing the primary lookup change which tool is selected, or does it also change the action? This offline policy chooses the first available tool. It switches to the backup and still reads. Three controls and three removals supply both scores. Import `offeredToolCandidates`, `planAblationRuns`, `createAblationStudy` and `applyAblations` from `agentfootprint/observe`.
+
+<CodeFile path="examples/observability/32-ablation-study.ts" region="study" title="Score tool choice and action with six runner calls" />
+
+Use non-sensitive outcome codes and current revision IDs. Open a new study when the request, permissions or other scope values change. Outcome mode stores only declared codes for each observation. Your runner controls its own logging and provider attempts.
+
+In outcome mode, `OutcomeStudyOptions` lists the codes a runner can return.
+The resulting `RemovalStudy` compares those codes without storing the answer text.
+Use `TextStudyOptions` to opt into in-memory answer reuse. Its `TextRemovalStudy`
+also exposes a runner you can pass to ordinary removal probes.
+
+Bind the study to a `StudyScope` covering the scenario, authorization, request, adapter,
+model, settings and sample generation. Pass a `StudyComparison` with the ordered
+removals, reference, at least two samples per side and either named tests or `'exact'`.
+Each `StudyScore` reports the control and removal flip counts, stability and verdict.
+Inspect `counts()` for lifetime `StudyCounts`, including actual runner entries and
+cache hits. Use `fresh: true` to bypass reuse for a comparison, or `clear()` to discard
+cached observations and invalidate pending comparisons. A provider call already in
+progress can still finish.

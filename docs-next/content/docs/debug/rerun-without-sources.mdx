@@ -15,7 +15,7 @@ This is the product loop behind an "Influence Map" UI: the user sees an influenc
 
 1. **`localizeContextBug`** produces a `ContextBugReport` — ranked suspects, each with the spec that would remove it.
 2. **`removableSources(report)`** turns that into the UI's toggle list — one row per removable source (`id`, `label`, `score`, `spec`), tools and injections and memory only. That's your `ignore` vocabulary.
-3. **`rerunWithoutSources`** takes the sources to ignore, re-runs the scenario without them, and returns **`whatChanged`** — the re-run's answer, how often it flipped across seeded re-runs, and a plain-language summary.
+3. **`rerunWithoutSources`** takes the sources to ignore, re-runs the scenario without them, and returns **`whatChanged`** — the re-run's answer, how often it flipped across reruns, and a plain-language summary.
 
 ## One call
 
@@ -54,7 +54,7 @@ const again = await rerunWithoutSources({
 });
 
 again.answer; // the re-run's answer
-again.whatChanged.answerFlipped; // did a majority of seeded re-runs change?
+again.whatChanged.answerFlipped; // did a majority of reruns change?
 again.whatChanged.summary; // plain-language recap (presentation only — read the fields)
 ```
 
@@ -64,14 +64,16 @@ again.whatChanged.summary; // plain-language recap (presentation only — read t
 
 The default is honest about what it can and can't claim:
 
-- **Observed** (default) — `whatChanged.answerFlipped` is a *majority* over **N ≥ 2 seeded re-runs** (never a single-run diff), with the full similarity spread. It's an observation: *these re-runs changed the answer.* No `verdict`.
+- **Observed** (default) — `whatChanged.answerFlipped` is a *majority* over **N ≥ 2 reruns** (never a single-run diff), with the full similarity spread. It's an observation: *these re-runs changed the answer.* No `verdict`.
 - **Causal** — pass `checkBaseline: true`. The unchanged scenario is probed too, so an *unstable* scenario can't masquerade as a finding. Then the result carries a `verdict` — the same `verdictFor` causal-tier claim (`CAUSAL` / `INCONCLUSIVE` / `NOT CONFIRMED`) the localizer uses.
+
+With `checkBaseline: true`, inspect `baseline.baselineCheck` for the reference, number of comparisons and `zero-flips` rule. Even one changed control makes the verdict inconclusive. Only the removal uses a majority vote.
 
 State it plainly: **`answerFlipped` without a baseline check is an observation, not a conviction.** Scores suggest; re-runs convict.
 
 ## Works with any provider
 
-Every seeded re-run is a real run of your runner:
+Every repetition is a real run of your runner:
 
 - **Mock** — `$0`, deterministic, instant. Pair `mockEmbedder()` with a domain `answerChanged` comparator (its cosine compresses prose into a narrow band, so absolute thresholds don't discriminate).
 - **Real** — each sample costs a real run. `samples` defaults to 3 (clamped to ≥ 2). Mind the cost when you turn on `checkBaseline` (it doubles the runs).

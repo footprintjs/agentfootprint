@@ -10,7 +10,7 @@
  * remainder for INDEPENDENT culprits until the remainder stops flipping.
  *
  * Probe semantics (the D9 discipline):
- *  - every probe = N seeded reruns of the consumer's `AblationRunner`
+ *  - every probe = N reruns of the consumer's `AblationRunner`
  *    with the probe's combined specs; "flipped" = MAJORITY of runs
  *    changed outcome; similarity mean ± spread is always reported —
  *    never single-run verdicts;
@@ -31,15 +31,23 @@
  * outcome.
  */
 
+import { assessBaseline } from './baseline.js';
 import {
-  isRemovable,
+  fixedRerun,
+  fixedTarget,
+  openRunBudget,
+  planAblationRuns,
+  type AblationRunBudget,
+} from './runBudget.js';
+import {
   pairsOf,
   probeFlipped,
   resolvePairSearchTop,
-  runAblationProbe,
+  measureAblation,
   suspectLabel,
   type ProbeConfig,
 } from './ablation.js';
+import { distinctRemovals, interventionKey } from './intervention.js';
 import type { AblationRerun, BisectionProbe, Embedder, Suspect } from './types.js';
 import { CONTEXT_BISECT_DEFAULTS } from './types.js';
 
@@ -71,7 +79,7 @@ export interface BisectionResult {
   readonly runsUsed: number;
 }
 
-export interface BisectCulpritsOptions {
+export interface BisectCulpritsOptions extends AblationRunBudget {
   /** Ranked suspects — only those carrying an applicable ablation spec
    *  participate ('arg' and 'stage' suspects are skipped: nothing the
    *  harness can remove for the consumer). */
@@ -94,39 +102,48 @@ class ProbeBudgetExceeded extends Error {
 }
 
 /**
- * Find minimal culprit set(s) by seeded counterfactual bisection. See
+ * Find minimal culprit set(s) by counterfactual bisection. See
  * module docs for semantics and the §B2 claim tier.
  */
 export async function bisectCulprits(options: BisectCulpritsOptions): Promise<BisectionResult> {
-  const candidates = options.suspects.filter(isRemovable);
-  const maxProbes = options.maxProbes ?? CONTEXT_BISECT_DEFAULTS.maxProbes;
-  const maxCulprits = options.maxCulprits ?? CONTEXT_BISECT_DEFAULTS.maxCulprits;
-  const config: ProbeConfig = { rerun: options.rerun, embedder: options.embedder };
+  const {
+    rerun: owner,
+    maxProbes = CONTEXT_BISECT_DEFAULTS.maxProbes,
+    maxCulprits = CONTEXT_BISECT_DEFAULTS.maxCulprits,
+  } = options;
+  const rerun = fixedRerun(owner);
+  const gate = openRunBudget(
+    options,
+    planAblationRuns({ kind: 'bisect', rerun, maxProbes, maxCulprits }),
+  );
+  const candidates = distinctRemovals(fixedTarget(options.suspects));
+  const config: ProbeConfig = { rerun, embedder: options.embedder };
 
   const probes: BisectionProbe[] = [];
-  const cache = new Map<string, boolean>();
+  const cache = new Map<string, BisectionProbe>();
   let runsUsed = 0;
 
-  const keyOf = (set: readonly Suspect[]): string =>
-    set
-      .map((suspect) => suspectLabel(suspect))
-      .sort()
-      .join('|');
-
-  async function probe(set: readonly Suspect[]): Promise<boolean> {
-    const key = keyOf(set);
+  // Recursive splits move context around. Always send and record removals in
+  // original rank order, including the final cross-half pair.
+  async function probe(set: readonly Suspect[]): Promise<BisectionProbe> {
+    const members = new Set(set);
+    const ranked = candidates.filter((item) => members.has(item));
+    const specs = ranked.flatMap((item) => (item.ablation ? [item.ablation] : []));
+    const key = JSON.stringify(specs.map(interventionKey));
     const cached = cache.get(key);
     if (cached !== undefined) return cached;
     if (probes.length >= maxProbes) throw new ProbeBudgetExceeded();
-    const stats = await runAblationProbe(
-      config,
-      set.flatMap((suspect) => (suspect.ablation !== undefined ? [suspect.ablation] : [])),
-    );
+    const stats = await measureAblation(config, specs, gate);
     runsUsed += stats.samples;
-    const flipped = probeFlipped(stats);
-    probes.push({ ablated: set.map((suspect) => suspectLabel(suspect)), stats, flipped });
-    cache.set(key, flipped);
-    return flipped;
+    const result = {
+      ablated: ranked.map(suspectLabel),
+      specs,
+      stats,
+      flipped: probeFlipped(stats),
+    };
+    probes.push(result);
+    cache.set(key, result);
+    return result;
   }
 
   /**
@@ -143,8 +160,8 @@ export async function bisectCulprits(options: BisectCulpritsOptions): Promise<Bi
     const mid = Math.ceil(set.length / 2);
     const top = set.slice(0, mid); // ranked order: the likelier half first
     const rest = set.slice(mid);
-    if (await probe([...top, ...context])) return minimize(top, context);
-    if (await probe([...rest, ...context])) return minimize(rest, context);
+    if ((await probe([...top, ...context])).flipped) return minimize(top, context);
+    if ((await probe([...rest, ...context])).flipped) return minimize(rest, context);
     // Interference: parts of BOTH halves are needed jointly.
     const fromTop = await minimize(top, [...rest, ...context]);
     const fromRest = await minimize(rest, [...fromTop, ...context]);
@@ -158,11 +175,10 @@ export async function bisectCulprits(options: BisectCulpritsOptions): Promise<Bi
     // 1-in-3-flaky scenario through to a 'confirmed' CAUSAL verdict, which
     // violates the §B2 honest-claims discipline. Same gate localize.ts uses.
     {
-      const baselineStats = await runAblationProbe(config, []);
+      const baselineStats = assessBaseline(await measureAblation(config, [], gate));
       runsUsed += baselineStats.samples;
-      const unstable = baselineStats.flips > 0;
-      probes.push({ ablated: [], stats: baselineStats, flipped: unstable });
-      cache.set(keyOf([]), probeFlipped(baselineStats));
+      const unstable = !baselineStats.baselineCheck.stable;
+      probes.push({ ablated: [], specs: [], stats: baselineStats, flipped: unstable });
       if (unstable) {
         return { verdict: 'inconclusive', culprits: [], probes, runsUsed };
       }
@@ -170,13 +186,19 @@ export async function bisectCulprits(options: BisectCulpritsOptions): Promise<Bi
     if (candidates.length === 0) {
       return { verdict: 'not-reproducible', culprits: [], probes, runsUsed };
     }
-    if (!(await probe(candidates))) {
+    if (!(await probe(candidates)).flipped) {
       // Removing everything can leave the same wrong answer, so look closer.
-      const top = candidates.slice(0, resolvePairSearchTop(options.rerun));
+      const top = candidates.slice(0, resolvePairSearchTop(rerun));
       const groups: (readonly Suspect[])[] = [];
-      for (const suspect of top) if (await probe([suspect])) groups.push([suspect]);
+      let mixed = false;
+      for (const suspect of top) {
+        const single = await probe([suspect]);
+        if (single.flipped) groups.push([suspect]);
+        else if (single.stats.flips > 0) mixed = true;
+      }
       if (groups.length === 0) {
-        for (const pair of pairsOf(top)) if (await probe(pair)) groups.push(pair);
+        if (mixed) return { verdict: 'inconclusive', culprits: [], probes, runsUsed };
+        for (const pair of pairsOf(top)) if ((await probe(pair)).flipped) groups.push(pair);
       }
       if (groups.length === 0) {
         return { verdict: 'not-reproducible', culprits: [], probes, runsUsed };
@@ -191,11 +213,20 @@ export async function bisectCulprits(options: BisectCulpritsOptions): Promise<Bi
     const culprits: Suspect[][] = [];
     let remaining = candidates;
     for (let round = 0; round < maxCulprits; round++) {
-      const found = await minimize(remaining, []);
+      let found = await minimize(remaining, []);
+      // A negative half is not a negative control for any one of its members.
+      if (found.length === 2) {
+        const left = await probe([found[0]]);
+        const right = await probe([found[1]]);
+        if (left.flipped || right.flipped) found = [left.flipped ? found[0] : found[1]];
+        else if (left.stats.flips || right.stats.flips)
+          return { verdict: 'inconclusive', culprits: [], probes, runsUsed };
+      }
       culprits.push(found);
-      const foundKeys = new Set(found.map((suspect) => suspectLabel(suspect)));
-      remaining = remaining.filter((suspect) => !foundKeys.has(suspectLabel(suspect)));
-      if (remaining.length === 0 || !(await probe(remaining))) break;
+      // These are the original representatives chosen by distinctRemovals.
+      const removed = new Set(found);
+      remaining = remaining.filter((suspect) => !removed.has(suspect));
+      if (remaining.length === 0 || !(await probe(remaining)).flipped) break;
     }
     return { verdict: 'confirmed', culprits, probes, runsUsed };
   } catch (error) {
