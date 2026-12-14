@@ -435,9 +435,9 @@ id the SDK assigned, and the series claims it from its own body. The marker, not
 the params object, is what ties the request to the call, so an SDK that copies
 the params is still matched. Never content: two calls with the same arguments,
 or two runs on one client, cannot claim each other's request, and the server
-receives the bytes it always did. The series files ONE
-`agentfootprint.tools.request_attempts` when the request ends — and, for a
-cancellation, the moment it lands. Every request the series sent is a row, or
+receives the bytes it always did. An outer call's `callOccurrenceKey` identifies
+its series even if siblings reuse a provider ID. Inner and older events may lack it.
+`agentfootprint.tools.request_attempts` files once at settlement or cancellation. Each send is a row or
 counted in `omitted`. One cut in flight is a `cut` row, `remote: 'unknown'`: it
 was sent, and the server may have run it — a cut is never recorded as not run. A
 request never sent has no row.
