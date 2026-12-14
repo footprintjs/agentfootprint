@@ -153,6 +153,10 @@ export async function finalizeCallResult(
     execution.ceilingRefused = true;
     outcome.result = refusal;
     outcome.toolStatus = 'invalid';
+    // A final rowset refusal retires proposals on every resume. Keep the
+    // declared status and native evidence, but judge no effects in batch either.
+    if (outcome.toolEnvelope !== undefined)
+      outcome.toolEnvelope = { ...outcome.toolEnvelope, effects: [], malformed: [] };
     capped = operations.capResults(tc.name, { result: refusal, modelResult: refusal });
   }
   const modelResult = capped.modelResult;

@@ -1,4 +1,4 @@
 ---
 type: fixed
 ---
-**A denied tool result can no longer move the skill cursor or activate an instruction through its proposals.** This applies when a result hook denies a call’s output during normal execution or after approval or consent. Allowed results and rewrites keep the existing proposal checks. Denying the result cannot undo work the tool already performed.
+**A result hook denial or final rowset refusal now blocks the tool’s proposed instructions and skill transitions.** This applies during a batch and after approval or consent. Allowed results and valid rewrites keep their normal checks. Refusal cannot undo work the tool already performed.
