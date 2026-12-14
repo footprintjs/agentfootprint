@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [21.4.1] - 2026-12-14
+
+### Changed
+
+- **Choose either supported FootPrintJS major.** You can upgrade to the latest stable engine or keep the previous supported version. The packaged agent records a mock run in both CommonJS and ESM tests at the engine minimum and with the new release.
+
 ## [21.4.0] - 2026-12-14
 
 ### Added
