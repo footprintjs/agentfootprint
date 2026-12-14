@@ -4,7 +4,7 @@ title: SequenceInput
 
 # Interface: SequenceInput
 
-Defined in: [src/core-flow/Sequence.ts:63](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L63)
+Defined in: [src/core-flow/Sequence.ts:64](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L64)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/core-flow/Sequence.ts:63](https://github.com/footprintjs/agentf
 
 > `readonly` `optional` **identity?**: `MemoryIdentity`
 
-Defined in: [src/core-flow/Sequence.ts:71](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L71)
+Defined in: [src/core-flow/Sequence.ts:72](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L72)
 
 WHO this run is for — the same tuple as `AgentInput.identity`. Every
 member runs for it: its memory, its tools' `ctx.identity`. Omitted, every
@@ -25,4 +25,4 @@ never a namespace another run shares (`core/memberRun.ts`).
 
 > `readonly` **message**: `string`
 
-Defined in: [src/core-flow/Sequence.ts:64](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L64)
+Defined in: [src/core-flow/Sequence.ts:65](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L65)

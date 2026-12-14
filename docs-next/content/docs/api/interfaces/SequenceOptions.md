@@ -4,7 +4,7 @@ title: SequenceOptions
 
 # Interface: SequenceOptions
 
-Defined in: [src/core-flow/Sequence.ts:31](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L31)
+Defined in: [src/core-flow/Sequence.ts:32](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L32)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/core-flow/Sequence.ts:31](https://github.com/footprintjs/agentf
 
 > `readonly` `optional` **groupAssessment?**: `true`
 
-Defined in: [src/core-flow/Sequence.ts:33](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L33)
+Defined in: [src/core-flow/Sequence.ts:34](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L34)
 
 Record group standing and coverage for a directly run Sequence, with zero witness examples.
 
@@ -22,7 +22,7 @@ Record group standing and coverage for a directly run Sequence, with zero witnes
 
 > `readonly` `optional` **groupTranslator?**: [`GroupTranslator`](/docs/api/interfaces/GroupTranslator)\<`unknown`\>
 
-Defined in: [src/core-flow/Sequence.ts:60](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L60)
+Defined in: [src/core-flow/Sequence.ts:61](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L61)
 
 Optional per-COMPOSITION translator (UI-agnostic). See
 `core/translator.ts`. When attached, `runner.getUIGroup()` invokes
@@ -37,7 +37,7 @@ translator produces. When omitted, `getUIGroup()` returns
 
 > `readonly` `optional` **id?**: `string`
 
-Defined in: [src/core-flow/Sequence.ts:37](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L37)
+Defined in: [src/core-flow/Sequence.ts:38](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L38)
 
 Stable id used for topology + events. Default: 'sequence'.
 
@@ -47,7 +47,7 @@ Stable id used for topology + events. Default: 'sequence'.
 
 > `readonly` `optional` **name?**: `string`
 
-Defined in: [src/core-flow/Sequence.ts:35](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L35)
+Defined in: [src/core-flow/Sequence.ts:36](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L36)
 
 Human-friendly name for events + topology. Default: 'Sequence'.
 
@@ -57,7 +57,7 @@ Human-friendly name for events + topology. Default: 'Sequence'.
 
 > `readonly` `optional` **structureRecorders?**: readonly `StructureRecorder`[]
 
-Defined in: [src/core-flow/Sequence.ts:51](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L51)
+Defined in: [src/core-flow/Sequence.ts:52](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L52)
 
 Optional build-time recorders passed through to footprintjs's
 `flowChart()` factory. Each recorder observes per-node build

@@ -25,6 +25,7 @@ import { parentRunIn, readsParentRun, withParentRun } from '../core/memberRun.js
 import { requestOf } from '../core/requestOfRun.js';
 import type { MemoryIdentity } from '../memory/identity/types.js';
 import { adoptMemberRedaction } from '../redaction/declared.js';
+import { commitRunRedaction } from '../core/agent/run/commitRunRedaction.js';
 import { carryVerdict, childOutcome, raiseChildVerdict } from './childOutcome.js';
 import { sequenceAssessment } from './groupAssessment/sequence.js';
 
@@ -253,6 +254,8 @@ export class Sequence extends RunnerBase<SequenceInput, SequenceOutput, Sequence
 
     const seed = (scope: TypedScope<SequenceState>) => {
       const args = scope.$getArgs<SequenceInput>();
+      // A member's seed writes its own subflow. Resume admits the Sequence's root checkpoint.
+      commitRunRedaction(scope);
       scope.current = args.message;
       this.enterComposition(scope, args, 'Sequence');
       typedEmit(scope, 'agentfootprint.composition.enter', {
