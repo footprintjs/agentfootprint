@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [21.3.0] - 2026-12-14
+
+### Added
+
+- **Match MCP request attempts to their exact outer tool call.** The `agentfootprint.tools.request_attempts` event now carries the optional `callOccurrenceKey` from its dispatch, including after approval. This distinguishes siblings that share a provider ID. Nested calls and older recordings can omit the key. An answered retry within one request leaves any other failed call unresolved.
+
 ## [21.2.2] - 2026-12-14
 
 ### Fixed
