@@ -107,9 +107,10 @@ export function buildResumeCredential(
       let result = dispatched.result;
       const error = dispatched.error;
       let modelResult: unknown;
+      let deniedByHook: true | undefined;
       let toolResultDisposition: LLMMessage['toolResultDisposition'];
       if (dispatched.executed === true) {
-        ({ modelResult, toolResultDisposition } = await links.afterMoment(scope, {
+        ({ modelResult, toolResultDisposition, deniedByHook } = await links.afterMoment(scope, {
           returned:
             scriptSeen.toolResultExecution === 'returned' &&
             error !== true &&
@@ -207,7 +208,7 @@ export function buildResumeCredential(
           consentResultStr,
         );
       }
-      if (consentEnvelope !== undefined) {
+      if (consentEnvelope !== undefined && !deniedByHook) {
         const consentTransition: TransitionBatchState = { losers: [] };
         consentResultStr += links.applyToolEffects(
           scope,

@@ -29,6 +29,8 @@ export interface ToolMiddlewareOperations {
     },
   ) => Promise<{
     readonly modelResult: unknown;
+    /** Veto proposals from this call even if the hook saw an earlier refusal notice. */
+    readonly deniedByHook?: true;
     readonly toolResultDisposition?: LLMMessage['toolResultDisposition'];
   }>;
 }

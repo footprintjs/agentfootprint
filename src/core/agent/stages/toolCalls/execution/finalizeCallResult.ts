@@ -88,6 +88,7 @@ export async function finalizeCallResult(
         ...(batch.env.signal && { signal: batch.env.signal }),
       })
     : undefined;
+  if (delivery?.deniedByHook) execution.deniedByHook = true;
   const rawModelResult = delivery === undefined ? outcome.result : delivery.modelResult;
   const sourceHalt = frame.sourceEvidenceArmed ? sourceEvidenceHaltOf(scope) : undefined;
   if (sourceHalt !== undefined) {
