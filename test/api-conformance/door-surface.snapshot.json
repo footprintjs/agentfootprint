@@ -2533,6 +2533,7 @@
       "SKOS_NS",
       "SkosError",
       "defineOntology",
+      "defineSystemTopology",
       "fromSkos",
       "ontologyHash",
       "ontologyPiece",
@@ -2563,6 +2564,10 @@
       "SkosInput",
       "SkosJoin",
       "SkosScheme",
+      "SystemTopology",
+      "SystemTopologyAccess",
+      "SystemTopologyLevel",
+      "SystemTopologyView",
       "ToSkosOptions"
     ]
   },
