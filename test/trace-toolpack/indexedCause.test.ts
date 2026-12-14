@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
-import { run as example } from '../../examples/features/138-indexed-recorded-cause.js';
+import { readCause, run as example } from '../../examples/features/138-indexed-recorded-cause.js';
 import { deleteSqliteCommitIndex } from 'foottrace/cause';
 import { describe, expect, it, vi } from 'vitest';
 import { Agent, inMemoryArtifacts } from '../../src/index.js';
@@ -66,6 +66,48 @@ describe('producer-issued indexed cause', () => {
     expect(result.finding.backward.edges.length).toBeGreaterThan(0);
     expect(result.finding.rootCause).toBeUndefined();
   });
+
+  it.each(['part', 'root', 'changed', 'expired', 'granted'])(
+    'checks the final recording and grant before delivering the tutorial answer (%s)',
+    async (when) => {
+      const db = new DatabaseSync(':memory:');
+      try {
+        const { ticket, ref, store } = await filed(db);
+        const grant = { current: true };
+        const root = { ...ticket };
+        const sql = vi.spyOn(db, 'prepare');
+        const finalChecks: string[] = [];
+        const result = await readCause({
+          db,
+          ref,
+          recording: root.ref,
+          scope,
+          grant,
+          store: {
+            ...store,
+            async head(who, key) {
+              const actual = await store.head(who, key);
+              const isRoot = key === root.ref;
+              if (sql.mock.calls.length) {
+                const phase = isRoot ? 'root' : 'part';
+                finalChecks.push(phase);
+                if (when === phase) grant.current = false;
+                if (isRoot && when === 'changed') root.digest = 'sha-256:' + '0'.repeat(64);
+                if (isRoot && when === 'expired') root.expiresAt = Date.now() - 1;
+              }
+              return isRoot ? root : actual;
+            },
+          },
+        });
+        expect(finalChecks).toContain('part');
+        expect(finalChecks.at(-1)).toBe('root');
+        if (when === 'granted') expect(result.finding.backward.edges.length).toBeGreaterThan(0);
+        else expect(result).toEqual({ status: 'unavailable' });
+      } finally {
+        db.close();
+      }
+    },
+  );
 
   it.each([true, false])(
     'reopens a real SQLite index using the exact saved receipt without recording gets (account evidence %s)',

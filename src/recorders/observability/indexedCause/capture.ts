@@ -1,7 +1,7 @@
 import type { RecordScope } from 'foottrace/cause';
 import type { ArtifactScope } from '../../../artifacts/types.js';
 import { copyJson, ownData, readOwnList } from '../../../lib/boundedJson.js';
-import { REDACTION_MARKER_ID } from '../../../redaction/marker.js';
+import { mayReadPrefixes } from './eligibility.js';
 import { scopeKey } from './ticket.js';
 
 export const MAX_COMMITS = 4096;
@@ -67,29 +67,16 @@ function commitNames(log: unknown): readonly unknown[] {
  * policy-aware readers. Never downgrade them to a prefix-based explanation. */
 export function capturedRoot(recording: unknown, owner: string, scope: ArtifactScope): RecordScope {
   const { snapshot, events } = ownData(recording);
-  const {
-    recorders,
-    runId,
-    logAddress,
-    writeProvenance,
-    readSources,
-    capture,
-    initialState,
-    sharedState,
-    commitLog,
-  } = ownData(snapshot);
+  const { recorders, runId, logAddress, writeProvenance, initialState, sharedState, commitLog } =
+    ownData(snapshot);
   requireFact(typeof runId === 'string' && runId.length > 0 && runId.length <= 128);
   const address = ownData(logAddress);
   requireFact(address.logRunId === runId && list(address.drillPath, 0).length === 0);
   requireFact(
-    writeProvenance === 'reads-prefix' && readSources === undefined && capture === undefined,
+    writeProvenance === 'reads-prefix' && recorders !== undefined && mayReadPrefixes(snapshot),
   );
   requireFact(ownData(initialState).history === undefined);
   requireFact(scopeKey(ownData(sharedState).runIdentity as ArtifactScope) === scopeKey(scope));
-  for (const item of list(recorders, 1024)) {
-    const { id } = ownData(item);
-    requireFact(typeof id === 'string' && id !== REDACTION_MARKER_ID);
-  }
   let started = false,
     ended = false;
   const timeline = list(events, 100_000);

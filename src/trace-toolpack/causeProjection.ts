@@ -1,6 +1,7 @@
 import { createRecordGraph, type RecordScope, type SourceLinkPolicy } from 'foottrace/cause';
 import type { StageSnapshot } from 'footprintjs/advanced';
 import type { ControlDepLookup } from 'foottrace';
+import { mayReadPrefixes } from '../recorders/observability/indexedCause/eligibility.js';
 import type { TraceCauseArtifacts } from './causeTypes.js';
 import {
   assessCapture,
@@ -108,6 +109,7 @@ export function projectCauseBasis(
   // refusal. Older peers ignore the option. No second grant or stored basis.
   const recover =
     capture.reason === 'missing-attestation' &&
+    mayReadPrefixes(snapshot) &&
     !readKeysIncomplete &&
     sourceLinks === undefined &&
     extras?.sourceLinkPolicy === undefined &&

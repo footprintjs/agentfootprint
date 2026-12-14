@@ -123,6 +123,12 @@ describe('native names match the split bytes', () => {
         snapshot.readSources = {};
       },
       (snapshot: typeof raw.snapshot) => {
+        snapshot.captureExtent = {};
+      },
+      (snapshot: typeof raw.snapshot) => {
+        snapshot.recorders.push({});
+      },
+      (snapshot: typeof raw.snapshot) => {
         snapshot.capture = { version: 2 };
       },
       (snapshot: typeof raw.snapshot) => {

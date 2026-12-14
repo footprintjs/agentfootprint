@@ -1,6 +1,13 @@
 /** 138 — Find a saved answer's writer in a server-owned SQLite index. */
 import { DatabaseSync } from 'node:sqlite';
-import { Agent, bindArtifacts, inMemoryArtifacts, type ArtifactRef } from '../../src/index.js';
+import {
+  Agent,
+  bindArtifacts,
+  inMemoryArtifacts,
+  type ArtifactRef,
+  type ArtifactScope,
+  type ArtifactStore,
+} from '../../src/index.js';
 import { mock } from '../../src/doors/providers.js';
 import {
   callTraceTool,
@@ -8,6 +15,7 @@ import {
   openIndexedCause,
   openSavedRecording,
   traceCauseTools,
+  type RecordedCauseDatabase,
   type RecordedCauseRef,
 } from '../../src/doors/observe.js';
 import { isCliEntry, printResult, type ExampleMeta } from '../helpers/cli.js';
@@ -51,53 +59,70 @@ export async function run() {
     await agent.run({ message: 'Give me an example.', identity: scope });
     const [recording] = receipts.keys();
     if (!recording) throw Error('No eligible recording.');
-    // #region read-cause
-    const ticket = await store.head(scope, recording);
     const ref = receipts.get(recording);
-    if (!grant.current || !ticket || !ref) return { status: 'unavailable' };
-    const source = await openSavedRecording(bindArtifacts(store, scope), recording);
-    if (source.status !== 'ready' || (await source.checkParts()).status !== 'ready')
-      return { status: 'unavailable' };
-    const opened = await openIndexedCause({
-      db,
-      ref,
-      scope,
-      ticket,
-      permit: () =>
-        grant.current && (ticket.expiresAt === undefined || Date.now() < ticket.expiresAt),
-    });
-    if (opened.status !== 'ready') return opened;
-    const target = await opened.latestWriter('llmLatestContent');
-    if (target.status !== 'ready') return target;
-    const tools = traceCauseTools(opened.cause, {
-      includeBackward: true,
-      maxChars: 16000,
-      maxNodes: 10,
-      maxEdges: 12,
-      maxDepth: 3,
-    });
-    const result = await callTraceTool(tools, 'root_cause', { nodeId: target.nodeId });
-    if ((await source.checkParts()).status !== 'ready') return { status: 'unavailable' };
-    const current = await store.head(scope, recording);
-    if (
-      !current ||
-      current.ref !== recording ||
-      current.kind !== ticket.kind ||
-      current.digest !== ticket.digest ||
-      current.bytes !== ticket.bytes ||
-      current.origin?.runId !== ticket.origin?.runId ||
-      (current.expiresAt !== undefined && Date.now() >= current.expiresAt) ||
-      !grant.current
-    )
-      return { status: 'unavailable' };
-    return JSON.parse(result);
-    // #endregion read-cause
+    if (!ref) return { status: 'unavailable' };
+    return await readCause({ db, ref, recording, scope, store, grant });
   } finally {
     grant.current = false;
     db.close();
     await agent.shutdown();
   }
 }
+
+// #region read-cause
+export async function readCause(host: {
+  store: ArtifactStore;
+  scope: ArtifactScope;
+  recording: ArtifactRef;
+  ref: RecordedCauseRef;
+  db: RecordedCauseDatabase;
+  grant: { readonly current: boolean };
+}) {
+  const { store, scope, recording, ref, db, grant } = host;
+  if (!grant.current) return { status: 'unavailable' };
+  const ticket = structuredClone(await store.head(scope, recording));
+  if (!ticket || ticket.ref !== recording) return { status: 'unavailable' };
+  const permitted = () =>
+    grant.current && (ticket.expiresAt === undefined || Date.now() < ticket.expiresAt);
+  const source = await openSavedRecording(bindArtifacts(store, scope), recording);
+  if (source.status !== 'ready' || (await source.checkParts()).status !== 'ready')
+    return { status: 'unavailable' };
+  const opened = await openIndexedCause({
+    db,
+    ref,
+    scope,
+    ticket,
+    permit: permitted,
+  });
+  if (opened.status !== 'ready') return opened;
+  const target = await opened.latestWriter('llmLatestContent');
+  if (target.status !== 'ready') return target;
+  const tools = traceCauseTools(opened.cause, {
+    includeBackward: true,
+    maxChars: 16000,
+    maxNodes: 10,
+    maxEdges: 12,
+    maxDepth: 3,
+  });
+  const result = await callTraceTool(tools, 'root_cause', { nodeId: target.nodeId });
+  if ((await source.checkParts()).status !== 'ready') return { status: 'unavailable' };
+  const current = await store.head(scope, recording);
+  if (
+    !current ||
+    current.ref !== recording ||
+    current.kind !== ticket.kind ||
+    current.mediaType !== ticket.mediaType ||
+    current.pointer !== undefined ||
+    current.digest !== ticket.digest ||
+    current.bytes !== ticket.bytes ||
+    current.origin?.runId !== ticket.origin?.runId ||
+    current.expiresAt !== ticket.expiresAt ||
+    !permitted()
+  )
+    return { status: 'unavailable' };
+  return JSON.parse(result);
+}
+// #endregion read-cause
 
 if (isCliEntry(import.meta.url))
   run()
