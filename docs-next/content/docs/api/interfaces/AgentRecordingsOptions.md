@@ -4,7 +4,7 @@ title: AgentRecordingsOptions
 
 # Interface: AgentRecordingsOptions
 
-Defined in: [src/core/agent/types/artifacts.ts:74](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L74)
+Defined in: [src/core/agent/types/artifacts.ts:75](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L75)
 
 The object form of [AgentArtifactsOptions.recordings](/docs/api/interfaces/AgentArtifactsOptions#recordings).
 
@@ -14,7 +14,7 @@ The object form of [AgentArtifactsOptions.recordings](/docs/api/interfaces/Agent
 
 > `readonly` `optional` **accountEvidence?**: `boolean`
 
-Defined in: [src/core/agent/types/artifacts.ts:102](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L102)
+Defined in: [src/core/agent/types/artifacts.ts:103](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L103)
 
 Capture explanation facts incrementally for eligible runs. Parts layout
 only. Uses a v3 index and requires a store that retains SHA-256 digests.
@@ -26,7 +26,7 @@ Default false. Unsupported captures use the ordinary whole read.
 
 > `readonly` `optional` **label?**: `string`
 
-Defined in: [src/core/agent/types/artifacts.ts:83](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L83)
+Defined in: [src/core/agent/types/artifacts.ts:84](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L84)
 
 The label every minted recording carries, verbatim.
 
@@ -41,7 +41,7 @@ would be overruling the name you chose.
 
 > `readonly` `optional` **layout?**: `"whole"` \| `"parts"`
 
-Defined in: [src/core/agent/types/artifacts.ts:140](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L140)
+Defined in: [src/core/agent/types/artifacts.ts:149](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L149)
 
 How the recording is stored. Default `'whole'`: one `recording/run`
 artifact, exactly as before.
@@ -81,11 +81,35 @@ until retention removes them.
 
 ***
 
+### onCauseReady?
+
+> `readonly` `optional` **onCauseReady?**: (`input`) => `void` \| `Promise`\<`void`\>
+
+Defined in: [src/core/agent/types/artifacts.ts:111](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L111)
+
+Host hook after a complete parts filing. Requires writeProvenance
+'reads-prefix' for a usable root. Call indexRecordedCause inside this
+awaited hook and keep the resulting receipt with the authorized recording.
+Ineligible records (including redaction, dropped events or missing
+digest) skip this hook. Its failure never changes the recorded answer.
+
+#### Parameters
+
+##### input
+
+`RecordedCauseInput`
+
+#### Returns
+
+`void` \| `Promise`\<`void`\>
+
+***
+
 ### packed?
 
 > `readonly` `optional` **packed?**: `boolean`
 
-Defined in: [src/core/agent/types/artifacts.ts:96](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L96)
+Defined in: [src/core/agent/types/artifacts.ts:97](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L97)
 
 Mint the recording PACKED: every value it holds in more than one place is
 written once (`packRecording`, format `agentfootprint.recording.packed.v1`).
@@ -104,7 +128,7 @@ a plain recording unchanged — adopt the reader first, then pack.
 
 > `readonly` `optional` **trustBoundaries?**: () => `TrustBoundaryRecorder`
 
-Defined in: [src/core/agent/types/artifacts.ts:147](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L147)
+Defined in: [src/core/agent/types/artifacts.ts:156](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/artifacts.ts#L156)
 
 Create a fresh recorder for each invocation, typically with
 `trustBoundaryRecorder` from `agentfootprint/observe`. Its snapshot contains

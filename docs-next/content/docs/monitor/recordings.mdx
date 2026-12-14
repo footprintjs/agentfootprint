@@ -298,23 +298,37 @@ For a server that needs to explain one saved answer, enable per-write read
 prefixes and give the parts recorder an `onCauseReady` callback. Import
 `indexRecordedCause`, `openIndexedCause`, `traceCauseTools` and `callTraceTool`
 from `agentfootprint/observe`. The [complete example](https://github.com/footprintjs/agentfootprint/blob/main/examples/features/138-indexed-recorded-cause.ts)
-uses Node's SQLite database and one private conversation.
+uses Node's SQLite database and one private conversation. Import `Agent`
+and the observation helpers from the same installation and module format
+(all ESM or all CommonJS). A different module instance cannot verify the
+original filing handle.
 
 <CodeFile path="examples/features/138-indexed-recorded-cause.ts" region="save-cause" title="Save the index receipt on the server" />
 
-The hook is optional and awaited after filing. It can index the original
-handle once. It adds a separate database write to the cost of finishing a
-turn. Record the returned status in your host. The answer and ordinary
+The hook is optional and awaited after filing. Its `RecordedCauseInput`
+pairs the authorized scope with a `RecordedCauseTicket` for the saved
+parts index. Pass this original handle once to `indexRecordedCause`.
+The host supplies a synchronous SQLite connection (`RecordedCauseDatabase`)
+and owns its lifetime. This adds a separate database write before the turn
+finishes. Check the `IndexRecordedCauseResult` before saving its immutable
+`RecordedCauseRef` receipt. The answer and ordinary
 recording survive a failed index write. Redacted, resumed, dropped or
 incomplete runs skip this hook. So do runs without per-write prefixes,
 unrecognized source inventories and stores without an index digest.
 The root projection permits up to 4,096 commits and 8 MiB of names and
 stamps. Foottrace also enforces its own page and field budgets.
 
-Keep the receipt beside the authorized record. Obtain the current ticket
-from the caller's verified scope. Check retention and grant changes before
-delivery. The `permit` callback must synchronously return `true` for each
-authorized page. Pass the server's chosen field to `latestWriter`. A key
+Keep the receipt beside the authorized record. In `OpenIndexedCauseOptions`,
+supply the current ticket from the caller's verified scope. The `permit`
+callback receives each `RecordedCauseAccess` request and must synchronously
+return `true` only if the caller can read the entire requested page,
+including any names in its header or read prefix. Check retention and
+grant changes again before delivery.
+
+When the `OpenIndexedCauseResult` is ready, pass the server's chosen field
+to `latestWriter`. Its `RecordedCauseTarget` supplies an opaque node ID on
+success. An `IndexedCauseGap` at any step means the evidence is unknown.
+Keep that uncertainty visible and never infer an earlier writer. A key
 like `llmLatestContent` names model output and `finalContent` names the
 delivered answer. Neither writer proves why a model chose its words.
 

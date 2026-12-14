@@ -77,11 +77,17 @@ export async function run() {
       maxDepth: 3,
     });
     const result = await callTraceTool(tools, 'root_cause', { nodeId: target.nodeId });
+    if ((await source.checkParts()).status !== 'ready') return { status: 'unavailable' };
     const current = await store.head(scope, recording);
     if (
-      !grant.current ||
-      current?.digest !== ticket.digest ||
-      (await source.checkParts()).status !== 'ready'
+      !current ||
+      current.ref !== recording ||
+      current.kind !== ticket.kind ||
+      current.digest !== ticket.digest ||
+      current.bytes !== ticket.bytes ||
+      current.origin?.runId !== ticket.origin?.runId ||
+      (current.expiresAt !== undefined && Date.now() >= current.expiresAt) ||
+      !grant.current
     )
       return { status: 'unavailable' };
     return JSON.parse(result);
