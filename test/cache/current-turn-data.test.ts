@@ -173,7 +173,35 @@ describe('current-turn authorization boundary', () => {
     await expect(broken.run('go')).rejects.toThrow(/current.turn data/i);
     expect(requests).toHaveLength(1);
     expect(JSON.stringify(broken.getLastSnapshot())).not.toContain(sample.text);
+    const cp = JSON.parse(JSON.stringify(broken.checkpoint()));
+    const fresh = Agent.create({ provider: base, model }).build();
+    await expect(fresh.resumeOnError(cp)).rejects.toThrow(/current turn data expired/i);
+    expect(requests).toHaveLength(1);
   });
+
+  it.each(['invalid reader', 'later setting'])(
+    'keeps the replay restriction on a failed seed with %s',
+    async (error) => {
+      const { base, requests } = fixture();
+      const broken = Agent.create({ provider: base, model })
+        .configure(() =>
+          error === 'invalid reader'
+            ? { currentTurnData: 0 as never }
+            : {
+                currentTurnData: () => sample,
+                get model(): never {
+                  throw new Error('unavailable');
+                },
+              },
+        )
+        .build();
+      await expect(broken.run('go')).rejects.toThrow();
+      const cp = JSON.parse(JSON.stringify(broken.checkpoint()));
+      const fresh = Agent.create({ provider: base, model }).build();
+      await expect(fresh.resumeOnError(cp)).rejects.toThrow(/current turn data expired/i);
+      expect(requests).toHaveLength(0);
+    },
+  );
 
   it('does not send if the last authorization read cancels the call', async () => {
     const { base, requests } = fixture();
