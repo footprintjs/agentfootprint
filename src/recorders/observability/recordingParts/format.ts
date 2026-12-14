@@ -33,7 +33,10 @@ export const RECORDING_PART_FORMAT = 'agentfootprint.recording.part.v2';
 /** The part format a v1 index names. */
 export const RECORDING_PART_FORMAT_V1 = 'agentfootprint.recording.part.v1';
 
-/** Either index format this reader admits. */
+/** The optional evidence envelope contains a complete v2 index. */
+export const ACCOUNT_INDEX = 'agentfootprint.recording.index.v3';
+
+/** The two underlying index formats. */
 export type RecordingIndexFormat = typeof RECORDING_INDEX_FORMAT | typeof RECORDING_INDEX_FORMAT_V1;
 
 /** The part format an index of `format` names. */
@@ -57,7 +60,8 @@ export function isUnsupportedIndexFormat(value: unknown): boolean {
     typeof format === 'string' &&
     INDEX_FORMAT_FAMILY.test(format) &&
     format !== RECORDING_INDEX_FORMAT &&
-    format !== RECORDING_INDEX_FORMAT_V1
+    format !== RECORDING_INDEX_FORMAT_V1 &&
+    format !== ACCOUNT_INDEX
   );
 }
 

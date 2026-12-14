@@ -114,6 +114,8 @@ declared key: a ticket with no count, or the library's own placement ticket
 artifact store, and the ticket does not say how many rows it holds"), and a
 declared key that holds no list and no ticket (`unreachable.empty.noList`).
 
+For recordings filed in parts, the [opt-in incremental input](../recorders/observability/accountEvidence/README.md) runs through this same account and show-me reader. It preserves event ordinals and recomputes the result under the current host declarations.
+
 ## The laws
 
 1. **Every sentence carries its template `id@version` and the voucher of its

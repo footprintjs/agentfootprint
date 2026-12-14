@@ -292,10 +292,84 @@ the whole layout's up-front refusal proves; a filing can still evict older
 artifacts to make room, as a whole recording can. The refusal's sentence names
 its case in parentheses, for example `(would-not-fit)` or `(store-refused)`.
 
+#### Follow one recorded field
+
+For a server that needs to explain one saved answer, enable per-write read
+prefixes and give the parts recorder an `onCauseReady` callback. Import
+`indexRecordedCause`, `openIndexedCause`, `traceCauseTools` and `callTraceTool`
+from `agentfootprint/observe`. The [complete example](https://github.com/footprintjs/agentfootprint/blob/main/examples/features/138-indexed-recorded-cause.ts)
+uses Node's SQLite database and one private conversation. Import `Agent`
+and the observation helpers from the same installation and module format
+(all ESM or all CommonJS). A different module instance cannot verify the
+original filing handle.
+
+<CodeFile path="examples/features/138-indexed-recorded-cause.ts" region="save-cause" title="Save the index receipt on the server" />
+
+The hook is optional and awaited after filing. Its `RecordedCauseInput`
+pairs the authorized scope with a `RecordedCauseTicket` for the saved
+parts index. Pass this original handle once to `indexRecordedCause`.
+The host supplies a synchronous SQLite connection (`RecordedCauseDatabase`)
+and owns its lifetime. This adds a separate database write before the turn
+finishes. Check the `IndexRecordedCauseResult` before saving its immutable
+`RecordedCauseRef` receipt. The answer and ordinary
+recording survive a failed index write. Redacted, resumed, dropped or
+incomplete runs skip this hook. So do runs without per-write prefixes,
+unrecognized source inventories and stores without an index digest.
+The root projection permits up to 4,096 commits and 8 MiB of names and
+stamps. Foottrace also enforces its own page and field budgets.
+
+Keep the receipt beside the authorized record. In `OpenIndexedCauseOptions`,
+supply the current ticket from the caller's verified scope. The `permit`
+callback receives each `RecordedCauseAccess` request and must synchronously
+return `true` only if the caller can read the entire requested page,
+including any names in its header or read prefix. Check retention and
+grant changes again before delivery.
+
+When the `OpenIndexedCauseResult` is ready, pass the server's chosen field
+to `latestWriter`. Its `RecordedCauseTarget` supplies an opaque node ID on
+success. An `IndexedCauseGap` at any step means the evidence is unknown.
+Keep that uncertainty visible and never infer an earlier writer. A key
+like `llmLatestContent` names model output and `finalContent` names the
+delivered answer. Neither writer proves why a model chose its words.
+
+<CodeFile path="examples/features/138-indexed-recorded-cause.ts" region="read-cause" title="Read one writer and its bounded backward dependencies" />
+
+The graph is partial. Its default limit is eight dependencies per node,
+adjustable from 1 to 64 with `maxEdgesPerNode`. Additional dependencies
+produce a gap. It collects no attention marks, forward impact, child logs,
+control decisions or exact source versions. No unique cause follows from
+this view. Keep names, stage IDs, receipts and storage handles under the
+same access controls as the source record. Delete the index on retention
+with `deleteSqliteCommitIndex(db, ref)` from `foottrace/cause`. An older
+Foottrace without this optional SQLite capability returns `unsupported`.
+Ordinary parts and account readers retain their existing formats.
+
+#### Explain a large saved answer
+
+Enable `accountEvidence` on the parts writer when you serve saved answer accounts.
+Use readers that understand the v3 index before enabling the writer. Older
+readers decline that format. The store must return the requested SHA-256
+digests and enforce the same access and retention rules for all parts.
+
+<CodeFile path="examples/features/133-recording-in-parts.ts" region="evidence" title="Collect explanation facts while the agent runs" />
+
+For a complete eligible run this adds one write. The account reader checks
+every part's metadata, then reads only the index and the evidence on a cache
+miss. It applies the current host declarations. The stored evidence and its
+expansion must both fit the host's byte limit. Lost or changed evidence
+makes the account unavailable. The regular history and replay limits remain.
+
+Check `opened.sizes.accountEvidence` for the stored evidence size. If absent,
+the account needs the full recording. This includes older runs, redacted or
+resumed captures, unsupported evidence, and scopes with room only for the
+original parts. The compact input has limits of 32,768 events, 2 MiB stored
+and 8 MiB expanded.
+
 **Gotchas:**
 
-- Saving in parts costs N + 2 awaited store writes on the way out of `run()`
-  (N invocation parts, the base part and the index) instead of one.
+- Saving in parts normally costs N + 2 awaited writes at the end of `run()`
+  (N invocation parts, the base part and the index). If the recording includes
+  account evidence, allow for one additional artifact and write.
 - A custom store without `scopeBudget` gets no up-front check. Each put is
   judged alone, so parts that each fit but together do not can evict the scope's
   other artifacts before the filing stops: a 100 KB scope holding a 60 KB
@@ -315,7 +389,7 @@ its case in parentheses, for example `(would-not-fit)` or `(store-refused)`.
   no input would be wrong.
 - `complete: false` means the run's tree and its results disagree. Every result
   is still stored, but the Lens's lazy reader refuses such a recording whole.
-- The parts layout costs artifacts. A small run takes three (the index, the base
+- Without account evidence, a small run in parts takes three (the index, the base
   part and one part) instead of one. A store that keeps 256 artifacts per scope
   then holds about 85 small recordings instead of 256, before anything else the
   conversation stores. A large run takes two artifacts plus one per part: with

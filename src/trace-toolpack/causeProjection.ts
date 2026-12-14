@@ -1,6 +1,7 @@
 import { createRecordGraph, type RecordScope, type SourceLinkPolicy } from 'foottrace/cause';
 import type { StageSnapshot } from 'footprintjs/advanced';
 import type { ControlDepLookup } from 'foottrace';
+import { mayReadPrefixes } from '../recorders/observability/indexedCause/eligibility.js';
 import type { TraceCauseArtifacts } from './causeTypes.js';
 import {
   assessCapture,
@@ -104,10 +105,22 @@ export function projectCauseBasis(
       : undefined);
   const basedScope = { ...scope, ...(initialState === undefined ? {} : { initialState }) };
   const sourceLinks = sourceLinksOf(basedScope);
+  // Current peers can recover partial backward edges on a field budget
+  // refusal. Older peers ignore the option. No second grant or stored basis.
+  const recover =
+    capture.reason === 'missing-attestation' &&
+    mayReadPrefixes(snapshot) &&
+    !readKeysIncomplete &&
+    sourceLinks === undefined &&
+    extras?.sourceLinkPolicy === undefined &&
+    extras?.sources === undefined &&
+    extras?.readKeys === undefined &&
+    extras?.initialState === undefined;
   const graph = createRecordGraph(
     [sourceLinks === undefined ? scope : { ...basedScope, sourceLinks }],
     {
       maxCommits: 4096,
+      ...(recover && { partialCommitReads: true }),
       ...(sourceLinks !== undefined &&
         extras?.sourceLinkPolicy !== undefined && { sourceLinkPolicy: extras.sourceLinkPolicy }),
     },

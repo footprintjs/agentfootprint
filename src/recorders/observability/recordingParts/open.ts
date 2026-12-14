@@ -50,8 +50,6 @@ import {
   RECORDING_PARTS_LIMITS,
   RECORDING_PART_TARGET_BYTES,
   isName,
-  isUnsupportedIndexFormat,
-  readRecordingIndex,
   type RecordingIndex,
 } from './format.js';
 import {
@@ -60,12 +58,15 @@ import {
   type SavedRecordingPartUnavailable,
 } from './partReader.js';
 import {
+  detachedTicket,
   fetchPayload,
   memorySource,
   storeSource,
   type PartSource,
   type SavedRecordingArtifacts,
 } from './source.js';
+import { bindEvidence } from './accountPart.js';
+import { readIndex } from './loadIndex.js';
 import { splitRecordingData } from './split.js';
 import { RecordingSplitError } from './splitError.js';
 
@@ -126,6 +127,8 @@ export interface SavedInvocation {
 export interface SavedRecordingSizes {
   /** Every stored byte of this recording. */
   readonly storedBytes: number;
+  /** Additional persisted explanation facts, when present. */
+  readonly accountEvidence?: number;
   /**
    * `storedBytes` plus the plain JSON bytes `readWhole` restores from results
    * (an index-format-2 recording's `'same'` sub-flow payloads, stored once, in
@@ -288,9 +291,10 @@ export async function openSavedRecording(
   const { signal } = options;
   signal?.throwIfAborted();
   if (!isArtifactRef(ref)) return unavailable('not-found');
-  const meta = await artifacts.head(ref);
+  const ticket = await artifacts.head(ref);
   signal?.throwIfAborted();
-  if (meta === null) return unavailable('not-found');
+  if (ticket === null) return unavailable('not-found');
+  const meta = detachedTicket(ticket);
   const isIndex = meta.kind === RECORDING_INDEX_ARTIFACT_KIND;
   if (
     meta.mediaType !== RECORDING_MEDIA_TYPE ||
@@ -304,16 +308,18 @@ export async function openSavedRecording(
   }
   if (isIndex) {
     if (meta.bytes > caps.index) return unavailable('too-large');
-    const index = await readIndex(artifacts, meta, signal);
-    if ('reason' in index) return index;
+    const loaded = await readIndex(artifacts, meta, signal);
+    if ('reason' in loaded) return loaded;
+    const { index, binding } = loaded;
     const storedBytes = index.parts.reduce(
       (sum, part) => sum + part.bytes,
-      meta.bytes + index.base.bytes,
+      meta.bytes + index.base.bytes + (binding?.entry.bytes ?? 0),
     );
     const sizes: SavedRecordingSizes = {
       storedBytes,
       restoredBytes: storedBytes + (index.subflowPayloads?.restoredBytes ?? 0),
-      artifacts: index.parts.length + 2,
+      artifacts: index.parts.length + 2 + (binding ? 1 : 0),
+      ...(binding && { accountEvidence: binding.entry.bytes }),
       index: meta.bytes,
       base: index.base.bytes,
       parts: index.parts.map((part, at) => ({
@@ -322,35 +328,11 @@ export async function openSavedRecording(
         results: part.results,
       })),
     };
-    return opened(index, 'parts', storeSource(artifacts, index.runId), sizes, caps, signal);
+    const source = storeSource(artifacts, index.runId, binding !== undefined);
+    const recording = opened(index, 'parts', source, sizes, caps, signal);
+    return binding ? bindEvidence(recording, binding, source, signal) : recording;
   }
   return openWhole(artifacts, meta, caps, signal);
-}
-
-async function readIndex(
-  artifacts: SavedRecordingArtifacts,
-  meta: ArtifactMeta,
-  signal: AbortSignal | undefined,
-): Promise<RecordingIndex | SavedRecordingUnavailable> {
-  const got = await fetchPayload(artifacts, meta, signal);
-  if ('refused' in got)
-    return unavailable(got.refused === 'missing' ? 'not-found' : 'invalid-index');
-  if (!('text' in got) || utf8Length(got.text) !== meta.bytes) return unavailable('invalid-index');
-  if (meta.digest !== undefined && (await computeArtifactDigest(got.text)) !== meta.digest) {
-    return unavailable('invalid-index');
-  }
-  signal?.throwIfAborted();
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(got.text);
-  } catch {
-    return unavailable('invalid-index');
-  }
-  if (isUnsupportedIndexFormat(parsed)) return unavailable('unsupported-format');
-  const index = readRecordingIndex(parsed);
-  if (index === undefined || meta.origin?.runId !== index.runId)
-    return unavailable('invalid-index');
-  return index;
 }
 
 async function openWhole(

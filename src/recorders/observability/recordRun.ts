@@ -64,6 +64,7 @@ import type { AgentfootprintEvent } from '../../events/registry.js';
 import type { Unsubscribe } from '../../events/dispatcher.js';
 import { DEFAULT_MAX_EVENTS, eventTail } from '../../events/eventTail.js';
 import { boundaryRecorder, type BoundaryRecorder } from './BoundaryRecorder.js';
+import { createAccountCapture } from './accountEvidence.js';
 import { createContextShapeCapture, type ContextShapeOptions } from './contextShapes.js';
 import { summarizeEmbeddings } from './embeddingSummary.js';
 import {
@@ -88,6 +89,8 @@ export interface Recording {
 }
 
 export interface RecordRunOptions {
+  /** Capture compact answer inputs as events arrive for subsequent parts filing. */
+  readonly accountEvidence?: boolean;
   /** Cheap recorded path types and array lengths by default; deep discovery is explicit. */
   readonly contextShapes?: ContextShapeOptions | false;
   /**
@@ -280,10 +283,12 @@ export function recordRunWhere(
     //    (cap + drop count) is the shared `eventTail` helper, so a
     //    recording and the self-explaining agent's evidence keep the same
     //    amount and report a shortfall the same way.
+    const account = options.accountEvidence === true ? createAccountCapture() : undefined;
     const tail = eventTail(options.maxEvents ?? DEFAULT_MAX_EVENTS);
     const offEvents: Unsubscribe = runner.on('*', (event: AgentfootprintEvent) => {
       if (keep(event)) {
         tail.push(event);
+        account?.push(event);
         if (onTrustEvent && (keepTrust === undefined || keepTrust(event))) onTrustEvent(event);
       }
     });
@@ -329,24 +334,27 @@ export function recordRunWhere(
     };
 
     return {
-      toRecording: (): Recording => ({
-        // Read at freeze time. Before the run there is no snapshot; during
-        // one it grows; after it, it is the finished run's. Unless
-        // `recordEmbeddings` asked for them, raw vectors are summarised to
-        // `{ dims, norm }` here — the snapshot's subflow results carry every
-        // retrieved entry's full vector otherwise, which is what made a
-        // single retrieval turn's recording weigh 2.76 MB in the field. The
-        // summarisation is copy-on-write: parts of the snapshot without
-        // embeddings are the runner's own objects, held by reference, as
-        // before — serialize to detach.
-        snapshot: snapshot(),
-        events: keepEmbeddings
-          ? tail.snapshot().events
-          : (summarizeEmbeddings(tail.snapshot().events) as readonly AgentfootprintEvent[]),
-        // The one piece a run does not leave behind — it lives on the
-        // chart, which is built once and never changes.
-        structure: (runner.getSpec() as { buildTimeStructure?: unknown }).buildTimeStructure,
-      }),
+      toRecording: (): Recording => {
+        const recording = {
+          // Read at freeze time. Before the run there is no snapshot; during
+          // one it grows; after it, it is the finished run's. Unless
+          // `recordEmbeddings` asked for them, raw vectors are summarised to
+          // `{ dims, norm }` here — the snapshot's subflow results carry every
+          // retrieved entry's full vector otherwise, which is what made a
+          // single retrieval turn's recording weigh 2.76 MB in the field. The
+          // summarisation is copy-on-write: parts of the snapshot without
+          // embeddings are the runner's own objects, held by reference, as
+          // before — serialize to detach.
+          snapshot: snapshot(),
+          events: keepEmbeddings
+            ? tail.snapshot().events
+            : (summarizeEmbeddings(tail.snapshot().events) as readonly AgentfootprintEvent[]),
+          // The one piece a run does not leave behind — it lives on the
+          // chart, which is built once and never changes.
+          structure: (runner.getSpec() as { buildTimeStructure?: unknown }).buildTimeStructure,
+        };
+        return account?.bind(recording, tail.dropped) ?? recording;
+      },
       boundary,
       ...(trust ? { trustBoundaries: trust } : {}),
       get eventCount() {

@@ -1,3 +1,4 @@
+import type { RecordedCauseInput } from '../../../recorders/observability/indexedCause/filing.js';
 import type { ArtifactStore } from '../../../artifacts/types.js';
 import type { ArtifactPlacement } from '../../../artifacts/placement.js';
 import type { TrustBoundaryRecorder } from '../../../trust-boundaries/types.js';
@@ -94,6 +95,20 @@ export interface AgentRecordingsOptions {
    * a plain recording unchanged — adopt the reader first, then pack.
    */
   readonly packed?: boolean;
+  /**
+   * Capture explanation facts incrementally for eligible runs. Parts layout
+   * only. Uses a v3 index and requires a store that retains SHA-256 digests.
+   * Default false. Unsupported captures use the ordinary whole read.
+   */
+  readonly accountEvidence?: boolean;
+  /**
+   * Host hook after a complete parts filing. Requires writeProvenance
+   * 'reads-prefix' for a usable root. Call indexRecordedCause inside this
+   * awaited hook and keep the resulting receipt with the authorized recording.
+   * Ineligible records (including redaction, dropped events or missing
+   * digest) skip this hook. Its failure never changes the recorded answer.
+   */
+  readonly onCauseReady?: (input: RecordedCauseInput) => void | Promise<void>;
   /**
    * How the recording is stored. Default `'whole'`: one `recording/run`
    * artifact, exactly as before.
