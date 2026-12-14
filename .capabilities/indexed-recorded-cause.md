@@ -1,0 +1,1 @@
+| Find the latest writer of a field in a saved run and walk recorded dependencies without loading the full history | `indexRecordedCause` + `openIndexedCause` | `src/trace-toolpack/indexedCause/index.ts` | unreleased |

@@ -54,6 +54,7 @@ import {
   type IndexUnmounted,
   type RecordingIndex,
 } from './format.js';
+import { verifyRecordedCause } from '../indexedCause/filing.js';
 import { accountEvidenceOf, type AccountEvidence } from '../accountEvidence.js';
 import { walkRecordedInvocations } from './invocations.js';
 import { packPart } from './packing.js';
@@ -141,6 +142,7 @@ export async function splitRecording(
   const data: unknown = JSON.parse(text);
   const evidence = accountEvidenceOf(recording, data);
   const split = await splitRecordingData(data, options);
+  if (split.draft.complete) verifyRecordedCause(recording, data, split.draft.snapshotRunId);
   return evidence && split.draft.complete && evidence.runId === split.draft.snapshotRunId
     ? { ...split, evidence }
     : split;

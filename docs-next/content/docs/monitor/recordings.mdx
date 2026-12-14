@@ -292,6 +292,44 @@ the whole layout's up-front refusal proves; a filing can still evict older
 artifacts to make room, as a whole recording can. The refusal's sentence names
 its case in parentheses, for example `(would-not-fit)` or `(store-refused)`.
 
+#### Follow one recorded field
+
+For a server that needs to explain one saved answer, enable per-write read
+prefixes and give the parts recorder an `onCauseReady` callback. Import
+`indexRecordedCause`, `openIndexedCause`, `traceCauseTools` and `callTraceTool`
+from `agentfootprint/observe`. The [complete example](https://github.com/footprintjs/agentfootprint/blob/main/examples/features/138-indexed-recorded-cause.ts)
+uses Node's SQLite database and one private conversation.
+
+<CodeFile path="examples/features/138-indexed-recorded-cause.ts" region="save-cause" title="Save the index receipt on the server" />
+
+The hook is optional and awaited after filing. It can index the original
+handle once. It adds a separate database write to the cost of finishing a
+turn. Record the returned status in your host. The answer and ordinary
+recording survive a failed index write. Redacted, resumed, dropped or
+incomplete runs skip this hook. So do runs without per-write prefixes,
+unrecognized source inventories and stores without an index digest.
+The root projection permits up to 4,096 commits and 8 MiB of names and
+stamps. Foottrace also enforces its own page and field budgets.
+
+Keep the receipt beside the authorized record. Obtain the current ticket
+from the caller's verified scope. Check retention and grant changes before
+delivery. The `permit` callback must synchronously return `true` for each
+authorized page. Pass the server's chosen field to `latestWriter`. A key
+like `llmLatestContent` names model output and `finalContent` names the
+delivered answer. Neither writer proves why a model chose its words.
+
+<CodeFile path="examples/features/138-indexed-recorded-cause.ts" region="read-cause" title="Read one writer and its bounded backward dependencies" />
+
+The graph is partial. Its default limit is eight dependencies per node,
+adjustable from 1 to 64 with `maxEdgesPerNode`. Additional dependencies
+produce a gap. It collects no attention marks, forward impact, child logs,
+control decisions or exact source versions. No unique cause follows from
+this view. Keep names, stage IDs, receipts and storage handles under the
+same access controls as the source record. Delete the index on retention
+with `deleteSqliteCommitIndex(db, ref)` from `foottrace/cause`. An older
+Foottrace without this optional SQLite capability returns `unsupported`.
+Ordinary parts and account readers retain their existing formats.
+
 #### Explain a large saved answer
 
 Enable `accountEvidence` on the parts writer when you serve saved answer accounts.

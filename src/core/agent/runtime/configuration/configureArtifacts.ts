@@ -62,6 +62,13 @@ export function configureArtifacts(
           throw new TypeError(
             "Agent artifacts.recordings.accountEvidence is a boolean and requires layout 'parts' when enabled.",
           );
+        if (
+          recordings.onCauseReady !== undefined &&
+          (typeof recordings.onCauseReady !== 'function' || recordings.layout !== 'parts')
+        )
+          throw new TypeError(
+            "Agent artifacts.recordings.onCauseReady needs a callback and layout 'parts'.",
+          );
         config.artifactRecordings = { ...recordings, trustBoundaries: trust };
       }
     } else {

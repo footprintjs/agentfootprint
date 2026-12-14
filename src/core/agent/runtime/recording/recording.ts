@@ -4,6 +4,7 @@ import { recordingPutInput } from '../../../../artifacts/recordingArtifact.js';
 import { eventBelongsToRun } from '../../../../bridge/eventMeta.js';
 import { recordRunWhere, type RunRecorder } from '../../../../recorders/observability/recordRun.js';
 import { packRecording } from '../../../../recorders/observability/recordingPack.js';
+import { enrollRecordedCause } from '../../../../recorders/observability/indexedCause/filing.js';
 import { fileRecordingParts } from '../../../../recorders/observability/recordingParts/file.js';
 import type { ArtifactMeta, SweptArtifact } from '../../../../artifacts/types.js';
 import type { AgentRecordingsOptions } from '../../types/artifacts.js';
@@ -189,6 +190,10 @@ async function fileInParts(
     return;
   }
   const scope = Object.freeze(runArtifactScope(invocation));
+  const notify =
+    options.onCauseReady && recorder.droppedEvents === 0
+      ? enrollRecordedCause(recording, runId, scope, options.onCauseReady)
+      : undefined;
   const filed = await fileRecordingParts(store, scope, recording, {
     ...(runId !== undefined && { runId }),
     ...(options.label !== undefined && { label: options.label }),
@@ -203,6 +208,7 @@ async function fileInParts(
     });
     return;
   }
+  if (notify) await notify(filed.index);
   const { ref, bytes } = filed.index;
   if (isArtifactRef(ref) && Number.isSafeInteger(bytes) && bytes >= 0) {
     invocation.value.recording = { scope, receipt: Object.freeze({ ref, bytes }) };

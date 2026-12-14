@@ -48,6 +48,7 @@ import type {
   SweptArtifact,
 } from '../../../artifacts/types.js';
 import { utf8Length } from '../../../lib/utf8.js';
+import { pinRecordedCause } from '../indexedCause/filing.js';
 import type { AccountEvidence } from '../accountEvidence.js';
 import { accountCost, accountPart, envelope } from './accountPart.js';
 import { RECORDING_PARTS_LIMITS } from './format.js';
@@ -208,6 +209,7 @@ export async function fileRecordingParts(
       digest: await computeArtifactDigest(text),
     };
     const index = await put(RECORDING_INDEX_ARTIFACT_KIND, indexPart);
+    pinRecordedCause(recording, index, indexPart.bytes, indexPart.digest);
     return Object.freeze({
       status: 'filed',
       index,
