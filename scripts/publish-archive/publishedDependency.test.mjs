@@ -9,7 +9,7 @@ import strictJson from './strictJson.cjs';
 
 const { inspectPublishedDependency } = dependency;
 const hash = (bytes, algorithm = 'sha256', encoding = 'hex') => createHash(algorithm).update(bytes).digest(encoding);
-const versions = { footprintjs: '14.11.0', foottrace: '3.3.1', contextfootprint: '0.1.1' };
+const versions = { footprintjs: '14.11.0', foottrace: '3.4.0', contextfootprint: '0.1.1' };
 const manifest = (name) => ({ name, version: versions[name] });
 const expected = (name, bytes) => ({ name, version: versions[name], integrity: 'sha512-' + hash(bytes, 'sha512', 'base64') });
 const code = (run, refusal) => assert.throws(run, (error) => canonical.archiveRefusalCode(error) === refusal);
@@ -39,7 +39,8 @@ for (const [name, version] of [
   ['footprintjs', '14.6.0'], ['footprintjs', '14.8.0-rc.0'], ['footprintjs', '14.8.1'],
   ['footprintjs', '14.8.0'], ['footprintjs', '14.10.0'], ['footprintjs', '14.10.1'], ['footprintjs', '14.11.0-rc.0'],
   ['foottrace', '2.0.0'], ['foottrace', '2.1.0'], ['foottrace', '2.3.2'], ['foottrace', '2.3.3'],
-  ['foottrace', '3.1.0'], ['foottrace', '3.3.0'], ['foottrace', '3.3.1-rc.0'], ['foottrace', '3.3.2'],
+  ['foottrace', '3.1.0'], ['foottrace', '3.3.0'], ['foottrace', '3.3.1'],
+  ['foottrace', '3.4.0-rc.0'], ['foottrace', '3.4.1'],
 ]) test(`refuses unselected ${name}@${version} even with matching archive identity and SRI`, () => {
   const bytes = archiveBytes({ name, version });
   code(() => inspectPublishedDependency(bytes, { ...expected(name, bytes), version }), 'dependency-input');
@@ -120,7 +121,7 @@ test('refuses unsupported package/version and all caller policy overrides', () =
 });
 
 for (const [label, metadata] of [
-  ['name', { name: 'other', version: '3.3.1' }],
+  ['name', { name: 'other', version: '3.4.0' }],
   ['version', { name: 'foottrace', version: '3.3.0' }],
 ]) test(`checks decoded manifest ${label} against the selected identity`, () => {
   const bytes = archiveBytes(metadata);
@@ -153,8 +154,8 @@ test('Context roots and publishConfig never widen the native dependency profiles
 });
 
 for (const [label, bytes] of [
-  ['decoded duplicate key', Buffer.from('{"name":"foottrace","na\\u006de":"foottrace","version":"3.3.1"}')],
-  ['nested duplicate key', Buffer.from('{"name":"foottrace","version":"3.3.1","extra":{"a":1,"\\u0061":2}}')],
+  ['decoded duplicate key', Buffer.from('{"name":"foottrace","na\\u006de":"foottrace","version":"3.4.0"}')],
+  ['nested duplicate key', Buffer.from('{"name":"foottrace","version":"3.4.0","extra":{"a":1,"\\u0061":2}}')],
   ['malformed UTF8', Buffer.from([0xff])],
   ['excessive depth', Buffer.from('{"extra":' + '['.repeat(65) + '0' + ']'.repeat(65) + '}')],
   ['excessive values', Buffer.from('{"extra":[' + '0,'.repeat(100000) + '0]}')],

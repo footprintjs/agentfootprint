@@ -16,7 +16,7 @@ const source = await readJson(join(directory, 'source-package.json'));
 assert.equal(candidate.protocol, 'agentfootprint.source-candidate.v1');
 assert.equal(candidate.archive.version, source.version);
 const floor = '14.11.0';
-const foottrace = '3.1.0';
+const foottrace = '3.4.0';
 assert.equal(source.peerDependencies.footprintjs, '^' + floor);
 assert.equal(source.devDependencies.footprintjs, '^' + floor);
 assert.equal(source.dependencies.foottrace, '^' + foottrace);

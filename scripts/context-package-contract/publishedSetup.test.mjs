@@ -7,14 +7,14 @@ import { getPublishedInputs, sourceProductionManifest, consumerProductionManifes
 function fixture() {
   const manifest = {
     name: 'agentfootprint', version: '15.0.0-rc.0', type: 'commonjs',
-    dependencies: { contextfootprint: '0.1.1', foottrace: '^3.1.0', unrelated: '^7.1.0' },
+    dependencies: { contextfootprint: '0.1.1', foottrace: '^3.4.0', unrelated: '^7.1.0' },
     devDependencies: { footprintjs: '^14.11.0', typescript: '~5.4.5' },
     peerDependencies: { footprintjs: '^14.11.0', 'required-peer': '^4.0.0' },
     peerDependenciesMeta: { 'optional-peer': { optional: true } },
     optionalDependencies: { 'optional-library': '^3.0.0' },
     scripts: { build: 'original build' }, exports: { '.': './dist/index.js' },
   };
-  const versions = { footprintjs: '14.11.0', foottrace: '3.3.1', contextfootprint: '0.1.1' };
+  const versions = { footprintjs: '14.11.0', foottrace: '3.4.0', contextfootprint: '0.1.1' };
   const packages = Object.fromEntries(Object.entries(versions).map(([name, version], i) => [
     `node_modules/${name}`,
     { version, resolved: `https://registry.npmjs.org/${name}/-/${name}-${version}.tgz`,
@@ -84,7 +84,7 @@ test('refuses the prior reader range even when both source documents and locked 
 });
 
 test('the published proof requires its exact reader even when the version satisfies the public range', () => {
-  for (const version of ['2.3.2', '3.1.0', '3.3.0', '3.3.1-rc.0', '3.3.2']) {
+  for (const version of ['2.3.2', '3.1.0', '3.3.0', '3.3.1', '3.4.0-rc.0', '3.4.1']) {
     const f = fixture(), row = f.lock.packages['node_modules/foottrace'];
     row.version = version;
     row.resolved = `https://registry.npmjs.org/foottrace/-/foottrace-${version}.tgz`;
@@ -125,7 +125,7 @@ test('keeps selected published records and original document identities, includi
 test('promotes the required engine peer into a detached exact production setup without losing unrelated constraints', () => {
   const f = fixture(), before = JSON.stringify(f), held = admit(f);
   const temporary = sourceProductionManifest(held);
-  assert.deepEqual(temporary.dependencies, { contextfootprint: '0.1.1', foottrace: '3.3.1', unrelated: '^7.1.0', footprintjs: '14.11.0' });
+  assert.deepEqual(temporary.dependencies, { contextfootprint: '0.1.1', foottrace: '3.4.0', unrelated: '^7.1.0', footprintjs: '14.11.0' });
   assert.equal(Object.hasOwn(temporary, 'devDependencies'), false);
   assert.deepEqual(temporary.peerDependencies, f.manifest.peerDependencies);
   assert.deepEqual(temporary.optionalDependencies, f.manifest.optionalDependencies);
@@ -142,7 +142,7 @@ test('uses a neutral consumer and original archive URL without relabel, alias, o
   const held = admit(fixture()), pack = artifact(), before = structuredClone(pack);
   const consumer = consumerProductionManifest(held, pack);
   assert.deepEqual(consumer, { name: 'agentfootprint-context-package-consumer', private: true, type: 'module',
-    dependencies: { agentfootprint: pathToFileURL(pack.path).href, footprintjs: '14.11.0', foottrace: '3.3.1' } });
+    dependencies: { agentfootprint: pathToFileURL(pack.path).href, footprintjs: '14.11.0', foottrace: '3.4.0' } });
   assert.deepEqual(pack, before);
   assert.equal(Object.hasOwn(consumer, 'overrides'), false);
   assert.equal(Object.hasOwn(consumer, 'devDependencies'), false);
