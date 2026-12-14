@@ -1,4 +1,4 @@
-/** Install the same original CI archive in separate floor and candidate consumers. */
+/** Install the same original CI archive in separate minimum and locked-version consumers. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -73,6 +73,9 @@ for (const { footprintjs, foottrace } of packedEnginePairs(inputs)) {
       } else {
         assert.equal(row.resolved, `https://registry.npmjs.org/${name}/-/${name}-${version}.tgz`);
         assert.match(row.integrity, /^sha512-[A-Za-z0-9+/]{86}==$/);
+        if (inputs.selected[name].version === version) {
+          assert.equal(row.integrity, inputs.selected[name].integrity);
+        }
         console.log(name, version, row.integrity);
       }
     }

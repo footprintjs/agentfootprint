@@ -4,10 +4,10 @@ import { isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { assertRecord } from './protocol.mjs';
 
-const engineCandidate = '15.0.0-rc.0';
+const engineFloor = '14.11.0';
 const readerFloor = '3.4.0';
 const COHORT = Object.freeze({
-  footprintjs: Object.freeze({ version: '14.11.0', range: '^14.11.0 || ' + engineCandidate, foottracePeerRange: '^2.3.1 || ^3.1.0' }),
+  footprintjs: Object.freeze({ version: '15.0.0', range: '^' + engineFloor + ' || ^15.0.0', foottracePeerRange: '^3.1.0' }),
   foottrace: Object.freeze({ version: readerFloor, range: '^' + readerFloor }),
   contextfootprint: Object.freeze({ version: '0.1.1', range: '0.1.1' }),
 });
@@ -126,8 +126,8 @@ function inputs(value) {
 export function packedEnginePairs(value) {
   const { selected } = inputs(value);
   return [
-    { footprintjs: selected.footprintjs.version, foottrace: readerFloor },
-    { footprintjs: engineCandidate, foottrace: selected.foottrace.version },
+    { footprintjs: engineFloor, foottrace: readerFloor },
+    { footprintjs: selected.footprintjs.version, foottrace: selected.foottrace.version },
   ];
 }
 
