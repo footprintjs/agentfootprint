@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [21.2.2] - 2026-12-14
+
+### Fixed
+
+- **A result hook denial or final rowset refusal now blocks the tool’s proposed instructions and skill transitions.** This applies during a batch and after approval or consent. Allowed results and valid rewrites keep their normal checks. Refusal cannot undo work the tool already performed. If a resumed tool reports pending work before a size or column check rejects its result, answer checks that read the tool list now return an unverified verdict.
+
 ## [21.2.1] - 2026-12-14
 
 ### Fixed
