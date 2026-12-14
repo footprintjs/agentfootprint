@@ -52,6 +52,7 @@ import { pinRecordedCause } from '../indexedCause/filing.js';
 import type { AccountEvidence } from '../accountEvidence.js';
 import { accountCost, accountPart, envelope } from './accountPart.js';
 import { RECORDING_PARTS_LIMITS } from './format.js';
+import { detachedTicket } from './source.js';
 import { recordingIndexText, splitRecording, type PartText, type SplitRecording } from './split.js';
 import { RecordingSplitError } from './splitError.js';
 
@@ -154,20 +155,29 @@ export async function fileRecordingParts(
     } catch {
       throw new Stop('store-refused');
     }
-    swept.push(...result.swept);
-    written.push(result.meta);
+    // A later put or host callback may reuse the adapter's result objects.
+    // Validate, undo and report the same tickets we actually received.
+    const meta = detachedTicket(result.meta);
+    written.push(meta);
+    const evicted = result.swept.map(({ ref, reason, kind, bytes }) => ({
+      ref,
+      reason,
+      kind,
+      bytes,
+    }));
+    swept.push(...evicted);
     // The index carries the writer's own digests; a store that keeps none is
     // checked on its byte count, and the reader verifies every part by its own hash.
-    const digest = result.meta.digest;
+    const digest = meta.digest;
     if (
-      result.meta.bytes !== part.bytes ||
+      meta.bytes !== part.bytes ||
       ((requireDigest || digest !== undefined) && digest !== part.digest)
     ) {
       throw new Stop('store-mismatch');
     }
-    const mine = new Set(written.map((meta) => meta.ref));
-    if (result.swept.some((gone) => mine.has(gone.ref))) throw new Stop('evicted-own-part');
-    return result.meta;
+    const mine = new Set(written.map((ticket) => ticket.ref));
+    if (evicted.some((gone) => mine.has(gone.ref))) throw new Stop('evicted-own-part');
+    return meta;
   };
 
   try {

@@ -1,3 +1,5 @@
+**Trace** — bind native evidence to the exact saved recording.
+
 # Recorded cause handoff
 
 The agent finalizer enrolls only a completed recording with no dropped events.

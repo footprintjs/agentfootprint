@@ -8,19 +8,19 @@ import {
   MAX_BYTES,
   MAX_EVENTS,
   MAX_EXPANDED_BYTES,
-  type Fact,
-  type EvidenceSnapshot,
+  type AccountEventFact,
+  type AccountFieldSnapshot,
 } from './fields.js';
 
 /** One group per consecutive stage and session. Every index is one event,
  * even if its content duplicates a previous event in this or another group. */
 type Group = readonly [stage: string, session: string | null, facts: readonly number[]];
-interface EvidenceBody extends EvidenceSnapshot {
+interface EvidenceBody extends AccountFieldSnapshot {
   readonly version: 1;
   /** Named event owner, separate from the executor ID on the snapshot. */
   readonly ownerRunId: string;
   readonly groups: readonly Group[];
-  readonly facts: readonly Fact[];
+  readonly facts: readonly AccountEventFact[];
   readonly count: number;
 }
 
@@ -35,10 +35,10 @@ export function digestOf(body: EvidenceBody): string {
 
 class Facts {
   private readonly ids = new Map<string, number>();
-  private readonly entries: Fact[] = [];
+  private readonly entries: AccountEventFact[] = [];
 
-  add(row: Fact): { id: number; bytes: number; added: number } {
-    const detached = copyJson(row, MAX_BYTES, true, 56) as Fact;
+  add(row: AccountEventFact): { id: number; bytes: number; added: number } {
+    const detached = copyJson(row, MAX_BYTES, true, 56) as AccountEventFact;
     const key = toWireJson(detached);
     const bytes = utf8Length(key);
     const found = this.ids.get(key);
@@ -49,7 +49,7 @@ class Facts {
     return { id, bytes, added: bytes + 1 };
   }
 
-  finish(): readonly Fact[] {
+  finish(): readonly AccountEventFact[] {
     return Object.freeze(this.entries.slice());
   }
 }

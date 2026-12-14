@@ -9,7 +9,7 @@ import { readCallOccurrenceKey } from '../../../lib/callOccurrence.js';
 import { REDACTION_MARKER_ID } from '../../../redaction/marker.js';
 
 export type Fields = Readonly<Record<string, unknown>>;
-export type Fact = readonly [string, Fields];
+export type AccountEventFact = readonly [string, Fields];
 
 export const MAX_BYTES = 2 * 1024 * 1024;
 export const MAX_EXPANDED_BYTES = 8 * 1024 * 1024;
@@ -50,13 +50,13 @@ function select(source: Fields, keys: readonly string[]): Fields {
 }
 
 /** The run owner, session scope and stage are the only envelope fields readers use. */
-export function eventFields(value: unknown): { stage: Fields; fact: Fact } {
+export function eventFields(value: unknown): { stage: Fields; fact: AccountEventFact } {
   const { type, meta, payload } = ownData(value);
   if (typeof type !== 'string' || !type.startsWith('agentfootprint.') || type.length > 512)
     throw new Error('Unrecognized event.');
   const stage = select(ownData(meta), ['runId', 'sessionId', 'runtimeStageId']);
   const fields = ownData(payload);
-  const fact: Fact = [type, payloadOf(type.slice('agentfootprint.'.length), fields)];
+  const fact: AccountEventFact = [type, payloadOf(type.slice('agentfootprint.'.length), fields)];
   return { stage, fact };
 }
 
@@ -120,13 +120,13 @@ function payloadOf(kind: string, fields: Fields): Fields {
   }
 }
 
-export interface EvidenceSnapshot {
+export interface AccountFieldSnapshot {
   readonly runId: string;
   readonly sharedState: Fields;
 }
 
 /** A policy marker, a resumption, or a log-dependent omission needs the full reader. */
-export function snapshotFields(value: unknown): EvidenceSnapshot {
+export function snapshotFields(value: unknown): AccountFieldSnapshot {
   const snapshot = ownData(value);
   const { runId, recorders } = snapshot;
   if (

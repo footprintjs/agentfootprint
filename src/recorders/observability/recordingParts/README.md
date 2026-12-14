@@ -110,10 +110,14 @@ packPart`), so any part reads alone. The index is never packed.
 ## Writing
 
 `file.ts · fileRecordingParts` puts the base part, then each invocation part in
-order, then the index, each with `digest: 'sha-256'`. After every put it checks
-the store's byte count and digest against its own, and stops when a put's sweep
-names one of this recording's own parts. The index gets the earliest part
-expiry, so it never outlives a part. On any failure it deletes what it wrote
+order, then the index, each with `digest: 'sha-256'`. At each put the writer
+copies the ticket, its origin and any eviction records. A store can then
+reuse its objects without changing the index, the list of parts to remove
+on failure or the host's receipt after `onCauseReady`.
+
+The writer checks the store's byte count and digest against its own.
+It stops if a put evicts any part of this recording. The index expires
+with the earliest part. On any failure the writer deletes what it wrote
 (best effort), writes no index, and returns a fixed sentence with counts. An
 agent files this way with `artifacts: { recordings: { layout: 'parts' } }`
 (`core/agent/runtime/recording/recording.ts · fileInParts`).

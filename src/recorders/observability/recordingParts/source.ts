@@ -46,10 +46,30 @@ export interface PartSource {
   ): Promise<{ readonly present: true } | { readonly refused: FetchRefusal }>;
 }
 
-// A store can reuse the object it returned from head(). Snapshot the
-// identity now, before another async operation can change that object.
+// A store can reuse the object it returned from put() or head(). Read the
+// recording fields by name so a non-enumerable digest still gets checked.
 export function detachedTicket(meta: ArtifactMeta): ArtifactMeta {
-  return { ...meta, ...(meta.origin && { origin: { ...meta.origin } }) };
+  const { ref, kind, mediaType, bytes, createdAt, label, digest, expiresAt, origin, pointer } =
+    meta;
+  const { runId, toolCallId } = origin ?? {};
+  return {
+    ref,
+    kind,
+    mediaType,
+    bytes,
+    createdAt,
+    ...(label !== undefined && { label }),
+    ...(digest !== undefined && { digest }),
+    ...(expiresAt !== undefined && { expiresAt }),
+    ...(origin && {
+      origin: {
+        ...(runId !== undefined && { runId }),
+        ...(toolCallId !== undefined && { toolCallId }),
+      },
+    }),
+    // Keep the marker so a pointer can never qualify as an indexed recording.
+    ...(pointer !== undefined && { pointer: { ...pointer } }),
+  };
 }
 
 /** The payload of one artifact `get`, decoded to text when it is text. */

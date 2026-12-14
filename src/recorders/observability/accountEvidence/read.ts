@@ -7,9 +7,9 @@ import {
   MAX_BYTES,
   MAX_EVENTS,
   MAX_EXPANDED_BYTES,
-  type Fact,
+  type AccountEventFact,
   type Fields,
-  type EvidenceSnapshot,
+  type AccountFieldSnapshot,
 } from './fields.js';
 
 export class AccountEvidenceTooLarge extends Error {}
@@ -27,7 +27,7 @@ interface AccountEvent {
 
 /** Internal input to explainRecording. It is deliberately not a replayable recording. */
 export interface AccountInput {
-  readonly snapshot: EvidenceSnapshot;
+  readonly snapshot: AccountFieldSnapshot;
   readonly events: readonly AccountEvent[];
   readonly structure: undefined;
 }
@@ -40,7 +40,7 @@ function required(ok: boolean): asserts ok {
  * Never infer completion from a non-empty history or the last message. */
 export function checkEvents(
   data: AccountEvidence,
-  visit?: (meta: Fields, fact: Fact) => void,
+  visit?: (meta: Fields, fact: AccountEventFact) => void,
   limit = Infinity,
 ): void {
   const { groups, facts, count, runId, ownerRunId, sharedState } = data;
