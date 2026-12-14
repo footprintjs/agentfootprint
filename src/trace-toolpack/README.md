@@ -113,3 +113,14 @@ INSIDE SUBFLOW sf-tools#33 — "Tools": its own log, 3 commit(s), the mount's se
 - `openRecording.ts`, `lazyToolpack.ts`, `types.ts`, `index.ts`. The inner-run
   store this pack reads is written by the runner and lives with it, in
   `core/innerRunRecords.ts`; `index.ts` re-exports its names unchanged.
+
+## Saved commit and field index
+
+The [recording finalizer](../recorders/observability/indexedCause/README.md)
+hands a scoped, short-lived handle to a trusted host. The host keeps its own
+database and receipt. `indexedCause/index.ts` checks the current recording and
+supplies a synchronous, per-page grant to Foottrace. `latestWriter` resolves
+one top-level key. `traceCauseTools` applies its usual limits to the resulting
+backward-only graph. Attention, control, forward reach, children and exact
+source versions remain uncollected. Never turn an empty discovery list into a
+health verdict. See the [example](../../examples/features/138-indexed-recorded-cause.ts).

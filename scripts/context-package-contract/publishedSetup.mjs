@@ -6,7 +6,7 @@ import { assertRecord } from './protocol.mjs';
 
 const COHORT = Object.freeze({
   footprintjs: Object.freeze({ version: '14.11.0', range: '^14.11.0', foottracePeerRange: '^2.3.1 || ^3.1.0' }),
-  foottrace: Object.freeze({ version: '3.3.1', range: '^3.1.0' }),
+  foottrace: Object.freeze({ version: '3.4.0', range: '^3.4.0' }),
   contextfootprint: Object.freeze({ version: '0.1.1', range: '0.1.1' }),
 });
 const sha256 = (text) => createHash('sha256').update(text, 'utf8').digest('hex');

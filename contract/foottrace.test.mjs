@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { importedFoottrace } from './foottrace.imports.mjs';
+import { indexedCommitContracts } from './foottrace.indexed.mjs';
 import { assertSingleFoottrace } from './foottrace.install.mjs';
 
 const require = createRequire(import.meta.url);
@@ -365,6 +366,7 @@ function contracts(ft, cause, paths, canonical) {
       });
       assert.deepEqual(ft.stateAt({ commitLog: births }, 1).state.history, ['a', 'b']);
     },
+    ...indexedCommitContracts(cause, address, log),
     'foottrace/cause:createRecordGraph': async () => {
       const g = graph();
       const id = g.nodeId(address, { runtimeStageId: 'answer#1', commitIdx: 1, key: 'answer' });

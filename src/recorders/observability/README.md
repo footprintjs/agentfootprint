@@ -42,6 +42,10 @@ recorders/observability/
 
 Phase 5 additions (planned): `enable.lens`, `enable.tracing`, `enable.cost`, `enable.guardrails`, `enable.eval`.
 
+## Incremental answer evidence
+
+For part-filed recordings, [capture answer inputs while the agent runs](accountEvidence/README.md). The option preserves the original event indices for explanation links and leaves the ordinary recording shape unchanged.
+
 ## Three archive shapes, one relationship
 
 This repo ships THREE producer-owned ways a finished run leaves the process, and

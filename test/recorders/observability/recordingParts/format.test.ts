@@ -30,6 +30,10 @@ const moved = (i: Json): Json => i.invocations.find((row: Json) => row.payloads 
 const forgeries: readonly [string, (index: Json) => void][] = [
   ['the format of another artifact', (i) => (i.format = 'agentfootprint.recording.part.v2')],
   ['a format spelled outside the family', (i) => (i.format = 'agentfootprint.recording.index.v02')],
+  [
+    'a v2 index relabelled as v3 without its envelope',
+    (i) => (i.format = 'agentfootprint.recording.index.v3'),
+  ],
   // Format 2's counts and places, each admitted against the invocations and the parts.
   ['a format-2 index without its payload counts', (i) => delete i.subflowPayloads],
   ['payload counts that do not add up', (i) => (i.subflowPayloads.same += 1)],
@@ -146,7 +150,7 @@ describe('H8 · a forged index is refused whole', () => {
 
   it('an index of a format this reader does not know is `unsupported-format`, and only the index is read', async () => {
     for (const format of [
-      'agentfootprint.recording.index.v3',
+      'agentfootprint.recording.index.v4',
       'agentfootprint.recording.index.v10',
     ]) {
       const index = { ...valid(), format };
@@ -167,7 +171,10 @@ describe('H8 · a forged index is refused whole', () => {
       });
       expect(view.calls.get).toEqual([ref]);
     }
-    // Both formats this reader writes or reads are known.
+    // Known format with a malformed envelope is invalid, never unsupported.
+    expect(
+      isUnsupportedIndexFormat({ ...valid(), format: 'agentfootprint.recording.index.v3' }),
+    ).toBe(false);
     expect(isUnsupportedIndexFormat(valid())).toBe(false);
     expect(
       isUnsupportedIndexFormat({ ...valid(), format: 'agentfootprint.recording.index.v1' }),

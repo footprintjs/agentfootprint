@@ -54,6 +54,21 @@ export function configureArtifacts(
           );
         if (![undefined, 'whole', 'parts'].includes(recordings.layout))
           throw new TypeError("Agent artifacts.recordings.layout is 'whole' or 'parts'.");
+        if (
+          recordings.accountEvidence !== undefined &&
+          (typeof recordings.accountEvidence !== 'boolean' ||
+            (recordings.accountEvidence && recordings.layout !== 'parts'))
+        )
+          throw new TypeError(
+            "Agent artifacts.recordings.accountEvidence is a boolean and requires layout 'parts' when enabled.",
+          );
+        if (
+          recordings.onCauseReady !== undefined &&
+          (typeof recordings.onCauseReady !== 'function' || recordings.layout !== 'parts')
+        )
+          throw new TypeError(
+            "Agent artifacts.recordings.onCauseReady needs a callback and layout 'parts'.",
+          );
         config.artifactRecordings = { ...recordings, trustBoundaries: trust };
       }
     } else {

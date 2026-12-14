@@ -1,7 +1,11 @@
 /**
  * The `answer-account` op for a recording saved IN PARTS (`recording/run-index`).
  *
- * An account is explained from the WHOLE recording, read back with
+ * An enrolled, complete recording can supply a bounded projection. Its
+ * digest and source index are checked, each underlying ticket is required
+ * even on hits, and the same account builder applies current declarations.
+ * The byte ceiling applies to the projection and its expanded facts.
+ * For other indexes the account is explained from the whole recording, read back with
  * `openSavedRecording(…).readWhole()`: bounded, all or nothing, and equal to
  * the recording filed whole by construction. Not from the base part alone: the
  * account's omission witness locates each model call through
@@ -48,6 +52,7 @@
 
 import { bindArtifacts } from '../../../artifacts/capability.js';
 import type { ArtifactScope, ArtifactStore } from '../../../artifacts/types.js';
+import { accountReader } from '../../../recorders/observability/recordingParts/accountPart.js';
 import { openSavedRecording } from '../../../recorders/observability/recordingParts/open.js';
 import type { AnswerAccountWireBody } from '../../artifactWire.js';
 import type { AnswerAccounts } from '../../answerAccounts.js';
@@ -80,7 +85,9 @@ export async function explainPartsRecording(
   );
   if (opened.status !== 'ready' || opened.layout !== 'parts') return { status: 'not-found' };
 
-  const key = service.keyFor(scope, ref);
+  const reader = accountReader(opened);
+  const baseKey = service.keyFor(scope, ref);
+  const key = reader ? JSON.stringify([baseKey, reader.indexDigest]) : baseKey;
   const present = await opened.checkParts();
   if (present.status !== 'ready') {
     service.drop(key);
@@ -91,13 +98,24 @@ export async function explainPartsRecording(
   // the index's claim, so this only refuses early: a pass is provisional, and
   // `readWhole` measures what it restores against the same ceiling (a figure
   // that does not match is `part-changed`, the op's one not-found).
-  if (opened.sizes.restoredBytes - (opened.sizes.index ?? 0) > ceiling)
+  if ((reader?.bytes ?? opened.sizes.restoredBytes - (opened.sizes.index ?? 0)) > ceiling)
     return { status: 'too-large' };
 
   const answer =
     service.cached(key) ??
     (await service.compute(key, async () => {
       reading = bound;
+      if (reader) {
+        const evidence = await reader.read(ceiling);
+        if ('refused' in evidence) {
+          if (evidence.refused === 'too-large') throw new RecordingTooLargeForAccountError(ceiling);
+          return null;
+        }
+        // Retention can run during the companion read. A swept child cannot
+        // be treated as present just because it was there before that await.
+        if ((await opened.checkParts()).status !== 'ready') return null;
+        return { data: evidence.data, ...(opened.runId !== undefined && { runId: opened.runId }) };
+      }
       const whole = await opened.readWhole({ maxBytes: ceiling });
       if (whole.status === 'ready') {
         return {

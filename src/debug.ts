@@ -114,6 +114,19 @@ export {
   type StoredCauseArtifacts,
   type StoredCauseResult,
 } from './trace-toolpack/index.js';
+export { indexRecordedCause, openIndexedCause } from './trace-toolpack/indexedCause/index.js';
+export type { RecordedCauseInput } from './recorders/observability/indexedCause/filing.js';
+export type { RecordedCauseTicket } from './recorders/observability/indexedCause/ticket.js';
+export type {
+  RecordedCauseDatabase,
+  RecordedCauseRef,
+  RecordedCauseAccess,
+  OpenIndexedCauseOptions,
+  IndexedCauseGap,
+  IndexRecordedCauseResult,
+  RecordedCauseTarget,
+  OpenIndexedCauseResult,
+} from './trace-toolpack/indexedCause/types.js';
 // `openRecording` — a saved run (`recordRun(...).toRecording()`, live or
 // parsed back from JSON) reopened as toolpack artifacts. The one adapter
 // between the recording shape the viewers read and the artifact bag the
