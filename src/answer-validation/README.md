@@ -34,14 +34,15 @@ replace redaction.
 
 The check also reads this run's tool calls: `name`, `callId` and `outcome`
 (`ok` / `error` / `not-run`), never arguments or results. The ledger is tracked
-state of the run that owns the check (`AgentState.toolCallLedger`), written beside
-every `stream.tool_end` bracket (`src/core/agent/stages/toolCalls/observation/observationsOperations.ts` · `emitToolEnd`) and only
-on an agent with `answerValidation`, so it cannot hold another run's calls and
-no other agent's record changes. It is read at the moment of the check
+state of the run that owns the check (`AgentState.toolCallLedger`). Enabling
+either `answerValidation` or `negativeClaims` records each call beside its
+`stream.tool_end` bracket (`src/core/agent/stages/toolCalls/observation/observationsOperations.ts` · `emitToolEnd`).
+Each run has its own ledger. It is read at the moment of the check
 (`toolLedger.ts` · `ledgerAtCheck`). `complete: false` says the list may
 disagree with what the run did: past `limits.maxToolCalls`, an oversized name or
 id, a call still open (its `tool_start` with no `tool_end`), a tool that
-declared `pending`, a reply whose calls never went out (a cut-off or wrapped-up
+declared `pending` (even when a size or column check rejects the resumed result),
+a reply whose calls never went out (a cut-off or wrapped-up
 turn), a `resumeOnError`
 leg, or a resumed checkpoint written before ledgers existed. It fails closed: a
 check that reads the list while it is incomplete gets `unverified`

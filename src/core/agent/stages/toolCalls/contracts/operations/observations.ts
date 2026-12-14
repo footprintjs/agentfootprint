@@ -19,5 +19,6 @@ export interface ToolObservationsOperations {
     declaredStatus?: string | undefined,
     negativeResultId?: string,
     refusalArgs?: Readonly<Record<string, unknown>>,
+    pendingAtReturn?: true,
   ) => void;
 }

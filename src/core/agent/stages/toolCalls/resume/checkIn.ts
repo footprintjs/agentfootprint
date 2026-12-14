@@ -372,6 +372,7 @@ export function buildResumeCheckIn(
         undefined,
         negativeResultId,
         args,
+        scriptSeen.pendingAtReturn,
       );
       links.bracketSettled(scope, decisionSettlement);
       typedEmit(scope, 'agentfootprint.agent.iteration_end', {

@@ -327,6 +327,7 @@ export function buildResumeCredential(
         undefined,
         dispatched.negativeResultId,
         args,
+        scriptSeen.pendingAtReturn,
       );
       links.bracketSettled(scope, consentSettlement);
       typedEmit(scope, 'agentfootprint.agent.iteration_end', {

@@ -420,6 +420,7 @@ export function buildResumeAsk(
         undefined,
         negativeResultId,
         args,
+        scriptSeen.pendingAtReturn,
       );
       links.bracketSettled(scope, askSettlement);
       typedEmit(scope, 'agentfootprint.agent.iteration_end', {
