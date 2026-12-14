@@ -4,7 +4,7 @@ title: SequenceBuilder
 
 # Class: SequenceBuilder
 
-Defined in: [src/core-flow/Sequence.ts:349](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L349)
+Defined in: [src/core-flow/Sequence.ts:352](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L352)
 
 Fluent builder. Reads as natural English:
   Sequence.create().step('a', A).pipeVia(fn).step('b', B).build()
@@ -20,7 +20,7 @@ next step (otherwise the default string-chain mapper is used).
 
 > **new SequenceBuilder**(`opts`): `SequenceBuilder`
 
-Defined in: [src/core-flow/Sequence.ts:356](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L356)
+Defined in: [src/core-flow/Sequence.ts:359](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L359)
 
 #### Parameters
 
@@ -38,7 +38,7 @@ Defined in: [src/core-flow/Sequence.ts:356](https://github.com/footprintjs/agent
 
 > **build**(): [`Sequence`](/docs/api/classes/Sequence)
 
-Defined in: [src/core-flow/Sequence.ts:401](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L401)
+Defined in: [src/core-flow/Sequence.ts:404](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L404)
 
 #### Returns
 
@@ -50,7 +50,7 @@ Defined in: [src/core-flow/Sequence.ts:401](https://github.com/footprintjs/agent
 
 > **pipeVia**(`fn`): `this`
 
-Defined in: [src/core-flow/Sequence.ts:396](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L396)
+Defined in: [src/core-flow/Sequence.ts:399](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L399)
 
 Transform the previous step's string output before it reaches the
 next step. Consumed once by the next `.step()` call. Default
@@ -75,7 +75,7 @@ Reads as English: `.step('a', A).pipeVia(fn).step('b', B)`
 
 > **step**(`id`, `runner`, `opts?`): `this`
 
-Defined in: [src/core-flow/Sequence.ts:370](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L370)
+Defined in: [src/core-flow/Sequence.ts:373](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L373)
 
 Add a step. Runner must accept `{ message: string }` and return `string`.
 First step receives the Sequence input; subsequent steps receive the
