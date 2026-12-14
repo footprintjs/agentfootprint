@@ -6,4 +6,4 @@ title: SequenceOutput
 
 > **SequenceOutput** = `string`
 
-Defined in: [src/core-flow/Sequence.ts:74](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L74)
+Defined in: [src/core-flow/Sequence.ts:75](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L75)

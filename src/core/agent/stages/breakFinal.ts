@@ -15,6 +15,7 @@
  */
 
 import type { TypedScope } from 'footprintjs';
+import { RECEIPT_KEY } from '../../../lib/conventions.js';
 import { PRIVATE_FIELDS_KEY } from '../../../redaction/privateFields.js';
 import type { AgentState } from '../types.js';
 
@@ -22,14 +23,21 @@ import type { AgentState } from '../types.js';
  * Select names before reading values: reading a discarded private carrier
  * would still teach the engine's mapper taint about its metadata primitives. */
 export function finalBranchInput(parent: object, validated: boolean): Record<string, unknown> {
+  const keys = Object.keys(parent);
+  const covered = keys.includes('runRedaction');
   return Object.fromEntries(
-    Object.keys(parent)
+    keys
       .filter((key) => key !== PRIVATE_FIELDS_KEY)
       .map((key) => [key, (parent as Record<string, unknown>)[key]] as const)
-      // Existing writable-key reads still participate in native mapper taint,
-      // even though those fields must not be frozen into Final's input.
+      // Keep tracked reads. Final never consumes the parent's receipt, policy or tool owner.
+      // Forwarding those objects beside protected values would mark equal primitives
+      // (such as epoch 1) on the shared rule for later members of this run.
       .filter(
         ([key]) =>
+          !(
+            covered &&
+            (key === RECEIPT_KEY || key === 'runRedaction' || key === 'toolResourceOwner')
+          ) &&
           key !== 'finalContent' &&
           key !== 'newMessages' &&
           !(validated && key === 'answerValidationCommitted'),

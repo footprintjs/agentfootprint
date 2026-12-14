@@ -147,6 +147,8 @@ it('filters only closed metadata before value access and retains ordinary tracke
     newMessages: [],
     answerValidationCommitted: false,
     publicFacts: { turn: 1 },
+    receipt: { basis: { epoch: 1 } },
+    toolResourceOwner: { version: 1 },
     privateRecordFieldsUser: 'ordinary user field',
     argumentResolutions: [{ value: 'must retain native policy' }],
   });
@@ -171,6 +173,8 @@ it('filters only closed metadata before value access and retains ordinary tracke
     ['__proto__']: 'PUBLIC-OWN-KEY',
     answerValidationCommitted: false,
     publicFacts: { turn: 1 },
+    receipt: { basis: { epoch: 1 } },
+    toolResourceOwner: { version: 1 },
     privateRecordFieldsUser: 'ordinary user field',
     argumentResolutions: [{ value: 'must retain native policy' }],
     userSecret: 1,
@@ -181,24 +185,28 @@ it('filters only closed metadata before value access and retains ordinary tracke
   expect(userReads).toBe(2);
 });
 
-it('preserves native taint from a caller-selected writable Final value before discarding it', async () => {
-  const inner = flowChart('Keep final inputs', () => {}, 'keep-final-inputs').build();
-  const outer = flowChart(
-    'Seed',
-    (scope) => {
-      scope.finalContent = SECRET;
-      scope.publicAlias = { value: SECRET };
-    },
-    'seed',
-  )
-    .addSubFlowChart('final-input-fixture', inner, 'Final input fixture', {
-      inputMapper: (parent) => finalBranchInput(parent, false),
-    })
-    .build();
-  const executor = new FlowChartExecutor(outer);
-  executor.setRedactionPolicy({ keys: ['finalContent'] });
-  await executor.run();
-  const child = executor.getSnapshot({ redact: true }).subflowResults?.['final-input-fixture'];
-  expect(child?.treeContext?.globalContext).toMatchObject({ publicAlias: { value: 'REDACTED' } });
-  expect(child?.treeContext?.globalContext).not.toHaveProperty('finalContent');
-});
+it.each(['finalContent', 'receipt', 'runRedaction', 'toolResourceOwner'])(
+  'preserves native taint from caller-selected %s before discarding it in Final',
+  async (key) => {
+    const inner = flowChart('Keep final inputs', () => {}, 'keep-final-inputs').build();
+    const outer = flowChart(
+      'Seed',
+      (scope) => {
+        if (key !== 'finalContent') scope.runRedaction = { keys: [key] };
+        scope[key] = SECRET;
+        scope.publicAlias = { value: SECRET };
+      },
+      'seed',
+    )
+      .addSubFlowChart('final-input-fixture', inner, 'Final input fixture', {
+        inputMapper: (parent) => finalBranchInput(parent, false),
+      })
+      .build();
+    const executor = new FlowChartExecutor(outer);
+    executor.setRedactionPolicy({ keys: [key] });
+    await executor.run();
+    const child = executor.getSnapshot({ redact: true }).subflowResults?.['final-input-fixture'];
+    expect(child?.treeContext?.globalContext).toMatchObject({ publicAlias: { value: 'REDACTED' } });
+    expect(child?.treeContext?.globalContext).not.toHaveProperty(key);
+  },
+);
