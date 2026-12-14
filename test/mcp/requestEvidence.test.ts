@@ -339,7 +339,9 @@ describe('saved retry evidence — S1 the saved run gives back every attempt', (
       expect(filed).toHaveLength(1);
       const start = events.find((e) => e.type === 'agentfootprint.stream.tool_start');
       const evidence = payloadOf(filed[0]);
+      expect(start?.payload.callOccurrenceKey).toHaveLength(5);
       expect(evidence).toEqual({
+        callOccurrenceKey: start?.payload.callOccurrenceKey,
         toolCallId: 'tc-1',
         toolName: 'search_tickets',
         iteration: start?.payload.iteration ?? 1,
@@ -409,6 +411,7 @@ describe('saved retry evidence — S2/S3 a cancelled run still carries its reque
       expect(filedIn(events).map(payloadOf)).toEqual([
         {
           toolCallId: 'tc-wait',
+          callOccurrenceKey: expect.any(Array),
           toolName: 'search_tickets',
           iteration: expect.any(Number),
           origin: 'http://mcp.example.test',
@@ -528,6 +531,47 @@ describe('saved retry evidence — S4 a 503 received is not an operation that su
 // ─── S5 concurrent runs on one connection ────────────────────────────
 
 describe('saved retry evidence — S5 concurrent runs on one connection stay separate', () => {
+  it.each([0, 1])('ties a saved retry to sibling %i despite equal provider IDs', async (index) => {
+    const endpoint = mcpEndpoint(({ id, q, n }) =>
+      q === 'retry' ? (n === 1 ? throttled() : answered(id)) : unavailable(),
+    );
+    const client = await mcpClient({
+      name: 'tickets',
+      transport: { transport: 'http', url: URL_, fetch: endpoint.fetch },
+      retryOnThrottle: { baseDelayMs: 1, jitter: 'none' },
+    });
+    try {
+      const toolCalls = [0, 1].map((position) => ({
+        id: 'same',
+        name: 'search_tickets',
+        args: { q: position === index ? 'retry' : 'other' },
+      }));
+      const agent = Agent.create({
+        provider: mock({ replies: [{ toolCalls }, { content: 'done' }] }),
+        model: 'mock',
+      })
+        .tools(await client.tools())
+        .build();
+      const rec = recordRun(agent);
+      await agent.run({ message: 'Find both.' });
+      const saved = await savedAndReloaded(rec);
+      const starts = saved.filter((row) => row.type === 'agentfootprint.stream.tool_start');
+      const attempts = filedIn(saved).map(payloadOf);
+      expect(attempts.map((e) => e.toolCallId)).toEqual(['same', 'same']);
+      expect(starts).toHaveLength(2);
+      const retried = attempts.find((e) => e.attempts.length === 2);
+      const single = attempts.find((e) => e.attempts.length === 1);
+      expect(retried?.attempts.map((a) => a.status)).toEqual([429, 200]);
+      expect(retried?.end.effect).toBe('unknown');
+      expect(retried?.callOccurrenceKey).toHaveLength(5);
+      expect(retried?.callOccurrenceKey).toEqual(starts[index]?.payload.callOccurrenceKey);
+      expect(single?.callOccurrenceKey).toEqual(starts[1 - index]?.payload.callOccurrenceKey);
+      expect(retried?.callOccurrenceKey).not.toEqual(single?.callOccurrenceKey);
+    } finally {
+      await client.close();
+    }
+  });
+
   it('two runs sharing one MCP client each save exactly their own attempts', async () => {
     // `alpha` is throttled twice while `beta` is sent and answered: their
     // requests interleave on ONE connection, and each run must get its own.
@@ -745,6 +789,7 @@ describe('saved retry evidence — S9 concurrent calls in one run, and a call wi
       const filed = filedIn(events).map(payloadOf);
 
       expect(filed.map((e) => e.toolCallId).sort()).toEqual(['tc-both#inner-1', 'tc-both#inner-2']);
+      for (const child of filed) expect(child).not.toHaveProperty('callOccurrenceKey');
       const slow = filed.find((e) => e.attempts.length === 3);
       const fast = filed.find((e) => e.attempts.length === 1);
       expect(slow?.attempts.map((r) => r.outcome)).toEqual(['refused', 'refused', 'answered']);
@@ -795,6 +840,26 @@ describe('saved retry evidence — S9 concurrent calls in one run, and a call wi
 // ─── S10 under the app's redaction rule ──────────────────────────────
 
 describe("saved retry evidence — S10 the app's redaction rule serves the record", () => {
+  it('honours explicit withholding of the occurrence on a saved request', async () => {
+    const endpoint = mcpEndpoint(({ id }) => answered(id));
+    const client = await mcpClient({
+      name: 'tickets',
+      transport: { transport: 'http', url: URL_, fetch: endpoint.fetch },
+      retryOnThrottle: { baseDelayMs: 1, jitter: 'none' },
+    });
+    try {
+      const agent = await agentFor(client, 'tc-hidden', 'printer', { keys: ['callOccurrenceKey'] });
+      const rec = recordRun(agent);
+      await agent.run({ message: 'find it' });
+      const evidence = payloadOf(filedIn(await savedAndReloaded(rec))[0]);
+      expect(evidence.callOccurrenceKey).toMatch(/^(?:\[)?REDACTED(?:\])?$/);
+      expect(evidence.attempts).toHaveLength(1);
+      expect(endpoint.bodies().join('')).not.toContain('callOccurrenceKey');
+    } finally {
+      await client.close();
+    }
+  });
+
   it('a redacted run keeps every attempt, reason, wait and end; the declared label is served as the placeholder', async () => {
     const endpoint = mcpEndpoint(({ id, n }) => (n === 1 ? throttled() : answered(id)));
     const client = await mcpClient({
@@ -808,6 +873,7 @@ describe("saved retry evidence — S10 the app's redaction rule serves the recor
       await agent.run({ message: 'find it' });
       const evidence = payloadOf(filedIn(await savedAndReloaded(rec))[0]);
 
+      expect(evidence.callOccurrenceKey).toHaveLength(5);
       // The library's own words and numbers are not the app's data: they stay.
       expect(evidence.attempts).toEqual([
         { attempt: 1, ...RATE_LIMITED, waitMs: 10 },
@@ -1168,7 +1234,11 @@ describe('saved retry evidence — S18 a call that runs on resume', () => {
         paused.checkpoint,
         checkInApproved({ request: pausedRequest(paused), by: 'alice' }),
       );
-      const evidence = payloadOf(filedIn(await savedAndReloaded(rec, 'approved-run'))[0]);
+      const saved = await savedAndReloaded(rec, 'approved-run');
+      const evidence = payloadOf(filedIn(saved)[0]);
+      const end = saved.find((e) => e.type === 'agentfootprint.stream.tool_end');
+      expect(evidence.callOccurrenceKey).toHaveLength(5);
+      expect(evidence.callOccurrenceKey).toEqual(end?.payload.callOccurrenceKey);
 
       expect(evidence.toolCallId).toBe('tc-approved');
       expect(evidence.attempts.map((r) => r.outcome)).toEqual(['refused', 'answered']);

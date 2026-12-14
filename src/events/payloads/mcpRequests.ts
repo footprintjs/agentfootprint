@@ -1,3 +1,5 @@
+import type { ToolCallEventIdentity } from './dependencyTypes.js';
+
 // ─── tools.mcp_client — one use of an MCP client pool ────────────────────────
 
 /**
@@ -352,7 +354,10 @@ export interface ToolRequestEnd {
  * there and then, inside the call, so it is never filed after its run, and no
  * request is sent after it. The framework stamps `toolCallId`, `toolName` and
  * `iteration` from the dispatch, so two calls, or two runs, sharing one MCP
- * connection never mix their attempts.
+ * connection never mix their attempts. A native outer dispatch carries its
+ * own `callOccurrenceKey` even when sibling calls reuse a provider ID.
+ * Nested calls and older recordings can lack this key. The key identifies
+ * one dispatch and does not link it to any earlier failed call.
  *
  * ALLOW-LISTED, field by field: numbers, the library's own words, the
  * endpoint label the app declared, or else the endpoint's origin. Never the
@@ -363,10 +368,8 @@ export interface ToolRequestEnd {
  * retry off (`retryOnThrottle: false` on a plain transport) there is no series
  * and no event.
  */
-export interface ToolsRequestAttemptsPayload {
-  readonly toolCallId: string;
+export interface ToolsRequestAttemptsPayload extends ToolCallEventIdentity {
   readonly toolName: string;
-  readonly iteration: number;
   /** The `endpointLabel` the app declared for this endpoint, when it declared one. */
   readonly endpoint?: string;
   /** Otherwise the endpoint's ORIGIN — scheme, host and port, nothing else. */

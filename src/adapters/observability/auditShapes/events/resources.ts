@@ -234,6 +234,7 @@ export function resourcesShapes() {
       toolCallId: str,
       toolName: str,
       iteration: num,
+      callOccurrenceKey: listOf(num),
       endpoint: str,
       origin: str,
       attempts: listOf(boundRequestAttempt),

@@ -1454,6 +1454,7 @@
     "attempts[].retryAfterMs": "kept",
     "attempts[].status": "kept",
     "attempts[].waitMs": "kept",
+    "callOccurrenceKey[]": "kept",
     "end.attempts": "kept",
     "end.during": "kept",
     "end.effect": "kept",

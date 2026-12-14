@@ -15,7 +15,7 @@
  * any run exists can never reach a scope (`resilienceHooks` says the same of
  * the provider decorators). The call is the one thing both sides share, so the
  * port rides the call — and the identity on the event (`toolCallId`,
- * `toolName`, `iteration`, the run's ids in the meta) is stamped HERE, from the
+ * `toolName`, `iteration`, optional occurrence and run IDs) comes from the
  * dispatch, never by whatever files: a filing cannot claim another call.
  *
  * Why an internal symbol and not a public `ctx` field: this is the evidence
@@ -46,16 +46,14 @@ import type {
   ToolRequestPermission,
   ToolsRequestAttemptsPayload,
 } from '../events/payloads.js';
+import { storedCallOccurrenceField } from '../lib/callOccurrence.js';
 import { typedEmit, type EmitableScope } from '../recorders/core/typedEmit.js';
 
 /** At most this many attempts are listed per request; the rest are counted (`omitted`). */
 export const MAX_REQUEST_ATTEMPT_ROWS = 100;
 
 /** What a request's series files: the event's payload, less the identity the dispatcher stamps. */
-export type RequestEvidence = Omit<
-  ToolsRequestAttemptsPayload,
-  'toolCallId' | 'toolName' | 'iteration'
->;
+export type RequestEvidence = Omit<ToolsRequestAttemptsPayload, keyof RequestEvidenceCall>;
 
 /** Where one dispatched call's request evidence goes. */
 export interface RequestEvidenceSink {
@@ -72,11 +70,10 @@ export interface RequestEvidencePort {
 }
 
 /** The call the sink files for — the dispatch's own identity. */
-export interface RequestEvidenceCall {
-  readonly toolName: string;
-  readonly toolCallId: string;
-  readonly iteration: number;
-}
+export type RequestEvidenceCall = Pick<
+  ToolsRequestAttemptsPayload,
+  'toolName' | 'toolCallId' | 'iteration' | 'callOccurrenceKey'
+>;
 
 /**
  * The port for one dispatch: files `agentfootprint.tools.request_attempts`
@@ -87,6 +84,7 @@ export function requestEvidenceFor(
   scope: EmitableScope,
   call: RequestEvidenceCall,
 ): RequestEvidencePort {
+  const occurrence = storedCallOccurrenceField(call);
   const sink: RequestEvidenceSink = {
     file: (evidence) => {
       const served = servedRequestEvidence(evidence);
@@ -99,6 +97,7 @@ export function requestEvidenceFor(
           toolCallId: call.toolCallId,
           toolName: call.toolName,
           iteration: call.iteration,
+          ...occurrence,
           ...served,
         });
       } catch (err) {

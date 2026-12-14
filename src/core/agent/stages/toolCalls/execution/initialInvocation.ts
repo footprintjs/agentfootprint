@@ -205,11 +205,7 @@ export async function invokeInitialTool(
         toolCallId: frame.tc.id,
         iteration: frame.iteration,
       }),
-      ...requestEvidenceFor(scope, {
-        toolName: frame.tc.name,
-        toolCallId: frame.tc.id,
-        iteration: frame.iteration,
-      }),
+      ...requestEvidenceFor(scope, declarationCall),
       ...mcpClientUseFor(scope, { toolCallId: frame.tc.id }),
       ...frame.toolDispatchCtx(
         scope,
