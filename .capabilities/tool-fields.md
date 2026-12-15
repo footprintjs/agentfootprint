@@ -1,1 +1,0 @@
-| Verify structured answer fields against one authorized tool result with automatic text, count and measurement checks, one saved decision per field | `toolFieldVerification` | `src/answer-validation/verification/fields/index.ts` | unreleased |
