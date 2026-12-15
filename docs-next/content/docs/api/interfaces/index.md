@@ -2,7 +2,7 @@
 title: Interfaces
 ---
 
-427 exported from `agentfootprint`.
+428 exported from `agentfootprint`.
 
 [Scope event payloads](/docs/api/interfaces/scope-events) · [Flow event payloads](/docs/api/interfaces/flow-events)
 
@@ -27,6 +27,7 @@ title: Interfaces
 - [`AnswerValidationContext`](/docs/api/interfaces/AnswerValidationContext)
 - [`AnswerValidationOptions`](/docs/api/interfaces/AnswerValidationOptions)
 - [`AnswerValidationReport`](/docs/api/interfaces/AnswerValidationReport)
+- [`AnswerVerificationSetup`](/docs/api/interfaces/AnswerVerificationSetup)
 - [`ArgumentRow`](/docs/api/interfaces/ArgumentRow)
 - [`AroundTurn`](/docs/api/interfaces/AroundTurn)
 - [`ArtifactConformanceKit`](/docs/api/interfaces/ArtifactConformanceKit)

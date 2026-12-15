@@ -1,0 +1,21 @@
+---
+title: Verify individual answer fields
+description: Route structured answer fields to trusted comparisons and inspect the decisions in a saved run.
+---
+
+A person selects three rows. The model reports a count. Compare that field with the current selection before treating it as checked.
+
+Use `.outputSchema()` and `.answerVerification(setup)` together. The host declares the fields, evidence and permitted comparisons in `AnswerVerificationSetup`, a type exported from `agentfootprint`. Pass a plain object with data properties. The delivery mode belongs to the optional base policy. Each route matches the task, field kind, scope and contract exactly. A missing route leaves the check unresolved.
+
+<CodeFile path="examples/features/139-answer-verification.ts" region="verification" />
+
+## Set the boundaries
+
+- Give each field a JSON Pointer and a stable ID. Use non-sensitive IDs and diagnostic codes because they can appear in saved reports.
+- Replace the example's fixed source with a read scoped to the caller. Check permission both before the read and for the returned occurrence. Admit only proposals supported by the expected evidence. Change the revision when data, authorization or comparison behavior changes.
+- A setup allows up to 32 fields and 128 routes. Set each route deadline below the validation timeout. Honor cancellation in async comparisons. A deadline cannot interrupt synchronous code.
+- The default observes and delivers the answer even if a comparison fails. To enforce an existing [answer validation policy](/docs/build/output-schema), pass it as `setup.base` instead of also calling `.answerValidation()`. Its checks and delivery mode still apply. A new comparison cannot satisfy a missing base check.
+
+## Replay a decision
+
+Start recording before the run. Each enrolled field has a numbered stage in Final. The stage points into that turn's saved check report. A missing or redacted report leaves the decision unavailable. Inspecting the recording never calls the verifier again.

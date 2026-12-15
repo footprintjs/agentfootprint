@@ -43,6 +43,7 @@
     "runbooks-inside-a-fan-out",
     "flowchart-as-tool",
     "output-schema",
+    "answer-verification",
     "strict-output",
     "grounding",
     "evidence-gate",

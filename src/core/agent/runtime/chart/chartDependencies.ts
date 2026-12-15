@@ -1,3 +1,4 @@
+import { verificationBindings } from '../../../../answer-validation/verification/pin.js';
 import { canQualifyProvenWindow } from '../provenWindow.js';
 import { preAnswerReads } from '../../answerReview/reads.js';
 import { hostWriters } from '../../hostEnd/projection.js';
@@ -283,6 +284,7 @@ export function chartDependencies(
         }),
         ...(this.configuration.answerValidationConfig !== undefined && {
           validated: true as const,
+          verifierBindings: verificationBindings(this.configuration.answerValidationConfig),
         }),
         ...(environment.displayNameOfFor !== undefined && {
           displayNameOfFor: environment.displayNameOfFor,

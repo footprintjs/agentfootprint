@@ -9,6 +9,7 @@ import { draftClock, type ClockDraft } from '../../../../time/clock.js';
 import type { Tool } from '../../../../tools/tools.js';
 import type { AgentInput, RunConfig, RunConfigContext } from '../../types.js';
 import { buildSeedStage } from '../../stages/seed.js';
+import { verificationPlanFields } from '../../verificationPlan.js';
 import { resolveAnswerReviewMode } from '../../answerReview/options.js';
 import { type HonestyLayers } from '../../honesty/armed.js';
 import type { AgentConfiguration } from '../configuration/types.js';
@@ -47,6 +48,7 @@ export function seedFactory(environment: SeedEnvironment) {
       return l;
     };
     const seed = buildSeedStage({
+      ...verificationPlanFields(environment.configuration.answerValidationConfig),
       ...(environment.configuration.turnResourceCatalog && {
         catalog: (run.value.turnCatalogRun ??= {
           port: environment.configuration.turnResourceCatalog,

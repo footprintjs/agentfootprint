@@ -1,7 +1,6 @@
 import type { OmissionCheck } from '../honesty/sourceOmission.js';
 import { readAnswerRows } from './answer/stage.js';
-import { readSourceConsultation } from './choose/sourceConsultation.js';
-import { readIntegrityFindings } from './choose/stage.js';
+import { readIntegrityFindings, readConsultation } from './choose/stage.js';
 import { composeWarning } from './compose/stage.js';
 import { gatherWarning, prepareWarning, readPause } from './gather/stage.js';
 import { readArgumentAsk, readContingentRows, readInputs } from './inputs/stage.js';
@@ -34,9 +33,6 @@ export function foldState(
   readResultEvidence(gathered, declarations, enteredArguments);
   readAnswerRows(state, g, served, retain);
   const integrity = readIntegrityFindings(state, g);
-  const consultation =
-    g.fired.has('asked') || g.fired.has('argument-asked')
-      ? undefined
-      : readSourceConsultation(recorded, g, retain, checkOmission);
+  const consultation = readConsultation(recorded, g, retain, checkOmission);
   return composeWarning(gathered, integrity, declarationAddresses, retain, consultation);
 }

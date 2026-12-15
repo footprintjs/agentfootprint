@@ -1,4 +1,6 @@
 export interface HonestyState {
+  /** Host verification plan digest for this request, checked before resume and retry. */
+  verificationPlanPin?: string;
   /** Served, occurrence-keyed checks from the opt-in initial argument gate. */
   initialArgumentAdmission?: import('../../honesty/initialArgumentAdmissionRecord.js').InitialArgumentAdmissionRecord;
   /** Dispatch-owned evidence about this native turn's program execution. */
