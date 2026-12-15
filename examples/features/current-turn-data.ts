@@ -1,7 +1,7 @@
 /** npm run example examples/features/current-turn-data.ts */
 import assert from 'node:assert/strict';
 import { Agent, isSaidByPerson } from 'agentfootprint';
-import { invokeModelGateway } from 'agentfootprint/providers';
+import { invokeModelGateway, wrapProvider } from 'agentfootprint/providers';
 
 export const meta = {
   id: 'features/current-turn-data',
@@ -12,7 +12,7 @@ export const meta = {
 
 const model = 'us.anthropic.claude-sonnet-4-6';
 const requests: { messages: { role: string; content: string }[] }[] = [];
-const provider = invokeModelGateway({
+const gateway = invokeModelGateway({
   baseUrl: 'https://example.invalid',
   model,
   apiKeyHeader: 'api-key',
@@ -30,6 +30,20 @@ const provider = invokeModelGateway({
     });
   },
 });
+
+// #region wrapped
+let calls = 0;
+const provider = wrapProvider(gateway, {
+  async complete(_request, next) {
+    calls++;
+    return next.complete();
+  },
+  async *stream(_request, next) {
+    calls++;
+    yield* next.stream!();
+  },
+});
+// #endregion wrapped
 
 async function main() {
   // #region selection
@@ -63,6 +77,7 @@ async function main() {
   }
   // #endregion selection
 
+  assert.equal(calls, 2);
   assert.equal(requests.length, 2);
   assert.match(requests[0]!.messages.at(-1)!.content, /Region East/);
   assert.match(requests[1]!.messages.at(-1)!.content, /Region West/);

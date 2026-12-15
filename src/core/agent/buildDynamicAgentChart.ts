@@ -70,6 +70,7 @@ import { timeClockArg, timeLimitsArg, timeWindowsArg } from './chartTimeInputs.j
 import { mountInputsLayer, mountResultsLayer, RESULTS_LOOP_TARGET } from './honesty/mounts.js';
 import type { AgentState } from './types.js';
 import { dynamicTurnSeed } from './dynamicTurnSeed.js';
+import { routeForToolOffer } from '../slots/composeSkillCatalog.js';
 
 /**
  * Build the Dynamic-ReAct agent chart from the shared `AgentChartDeps`.
@@ -233,11 +234,7 @@ export function buildDynamicAgentChart(deps: AgentChartDeps): FlowChart {
         // PREVIOUS iteration's value, which would offer a stale menu). The Injection
         // Engine mounts before this branch, so `nextSkillCursor` is already written.
         currentSkillId: (parent.nextSkillCursor ?? parent.currentSkillId) as string | undefined,
-        // The turn-start verdict (SG-C) — the Compose stage leads read_skill's
-        // description with the menu while it is outstanding.
-        turnRoute: parent.turnRoute as
-          | import('../../injection-engine/routingPolicy.js').TurnRoute
-          | undefined,
+        turnRoute: routeForToolOffer(parent, deps.stableDirectoryIds),
         // The step pointer (9.18.0) — the exact cursor pattern three lines
         // up: the FRESH value lives under `nextStepPointer` (the engine
         // wrote it this iteration; always a defined carrier when steps are

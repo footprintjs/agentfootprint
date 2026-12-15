@@ -114,7 +114,7 @@ export interface ModelConfiguration {
   readonly skillBrains?: import('../../skillBrains.js').FoldedSkillBrains;
   /** How skills reach the model (`skillContext/decide.ts`); undefined with no skill. */
   readonly skillContext?: import('../../skillContext/decide.js').SkillContextDecision;
-  readonly readSkillDescription?: 'compact';
+  readonly readSkillDescription?: import('../../types/skillContext.js').AgentSkillContextOptions['readSkillDescription'];
 
   /**
    * The evidence gate (9.35.0) — `.namesAndNumbersFromEvidence()`, resolved by

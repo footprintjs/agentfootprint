@@ -3,6 +3,35 @@ import { menuOutstanding, type TurnRoute } from '../../injection-engine/routingP
 import { roleVisibleClaim } from '../agent/skillContext/toolVisibility.js';
 import type { ToolClaim } from '../agent/buildToolRegistry.js';
 import { partyOfClaim, type WireCandidate } from './wireCollisions.js';
+import type { AgentState } from '../agent/types.js';
+import { skillVisibleToRole } from '../../lib/spokenIds.js';
+
+/**
+ * A directory replaces a menu only when it covers every visible route. Equal
+ * softmax shares can mask positive matches, so consult the raw scores. Keep
+ * the actual verdict on the parent for routing, the guard and the record.
+ */
+export function routeForToolOffer(
+  state: Readonly<Partial<AgentState>>,
+  directoryIds?: readonly string[],
+): TurnRoute | undefined {
+  const route = state.turnRoute;
+  if (!directoryIds || !route?.offered) return route;
+  const offered = new Set(route.offered);
+  const hidden = new Set(state.hiddenSkillIds);
+  const visible = directoryIds.filter((id) => skillVisibleToRole(id, hidden));
+  if (offered.size !== visible.length || !visible.every((id) => offered.has(id))) return route;
+  if (route.relevance !== undefined) {
+    const scores = state.entryScores;
+    if (
+      !scores ||
+      scores.length !== offered.size ||
+      !scores.every((s) => s.score === 0 && offered.has(s.id))
+    )
+      return route;
+  }
+  return undefined;
+}
 
 /** Keep a static implementation's identity, using a visible claim if it is shared. */
 export function staticSkillCandidates(

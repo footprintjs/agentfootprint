@@ -192,8 +192,8 @@ export function configureAgent(
       : evidenceGate;
   applySkillContext(config, opts.provider, opts.model, opts.skillContext, skillBrains);
   if (opts.readSkillDescription !== undefined) {
-    if (opts.readSkillDescription !== 'compact')
-      throw new TypeError("Agent: readSkillDescription must be 'compact'.");
+    if (opts.readSkillDescription !== 'compact' && opts.readSkillDescription !== 'stable')
+      throw new TypeError("Agent: readSkillDescription must be 'compact' or 'stable'.");
     config.readSkillDescription = opts.readSkillDescription;
   }
   config.limitsTravelWithTheAnswerValue = limitsTravelWithTheAnswer === true;

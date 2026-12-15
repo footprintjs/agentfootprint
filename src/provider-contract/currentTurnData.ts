@@ -23,14 +23,17 @@ type Route = {
 };
 const routes = new WeakMap<LLMProvider['complete'], Route>();
 
-// Only native callable pairs and single-recipient retry adapters can opt in.
+// Only native callable pairs and registered single-recipient paths can opt in.
 // Merely copying public provider declarations is insufficient.
 function qualify(provider: LLMProvider): Route | undefined {
-  const route = routes.get(provider.complete);
+  const complete = Object.getOwnPropertyDescriptor(provider, 'complete')?.value;
+  const route = routes.get(complete);
+  if (!route) return;
+  const stream = Object.getOwnPropertyDescriptor(provider, 'stream');
   if (
-    !route ||
-    route.binding !== provider.thinkingBinding ||
-    (provider.stream !== undefined && route.stream !== provider.stream) ||
+    route.binding !== Object.getOwnPropertyDescriptor(provider, 'thinkingBinding')?.value ||
+    (stream ? !('value' in stream) : 'stream' in provider) ||
+    (stream?.value !== undefined && route.stream !== stream.value) ||
     route.parent?.() === false
   )
     return;
@@ -47,17 +50,15 @@ export function registerTurnDataGateway(provider: LLMProvider, recipient: Resolv
     });
 }
 
-export function forwardTurnDataRetry(retry: LLMProvider, provider: LLMProvider): void {
-  // Do not sample a host's transport accessor while constructing an ordinary retry provider.
-  const leaf = Object.getOwnPropertyDescriptor(provider, 'complete');
-  if (!leaf || !('value' in leaf)) return;
+export function forwardTurnDataRoute(wrapper: LLMProvider, provider: LLMProvider): void {
   const inner = qualify(provider);
   if (!inner) return;
-  routes.set(retry.complete, {
+  const stream = provider.stream;
+  routes.set(wrapper.complete, {
     ...inner,
-    complete: retry.complete,
-    stream: retry.stream,
-    parent: () => qualify(provider) === inner,
+    complete: wrapper.complete,
+    stream: wrapper.stream,
+    parent: () => qualify(provider) === inner && provider.stream === stream,
   });
 }
 
@@ -100,7 +101,9 @@ type Attempt = {
   model: string;
   asked: string;
   message: Readonly<{ role: 'user'; content: string }>;
+  check: () => void;
   authorize: () => void;
+  local: () => void;
 };
 const attempts = new WeakMap<object, Attempt>();
 
@@ -118,6 +121,8 @@ export function prepareTurnData(
   const recipient = route?.recipient;
   if (!run || !route || !recipient || thinkingBindingOf(provider, asked).binding !== 'unbound')
     return refuseTurnData();
+  const stream = provider.stream;
+  const current = () => qualify(provider) === route && provider.stream === stream;
   const model = recipient(asked);
   const pinned = run.pinned;
   if (
@@ -136,24 +141,33 @@ export function prepareTurnData(
       selected: LLMProvider,
       hooks: LLMCallHooks,
     ): { hooks: LLMCallHooks; transport: LLMProvider; verify(): void; close(): void } {
-      if (selected !== provider || qualify(provider) !== route) return refuseTurnData();
+      if (selected !== provider || !current()) return refuseTurnData();
       const key = Object.freeze({});
-      let authorized = false;
+      let outcome: 'sent' | 'local' | undefined;
       attempts.set(key, {
         recipient,
         model,
         asked,
         message,
-        authorize() {
+        check() {
           if (
             !attempts.has(key) ||
-            qualify(provider) !== route ||
-            recipient(asked) !== model ||
             thinkingBindingOf(provider, asked).binding !== 'unbound' ||
-            frame(run.read) !== content
+            recipient(asked) !== model ||
+            !current()
           )
             return refuseTurnData();
-          authorized = true;
+        },
+        authorize() {
+          this.check();
+          if (frame(run.read) !== content) return refuseTurnData();
+          // Recheck after the host reader, which can itself change the route.
+          this.check();
+          outcome = 'sent';
+        },
+        local() {
+          this.check();
+          outcome ??= 'local';
         },
       });
       const bound: TicketHooks = { ...hooks, [ticket]: key };
@@ -162,10 +176,10 @@ export function prepareTurnData(
         transport: {
           name: provider.name,
           complete: route.complete,
-          ...(provider.stream && { stream: route.stream }),
+          ...(stream && { stream: route.stream }),
         },
         verify() {
-          if (!authorized) refuseTurnData();
+          if (!outcome) refuseTurnData();
         },
         close() {
           attempts.delete(key);
@@ -190,10 +204,40 @@ export function gatewayTurnData(
   return entry;
 }
 
-/** Check the inner transport again after a retry delay, before entering a fresh attempt. */
-export function checkTurnDataRetry(hooks: LLMCallHooks | undefined, provider: LLMProvider): void {
+// Return the exact callable pair, so a later property read cannot switch transports.
+export function checkedTurnDataRoute(hooks: LLMCallHooks | undefined, provider: LLMProvider) {
   const key = (hooks as TicketHooks | undefined)?.[ticket];
   if (!key) return;
   const attempt = attempts.get(key);
-  if (!attempt || qualify(provider)?.recipient !== attempt.recipient) refuseTurnData();
+  const route = qualify(provider);
+  if (!attempt || route?.recipient !== attempt.recipient) return refuseTurnData();
+  attempt.check();
+  return route;
+}
+
+/** A wrapper never receives the hooks. Its delegation expires when it settles,
+ * including calls still waiting for an asynchronous key or a retry delay. */
+export function openTurnDataWrapper(hooks: LLMCallHooks | undefined, inner: LLMProvider) {
+  const parent = (hooks as TicketHooks | undefined)?.[ticket];
+  if (!parent) return;
+  const entry = attempts.get(parent);
+  if (!entry) return refuseTurnData();
+  const key = Object.freeze({});
+  const route = checkedTurnDataRoute(hooks, inner);
+  if (!route) return refuseTurnData();
+  attempts.set(key, {
+    ...entry,
+    check() {
+      if (!attempts.has(key)) return refuseTurnData();
+      entry.check();
+    },
+  });
+  return {
+    route,
+    hooks: { ...hooks, [ticket]: key } as TicketHooks,
+    close(local: boolean) {
+      attempts.delete(key);
+      if (local) entry.local();
+    },
+  };
 }

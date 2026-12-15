@@ -35,6 +35,17 @@ supplied by the chosen strategy and decision-tree guidance. The listed strategy
 keeps the catalog fixed and omits cursor-specific menus. It leaves `skillContext`, tool scope and
 routing checks alone. An off-route pick still gets the graph's explanation.
 
+Use `readSkillDescription: 'stable'` when the model needs summaries and the same
+skill can remain active across turns. This keeps a directory of role-visible ids
+and descriptions in registration order. The automatic hint becomes a standing
+instruction. A full, unranked routing menu can reuse this directory even when
+there are additional open skills. Ranked and restricted menus, decision trees
+and custom hints keep their specific guidance.
+
+The model can still call `read_skill` to switch. The routing guard checks each
+pick, and the active skill still controls its scoped tools. Changing roles can
+change the directory and shorten the prefix eligible for caching.
+
 Run the example to compare the serialized tool sizes for the same two picks.
 Other tools and the system prompt can still change. Check routing quality and
 provider usage before drawing conclusions about cache savings.

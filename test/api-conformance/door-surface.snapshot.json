@@ -2663,7 +2663,8 @@
       "staticTools",
       "thinkingBindingOf",
       "thinkingHandlerFor",
-      "withTurnCatalogCompletionPolicy"
+      "withTurnCatalogCompletionPolicy",
+      "wrapProvider"
     ],
     "types": [
       "AccessTokenLike",
@@ -2791,6 +2792,8 @@
       "OpenAIProviderOptions",
       "ProviderIntervention",
       "ProviderKind",
+      "ProviderNext",
+      "ProviderWrapper",
       "ReplayPart",
       "ReplayPreparation",
       "ReportedUsage",

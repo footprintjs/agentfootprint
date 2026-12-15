@@ -40,6 +40,23 @@ export interface MenuHintOptions {
  */
 export const MENU_HINT_METADATA_KEY = 'skillMenuHint' as const;
 
+/** The stable directory has no moving cursor or promise that a menu is open. */
+export function stableDirectoryHint(): Injection {
+  return {
+    id: 'skill-menu-hint',
+    flavor: 'instructions',
+    description: 'Standing guidance for choosing skills',
+    trigger: { kind: 'always' },
+    metadata: { [MENU_HINT_METADATA_KEY]: 'stable', cache: 'always', cachePolicySource: 'default' },
+    inject: {
+      systemPrompt:
+        'When offered, use `read_skill` to request a skill that fits the conversation. ' +
+        'Treat any candidate ranking as guidance. You can also stay with the current skill ' +
+        'or answer directly without calling read_skill.',
+    },
+  };
+}
+
 const DEFAULT_BODY =
   "Note: a routing menu is open for this turn. The `read_skill` tool's description begins " +
   'with candidate skills (with advisory relevance when supplied). Read it and activate the ' +

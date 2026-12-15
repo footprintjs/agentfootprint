@@ -31,11 +31,15 @@ export interface AgentSkillContextOptions {
   readonly skillContext?: 'listed' | 'declared';
 
   /**
-   * Show only the role-visible skill ids in the ordinary `read_skill` description.
-   * This omits the cursor, reachability hints and skill summaries. Choose it when
-   * ids alone distinguish the skills. Outstanding routing menus and decision
-   * trees retain their guidance. Skill loading, permissions and the graph gate
-   * still follow their existing rules. Omit to keep the detailed description.
+   * Choose the `read_skill` description. Omit for the detailed cursor and
+   * reachability guidance. Both options preserve permissions, switching,
+   * skill loading, scoped tools and decision tree guidance.
+   *
+   * - `'compact'` shows only role-visible ids outside turn-start menus.
+   * - `'stable'` lists role-visible ids and summaries in registration order.
+   *   A full menu without a ranking reuses that directory. Ranked or partial
+   *   menus still describe the candidates. The automatic routing hint becomes
+   *   a standing, cacheable instruction. Custom hints keep their own rules.
    */
-  readonly readSkillDescription?: 'compact';
+  readonly readSkillDescription?: 'compact' | 'stable';
 }

@@ -321,7 +321,7 @@ export interface BuildToolRegistryOptions {
    * gate. Absent — `declared` — and not one line here changes.
    */
   readonly listedScopedTools?: true;
-  readonly readSkillDescription?: 'compact';
+  readonly readSkillDescription?: import('./types/skillContext.js').AgentSkillContextOptions['readSkillDescription'];
 }
 
 /**

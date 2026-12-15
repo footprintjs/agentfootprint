@@ -15,7 +15,7 @@ export const meta: ExampleMeta = {
   tags: ['features', 'skills', 'cache'],
 };
 
-async function measure(input: string, compact: boolean) {
+async function measure(input: string, mode?: 'compact' | 'stable') {
   const bytes: number[] = [];
   const picks = ['shipping', 'billing'];
   const provider = mock({
@@ -31,7 +31,7 @@ async function measure(input: string, compact: boolean) {
   const agent = Agent.create({
     provider,
     model: 'mock',
-    ...(compact && { readSkillDescription: 'compact' as const }),
+    ...(mode && { readSkillDescription: mode }),
   })
     .skill(
       defineSkill({
@@ -44,17 +44,24 @@ async function measure(input: string, compact: boolean) {
       defineSkill({ id: 'billing', description: 'Check an invoice.', body: 'Check the balance.' }),
     )
     .build();
-  await agent.run(input);
+  try {
+    await agent.run(input);
+  } finally {
+    await agent.shutdown();
+  }
   // #endregion compact
   return bytes;
 }
 
 export async function run(input: string) {
-  const ordinary = await measure(input, false);
-  const compact = await measure(input, true);
+  const ordinary = await measure(input);
+  const compact = await measure(input, 'compact');
+  const stable = await measure(input, 'stable');
+  assert.equal(stable.length, 3);
+  assert.equal(new Set(stable).size, 1);
   assert.equal(compact.length, 3);
   assert.ok(compact.every((size, i) => size < ordinary[i]));
-  return { ordinary, compact };
+  return { ordinary, compact, stable };
 }
 
 if (isCliEntry(import.meta.url)) {

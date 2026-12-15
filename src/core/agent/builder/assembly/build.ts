@@ -23,6 +23,7 @@ import { foldSkillBrains, type FoldedSkillBrains } from '../../skillBrains.js';
 import { checkThinkingSupport } from '../../thinkingSupport.js';
 import {
   defineMenuHint,
+  stableDirectoryHint,
   MENU_HINT_METADATA_KEY,
 } from '../../../../injection-engine/factories/defineMenuHint.js';
 import { formatCheckup } from '../../../../injection-engine/skillGraphCheckup.js';
@@ -254,7 +255,8 @@ export function assembleAgent<TAgent extends ConstructedAgent>(
       (i) => (i.metadata as Record<string, unknown> | undefined)?.[MENU_HINT_METADATA_KEY],
     )
   ) {
-    injections = [...injections, defineMenuHint()];
+    const hint = opts.readSkillDescription === 'stable' ? stableDirectoryHint() : defineMenuHint();
+    injections = [...injections, hint];
   }
   // ── The tool posture (9.36.0) — `.toolsFromActiveSkill()` ──────────
   // Applied to the FINAL injection list, for the reason every fold on this

@@ -48,8 +48,8 @@ export interface ReadSkillOffer {
    *  in `list_skills` (and in the enum) would just move the confusion; naming the
    *  boundary lets the model route around it in one step instead of guessing. */
   readonly showRefusable?: boolean;
-  /** Use only visible ids outside ranked menus and decision trees. */
-  readonly readSkillDescription?: 'compact';
+  /** Outside explicit menus and trees, list visible ids alone or with summaries. */
+  readonly readSkillDescription?: 'compact' | 'stable';
   /**
    * Ids removed from the description ENTIRELY — not listed as reachable, not
    * listed as refusable, not named at all (9.11.0).
@@ -520,14 +520,11 @@ export function resolveReadSkillDescriptor(
 
   const skillIds = visible.map((s) => s.id);
   const line = (s: Injection): string => `  - ${s.id}: ${s.description ?? '(no description)'}`;
-  // Keep the role-visible ids in registration order. A cursor move keeps
-  // the same description, a change in visibility changes it with the enum.
-  // A pending menu is the source of the ranked choices the system hint names.
-  const compact =
-    offer?.readSkillDescription === 'compact' &&
-    !offer.menu &&
-    !offer.treeRouted &&
-    offer.showRefusable !== false;
+  // Never replace a supplied menu, tree guidance or an explicitly limited offer.
+  const directory =
+    !offer?.menu && !offer?.treeRouted && offer?.showRefusable !== false
+      ? offer?.readSkillDescription
+      : undefined;
 
   // Index per-skill body + surfaceMode (Block C — runtime per-mode dispatch).
   // For 'tool-only' / 'both' surface modes, the read_skill tool result
@@ -554,9 +551,14 @@ export function resolveReadSkillDescriptor(
   captureBodyReader?.(bodyFor);
   return {
     name: 'read_skill',
-    description: compact
-      ? `Request a skill by id. Routing may refuse a pick. Skill ids: ${JSON.stringify(skillIds)}`
-      : describeOffer(skills, line, visible.map(line).join('\n'), offer),
+    description:
+      directory === 'compact'
+        ? `Request a skill by id. Routing may refuse a pick. Skill ids: ${JSON.stringify(skillIds)}`
+        : directory === 'stable'
+        ? `Request a skill by id. Routing may refuse a pick. Skill directory:\n${visible
+            .map(line)
+            .join('\n')}`
+        : describeOffer(skills, line, visible.map(line).join('\n'), offer),
     inputSchema: {
       type: 'object',
       properties: {
