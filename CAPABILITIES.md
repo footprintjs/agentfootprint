@@ -22,6 +22,7 @@ not in this table, search `src/index.ts` for the nearest noun before writing cod
 
 | If you are about to build… | It is | Where | Since |
 |---|---|---|---|
+| Check structured answer fields against scoped evidence and inspect each decision in a recording | `answerVerification` | `src/core/agent/AgentBuilder.ts` | 21.6.0 |
 | Choose a compact skill list or a stable directory with summaries while retaining routing and permission checks | `readSkillDescription` | `src/core/agent/types/skillContext.ts` | 21.5.0 |
 | Supply authorized current-turn data after reusable history when using InvokeModelGateway | `currentTurnData` | `src/core/agent/types/configuration.ts` | 21.5.0 |
 | Show a system design one level at a time, with authorized nodes, edges and lazy child views for a diagram and optional model context (beta) | `defineSystemTopology` | `src/ontology/systemTopology.ts` | 21.5.0 |
