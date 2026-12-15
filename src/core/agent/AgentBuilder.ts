@@ -1,9 +1,11 @@
 import {
   setAnswerPolicy,
+  setVerificationPolicy,
   setNegativePolicy,
   setSourceEvidence,
   sourceOptions,
   type AnswerValidationOptions,
+  type AnswerVerificationSetup,
   type NegativeClaimsOptions,
   type SourceEvidenceOptions,
   type OutputSchemaOptions,
@@ -2898,18 +2900,11 @@ export class AgentBuilder {
   }
 
   /**
-   * Validate a JSON answer against host-owned evidence before delivering it.
-   * Requires outputSchema. Enforce (default) refuses failed or unverified
-   * checks; observe returns the answer with a recorded verdict. Both modes
-   * withhold draft tokens until this boundary. The callback cannot rewrite
-   * the answer; the schema's JSON-safe output is serialized once for delivery.
-   * `.outputFallback()` and `.limitsTravelWithTheAnswer()` are refused beside it
-   * in this version.
-   *
-   * `agentChecks: ['claims', 'names-and-numbers']` makes the agent's own
-   * `.claims()` and `.namesAndNumbersFromEvidence()` verdicts rows of the same
-   * report, so a contradicted field or an invented value is withheld rather
-   * than only recorded (see {@link AnswerValidationOptions.agentChecks}).
+   * Check a JSON answer against host evidence. Requires outputSchema and withholds draft tokens.
+   * Enforce (default) refuses failed or unverified checks. Observe delivers the serialized schema
+   * output with a recorded verdict. The validator cannot rewrite it. Incompatible with
+   * outputFallback and limitsTravelWithTheAnswer. See {@link AnswerValidationOptions.agentChecks}
+   * to include claims and names-and-numbers in this report.
    */
   answerValidation<T>(options: AnswerValidationOptions<T>): this {
     this.answerValidationConfig = setAnswerPolicy(this.answerValidationConfig, options);
@@ -2917,13 +2912,18 @@ export class AgentBuilder {
   }
 
   /**
-   * Before the answer is delivered, show the model the record's facts — the
-   * reasons the answer layer folds from what the run recorded, each with the
-   * calls it rests on — kept apart from its own readings, and let it revise
-   * ONCE per turn. It never judges whether the draft said them (that would
-   * need a model); it asks the model to make sure its answer reflects them,
-   * or to repeat the answer if it already does. When the record holds no such
-   * reason, nothing is shown and no call is made.
+   * Route schema fields to host verifiers and record individual decisions.
+   * Defaults to observe. Pass a validation policy in setup.base to use its delivery mode.
+   */
+  answerVerification<T>(setup: AnswerVerificationSetup<T>): this {
+    this.answerValidationConfig = setVerificationPolicy(this.answerValidationConfig, setup);
+    return this;
+  }
+
+  /**
+   * Let the model revise once using recorded facts and their supporting calls, kept apart
+   * from its own readings. No revision call runs without facts. This does not evaluate
+   * whether the draft mentioned them.
    *
    * `show: 'facts-and-claims'` also shows the model's own readings
    * (`.findings()`, required) with the library's verdict on each. `choose`

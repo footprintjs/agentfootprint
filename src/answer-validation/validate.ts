@@ -1,4 +1,6 @@
+import { candidateAt, readRequiredPaths } from './paths.js';
 /** One explicit JSON-answer validation; the runner owns when to invoke it. */
+import { carryVerificationPin } from './verification/pin.js';
 import { applyOutputSchema, type OutputSchemaParser } from './outputSchema.js';
 import { copyJson as jsonCopy, ownData } from '../lib/boundedJson.js';
 import type { ArtifactScope, ArtifactStore } from '../artifacts/types.js';
@@ -65,44 +67,6 @@ function readAgentChecks(value: unknown): readonly AgentCheckName[] {
   return Object.freeze(names);
 }
 
-function readRequiredPaths(value: unknown, maximum: number): readonly string[] | undefined {
-  if (value === undefined) return undefined;
-  const bad = () =>
-    new Error('answerValidation.requiredPaths must list distinct non-root JSON Pointers.');
-  if (!Array.isArray(value) || value.length === 0 || value.length > maximum) throw bad();
-  const paths = new Set<string>();
-  for (let index = 0; index < value.length; index++) {
-    const slot = Object.getOwnPropertyDescriptor(value, index);
-    const path: unknown = slot !== undefined && 'value' in slot ? slot.value : undefined;
-    if (
-      typeof path !== 'string' ||
-      path.length > 256 ||
-      !path.startsWith('/') ||
-      /~(?![01])/u.test(path) ||
-      paths.has(path)
-    )
-      throw bad();
-    paths.add(path);
-  }
-  return Object.freeze([...paths]);
-}
-
-function hasCandidatePath(candidate: unknown, path: string): boolean {
-  let value = candidate;
-  for (const part of path.slice(1).split('/')) {
-    const key = part.replace(/~1/g, '/').replace(/~0/g, '~');
-    if (
-      value === null ||
-      typeof value !== 'object' ||
-      (Array.isArray(value) && !/^(0|[1-9]\d*)$/u.test(key)) ||
-      !Object.hasOwn(value, key)
-    )
-      return false;
-    value = (value as Record<string, unknown>)[key];
-  }
-  return true;
-}
-
 /** Validate and snapshot an authored contract once, before running an agent. */
 export function resolveAnswerValidation<T = unknown>(
   options: AnswerValidationOptions<T>,
@@ -144,16 +108,19 @@ export function resolveAnswerValidation<T = unknown>(
     }
   }
   const requiredPaths = readRequiredPaths(source.requiredPaths, limits.maxChecks);
-  return Object.freeze({
-    id,
-    version,
-    mode,
-    ...(requiredPaths !== undefined && { requiredPaths }),
-    limits: Object.freeze(limits),
-    agentChecks,
-    validate: (candidate: unknown, context: AnswerValidationContext) =>
-      validate(candidate as Readonly<T>, context),
-  });
+  return carryVerificationPin(
+    source,
+    Object.freeze({
+      id,
+      version,
+      mode,
+      ...(requiredPaths !== undefined && { requiredPaths }),
+      limits: Object.freeze(limits),
+      agentChecks,
+      validate: (candidate: unknown, context: AnswerValidationContext) =>
+        validate(candidate as Readonly<T>, context),
+    }),
+  );
 }
 
 function readChecks(
@@ -345,8 +312,22 @@ export async function executeAnswerValidation(
   } finally {
     active = false;
     clearTimeout(timer);
+    // A final grant callback can cancel the turn. Keep the native listener
+    // through that synchronous decision as well as the asynchronous reads.
+    const retired = evidence.close();
     signal?.removeEventListener('abort', abort);
-    evidence.close();
+    if (retired.size) {
+      checks = checks.map((row) =>
+        retired.has(row.id) && row.disposition !== 'unreachable'
+          ? Object.freeze({
+              id: row.id,
+              path: row.path,
+              disposition: 'unreachable' as const,
+              reason: 'access-denied',
+            })
+          : row,
+      );
+    }
     controller.abort();
   }
   // Required paths are application obligations. A library row or a skipped
@@ -361,7 +342,7 @@ export async function executeAnswerValidation(
         .map((check) => check.path),
     );
     const missing = config.requiredPaths.filter(
-      (path) => !compared.has(path) || !hasCandidatePath(detachedCandidate, path),
+      (path) => !compared.has(path) || candidateAt(detachedCandidate, path) === undefined,
     );
     if (missing.length > 0) unverifiedRequiredPaths = Object.freeze(missing);
   }

@@ -1,8 +1,6 @@
 /*
  * agentfootprint — public barrel.
  *
- * Public facade over the typed sublayers.
- *
  * A plain block comment, not TSDoc: nothing separates it from the first
  * export below, and TypeDoc would otherwise attach this text to the
  * re-exported footprintjs types as their documentation.
@@ -1317,6 +1315,7 @@ export type {
 } from './core/agent/negativeClaims/config.js';
 export type { NegativeClaimPhraseExtensions } from './integrity/negative-claim/phrases.js';
 export type { DeliveredNegative, AnswerNegatives } from './core/agent/negativeClaims/delivery.js';
+export type { VerificationSetup as AnswerVerificationSetup } from './answer-validation/verification/types.js';
 export {
   AnswerValidationError,
   type AnswerValidationOptions,

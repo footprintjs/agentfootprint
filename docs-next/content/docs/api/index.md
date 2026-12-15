@@ -85,6 +85,7 @@ title: agentfootprint
 - [AnswerValidationContext](/docs/api/interfaces/AnswerValidationContext)
 - [AnswerValidationOptions](/docs/api/interfaces/AnswerValidationOptions)
 - [AnswerValidationReport](/docs/api/interfaces/AnswerValidationReport)
+- [AnswerVerificationSetup](/docs/api/interfaces/AnswerVerificationSetup)
 - [ArgumentRow](/docs/api/interfaces/ArgumentRow)
 - [AroundTurn](/docs/api/interfaces/AroundTurn)
 - [ArtifactConformanceKit](/docs/api/interfaces/ArtifactConformanceKit)

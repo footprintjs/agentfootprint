@@ -1,4 +1,5 @@
 import { deliverHostReply } from '../../hostEnd/delivery.js';
+import { verificationPlanFields } from '../../verificationPlan.js';
 import { startRunRecording } from '../recording/recording.js';
 import type { AgentRunOptions } from '../runOptions/options.js';
 import {
@@ -347,6 +348,7 @@ export async function runLeg(
       );
       throw new RunCheckpointError(cause, {
         ...checkpoint,
+        ...verificationPlanFields(this.configuration.answerValidationConfig),
         ...(state?.resolvedCurrentTurnData && { currentTurnDataRequired: true }),
         ...(state?.turnCatalogCapture && { turnCatalogCapture: state.turnCatalogCapture }),
       });

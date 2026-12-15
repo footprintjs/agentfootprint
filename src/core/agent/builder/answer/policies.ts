@@ -1,3 +1,7 @@
+import {
+  routeVerification,
+  type VerificationSetup as AnswerVerificationSetup,
+} from '../../../../answer-validation/verification/index.js';
 import type {
   OutputSchemaOptions,
   OutputSchemaParser,
@@ -20,6 +24,7 @@ import {
 import type { AgentOptions } from '../../types.js';
 
 export type {
+  AnswerVerificationSetup,
   AnswerValidationOptions,
   NegativeClaimsOptions,
   SourceEvidenceOptions,
@@ -35,6 +40,15 @@ export function setAnswerPolicy<T>(
 ): ResolvedAnswerValidation {
   if (current !== undefined) throw new Error('AgentBuilder.answerValidation: already configured.');
   return resolveAnswerValidation(options);
+}
+
+export function setVerificationPolicy<T>(
+  current: ResolvedAnswerValidation | undefined,
+  setup: AnswerVerificationSetup<T>,
+): ResolvedAnswerValidation {
+  if (current !== undefined)
+    throw new Error('AgentBuilder.answerVerification: already configured.');
+  return resolveAnswerValidation(routeVerification(setup));
 }
 
 export function setNegativePolicy(

@@ -70,6 +70,7 @@ import { flowChart } from 'footprintjs';
 import type { FlowChartBuilder, StructureRecorder, TypedScope } from 'footprintjs';
 
 import { STAGE_IDS, SUBFLOW_IDS, milestoneTagsFor } from '../../../lib/conventions.js';
+import { assessmentHead } from './verifierStages.js';
 import { sourceInputsOf } from './sourceInputs.js';
 import { timeInputsOf } from './timeInputs.js';
 import { keptThisTurn } from '../arguments/kept.js';
@@ -260,6 +261,7 @@ export interface AnswerMountDeps {
   readonly standingLine?: import('../assessment/compose.js').StandingLineWhen;
   /** `.answerValidation()` is armed: an answer its report withholds is never assessed. */
   readonly validated?: true;
+  readonly verifierBindings?: readonly import('../../../answer-validation/verification/pin.js').VerificationBinding[];
   /**
    * A tool's `displayName` (the app's words), read through the agent's own
    * tools — present only where a tool can declare one; the line names a
@@ -282,7 +284,7 @@ function loadAnswerStage(): Promise<AnswerStageModule> {
 const PREPARE_FINAL_DESCRIPTION = 'Capture turn payload (finalContent + newMessages)';
 
 /**
- * Start the final branch: the answer layer's stage first when it is armed,
+ * Start the final branch with enrolled verifier decisions and the armed assessment,
  * then PrepareFinal — or PrepareFinal alone when it is not, built exactly as
  * both chart builders always built it (same name, stage id, options and tags),
  * so an agent without the layer builds a byte-identical branch. Both builders
@@ -303,8 +305,10 @@ export function startFinalBranch(
       tags: milestoneTagsFor(STAGE_IDS.PREPARE_FINAL),
     });
   }
+  const { verifierBindings, ...assessment } = answer;
   const assess = async (scope: TypedScope<AgentState>): Promise<void> => {
-    const { displayNameOfFor, omissionCheckFor, retainedCitationsFor, ...declarations } = answer;
+    const { displayNameOfFor, omissionCheckFor, retainedCitationsFor, ...declarations } =
+      assessment;
     const retainedCitations = retainedCitationsFor?.(scope);
     const checkOmission = omissionCheckFor?.(scope);
     const displayNameOf = displayNameOfFor?.(scope);
@@ -317,10 +321,7 @@ export function startFinalBranch(
       ...(displayNameOf !== undefined && { displayNameOf }),
     });
   };
-  return flowChart<AgentState>('AssessAnswer', assess, STAGE_IDS.ASSESS_ANSWER, {
-    ...recorders,
-    description: "The answer's standing, folded from the run's committed record",
-  })
+  return assessmentHead(verifierBindings, assess, recorders || {})
     .addFunction(
       'PrepareFinal',
       prepareFinal as never,

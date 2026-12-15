@@ -13,6 +13,7 @@ import type { AgentRunOptions, AgentResumeOptions } from '../runOptions/options.
 import { refuseKnownSpentAnswer, refuseMissingPlainAnswer } from '../../resumeAnswer.js';
 import { throughAroundTurn } from '../../aroundTurn/index.js';
 import { resumeStateOf, resumeSessionOf } from '../../resumeCheckpoint.js';
+import { requireVerificationPlan } from '../../verificationPlan.js';
 import {
   admitFoldedInnerCallPolicy,
   innerCallPolicyReferences,
@@ -126,6 +127,7 @@ export async function resumeLeg(
   const citationsEnabled = this.configuration.citationOptions !== undefined;
   checkpoint = resumeCitationCheckpoint(checkpoint, citationsEnabled);
   const state = resumeStateOf(checkpoint);
+  requireVerificationPlan(state, this.configuration.answerValidationConfig);
   const changeInstructions = (state.resumeAppendedInstructions ?? '') !== (instructions ?? '');
   if (changeInstructions && protectsPrompt(state)) {
     throw new TypeError(

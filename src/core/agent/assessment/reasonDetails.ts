@@ -95,14 +95,14 @@ function detailOf(
   };
 }
 
-/** Assemble the standing value and project only facts from the witnesses that fired. */
-export function assessmentValueOf(
+/** Project only facts from the witnesses that fired. */
+export function reasonsOf(
   g: Gathered,
   sourceRead: SourceRead,
   detailRead: DetailRead,
   consultation: AssessmentReasonDetail | undefined,
-): Pick<AnswerAssessment, 'assessment' | 'reasons'> {
-  const reasons = REASONS.flatMap((entry) => {
+): AnswerAssessment['reasons'] {
+  return REASONS.flatMap((entry) => {
     const witness = g.fired.get(entry.reason);
     if (witness === undefined) return [];
     const kind: AssessmentReasonSource['kind'] =
@@ -124,13 +124,4 @@ export function assessmentValueOf(
       },
     ];
   });
-  const assessment: AnswerAssessment['assessment'] =
-    reasons.length > 0
-      ? 'unknown'
-      : g.support !== undefined
-      ? 'known'
-      : g.checked.some((c) => c.ran > 0)
-      ? 'unrefuted'
-      : 'not-applicable';
-  return { assessment, reasons };
 }

@@ -40,6 +40,7 @@
  * (n/a — nothing here is on a hot path).
  */
 
+import { setup as verificationSetup } from '../answer-validation/verification/host.js';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -676,6 +677,7 @@ const REFUSES_A_SECOND_CALL = [
   // One wrapper per agent: a second would silently decide which work a turn skips.
   'aroundTurn',
   'answerValidation',
+  'answerVerification',
   // A retained-source policy has one host admission authority per Agent.
   'sourceEvidence',
   // One negative-citation contract per agent; replacing it would silently change the guarantee.
@@ -841,6 +843,8 @@ describe('silent success — the doctrine sweep', () => {
     // stopped refusing would fail here rather than in a consumer's app.
     const twice: Record<(typeof REFUSES_A_SECOND_CALL)[number], () => unknown> = {
       act: () => base().act({ maxIterations: 3 }).act({ maxIterations: 4 }),
+      answerVerification: () =>
+        base().answerVerification(verificationSetup()).answerVerification(verificationSetup()),
       answerValidation: () =>
         base()
           .answerValidation({ id: 'first', version: '1', validate: () => ({ checks: [] }) })

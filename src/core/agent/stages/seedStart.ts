@@ -13,6 +13,8 @@ export function seedWithTurnStart(
   // kept names out without it). The body keeps its own shape: sync stays sync.
   return (scope) => {
     commitRunRedaction(scope);
+    if (deps.verificationPlanPin !== undefined)
+      scope.verificationPlanPin = deps.verificationPlanPin;
     const seeded = body(scope);
     if (!deps.catalog || deps.hostDecision) return seeded;
     const catalog = deps.catalog;

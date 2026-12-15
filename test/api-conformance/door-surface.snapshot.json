@@ -321,6 +321,7 @@
       "AnswerValidationContext",
       "AnswerValidationOptions",
       "AnswerValidationReport",
+      "AnswerVerificationSetup",
       "ArgumentRow",
       "AroundTurn",
       "AroundTurnRefusal",

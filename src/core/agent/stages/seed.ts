@@ -6,8 +6,7 @@ import { loadRuleDecoration, seedToolSchemas, type RuleDecoration } from './seed
 import { createNegativeRuntimeState } from '../negativeClaims/capture.js';
 import { FINDINGS_LAYOUT, findingsContextBytes } from '../findings/context.js';
 /**
- * seed — initial stage of the agent's chart. Initializes every mutable
- * field of `AgentState` from the consumer's input.
+ * Seed the agent's mutable state from the consumer's input.
  *
  * Runs once per `agent.run({ input })`. The chart is built once at
  * Agent construction, so seed has access to BOTH:
@@ -59,6 +58,7 @@ import { restoreInnerCallPolicyArgs } from '../innerCallPolicyArgs.js';
 export type { PendingResumeHistory } from '../runtime/conversation/seedHistory.js';
 
 export interface SeedStageDeps {
+  readonly verificationPlanPin?: string;
   readonly catalog?: import('../turnResourceCatalog/runtime.js').CatalogRun;
   readonly hostOnly?: boolean;
   readonly hostDecision?: boolean;

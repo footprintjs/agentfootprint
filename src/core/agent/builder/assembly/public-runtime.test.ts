@@ -325,6 +325,7 @@ const ORIGINAL_PROTOTYPE_KEYS = [
   'selfExplain',
   'resolveMapsPlan',
   'answerValidation',
+  'answerVerification',
   'answerReview',
   'sourceEvidence',
   'negativeClaims',

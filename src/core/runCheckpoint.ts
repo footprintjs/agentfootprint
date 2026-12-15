@@ -69,6 +69,7 @@ import { MAX_EVIDENCE_RECOVERY_CHARS } from './agent/evidence/recovery.js';
 import { checkpointWithCarriers } from './agent/sourceEvidence/checkpointValidation.js';
 import { checkpointNegatives, citationSourcesOf } from './agent/citations/checkpoint.js';
 import { verificationCheckpointOf } from './agent/findings/verificationCheckpoint.js';
+import { storedVerificationPin } from './agent/verificationPlan.js';
 import {
   negativeCheckpointOf,
   type NegativeCheckpoint,
@@ -478,6 +479,7 @@ export function validateCheckpoint(value: unknown): AgentRunCheckpoint {
     throw new TypeError('[resumeOnError] checkpoint is not an object.');
   }
   const c = value as Partial<AgentRunCheckpoint>;
+  storedVerificationPin(c);
   validateTurnDataMarker(c);
   const execution = Object.getOwnPropertyDescriptor(c, 'completedCodeExecution');
   if (execution !== undefined && !Object.hasOwn(execution, 'value'))

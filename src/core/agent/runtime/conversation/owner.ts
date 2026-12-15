@@ -1,4 +1,5 @@
 import { needsSignedReplay } from '../../turnResourceCatalog/signed.js';
+import { requireVerificationPlan, verificationPlanFields } from '../../verificationPlan.js';
 import type { AgentRunOptions } from '../runOptions/options.js';
 import {
   TURN_DATA_EXPIRED,
@@ -154,6 +155,7 @@ export function checkpointFor(
   return {
     version: AGENT_CHECKPOINT_VERSION,
     runId: selected!.context.runId,
+    ...verificationPlanFields(this.configuration.answerValidationConfig),
     ...(state?.resolvedCurrentTurnData && { currentTurnDataRequired: true }),
     ...(state?.turnCatalogCapture && { turnCatalogCapture: state.turnCatalogCapture }),
     history: stored,
@@ -336,6 +338,7 @@ export function applyContinuation(
   appendsUserTurn: boolean,
 ): void {
   assertContinuable(cp, this.configuration.explicitId, door);
+  if (!appendsUserTurn) requireVerificationPlan(cp, this.configuration.answerValidationConfig);
   if (!appendsUserTurn && cp.currentTurnDataRequired) throw new TypeError(TURN_DATA_EXPIRED);
   if (this.configuration.turnResourceCatalog) {
     if (needsSignedReplay(cp.history, cp.requestReplay))

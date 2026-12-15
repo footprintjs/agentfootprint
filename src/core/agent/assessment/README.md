@@ -29,7 +29,7 @@ answer one question — a bare `[]` reads "not sure" (`empty-undeclared`), an
 
 ## Warning flow
 
-The live stage and replay run the same flow over one committed record. This table lists the direct calls in chart.ts. Repeated folders reflect the established check and witness order.
+The live stage and replay run the same flow over one committed record. The [internal STAND decision chart](stand/README.md) maps the admitted evidence to one standing. This table lists the direct calls in chart.ts. Repeated folders reflect the established check and witness order.
 
 <!-- answer-warning-stages:start -->
 
@@ -46,7 +46,8 @@ The live stage and replay run the same flow over one committed record. This tabl
 | 9 | [results](results/README.md) | readResultEvidence |
 | 10 | [answer](answer/README.md) | readAnswerRows |
 | 11 | [choose](choose/README.md) | readIntegrityFindings |
-| 12 | [compose](compose/README.md) | composeWarning |
+| 12 | [choose](choose/README.md) | readConsultation |
+| 13 | [compose](compose/README.md) | composeWarning |
 
 <!-- answer-warning-stages:end -->
 
