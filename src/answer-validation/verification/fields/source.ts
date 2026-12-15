@@ -9,7 +9,7 @@ export type Source =
   | { readonly mode: 'parent'; readonly occurrence: string };
 
 /** @inline */
-export interface Receipt {
+export interface ToolFieldReceipt {
   readonly occurrence: string;
   readonly revision: string;
   readonly values: Readonly<Record<string, unknown>>;
@@ -25,7 +25,10 @@ export interface Authority {
   /** Read the current call's projected values once per validation. Honor cancellation and
    * return undefined when unavailable. Keep the values within 128 KiB of JSON.
    */
-  read(occurrence: string, signal: AbortSignal): Receipt | undefined | Promise<Receipt | undefined>;
+  read(
+    occurrence: string,
+    signal: AbortSignal,
+  ): ToolFieldReceipt | undefined | Promise<ToolFieldReceipt | undefined>;
 }
 
 function occurrenceOf(source: Source, { complete, calls }: AnswerToolCallsView) {

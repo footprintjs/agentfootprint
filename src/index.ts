@@ -1290,23 +1290,8 @@ export {
   type RetrievalRejectReason,
 } from './memory/retrieval/index.js';
 
-// MCP + tool dispatch. Tool sources — `mcpClient` / `mockMcpClient`,
-// which connect to a Model Context Protocol server and expose its tools
-// as agentfootprint `Tool[]` for `agent.tools(...)` — and the dispatch
-// primitives `staticTools` / `gatedTools` / `skillScopedTools` live
-// ONLY under `agentfootprint/providers`: one subpath for
-// everything tool-related, so the main barrel stays focused on the core
-// agent API. NONE of them are re-exported here.
-// `@modelcontextprotocol/sdk` stays a lazy-required peer-dep, so an app
-// that never touches MCP pays nothing for the subpath existing.
-
-// Cross-cutting authorization (v2.5+). `agentfootprint/security` is the
-// dedicated subpath; the root barrel also re-exports `PermissionPolicy`
-// so existing v2.4 consumers find it at the top level.
-
-// Message Catalog Pattern (v2.5+). `agentfootprint/observe` is the
-// dedicated subpath; the root barrel also re-exports the helpers so
-// existing v2.4 consumers find them at the top level.
+// Import MCP clients and tool dispatch from agentfootprint/providers.
+// The MCP SDK loads only when needed.
 
 // Optional host-authored validation at the final answer delivery boundary.
 export type {
