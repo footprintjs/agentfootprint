@@ -78,6 +78,7 @@ import {
 import { timeClockArg, timeLimitsArg, timeWindowsArg } from './chartTimeInputs.js';
 import type { AgentState } from './types.js';
 import { memberRunArg } from '../memberRun.js';
+import { routeForToolOffer } from '../slots/composeSkillCatalog.js';
 import type { AgentChartDeps } from './chartContract.js';
 export type { AgentChartDeps } from './chartContract.js';
 
@@ -477,11 +478,7 @@ export function buildAgentChart(deps: AgentChartDeps): FlowChart {
         // outputMapper writes `currentSkillId = nextSkillCursor`, so this is the
         // cursor the gate will use when the model answers — not last turn's.
         currentSkillId: parent.currentSkillId as string | undefined,
-        // The turn-start verdict (SG-C) — the Compose stage leads read_skill's
-        // description with the menu while it is outstanding.
-        turnRoute: parent.turnRoute as
-          | import('../../injection-engine/routingPolicy.js').TurnRoute
-          | undefined,
+        turnRoute: routeForToolOffer(parent, deps.stableDirectoryIds),
         // The step pointer (9.18.0), ALREADY RE-KEYED — the same freshness
         // rule the cursor line above documents. In this flat chart the
         // engine outputMapper wrote it back onto `stepPointer`; the alias

@@ -29,4 +29,17 @@ export interface AgentSkillContextOptions {
    *   Agent.create({ provider, model, skillContext: 'declared' }); // stated by the app
    */
   readonly skillContext?: 'listed' | 'declared';
+
+  /**
+   * Choose the `read_skill` description. Omit for the detailed cursor and
+   * reachability guidance. Both options preserve permissions, switching,
+   * skill loading, scoped tools and decision tree guidance.
+   *
+   * - `'compact'` shows only role-visible ids outside turn-start menus.
+   * - `'stable'` lists role-visible ids and summaries in registration order.
+   *   A full menu without a ranking reuses that directory. Ranked or partial
+   *   menus still describe the candidates. The automatic routing hint becomes
+   *   a standing, cacheable instruction. Custom hints keep their own rules.
+   */
+  readonly readSkillDescription?: 'compact' | 'stable';
 }

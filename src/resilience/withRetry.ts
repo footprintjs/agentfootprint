@@ -57,6 +57,11 @@ import {
   isProviderInterventionError,
   providerInterventionOf,
 } from '../provider-contract/intervention.js';
+import {
+  forwardTurnDataRoute,
+  checkedTurnDataRoute,
+  refuseTurnData,
+} from '../provider-contract/currentTurnData.js';
 import { forwardCheckpointRoute } from '../provider-contract/checkpointRoute.js';
 import { automaticReplayForbidden } from '../provider-contract/replaySafety.js';
 import { statedRetryAfterMs } from './statedWait.js';
@@ -171,9 +176,10 @@ export function withRetry(provider: LLMProvider, options: WithRetryOptions = {})
       // not a recovered fact.
       const startedMs = Date.now();
       for (let attempt = 1; ; attempt++) {
+        const route = checkedTurnDataRoute(hooks, provider);
         const invocation = requestAttempt(attempts.hooks, attempts.request, provider.name);
         try {
-          const raw = await provider.complete(attempts.request, invocation.hooks);
+          const raw = await (route ?? provider).complete(attempts.request, invocation.hooks);
           invocation.close('response', raw);
           const res = attempts.response(raw);
           reportRecovered(hooks, attempt, startedMs, res);
@@ -256,10 +262,13 @@ export function withRetry(provider: LLMProvider, options: WithRetryOptions = {})
       const attempts = replayAttempts(req, hooks);
       const startedMs = Date.now();
       for (let attempt = 1; ; attempt++) {
+        const route = checkedTurnDataRoute(hooks, provider);
         const invocation = requestAttempt(attempts.hooks, attempts.request, provider.name);
         try {
+          const stream = route ? route.stream : innerStream;
+          if (!stream) return refuseTurnData();
           const iterator = attempts.iterator(
-            innerStream(attempts.request, invocation.hooks)[Symbol.asyncIterator](),
+            stream(attempts.request, invocation.hooks)[Symbol.asyncIterator](),
             invocation.observeChunk,
           );
           const first = await iterator.next();
@@ -320,6 +329,7 @@ export function withRetry(provider: LLMProvider, options: WithRetryOptions = {})
     };
   }
 
+  forwardTurnDataRoute(wrapped, provider);
   return forwardCheckpointRoute(wrapped, provider);
 }
 

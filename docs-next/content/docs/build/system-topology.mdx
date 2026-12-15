@@ -1,0 +1,41 @@
+---
+title: Explore a system design on demand
+description: Share the visible part of a declared topology with a diagram and a model, then open only the service the reader selects.
+---
+
+A shipping investigation starts with two services, Orders and Shipping. The reader opens Orders to inspect the link from its API to a queue. They can see the queue, while the audit archive stays private. Shipping's internal design stays unloaded.
+
+## Declare the overview
+
+Import `defineSystemTopology` and the `SystemTopologyAccess` type from `agentfootprint/ontology`. This **beta** helper works independently of the agent builder. Use trusted, synchronous child factories that return the same declarations for a given design. Give every node and edge its own local ID.
+
+<CodeFile path="examples/features/system-topology.ts" region="design" title="Declare the shop and the reader’s grants" />
+
+Draw `spine.nodes` and `spine.edges` in their declared order. For model context, pass `spine.model` as JSON data if the model recipient can see that same view. Otherwise project a separate view under the model’s grants. Nothing is injected automatically.
+
+Each view identifies itself as a design. A declared link suggests where to check. To claim a request took that route or a queue was slow, obtain a current measurement for the same scope.
+
+## Open one service
+
+Call `shop.drill(node.id, allow)` with the full ID of an expandable node. For a deeper level, pass a returned child ID such as `shop/orders/queue` when that child has its own definition. IDs include their ancestors, so local names can repeat between services. Edges only join nodes within the same level.
+
+This example uses `flowChart` and `FlowChartExecutor` from `footprintjs`. Both services have a branch. Only the selected branch resolves, and only its child definition loads.
+
+<CodeFile path="examples/features/system-topology.ts" region="investigate" title="Inspect Orders in a lazy subflow" />
+
+Run `npm run example -- examples/features/system-topology.ts` from the repository. Both `resolved` and `loaded` contain only `orders`. The resulting design includes the API, queue and their link. It omits both the archive and its incoming link.
+
+## Keep disclosure scoped
+
+- Grant the system, individual nodes, edges and permission to open children separately. An edge also needs both endpoints visible. Only a literal `true` grants access.
+- Each drill checks the whole path and loads ancestor definitions again. A denied, missing, leaf or over-depth path returns `undefined`. Invalid declarations throw when read.
+- Use a consistent permission snapshot per call. The host authenticates the reader and checks permission again before delivery or reuse. Clear previous views when the recipient or permissions change.
+- Each level allows 32 nodes and 64 edges. Drill at most six steps below the overview. A local ID starts with an ASCII letter and uses up to 64 letters, digits, dots, underscores or hyphens. Single-line labels allow 128 UTF-16 code units. Apply the host’s prompt budget before sending a view.
+
+## Reuse one authorized projection
+
+A `SystemTopology` reads one `SystemTopologyLevel` at a time. Each returned
+`SystemTopologyView` contains the display graph and its model representation.
+Keep the overview fixed during a model turn. Fetch a newly authorized detail
+through a tool or on the next turn. Check the size of the serialized view against
+the destination budget. Skill visibility alone never grants access to a node.

@@ -21,6 +21,35 @@ The library auto-attaches a `read_skill` tool to the agent. The LLM activates by
 
 The `body` reads the way you'd brief a junior employee. The `autoActivate: 'currentSkill'` line is what keeps `process_refund` out of the tool list until the LLM has explicitly chosen to handle billing — **drop that line and `process_refund` is offered from iteration 1**, activated or not, because activation adds the body and the tools were registered at build time. Gating tools is opt-in, not the default.
 
+## Shorten the skill list
+
+When ids like `shipping` and `billing` explain the choice, set `readSkillDescription` to
+`'compact'`. The model can still request any role-visible id. Moving the cursor leaves
+the ordinary description unchanged. A new permission decision can change the list.
+
+<CodeFile path="examples/features/compact-read-skill.ts" region="compact" title="Compare skill lists with a scripted provider" />
+
+The default includes skill summaries and, on a graph, can show the cursor and reachable
+skills. Keep it when the model needs those clues. Compact mode preserves any ranked menu
+supplied by the chosen strategy and decision-tree guidance. The listed strategy
+keeps the catalog fixed and omits cursor-specific menus. It leaves `skillContext`, tool scope and
+routing checks alone. An off-route pick still gets the graph's explanation.
+
+Use `readSkillDescription: 'stable'` when the model needs summaries and the same
+skill can remain active across turns. This keeps a directory of role-visible ids
+and descriptions in registration order. The automatic hint becomes a standing
+instruction. A full, unranked routing menu can reuse this directory even when
+there are additional open skills. Ranked and restricted menus, decision trees
+and custom hints keep their specific guidance.
+
+The model can still call `read_skill` to switch. The routing guard checks each
+pick, and the active skill still controls its scoped tools. Changing roles can
+change the directory and shorten the prefix eligible for caching.
+
+Run the example to compare the serialized tool sizes for the same two picks.
+Other tools and the system prompt can still change. Check routing quality and
+provider usage before drawing conclusions about cache savings.
+
 ## Why progressive disclosure matters
 
 Three reasons:

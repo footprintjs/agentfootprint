@@ -574,6 +574,7 @@ export function buildChart(
     governsOutput,
     hasWrapUp,
     injectionEngineSubflow,
+    openForReachable,
     pickEntryStage,
     routeTurnStage,
     systemPromptSubflow,

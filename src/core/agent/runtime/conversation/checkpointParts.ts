@@ -8,6 +8,17 @@ import { answerReviewRecordOf, isAnswerReviewMode } from '../../answerReview/opt
 import { sourceEvidenceIndex } from '../../../../artifacts/sourceEvidence/guards.js';
 import type { SourceEvidenceIndex } from '../../../../artifacts/sourceEvidence/types.js';
 
+export const TURN_DATA_EXPIRED =
+  'Current turn data expired. Start a new turn with fresh authorization.';
+
+/** An armed checkpoint keeps only the replay restriction. Never read a stored accessor. */
+export function validateTurnDataMarker(checkpoint: object): void {
+  if (!('currentTurnDataRequired' in checkpoint)) return;
+  const marker = Object.getOwnPropertyDescriptor(checkpoint, 'currentTurnDataRequired');
+  if (!marker?.enumerable || marker.value !== true)
+    throw new TypeError('Invalid current turn data checkpoint marker.');
+}
+
 /** One own-data reader for finite request state, at both checkpoint doors. */
 export function sourceDeclarationCorrectionOf(
   value?: object,

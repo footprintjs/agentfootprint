@@ -154,6 +154,7 @@ export function dynamicTurnInput(p: Readonly<Record<string, unknown>>, deps: Tur
     // the values have to cross the boundary. Read-only inside (nothing
     // in the turn re-decides them), and the keys are omitted entirely
     // for an agent without `.configure()`.
+    ...(p.resolvedCurrentTurnData === true && { resolvedCurrentTurnData: true }),
     ...(p.resolvedModel !== undefined && { resolvedModel: p.resolvedModel }),
     ...(p.resolvedInstructions !== undefined && {
       resolvedInstructions: p.resolvedInstructions,

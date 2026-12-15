@@ -54,6 +54,9 @@ export interface AnswerReviewCheckpoint {
  * Version 2 distinguishes checkpoints produced with catalog provenance.
  */
 export interface AgentRunCheckpoint {
+  /** This turn required an invocation-only reader. Its history may start a new turn,
+   * but resumeOnError cannot reconstruct the original authorization or data. */
+  readonly currentTurnDataRequired?: true;
   readonly turnCatalogCapture?: import('./agent/turnResourceCatalog/types.js').CatalogCapture;
   /** Private policy inputs for trusted checkpoint storage. Keep this field alongside the
    * checkpoint and out of logs and served records. History holds the shown arguments. */

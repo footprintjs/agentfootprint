@@ -1,63 +1,13 @@
 /**
- * InvokeModelGatewayProvider — Anthropic models behind a gateway that speaks the
- * Bedrock InvokeModel wire over plain HTTPS with an API-key header.
+ * InvokeModelGatewayProvider sends Anthropic Messages to an API-key gateway.
+ * The model ID lives in the path, anthropic_version is bedrock-2023-05-31,
+ * and streaming responses arrive as decoded SSE. No SDK is required.
  *
- * Pattern: Adapter (GoF). Zero peer dependencies — uses `fetch`.
- * Role:    Outer ring. Translates `LLMRequest`/`LLMResponse` to and from the
- *          gateway's wire. Knows nothing about agents, skills or routing.
- *
- * ─── Why this is not `bedrock()` ────────────────────────────────────
- *
- * `bedrock()` drives the AWS SDK: SigV4 credentials against the CONVERSE
- * operation. Many organisations put the models behind their own gateway
- * instead — one that authenticates with an API-key header and forwards the
- * INVOKE operation. Neither the auth nor the operation matches, and
- * `providerFromEnv()` has no base URL for this wire, so until this adapter an
- * app had to write its own (the field case that prompted it was ~450 lines).
- *
- * ─── The wire ───────────────────────────────────────────────────────
- *
- *   POST {baseUrl}/model/{modelId}/invoke                      complete()
- *   POST {baseUrl}/model/{modelId}/invoke-with-response-stream stream()
- *   headers: content-type: application/json, {apiKeyHeader}: <key>
- *
- * The body is Anthropic's Messages API with two differences: the literal
- * `anthropic_version: "bedrock-2023-05-31"`, and NO `model` field — the model
- * is in the path. Everything else (`system` as a top-level field, content
- * blocks, `tools` with `input_schema`, `tool_choice`) is the shape
- * `anthropicMessagesWire.ts` owns.
- *
- * The stream answers SSE (`data: {…}` lines, with or without `event:` lines):
- * the gateway has already decoded AWS's binary event-stream framing, so there
- * is no SDK and no event-stream parser here.
- *
- * ─── Retries are NOT here ───────────────────────────────────────────
- *
- * This adapter makes ONE attempt per call. Every failure it raises is an
- * {@link InvokeModelGatewayError} carrying the two fields `withRetry`'s default
- * predicate reads: `status` on an HTTP refusal (429 and 5xx retried, other 4xx
- * not) and `retryable: false` on every failure that asking again cannot mend —
- * a refusal raised before any request, or a 2xx answer it could not read (a
- * re-send may run and bill the model again). So the default policy retries a
- * 429, a 5xx, a network failure and a timeout, and nothing else. Compose:
- *
- *   withRetry(invokeModelGateway({ ... }))
- *
- * A retry loop inside an adapter is a second policy nobody can see or tune.
- *
- * ─── What this adapter DOES own ─────────────────────────────────────
- *
- * - The stated wait. A throttled gateway says how long to wait — a
- *   `Retry-After` header when it feels like it, and often only in the body
- *   ("Rate limit is exceeded. Try again in 4 seconds."). The wording is this
- *   wire's, so it is read HERE and declared as `retryAfterMs` (header first);
- *   `withRetry` waits max(its schedule, that), capped by its `maxDelayMs`.
- * - The deadline. `timeoutMs` bounds the wait for the response headers, for a
- *   complete() body, and for EACH stream read (the first chunk and every gap
- *   between chunks — a stream that is still talking is never cut off), and
- *   for the response body to close. A miss
- *   aborts the request and raises `reason: 'timeout'`, retryable; the
- *   caller's `req.signal` still wins.
+ * Each call makes one attempt. withRetry consumes the typed HTTP status,
+ * retryable flag and the gateway's stated delay (header before body).
+ * timeoutMs limits each wait, including gaps between stream events.
+ * The caller's cancellation wins. Only an explicitly enrolled operator
+ * should declare prompt caching for a verified endpoint.
  */
 
 import type {
@@ -71,7 +21,20 @@ import {
   bindCheckpointRoute,
   forwardCheckpointRoute,
 } from '../../provider-contract/checkpointRoute.js';
-import { asContextWindowExceeded } from '../../provider-contract/contextWindow.js';
+import {
+  gatewayTurnData,
+  carriesTurnData,
+  refuseTurnData,
+  registerTurnDataGateway,
+} from '../../provider-contract/currentTurnData.js';
+import {
+  automaticReplayForbidden,
+  forbidAutomaticReplay,
+} from '../../provider-contract/replaySafety.js';
+import {
+  asContextWindowExceeded,
+  ContextWindowExceededError,
+} from '../../provider-contract/contextWindow.js';
 import {
   assembleAnthropicStream,
   buildMessagesBody,
@@ -269,12 +232,7 @@ export class InvokeModelGatewayError extends Error {
   }
 }
 
-/**
- * The ONE owner of which failures are worth asking again: the gateway throttled
- * or failed (429, 5xx), or no answer came back (network, timeout). Everything
- * else is either refused before a request (nothing to repeat) or an answer
- * already given.
- */
+// Retry only throttling, service errors, network failures and timeouts.
 function isTransient(reason: InvokeModelGatewayErrorReason, status: number | undefined): boolean {
   if (reason === 'network' || reason === 'timeout') return true;
   if (reason !== 'http-status' || status === undefined) return false;
@@ -339,6 +297,10 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
       options.parallelToolCalls,
     );
     const bindingFactory = thinkingReplayBinding(body, preparation.request, modelId);
+    // This transient observation has no history position. The cache plan
+    // and signed tool replay retain only the original conversation.
+    const turnData = gatewayTurnData(hooks, modelFor, req.model, modelId);
+    if (turnData) body.messages.push(turnData.message);
     // Serialize before awaiting the key so nested caller edits cannot change the body.
     const serializedBody = JSON.stringify(body);
     if (preparation.omissions.length > 0) hooks?.onReplayPrepared?.(preparation);
@@ -347,6 +309,8 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
     throwIfAborted(req.signal);
     let response: Response;
     hooks?.onUsageReported?.({ model: modelId, inputBasis: 'fresh', final: false });
+    turnData?.authorize();
+    throwIfAborted(req.signal);
     try {
       response = await deadline.within(
         fetchImpl(`${baseUrl}/model/${encodeURIComponent(modelId)}/${operation}`, {
@@ -395,6 +359,8 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
           wireManifest: toolManifestOf(body.tools),
           ...(omissions.length > 0 && { replayOmissions: omissions }),
         };
+      } catch (error) {
+        throw gatewayFailure(error, hooks, req.signal);
       } finally {
         deadline.dispose();
       }
@@ -437,11 +403,14 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
             });
           },
         });
+      } catch (error) {
+        throw gatewayFailure(error, hooks, req.signal);
       } finally {
         deadline.dispose();
       }
     },
   };
+  registerTurnDataGateway(provider, modelFor);
   return bindCheckpointRoute(provider, modelFor);
 }
 
@@ -961,4 +930,31 @@ function checkKeySource(source: InvokeModelGatewayKey): void {
         'apiKey is required: a key, a map from model id to key, or a function of the model id.',
     });
   }
+}
+
+// A transport can echo the entire request. Project before retry hooks and recorders see it.
+function gatewayFailure(error: unknown, hooks?: LLMCallHooks, signal?: AbortSignal): unknown {
+  if (!carriesTurnData(hooks)) return error;
+  throwIfAborted(signal);
+  if (automaticReplayForbidden(error)) return refuseTurnData();
+  const message = 'Current turn data request failed. Response details withheld.';
+  if (error instanceof ContextWindowExceededError)
+    return new ContextWindowExceededError({
+      provider: PROVIDER_NAME,
+      providerMessage: message,
+      status: error.status,
+      limitTokens: error.limitTokens,
+      actualTokens: error.actualTokens,
+    });
+  if (error instanceof InvokeModelGatewayError)
+    return new InvokeModelGatewayError({
+      reason: error.reason,
+      message,
+      status: error.status,
+      retryAfterSeconds: error.retryAfterSeconds,
+      retryAfterMs: error.retryAfterMs,
+    });
+  if (error instanceof Error && error.name === 'AbortError')
+    return Object.assign(new Error(message), { name: 'AbortError', retryable: false });
+  return forbidAutomaticReplay(Object.assign(new Error(message), { retryable: false }));
 }

@@ -362,11 +362,14 @@ _Run `npm run examples:readme` after adding/editing examples._
 | — | [`attested-response-usage.ts`](features/attested-response-usage.ts) | Read explicitly attested usage from a final provider response | A local provider simulates attested counters for a single response without reporting them through a hook. |
 | — | [`bedrock-single-call.ts`](features/bedrock-single-call.ts) | Request one Claude tool call at a time on Bedrock | Inspect the automatic choice and model-specific request on a pausing page. |
 | — | [`code-session-file-listing.ts`](features/code-session-file-listing.ts) | List files in a code session | Stage a named input, generate a report, and list the two directories within one opted-in local code session. |
+| — | [`compact-read-skill.ts`](features/compact-read-skill.ts) | Choose skills by id | Compare the read_skill request size before and after a switch between two skills. |
 | — | [`constrained-tool-arguments.ts`](features/constrained-tool-arguments.ts) | Constrain a table while passing a list of columns | Resolve a table using a region selector and check the requested columns at entry. |
 | — | [`context-changed-in-tool-turn.ts`](features/context-changed-in-tool-turn.ts) | A changed tool turn, refused by name | A skill loaded mid-turn on Claude Haiku 5.5 under skillContext: 'declared' is refused before sending with ContextChangedError naming the skill and its tool; under the default, listed, the same skill passes. |
+| — | [`current-turn-data.ts`](features/current-turn-data.ts) | Read a dashboard selection on each turn | Send authorized data after reusable history and keep the original questions intact. |
 | — | [`page-tool-result.ts`](features/page-tool-result.ts) | Resume a page tool with a declared result | Check the current view before reporting a result for a paused read. |
 | — | [`question-usage-receipts.ts`](features/question-usage-receipts.ts) | Read token usage and an estimated cost for one question | Read the model attempts from a saved run using an offline gateway and fixture rates. |
 | — | [`skills-listed.ts`](features/skills-listed.ts) | Skills that keep a signed tool turn intact | On Claude Haiku 5.5 a scoped skill is listed from the first request and its body arrives as the read_skill result, so a load mid-turn changes nothing; a call to its tool before the load is refused and does not run. |
+| — | [`system-topology.ts`](features/system-topology.ts) | Inspect one part of a system design | Share one authorized topology with a diagram and a model. Resolve only the selected branch. |
 | — | [`turn-resource-catalog.ts`](features/turn-resource-catalog.ts) | _no meta_ | — |
 | — | [`viewer-display-zone.ts`](features/viewer-display-zone.ts) | A viewer zone for display | A scripted agent keeps the exact UTC interval while showing both its interpretation and viewer zones. |
 

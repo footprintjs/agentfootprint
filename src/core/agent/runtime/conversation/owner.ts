@@ -1,6 +1,7 @@
 import { needsSignedReplay } from '../../turnResourceCatalog/signed.js';
 import type { AgentRunOptions } from '../runOptions/options.js';
 import {
+  TURN_DATA_EXPIRED,
   answerReviewCheckpointFrom,
   answerReviewCheckpointOf,
   evidenceRecoveryOf,
@@ -153,6 +154,7 @@ export function checkpointFor(
   return {
     version: AGENT_CHECKPOINT_VERSION,
     runId: selected!.context.runId,
+    ...(state?.resolvedCurrentTurnData && { currentTurnDataRequired: true }),
     ...(state?.turnCatalogCapture && { turnCatalogCapture: state.turnCatalogCapture }),
     history: stored,
     ...(completedCodeExecution !== undefined && { completedCodeExecution }),
@@ -334,6 +336,7 @@ export function applyContinuation(
   appendsUserTurn: boolean,
 ): void {
   assertContinuable(cp, this.configuration.explicitId, door);
+  if (!appendsUserTurn && cp.currentTurnDataRequired) throw new TypeError(TURN_DATA_EXPIRED);
   if (this.configuration.turnResourceCatalog) {
     if (needsSignedReplay(cp.history, cp.requestReplay))
       throw new TypeError('Turn resource catalog cannot continue immutable signed history');

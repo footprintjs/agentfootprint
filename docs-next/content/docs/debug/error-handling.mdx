@@ -209,7 +209,7 @@ import { Agent, canResume, RunCheckpointError } from 'agentfootprint';
 try {
   const result = await agent.run({ message: 'long task' });
 } catch (err) {
-  if (err instanceof RunCheckpointError && canResume(err.cause)) {
+  if (err instanceof RunCheckpointError && !err.checkpoint.currentTurnDataRequired && canResume(err.cause)) {
     await checkpointStore.put(sessionId, err.checkpoint);
     // hours / restart later, after the vendor recovers:
     const checkpoint = await checkpointStore.get(sessionId);
@@ -224,7 +224,9 @@ try {
 
 `resumeOnError` re-sends the checkpointed conversation to the same provider with the same credentials. For a transient fault that is exactly right. For a failure the request itself causes, it is a deterministic loop: a context-length refusal resumed into the identical 400, measured in a production field deployment, forever.
 
-So `canResume(error)` classifies the cause, and `RunCheckpointError`'s own message says plainly why resume cannot help instead of advertising it:
+Check the checkpoint first. If `currentTurnDataRequired` is present, start a fresh turn with a new authorization decision. The old data reader expires with the turn. Passing the whole armed `RunCheckpointError` to `canResume` returns `false` even for a transient fault.
+
+For an ordinary checkpoint, use `canResume(err.cause)` to classify the transport error.
 
 | Class | `canResume` | Why |
 |---|---|---|

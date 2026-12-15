@@ -6,7 +6,7 @@ title: isSaidByPerson
 
 > **isSaidByPerson**(`msg`): `boolean`
 
-Defined in: [src/lib/saidByPerson.ts:221](https://github.com/footprintjs/agentfootprint/blob/main/src/lib/saidByPerson.ts#L221)
+Defined in: [src/lib/saidByPerson.ts:226](https://github.com/footprintjs/agentfootprint/blob/main/src/lib/saidByPerson.ts#L226)
 
 THE rule: true when this message is something a PERSON said.
 

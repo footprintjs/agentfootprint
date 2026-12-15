@@ -72,6 +72,8 @@ export interface AgentChartDeps {
    * one). Absent → the chart is byte-identical to 9.16.
    */
   readonly routeTurnStage?: (scope: never) => Promise<void>;
+  /** Skills the menu must cover to use the stable directory, excluding graph-open skills. */
+  readonly stableDirectoryIds?: readonly string[];
   /**
    * The window-strategy stage (`.window()` / `.compaction()`). Present ONLY
    * when the consumer configured a strategy — and when present it BECOMES the

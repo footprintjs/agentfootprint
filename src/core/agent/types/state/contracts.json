@@ -161,6 +161,7 @@
       "ontology": ["640a7ea6ce45e38a29b9f764115ade8ee6ff49025872fa338795905539de74af",true,false],
       "resolvedModel": ["8a77582ff19aa66b62f6add9bf629519548a815112e647f2889e4c30bd5d94e1",true,false],
       "resolvedParallelToolCalls": ["3b4c223ff55b39025cefdafb25bd0e5131735182688da0b3f11f896a28ac6357",true,false],
+      "resolvedCurrentTurnData": ["3b4c223ff55b39025cefdafb25bd0e5131735182688da0b3f11f896a28ac6357",true,false],
       "resolvedCacheLayout": ["7f06f661c0bbe47c4b0364337840761ee57ac1f1335a55221fad33407ac6bfeb",true,false],
       "resumeAppendedInstructions": ["8a77582ff19aa66b62f6add9bf629519548a815112e647f2889e4c30bd5d94e1",true,false],
       "resolvedAppendedInstructions": ["8a77582ff19aa66b62f6add9bf629519548a815112e647f2889e4c30bd5d94e1",true,false],

@@ -14,6 +14,7 @@ import { toolWantsOf } from '../../stagedRefs.js';
 import { wrapUpStage } from '../../stages/wrapUp.js';
 import { makePickEntryStage } from '../../stages/pickEntry.js';
 import { makeRouteTurnStage } from '../../stages/routeTurn.js';
+import { MENU_HINT_METADATA_KEY } from '../../../../injection-engine/factories/defineMenuHint.js';
 import { buildOutputRetryStage } from '../../stages/outputRetry.js';
 import { negativeRecheckStage } from '../../negativeClaims/recheck.js';
 import { answerReviewStage } from '../../answerReview/stage.js';
@@ -90,6 +91,7 @@ export interface ChartDependenciesEnvironment {
   readonly governsOutput: boolean;
   readonly hasWrapUp: boolean;
   readonly injectionEngineSubflow: ChartArguments['injectionEngineSubflow'];
+  readonly openForReachable: readonly string[];
   readonly pickEntryStage: ReturnType<typeof makePickEntryStage> | undefined;
   readonly routeTurnStage: ReturnType<typeof makeRouteTurnStage> | undefined;
   readonly systemPromptSubflow: ChartArguments['systemPromptSubflow'];
@@ -106,6 +108,14 @@ export function chartDependencies(
   const writers = this.configuration.hostEndedTurns
     ? hostWriters(this.configuration.memories)
     : undefined;
+  // Only the standing hint can accompany a directory without a turn menu.
+  // An open skill can be requested independently of a menu pick. It remains
+  // in the directory with its summary, but is not a missing routing choice.
+  const open =
+    this.configuration.readSkillDescription === 'stable' &&
+    this.configuration.injections.some((i) => i.metadata?.[MENU_HINT_METADATA_KEY] === 'stable')
+      ? new Set(environment.openForReachable)
+      : undefined;
   return {
     memories: this.configuration.memories,
     // Evidence bridge (#5): closure hand-off to the CAUSAL write mounts.
@@ -338,6 +348,11 @@ export function chartDependencies(
     ...(environment.pickEntryStage && { pickEntryStage: environment.pickEntryStage }),
     ...(environment.routeTurnStage && {
       routeTurnStage: environment.routeTurnStage as (scope: never) => Promise<void>,
+      ...(open && {
+        stableDirectoryIds: this.configuration.injections
+          .filter((i) => i.flavor === 'skill' && !open.has(i.id))
+          .map((i) => i.id),
+      }),
     }),
     // Messages-slot delivery (7.21) — mounted ONLY when something could
     // target the slot. A registered injection declaring `inject.messages`

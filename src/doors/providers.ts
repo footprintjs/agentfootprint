@@ -61,3 +61,8 @@ export {
   withTurnCatalogCompletionPolicy,
   type TurnCatalogCompletionPolicy,
 } from '../provider-contract/catalogCompletionPolicy.js';
+export {
+  wrapProvider,
+  type ProviderNext,
+  type ProviderWrapper,
+} from '../provider-contract/wrapProvider.js';

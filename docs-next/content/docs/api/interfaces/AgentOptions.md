@@ -1091,6 +1091,28 @@ it re-seeds context every turn by design, so there is no classic-grouped.)
 
 ***
 
+### readSkillDescription?
+
+> `readonly` `optional` **readSkillDescription?**: `"compact"` \| `"stable"`
+
+Defined in: [src/core/agent/types/skillContext.ts:44](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/skillContext.ts#L44)
+
+Choose the `read_skill` description. Omit for the detailed cursor and
+reachability guidance. Both options preserve permissions, switching,
+skill loading, scoped tools and decision tree guidance.
+
+- `'compact'` shows only role-visible ids outside turn-start menus.
+- `'stable'` lists role-visible ids and summaries in registration order.
+  A full menu without a ranking reuses that directory. Ranked or partial
+  menus still describe the candidates. The automatic routing hint becomes
+  a standing, cacheable instruction. Custom hints keep their own rules.
+
+#### Inherited from
+
+`AgentSkillContextOptions.readSkillDescription`
+
+***
+
 ### readTracking?
 
 > `readonly` `optional` **readTracking?**: `RetentionPolicy`

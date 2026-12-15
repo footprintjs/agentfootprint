@@ -213,6 +213,8 @@ const readSkillDescriptions = (): readonly string[] => {
     },
     // Role-hidden cursor: the description may name nothing about it.
     { grantable: ['gamma'], showRefusable: true, cursorId: 'alpha', hiddenIds: ['alpha', 'beta'] },
+    { readSkillDescription: 'compact', grantable: ['beta'], cursorId: 'alpha' },
+    { readSkillDescription: 'stable', grantable: ['beta'], cursorId: 'alpha' },
     // No graph — the plain catalog this tool has always had.
     {},
   ];

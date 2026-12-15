@@ -2533,6 +2533,7 @@
       "SKOS_NS",
       "SkosError",
       "defineOntology",
+      "defineSystemTopology",
       "fromSkos",
       "ontologyHash",
       "ontologyPiece",
@@ -2563,6 +2564,10 @@
       "SkosInput",
       "SkosJoin",
       "SkosScheme",
+      "SystemTopology",
+      "SystemTopologyAccess",
+      "SystemTopologyLevel",
+      "SystemTopologyView",
       "ToSkosOptions"
     ]
   },
@@ -2658,7 +2663,8 @@
       "staticTools",
       "thinkingBindingOf",
       "thinkingHandlerFor",
-      "withTurnCatalogCompletionPolicy"
+      "withTurnCatalogCompletionPolicy",
+      "wrapProvider"
     ],
     "types": [
       "AccessTokenLike",
@@ -2786,6 +2792,8 @@
       "OpenAIProviderOptions",
       "ProviderIntervention",
       "ProviderKind",
+      "ProviderNext",
+      "ProviderWrapper",
       "ReplayPart",
       "ReplayPreparation",
       "ReportedUsage",

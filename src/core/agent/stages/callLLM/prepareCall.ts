@@ -42,20 +42,14 @@ const EMPTY_TOOL_SCHEMAS: readonly LLMToolSchema[] = Object.freeze([]);
 
 export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMStageDeps) {
   if (deps.servedTools?.selection?.accepted) delete deps.servedTools.selection.accepted;
-  // The answer-text scanner (`findings/peel.ts`), loaded ONCE per call and
-  // only under `.findings()` — the optional-family law of docs-next's site
-  // budget: an unarmed agent never loads the module. Every armed use below
-  // reads this binding; `undefined` IS the unarmed path.
+  // Load the answer-text scanner only for agents using findings.
   const peel = deps.findings === true ? await import('../../findings/peel.js') : undefined;
   const systemPromptInjections = (scope.systemPromptInjections as readonly InjectionRecord[]) ?? [];
   // `scope.messagesInjections` is read by ContextRecorder for
   // observability; the LLM-wire path now reads scope.history directly.
   const iteration = scope.iteration;
 
-  // "The cursor picks the brain" (9.19.0) — ONE consult, at the top, with
-  // the advanced cursor and the escalation flag. Gated on `deps.brainFor`
-  // so an agent without brains reads no new scope key and resolves on the
-  // exact line it always did.
+  // Consult the advanced cursor once. Unarmed agents read no new scope keys.
   const brain = deps.brainFor
     ? deps.brainFor(
         (scope.nextSkillCursor ?? scope.currentSkillId) as string | undefined,
@@ -66,12 +60,7 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
   const provider = firstReliabilityProvider?.provider ?? brain?.provider ?? deps.provider;
   let catalogModel: string | undefined;
 
-  // The model for this run. `.configure()` resolved it at seed and
-  // COMMITTED it to scope, so what gets called, what the `llm_start`
-  // event reports and what cost is priced against are all one value —
-  // the one the trace records. Without `.configure()` this is the
-  // build-time model and scope is never touched. A winning brain rung
-  // (9.19.0) outranks both — the stated precedence chain.
+  // Model precedence for dispatch, events and pricing is brain, committed run setting, build default.
   const model =
     firstReliabilityProvider?.model ??
     brain?.model ??
@@ -99,11 +88,7 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
       ? cacheStrategyFor(provider, model)
       : brain?.cacheStrategy ?? deps.cacheStrategy;
 
-  // Per-iteration boundary marker (was a dedicated `IterationStart` stage —
-  // folded here since emitting is passive observability, not work that needs
-  // its own execution stage). Fires FIRST, before the LLM call, so recorders
-  // still bracket each ReAct iteration. Payload unchanged (turnIndex reserved
-  // for future multi-turn; iterIndex is the per-iteration counter).
+  // Bracket each iteration before dispatch. Keep turnIndex reserved for multi-turn runs.
   typedEmit(scope, 'agentfootprint.agent.iteration_start', {
     turnIndex: 0,
     iterIndex: iteration,
@@ -269,6 +254,14 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
     ? [...registeredToolSchemas, deps.schemaTool]
     : registeredToolSchemas;
 
+  const turnData =
+    'resolvedCurrentTurnData' in scope && scope.resolvedCurrentTurnData
+      ? (await import('../../../../provider-contract/currentTurnData.js')).prepareTurnData(
+          deps.currentTurnData?.(),
+          provider,
+          model,
+        )
+      : undefined;
   const freshNotes = requestOnlyMessages(scope, deps, {
     iteration,
     committed,
@@ -308,7 +301,7 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
     // Opt-in (9.50.0): the assembled prompt VERBATIM, exactly the string
     // handed to the provider below — never re-joined by a consumer.
     ...(deps.recordSystemPrompt === true && { systemPromptText: systemPrompt }),
-    messagesCount: wireMessages.length,
+    messagesCount: wireMessages.length + (turnData ? 1 : 0),
     toolsCount: activeToolSchemas.length,
     // WHICH BRAIN answered (9.19.0) — stamped ONLY when a brain rung won,
     // so configured/default runs keep byte-identical events.
@@ -457,7 +450,7 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
         systemText: systemPrompt,
         systemPieces: receiptPieces(systemPieces),
         messages,
-        requestOnly,
+        requestOnly: turnData ? [...requestOnly, turnData] : requestOnly,
         tools: activeToolSchemas,
         forced: deps.schemaTool?.name ?? null,
         // Read as it always was; the revision's rule rides `withheld`.
@@ -493,7 +486,9 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
     iteration,
     systemPieces,
     tools: activeToolSchemas,
-    requestOnly: freshNotes,
+    requestOnly: turnData
+      ? [...freshNotes, { reason: turnData.reason, message: { content: '[withheld]' } }]
+      : freshNotes,
   }));
 
   // THE CLOSURE CHECK (9.60.0, dangling-reference). At assembly, BEFORE the
@@ -565,6 +560,7 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
   }
 
   return {
+    ...(turnData && { turnData }),
     ...(catalogModel !== undefined && { catalogModel }),
     ...(catalogPolicy && { catalogPolicy }),
     citations,

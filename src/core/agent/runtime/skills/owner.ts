@@ -94,6 +94,7 @@ export function readSkillOfferFor(
     const descriptor = resolveReadSkillDescriptor(
       skills,
       {
+        readSkillDescription: this.configuration.readSkillDescription,
         ...(grantable !== undefined && { grantable }),
         ...(args.hiddenSkillIds !== undefined && { hiddenIds: args.hiddenSkillIds }),
         // WHERE THE MODEL STANDS (9.84.0) — unconditional, unlike the menu below.

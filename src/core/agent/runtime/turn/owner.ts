@@ -345,12 +345,11 @@ export async function runLeg(
         // reader, two carriers; served only by an armed agent.
         this.configuration.answerReview === undefined ? undefined : answerReviewCheckpointOf(state),
       );
-      throw new RunCheckpointError(
-        cause,
-        state?.turnCatalogCapture
-          ? { ...checkpoint, turnCatalogCapture: state.turnCatalogCapture }
-          : checkpoint,
-      );
+      throw new RunCheckpointError(cause, {
+        ...checkpoint,
+        ...(state?.resolvedCurrentTurnData && { currentTurnDataRequired: true }),
+        ...(state?.turnCatalogCapture && { turnCatalogCapture: state.turnCatalogCapture }),
+      });
     }
     throw cause;
   } finally {

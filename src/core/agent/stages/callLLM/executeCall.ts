@@ -132,6 +132,7 @@ export async function executeCall(
       : [];
   let acceptedSystemSkillBodies: typeof skillRecords = [];
   const singleProviderCall: LLMCallFn = async (req, hooks): Promise<LLMResponse> => {
+    let dataBinding: ReturnType<NonNullable<typeof prepared.turnData>['open']> | undefined;
     let catalogBinding:
       | ReturnType<typeof import('../../../../provider-contract/turnCatalog.js').catalogHooks>
       | undefined;
@@ -153,7 +154,14 @@ export async function executeCall(
         const { catalogHooks } = await import('../../../../provider-contract/turnCatalog.js');
         catalogBinding = catalogHooks(selectedHooks, selectedProvider, catalogAttempt);
       }
-      const attempts = replayAttempts(req, catalogBinding?.hooks ?? selectedHooks);
+      dataBinding = prepared.turnData?.open(
+        selectedProvider,
+        catalogBinding?.hooks ?? selectedHooks,
+      );
+      const attempts = replayAttempts(
+        req,
+        dataBinding?.hooks ?? catalogBinding?.hooks ?? selectedHooks,
+      );
       let dispatch = describeProviderDispatch(selectedProvider, req);
       let candidate = deps.findings === true ? capture(req) : undefined;
       let offer = choice?.capture(scope, req, baseRequest);
@@ -201,7 +209,7 @@ export async function executeCall(
         onFirstChunk: hooks.onFirstChunk,
       });
       const observedResponse = await callObserved(
-        catalogBinding?.transport ?? selectedProvider,
+        dataBinding?.transport ?? catalogBinding?.transport ?? selectedProvider,
         attempts.request,
         attemptHooks,
         runSignal,
@@ -219,6 +227,7 @@ export async function executeCall(
           return completion;
         },
       );
+      dataBinding?.verify();
       // An answer that arrived after the abort is not an answer: refused here,
       // before the usage is counted, the turn committed or `llm_end` fired.
       throwIfAborted(runSignal);
@@ -265,6 +274,7 @@ export async function executeCall(
       if (isProviderInterventionError(error)) admitInterventionError(scope, error);
       throw error;
     } finally {
+      dataBinding?.close();
       catalogBinding?.close();
     }
   };

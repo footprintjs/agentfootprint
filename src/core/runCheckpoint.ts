@@ -95,6 +95,8 @@ import {
 } from '../redaction/innerCallPolicyCarrier.js';
 import type { SourceEvidenceIndex } from '../artifacts/sourceEvidence/types.js';
 import {
+  TURN_DATA_EXPIRED,
+  validateTurnDataMarker,
   answerReviewCheckpointFrom,
   sourceDeclarationCorrectionOf,
   sourceEvidenceOf,
@@ -145,7 +147,7 @@ export class RunCheckpointError extends Error {
       `[agent run] failed at iteration ${checkpoint.failurePoint?.iteration ?? '?'} ` +
         `${describeFailurePoint(checkpoint.failurePoint)}. ` +
         `Last-good checkpoint captured at iteration ${checkpoint.lastCompletedIteration}. ` +
-        `${resumeAdvice(cause)} ` +
+        `${checkpoint.currentTurnDataRequired ? TURN_DATA_EXPIRED : resumeAdvice(cause)} ` +
         `Underlying error: ${cause.message}`,
     );
     this.name = 'RunCheckpointError';
@@ -248,8 +250,8 @@ function statusOf(err: unknown): number | undefined {
  * `true` for the transient classes resume exists for; `false` for the ones
  * where replaying the same request reproduces the same refusal (a request too
  * large for the context window, rejected credentials, a malformed request).
- * Branch on this instead of reading the message — a retry loop that resumes a
- * non-resumable failure is an expensive infinite loop.
+ * The cause alone cannot reveal an expired current-turn data reader. Check
+ * the checkpoint first, even when the provider reported a transient fault.
  *
  * @example
  * ```ts
@@ -258,7 +260,7 @@ function statusOf(err: unknown): number | undefined {
  * try {
  *   await agent.run({ message });
  * } catch (err) {
- *   if (err instanceof RunCheckpointError && canResume(err.cause)) {
+ *   if (err instanceof RunCheckpointError && !err.checkpoint.currentTurnDataRequired && canResume(err.cause)) {
  *     await agent.resumeOnError(err.checkpoint);
  *   } else {
  *     throw err; // fix the request; the checkpoint is evidence, not a retry handle
@@ -267,6 +269,7 @@ function statusOf(err: unknown): number | undefined {
  * ```
  */
 export function canResume(error: unknown): boolean {
+  if (error instanceof RunCheckpointError && error.checkpoint.currentTurnDataRequired) return false;
   return notResumableBecause(error) === undefined;
 }
 
@@ -469,19 +472,13 @@ export function buildCheckpoint(
   };
 }
 
-/**
- * Validate a checkpoint at deserialization time. Catches forward-
- * incompatible payloads (someone tries to resume a v3 checkpoint on
- * a v1 runtime, or a corrupted JSON blob).
- *
- * Returns the checkpoint typed-narrowed; throws TypeError on
- * unknown shape.
- */
+/** Validate a deserialized checkpoint. Unknown versions and malformed carriers throw TypeError. */
 export function validateCheckpoint(value: unknown): AgentRunCheckpoint {
   if (!value || typeof value !== 'object') {
     throw new TypeError('[resumeOnError] checkpoint is not an object.');
   }
   const c = value as Partial<AgentRunCheckpoint>;
+  validateTurnDataMarker(c);
   const execution = Object.getOwnPropertyDescriptor(c, 'completedCodeExecution');
   if (execution !== undefined && !Object.hasOwn(execution, 'value'))
     throw new TypeError('[resumeOnError] checkpoint completedCodeExecution must be data.');

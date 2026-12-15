@@ -1,0 +1,1 @@
+| Show a system design one level at a time, with authorized nodes, edges and lazy child views for a diagram and optional model context (beta) | `defineSystemTopology` | `src/ontology/systemTopology.ts` | unreleased |
