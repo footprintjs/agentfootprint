@@ -1,0 +1,80 @@
+/** Run with npm run example examples/features/140-tool-field-verification.ts. */
+import { Agent, defineTool, toolFieldVerification } from '../../src/index.js';
+import { mock } from '../../src/doors/providers.js';
+import { isCliEntry, printResult, type ExampleMeta } from '../helpers/cli.js';
+
+export const meta: ExampleMeta = {
+  id: 'features/140-tool-field-verification',
+  title: 'Check fields against one tool result',
+  group: 'features',
+  description: 'Verify the station name, sample count and depth against the same reading.',
+  defaultInput: 'Which station reported, how many samples and how deep?',
+  providerSlots: [],
+  tags: ['features', 'evidence'],
+};
+
+// #region fields
+export async function run(input: string): Promise<string> {
+  // The tool and the verifier share a receipt scoped to this invocation.
+  const values = { station: 'A.1', samples: 12, depth_m: 3.5 };
+  const revision = 'survey7';
+  let issued: string | undefined;
+  const read = defineTool({
+    name: 'read_station',
+    description: 'Read the authorized station.',
+    inputSchema: { type: 'object', properties: {} },
+    execute(_args, ctx) {
+      issued = ctx.toolCallId;
+      return values;
+    },
+  });
+  const plan = toolFieldVerification({
+    task: 'survey',
+    revision,
+    source: { mode: 'tool', name: 'read_station' },
+    fields: [
+      { key: 'station', kind: 'text' },
+      { key: 'samples', kind: 'count' },
+      { key: 'depth_m', kind: 'measurement' },
+    ],
+    allowed: (id) => issued !== undefined && (id === undefined || id === issued),
+    read: (occurrence) => (occurrence === issued ? { occurrence, revision, values } : undefined),
+  });
+  const provider = mock({
+    replies: [
+      { toolCalls: [{ id: 'sample7', name: 'read_station', args: {} }] },
+      { content: '{"station":"A.1","samples":12,"depth_m":35}' },
+    ],
+  });
+  const agent = Agent.create({ model: 'offline', provider })
+    .tool(read)
+    .outputSchema({
+      parse(value) {
+        const { station, samples, depth_m } = value as typeof values;
+        if (
+          typeof station !== 'string' ||
+          !Number.isSafeInteger(samples) ||
+          !Number.isFinite(depth_m)
+        )
+          throw new Error('Invalid reading');
+        return { station, samples, depth_m };
+      },
+    })
+    .answerVerification(plan)
+    .build();
+  try {
+    const answer = await agent.run(input);
+    const report = agent.answerValidation();
+    return report?.status === 'passed' ? String(answer) : JSON.stringify(report?.checks);
+  } finally {
+    await agent.shutdown();
+  }
+}
+// #endregion fields
+
+if (isCliEntry(import.meta.url)) {
+  run(meta.defaultInput ?? '').then(printResult, (error: unknown) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}

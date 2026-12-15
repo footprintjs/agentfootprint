@@ -2,7 +2,7 @@
 title: Interfaces
 ---
 
-428 exported from `agentfootprint`.
+429 exported from `agentfootprint`.
 
 [Scope event payloads](/docs/api/interfaces/scope-events) · [Flow event payloads](/docs/api/interfaces/flow-events)
 
@@ -390,6 +390,7 @@ title: Interfaces
 - [`ToolExecutionContext`](/docs/api/interfaces/ToolExecutionContext)
 - [`ToolFailureDeclaration`](/docs/api/interfaces/ToolFailureDeclaration)
 - [`ToolFailureResult`](/docs/api/interfaces/ToolFailureResult)
+- [`ToolFieldVerificationOptions`](/docs/api/interfaces/ToolFieldVerificationOptions)
 - [`ToolMiddlewareContext`](/docs/api/interfaces/ToolMiddlewareContext)
 - [`ToolPeriod`](/docs/api/interfaces/ToolPeriod)
 - [`ToolRegistryEntry`](/docs/api/interfaces/ToolRegistryEntry)

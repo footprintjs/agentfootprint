@@ -19,3 +19,41 @@ Use `.outputSchema()` and `.answerVerification(setup)` together. The host declar
 ## Replay a decision
 
 Start recording before the run. Each enrolled field has a numbered stage in Final. The stage points into that turn's saved check report. A missing or redacted report leaves the decision unavailable. Inspecting the recording never calls the verifier again.
+
+## Choose checks from a tool result
+
+A station reports a depth of 3.5 metres. The answer says 35. Here the model also
+reports a station name and sample count correctly. The three checks share one
+authorized read and produce three separate decisions in the saved run.
+
+<CodeFile path="examples/features/140-tool-field-verification.ts" region="fields" />
+
+Import `toolFieldVerification` from `agentfootprint`. Its `ToolFieldVerificationOptions`
+interface describes the source, reader and permission check. Choose the fields before
+generation. Use one to 32 distinct top-level keys. Start each key with an ASCII
+letter and use only letters, digits, underscores, periods or hyphens, up to
+48 characters. The keys `agent` and `verification` are reserved.
+Project your schema to the checked fields. An extra field or free prose receives
+no verdict from this helper.
+
+| Kind | Valid reference | Comparison |
+| --- | --- | --- |
+| `text` | A string containing a non-whitespace character | Exact, including case and spaces |
+| `count` | A nonnegative safe integer | Exact, including zero |
+| `measurement` | A finite number in the agreed unit | Exact, without rounding or conversion |
+
+In `tool` mode the run needs one successful call of the named tool with a
+unique call ID. In a tool-free child, use
+`source: { mode: 'parent', occurrence: issuedCallId }` for a reading the host
+has already authorized and supplied. The host must bind the read to the
+correct conversation, run, call, subject, units and data revision. Keep
+the receipt in that scope. A repeated ID alone cannot identify a prior read.
+
+The reader receives an occurrence and an abort signal. Return the current
+revision, occurrence and projected values, keeping values within 128 KiB.
+Return `undefined` when evidence is unavailable. Keep the synchronous
+`allowed` check live until delivery. Each check has a 1.5 second deadline.
+A missing claim or invalid reference leaves a gap. A valid reference and
+a different value produce a failed comparison. By default the agent observes
+the result. Inspect it before displaying the answer, as above, or pass
+`{ ...plan, base: yourValidationPolicy }` to retain an enforcing policy.

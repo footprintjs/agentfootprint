@@ -1317,6 +1317,10 @@ export type { NegativeClaimPhraseExtensions } from './integrity/negative-claim/p
 export type { DeliveredNegative, AnswerNegatives } from './core/agent/negativeClaims/delivery.js';
 export type { VerificationSetup as AnswerVerificationSetup } from './answer-validation/verification/types.js';
 export {
+  toolFieldVerification,
+  type ToolFieldVerificationOptions,
+} from './answer-validation/verification/fields/index.js';
+export {
   AnswerValidationError,
   type AnswerValidationOptions,
   type AnswerValidationReport,

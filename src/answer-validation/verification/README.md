@@ -67,3 +67,18 @@ visible validation report. If either is missing or redacted, leave it unresolved
 The branch returns the usual delivery result. No verifier, original witness or
 second copy of the result travels through these pointers. Plain validators and
 agents with no enrolled obligations retain the original graph.
+
+## Compare fields in one tool result
+
+[Field selection](fields/index.ts) compiles an explicit list into existing STAND
+obligations and routes. One text, count or measurement route can serve several
+fields. [Source resolution](fields/source.ts) selects a unique successful call by
+name and unique ID, or the exact parent occurrence of a tool-free child.
+It binds that source to the checkpoint through the two bounded selectors.
+A WeakMap keyed by the validation's own frozen call view shares one read across
+siblings. The next validation receives a different view even with the same IDs.
+
+The host owns the reader, subject, data freshness, permissions and units. A tool
+name and call ID cannot establish authority across runs. Supply a new revision
+when any of these change. Explicitly project the schema to the required fields.
+Only those fields have saved decisions. See the [tool example](../../../examples/features/140-tool-field-verification.ts).
