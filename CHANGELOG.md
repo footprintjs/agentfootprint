@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [21.7.0] - 2026-12-15
+
+### Added
+
+- **Check a structured answer against a tool result.** Give `toolFieldVerification` the required fields and a scoped reader. It selects an exact text, count or measurement check for each field and records the decisions in STAND. Missing, ambiguous or inaccessible evidence leaves the claim unverified.
+
 ## [21.6.0] - 2026-12-15
 
 ### Added
