@@ -22,6 +22,10 @@ not in this table, search `src/index.ts` for the nearest noun before writing cod
 
 | If you are about to build… | It is | Where | Since |
 |---|---|---|---|
+| Choose a compact skill list or a stable directory with summaries while retaining routing and permission checks | `readSkillDescription` | `src/core/agent/types/skillContext.ts` | 21.5.0 |
+| Supply authorized current-turn data after reusable history when using InvokeModelGateway | `currentTurnData` | `src/core/agent/types/configuration.ts` | 21.5.0 |
+| Show a system design one level at a time, with authorized nodes, edges and lazy child views for a diagram and optional model context (beta) | `defineSystemTopology` | `src/ontology/systemTopology.ts` | 21.5.0 |
+| Intercept provider calls or answer locally while preserving the authorized gateway route for current-turn data | `wrapProvider` | `src/provider-contract/wrapProvider.ts` | 21.5.0 |
 | Capture incremental evidence for a saved answer and read it without rebuilding the full recording | `AgentRecordingsOptions` | `src/core/agent/types/artifacts.ts` | 21.4.0 |
 | Find the latest writer of a field in a saved run and walk recorded dependencies without loading the full history | `indexRecordedCause` + `openIndexedCause` | `src/trace-toolpack/indexedCause/index.ts` | 21.4.0 |
 | matching MCP request attempts to the outer tool call when sibling calls share a provider ID | `callOccurrenceKey` | `src/events/payloads/mcpRequests.ts` | 21.3.0 |
