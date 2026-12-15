@@ -7,7 +7,7 @@ import {
   openTurnDataWrapper,
   refuseTurnData,
 } from './currentTurnData.js';
-import { refuseObservedRequest } from './requestObserver.js';
+import { refuseObservedRequest, requestAttempt } from './requestObserver.js';
 import type { LLMCallHooks, LLMChunk, LLMProvider, LLMRequest, LLMResponse } from './types.js';
 
 /** One call's inner provider, with the caller's hooks already bound. */
@@ -99,7 +99,16 @@ function invocation(inner: LLMProvider, request: LLMRequest, hooks?: LLMCallHook
   const next: ProviderNext = {
     async complete(candidate = view) {
       const actual = enter(candidate);
-      return (lease?.route ?? inner).complete(actual, bound);
+      // Each delegation owns the request it sends. Observing only the
+      // wrapper input misattributes replaced content and collapses usage.
+      const attempt = requestAttempt(bound, actual, inner.name);
+      try {
+        const response = await (lease?.route ?? inner).complete(actual, attempt.hooks);
+        attempt.close('response', response);
+        return response;
+      } finally {
+        attempt.close();
+      }
     },
   };
   if (inner.stream) {
@@ -108,7 +117,23 @@ function invocation(inner: LLMProvider, request: LLMRequest, hooks?: LLMCallHook
       const actual = enter(candidate);
       const target = lease?.route ?? inner;
       if (!target.stream) return refuseTurnData();
-      yield* target.stream(actual, bound);
+      const attempt = requestAttempt(bound, actual, inner.name);
+      try {
+        const chunks = target.stream(actual, attempt.hooks);
+        if (!attempt.observeChunk) {
+          yield* chunks;
+          return;
+        }
+        for await (const chunk of chunks) {
+          attempt.observeChunk(chunk);
+          yield chunk;
+        }
+      } catch (error) {
+        attempt.close();
+        throw error;
+      } finally {
+        attempt.close('no-response');
+      }
     };
   }
   return {

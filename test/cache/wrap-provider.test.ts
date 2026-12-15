@@ -174,9 +174,14 @@ describe.each([false, true])('wrapProvider streaming=%s', (stream) => {
         state.allowed = false;
       },
     });
-    await expect(make(provider).run('question')).rejects.toThrow(/current turn data/i);
+    const agent = make(provider);
+    await expect(agent.run('question')).rejects.toThrow(/current turn data/i);
     expect(state.sent).toHaveLength(1);
     expect(state.reads).toBe(3);
+    expect(receiptAt(agent.getLastSnapshot(), 1)?.usage?.attempts).toMatchObject([
+      { settlement: 'failed' },
+      { settlement: 'not-dispatched' },
+    ]);
   });
 });
 

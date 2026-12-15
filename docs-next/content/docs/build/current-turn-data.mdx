@@ -41,7 +41,7 @@ Use `wrapProvider` from `agentfootprint/providers` for a wait, a local response 
 
 With current-turn data enabled, each handler sees a frozen request without the transient data. Call the supplied `next` once during that handler, with no argument or with the original request. The gateway checks the current data again before sending. A changed request, a different recipient or a retained callback cannot dispatch the protected request. Use `withRetry` for retries. Keep authorization checks inside any additional host-managed transport delay. Replacing transport methods directly or using a fallback provider cannot carry this data.
 
-A handler may also answer locally. A planned request alone does not establish a send. For a local answer the usage attempt records `not-dispatched`.
+A handler may also answer locally. A planned request alone does not establish a send. A local answer or a refusal at the final data check records `not-dispatched`. When a wrapper delegates more than once on an ordinary call without current-turn data, each completed delegation has its own usage row.
 
 ### Check the boundary on a follow-up
 

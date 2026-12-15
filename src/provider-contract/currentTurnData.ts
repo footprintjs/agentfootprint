@@ -1,4 +1,5 @@
 import { TURN_DATA_HEADER } from '../lib/saidByPerson.js';
+import { refuseObservedRequest } from './requestObserver.js';
 import { forbidAutomaticReplay } from './replaySafety.js';
 import type { LLMProvider, LLMCallHooks } from './types.js';
 import { thinkingBindingOf } from './thinkingBinding.js';
@@ -201,7 +202,18 @@ export function gatewayTurnData(
   const entry = attempts.get(key);
   if (!entry || entry.recipient !== recipient || entry.asked !== asked || entry.model !== model)
     return refuseTurnData();
-  return entry;
+  return {
+    message: entry.message,
+    authorize() {
+      try {
+        entry.authorize();
+      } catch (error) {
+        // This check runs before fetch, even when a preceding attempt was sent.
+        refuseObservedRequest(hooks);
+        throw error;
+      }
+    },
+  };
 }
 
 // Return the exact callable pair, so a later property read cannot switch transports.
