@@ -54,23 +54,29 @@ async function original(
   return rows;
 }
 
-function topLevelKey(path: string): string {
-  return path.slice(1).split('/')[0].replace(/~1/g, '/').replace(/~0/g, '~');
+/** The field a check covers whole: a path of exactly one segment. A check on
+ * `/a/b` says nothing about the rest of `/a`, so it covers no field. */
+function wholeField(path: string | undefined): string | undefined {
+  if (path === undefined || !/^\/[^/]+$/u.test(path)) return undefined;
+  return path.slice(1).replace(/~1/g, '/').replace(/~0/g, '~');
 }
 
 /** A closed plan owes a verdict on every top-level field the answer carries.
- * The row names no field: the key is the model's text, not host data. */
+ * An answer that is not a plain object has no fields to account for, so it
+ * cannot be closed either. The row names no field: the key is the model's text. */
 function undeclared(
   answer: unknown,
   declared: ReadonlySet<string>,
   rows: readonly AnswerCheck[],
 ): AnswerCheck[] {
-  if (answer === null || typeof answer !== 'object' || Array.isArray(answer)) return [];
   const covered = new Set(declared);
-  for (const { disposition, path } of rows)
-    if (path !== undefined && (disposition === 'checked-pass' || disposition === 'checked-fail'))
-      covered.add(topLevelKey(path));
-  if (Object.keys(answer).every((key) => covered.has(key))) return [];
+  for (const { disposition, path } of rows) {
+    const field = wholeField(path);
+    if (field !== undefined && (disposition === 'checked-pass' || disposition === 'checked-fail'))
+      covered.add(field);
+  }
+  const plain = answer !== null && typeof answer === 'object' && !Array.isArray(answer);
+  if (plain && Object.keys(answer).every((key) => covered.has(key))) return [];
   return [
     {
       id: 'verification:undeclared-field',
@@ -105,7 +111,7 @@ export function routeVerification<T = unknown>(
   const host = Object.freeze({ allowed, read, admit, revision });
   const declared =
     setup.closed === true
-      ? new Set(slots.map(({ obligation }) => topLevelKey(obligation.path)))
+      ? new Set(slots.flatMap(({ obligation }) => wholeField(obligation.path) ?? []))
       : undefined;
   return pinValidation<T>(
     {

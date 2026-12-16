@@ -18,7 +18,8 @@ module keeps plan construction private. The builder binds a plan to its own runt
   enforcement. A routed pass cannot fill in a missing host comparison. A plan
   marked `closed` owes a verdict on every top-level field of the answer: one
   that no obligation names and no base check compared adds an `undeclared-field`
-  gap, without naming the field.
+  gap, without naming the field. Only a check on the whole field counts (its path
+  is exactly `/<field>`), and an answer that is not a plain object has the gap.
 - [Recovery](../../core/agent/verificationPlan.ts) requires the same plan for pause
   and error recovery. A new user turn can select again. Reopening a saved assessment
   reads the recorded outcomes without re-running the algorithms.

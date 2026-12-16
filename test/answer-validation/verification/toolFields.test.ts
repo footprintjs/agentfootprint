@@ -89,7 +89,7 @@ describe('tool field verification', () => {
   });
 
   it('counts a field the base policy compared as declared', async () => {
-    const report = (base: 'checked-pass' | 'unreachable') =>
+    const report = (base: 'checked-pass' | 'unreachable', path = '/note') =>
       executeAnswerValidation(
         JSON.stringify({ ...values, note: 'Checked elsewhere.' }),
         { parse: (value) => value },
@@ -100,7 +100,7 @@ describe('tool field verification', () => {
               id: 'host',
               version: '1',
               mode: 'enforce',
-              validate: () => ({ checks: [{ id: 'host:note', path: '/note', disposition: base }] }),
+              validate: () => ({ checks: [{ id: 'host:note', path, disposition: base }] }),
             },
           }),
         ),
@@ -113,6 +113,17 @@ describe('tool field verification', () => {
     const unchecked = (await report('unreachable')).report;
     expect(unchecked.status).toBe('unverified');
     expect(unchecked.checks.map((c) => c.reason)).toContain('undeclared-field');
+    // A check inside the field says nothing about the rest of it.
+    const inside = (await report('checked-pass', '/note/0')).report;
+    expect(inside.checks.map((c) => c.reason)).toContain('undeclared-field');
+  });
+
+  it('cannot close over an answer that is not a plain object', async () => {
+    for (const candidate of [[values], 'F.01', 7, null]) {
+      const report = await check({}, candidate);
+      expect(report.status).toBe('unverified');
+      expect(report.checks.map((c) => c.reason)).toContain('undeclared-field');
+    }
   });
 
   it('keeps an open plan open and gives a closed plan its own pin', async () => {
