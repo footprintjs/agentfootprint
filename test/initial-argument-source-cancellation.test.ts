@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { Agent, defineTool } from '../src/index.js';
 import { mock } from '../src/providers.js';
 import { withInitialArgumentConstraint } from '../src/doors/security.js';
@@ -18,19 +18,14 @@ it.each(['list', 'membership'] as const)(
           return 'entered';
         },
       });
+      let reply: object | undefined;
       function settle<T extends object>(value: T) {
         counts.reads++;
+        reply = value;
         // Resolve the source and cancel before the awaiting continuation inspects the reply.
         if (cancel)
           queueMicrotask(() => queueMicrotask(() => controller.abort(new Error('stopped'))));
-        return Promise.resolve(
-          new Proxy(value, {
-            getPrototypeOf(target) {
-              counts.inspections++;
-              return Reflect.getPrototypeOf(target);
-            },
-          }),
-        );
+        return Promise.resolve(value);
       }
       const options = {
         sourceId: 'available',
@@ -58,6 +53,13 @@ it.each(['list', 'membership'] as const)(
       })
         .tool(enrolled)
         .build();
+      // Observe actual reader entry on the exact plain reply. Neither source
+      // needs a Proxy to distinguish the two sides of the cancellation boundary.
+      const getPrototypeOf = Object.getPrototypeOf;
+      const inspect = vi.spyOn(Object, 'getPrototypeOf').mockImplementation((value) => {
+        if (reply !== undefined && value === reply) counts.inspections++;
+        return getPrototypeOf(value);
+      });
       try {
         const running = agent.run(
           { message: 'Choose.', identity: { conversationId: 'local' } },
@@ -66,6 +68,7 @@ it.each(['list', 'membership'] as const)(
         if (cancel) await expect(running).rejects.toThrow();
         else await running;
       } finally {
+        inspect.mockRestore();
         await agent.shutdown();
       }
       return counts;
