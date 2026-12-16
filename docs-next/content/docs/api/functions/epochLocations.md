@@ -6,7 +6,7 @@ title: epochLocations
 
 > **epochLocations**(`source`): readonly [`EpochLocation`](/docs/api/interfaces/EpochLocation)[]
 
-Defined in: [src/time-travel/epochs.ts:220](https://github.com/footprintjs/agentfootprint/blob/main/src/time-travel/epochs.ts#L220)
+Defined in: [src/time-travel/epochs.ts:221](https://github.com/footprintjs/agentfootprint/blob/main/src/time-travel/epochs.ts#L221)
 
 Every epoch in a recording, in run order — the ONE owner of the flat /
 grouped fork.

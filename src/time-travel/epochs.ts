@@ -1,5 +1,5 @@
 /**
- * epochs — where one epoch's committed pieces live, in either chart shape.
+ * epochs — where one epoch's committed pieces live in each chart layout.
  *
  * Role:  Fold. It reads a finished run's recording and answers one question:
  *        "for iteration k, which commit log holds the call, at which index,
@@ -11,11 +11,11 @@
  *
  * ── WHY THIS FILE EXISTS ───────────────────────────────────────────────────
  * An agent's iteration — an EPOCH — commits to a different place depending on
- * how the chart was built. Under `reactMode: 'dynamic'` the `call-llm` stage is
- * a parent-level stage and its bundle is in the run's own log. Under
- * `'dynamic-grouped'` each turn runs inside an `sf-llm-call` subflow, which has
- * its own isolated runtime and its own log, retained per iteration under
- * `subflowResults['sf-llm-call#k'].treeContext.history`.
+ * how the chart was built. In `'classic'` and `'dynamic'`, `call-llm` commits
+ * to the run's own log. In `'dynamic-grouped'` the call has a separate log
+ * under `subflowResults['sf-llm-call#k'].treeContext.history`. The experimental
+ * `'dynamic-whole-pass'` mode nests the same model call inside a pass, so its
+ * key becomes `sf-react-pass/sf-llm-call#k`.
  *
  * That fork was written out THREE times — `contextLedger.ts` had a private
  * `llmCallMountKeys`, `trajectory.ts` had a byte-twin of it, and a rebuild of
@@ -78,8 +78,8 @@ export interface EpochLocation {
   readonly epoch: number;
   /** The `call-llm` stage's `runtimeStageId` — the llm-turn stop's own id. */
   readonly callRuntimeStageId: string;
-  /** The log the call committed to: the run's own under `'dynamic'`, the
-   *  turn's inner history under `'dynamic-grouped'`. */
+  /** The call commits to the run log in `'classic'` and `'dynamic'`, or to the
+   *  inner model history in `'dynamic-grouped'` and `'dynamic-whole-pass'`. */
   readonly log: readonly CommitBundle[];
   /** The call's ARRAY index in {@link EpochLocation.log}. */
   readonly callIdx: number;
@@ -87,8 +87,9 @@ export interface EpochLocation {
    *  read here, because a grouped turn's inner log never sees them unless the
    *  boundary happens to carry them. */
   readonly runLog: readonly CommitBundle[];
-  /** The `sf-llm-call` mount this epoch was projected from — set under
-   *  `'dynamic-grouped'` only, and the tell that `callIdx` is inner-relative. */
+  /** The model mount key, such as `sf-llm-call#2` in `'dynamic-grouped'` or
+   *  `sf-react-pass/sf-llm-call#4` in `'dynamic-whole-pass'`. When present,
+   *  `callIdx` indexes the inner model log. */
   readonly subflowScope?: string;
   /**
    * The fold source {@link EpochLocation.log} belongs to — the log PLUS the
@@ -338,11 +339,10 @@ export function readAfterCall(location: EpochLocation, key: string): unknown {
  * A RUN CONSTANT: a build-time fact `seed` put on the record once, read from
  * the run's own log.
  *
- * It is read from the run log rather than the epoch's log because that is where
- * `seed` runs in both chart shapes. Under `'dynamic-grouped'` the turn's inner
- * log only ever holds what the boundary's `inputMapper` carried in, and a
- * constant nobody inside the turn reads is not carried — so asking the inner
- * log would answer "absent" for a fact the run plainly recorded.
+ * `seed` records these constants in the run log in every layout. In both
+ * grouped modes the model's inner log receives only the values carried by
+ * the boundary's `inputMapper`. A constant used outside that call may be
+ * absent from the inner log even though the run recorded it.
  *
  * `undefined` has TWO causes and a caller must not blur them: the run never
  * recorded this constant, or this recording carries no run log to read

@@ -151,6 +151,13 @@ const LEDGER: Readonly<Record<string, readonly Entry[]>> = {
   ],
 
   // ── model-facing, but composed for ONE request and never re-read ──
+  'src/core/agent/hostEnd/chart.ts': [
+    {
+      kind: 'not-model-facing',
+      count: 1,
+      why: 'the turn-author decider description labels the flowchart for the host and never enters the model request',
+    },
+  ],
   'src/core/agent/negativeClaims/config.ts': [
     {
       kind: 'ephemeral',
@@ -649,8 +656,8 @@ const LEDGER: Readonly<Record<string, readonly Entry[]>> = {
   'src/core/agent/runtime/configuration/configure.ts': [
     {
       kind: 'not-model-facing',
-      count: 2,
-      why: 'the unchanged constructor-time toolChoice and noticeEmptyLookups refusals, moved from Agent.ts; thrown to the caller before a run',
+      count: 3,
+      why: 'the findings, toolChoice and noticeEmptyLookups configuration errors go to the caller before a run',
     },
   ],
   'src/core/agent/runtime/skills/owner.ts': [
@@ -1527,12 +1534,13 @@ describe('every model-facing-shaped literal in src/ is accounted for', () => {
         // Answer review: one request-only system instruction (ephemeral 30→31)
         // and two developer refusals (notModelFacing 168→170), three new files.
         // Outcome studies reject free-form overrides before invoking the runner.
-        files: 140,
-        total: 245,
+        // One host-turn description and one findings configuration message.
+        files: 141,
+        total: 247,
         registry: 7,
         ephemeral: 31,
         unrepaired: 36,
-        notModelFacing: 171,
+        notModelFacing: 173,
         unrepairedEntries: 21,
       });
       // And the ledger's own total is the number of literals the scan flagged —

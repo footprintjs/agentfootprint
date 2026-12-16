@@ -134,6 +134,22 @@ it('refuses inconsistent mode, mount, identity or continuation before dispatch',
     const paused = await current.agent.run({ message: 'Find both.' });
     if (!isPaused(paused)) throw new Error('Expected pause');
     const original = paused.checkpoint;
+    for (const malformed of [null, [], new Date(0)]) {
+      const cp = JSON.parse(JSON.stringify(original));
+      cp.sharedState = malformed;
+      await expect(next.agent.resume(cp, 'two')).rejects.toThrow(
+        'Invalid checkpoint: sharedState must be a plain object.',
+      );
+    }
+    let reads = 0;
+    const accessor = Object.defineProperty({ ...original }, 'sharedState', {
+      get: () => ++reads,
+    });
+    await expect(next.agent.resume(accessor, 'two')).rejects.toMatchObject({
+      code: 'ERR_RESUME_CHECKPOINT',
+      reason: 'invalid-domain',
+    });
+    expect(reads).toBe(0);
     await expect(old.agent.resume(original, 'two')).rejects.toThrow(/mode|pass path/i);
     expect(old.requests).toEqual([]);
     const legacy = await old.agent.run({ message: 'Find both.' });

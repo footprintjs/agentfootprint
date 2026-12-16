@@ -247,10 +247,11 @@ receiptHash(receipt.basis.runId, view.system.text) === receipt.system.hash; // t
 
 The second argument is the **epoch** — the run's own iteration number, 1-based,
 the same number on `iteration_start`. `servedViews(snapshot)` gives every epoch
-in one pass, and `epochAt` / `epochLocations` are the one owner of *where* an
-epoch's pieces live: the run's own log under `reactMode: 'dynamic'`, the turn's
-inner `sf-llm-call` history under `'dynamic-grouped'`. Everything above works
-unchanged in both shapes because everything above asks them.
+in one pass. `epochAt` and `epochLocations` locate each call in the run log
+for `classic` and `dynamic`, or in the inner `sf-llm-call` history for
+`dynamic-grouped` and the experimental `dynamic-whole-pass` mode. In the
+latter, the model call sits inside `sf-react-pass`. Use `location.log` and
+`location.callIdx` together in all four modes.
 
 When the two agree, the record is complete: everything the model read is
 derivable from the trace. When they disagree, something reached the model that

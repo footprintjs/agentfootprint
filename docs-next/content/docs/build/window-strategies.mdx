@@ -438,9 +438,9 @@ Each shipped factory is its own module and registers nothing at import, so a bun
 
 ## Where it runs
 
-The window stage is the **ReAct loop target** when configured — the first thing each iteration, before the injection engine re-evaluates triggers and before the three context slots compose. So the triggers, the slots and the wire all see one window, and no part of the run reasons over a past the model was not shown.
+The window strategy runs before the model call in each iteration. If the results layer is enabled, it reads the previous batch of tool results before the strategy can trim the window.
 
-Both chart shapes support it (`reactMode: 'dynamic'`, `'classic'` and `'dynamic-grouped'`); in the grouped shape it sits in the outer chart, because the window crosses the `sf-llm-call` boundary as a read-only input.
+The window stage runs on the root chart in `classic`, `dynamic` and `dynamic-grouped`. In the experimental `dynamic-whole-pass` mode, it runs inside each `sf-react-pass` visit. In both grouped modes, the strategy updates the window before `sf-llm-call` receives it as a read-only input.
 
 `agent.checkpoint()` carries a trimmed window, `resumeOnError(checkpoint)` restores it, and a standing agent across a restart just keeps talking — a drop notice and a compaction summary are both ordinary messages in the history it was handed. A compaction summary carries one thing more: the span behind it rides `checkpoint().folded`, so what it stands for survives the process too — see [Durable compaction](doc:compaction#durable-compaction-the-record-travels).
 

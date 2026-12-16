@@ -2,6 +2,7 @@ import type { FlowchartCheckpoint } from 'footprintjs';
 import { AGENT_CHECKPOINT_VERSION } from '../runCheckpointTypes.js';
 import { withCheckpointData } from '../../redaction/privateCaller.js';
 import { ownField, toolDomainStateOf } from './checkpointDomain.js';
+import { resumeStateOf } from './resumeCheckpoint.js';
 import { restoredIdentityOf, sameIdentity } from './callerIdentity.js';
 
 export const PASS_ID = 'sf-react-pass';
@@ -29,8 +30,7 @@ export function requirePassMode(state: object, mode: string) {
  * Read just the direct Agent mount. No recursive lookup or old-leg result copy.
  * As with every raw Agent checkpoint the host owns authentic storage. */
 export function activePass(checkpoint: FlowchartCheckpoint, mode: string) {
-  const root = ownField(checkpoint, 'sharedState');
-  if (!root || typeof root !== 'object') refuse();
+  const root = resumeStateOf(checkpoint);
   requirePassMode(root, mode);
   const path = ownField(checkpoint, 'subflowPath');
   const states = ownField(checkpoint, 'subflowStates');

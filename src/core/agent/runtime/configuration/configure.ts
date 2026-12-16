@@ -421,7 +421,8 @@ export function configureAgent(
     // restores prefix caching; it does not add findings support to classic.
     if (config.reactMode === 'classic') {
       throw new Error(
-        "Agent: .findings() is supported in 'dynamic' and 'dynamic-grouped' modes only; reactMode 'classic' is not supported.",
+        "Agent: .findings() requires fresh context each turn. reactMode 'classic' is not supported. " +
+          "Use 'dynamic', 'dynamic-grouped' or 'dynamic-whole-pass' (experimental).",
       );
     }
     config.keepLedgerFacts = resolveKeepLedgerFacts(
