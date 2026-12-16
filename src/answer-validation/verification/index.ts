@@ -54,6 +54,32 @@ async function original(
   return rows;
 }
 
+function topLevelKey(path: string): string {
+  return path.slice(1).split('/')[0].replace(/~1/g, '/').replace(/~0/g, '~');
+}
+
+/** A closed plan owes a verdict on every top-level field the answer carries.
+ * The row names no field: the key is the model's text, not host data. */
+function undeclared(
+  answer: unknown,
+  declared: ReadonlySet<string>,
+  rows: readonly AnswerCheck[],
+): AnswerCheck[] {
+  if (answer === null || typeof answer !== 'object' || Array.isArray(answer)) return [];
+  const covered = new Set(declared);
+  for (const { disposition, path } of rows)
+    if (path !== undefined && (disposition === 'checked-pass' || disposition === 'checked-fail'))
+      covered.add(topLevelKey(path));
+  if (Object.keys(answer).every((key) => covered.has(key))) return [];
+  return [
+    {
+      id: 'verification:undeclared-field',
+      disposition: 'unreachable' as const,
+      reason: 'undeclared-field',
+    },
+  ];
+}
+
 /** Internal enrollment only. One host policy, one native assessment and one saved report. */
 export function routeVerification<T = unknown>(
   options: VerificationSetup<T>,
@@ -68,6 +94,7 @@ export function routeVerification<T = unknown>(
     'read',
     'admit',
     'base',
+    'closed',
   ]) as unknown as VerificationSetup<T>;
   const base = setup.base === undefined ? undefined : resolveAnswerValidation(setup.base);
   if (verificationPin(base)) throw new Error('Verification already configured.');
@@ -76,6 +103,10 @@ export function routeVerification<T = unknown>(
     throw new Error('Missing verification authority.');
   const { slots, requiredPaths, pin } = compile(setup, base);
   const host = Object.freeze({ allowed, read, admit, revision });
+  const declared =
+    setup.closed === true
+      ? new Set(slots.map(({ obligation }) => topLevelKey(obligation.path)))
+      : undefined;
   return pinValidation<T>(
     {
       id: base?.id ?? 'stand-verification',
@@ -83,13 +114,19 @@ export function routeVerification<T = unknown>(
       mode: base?.mode ?? 'observe',
       requiredPaths,
       ...(base && {
-        limits: { ...base.limits, maxChecks: base.limits.maxChecks + slots.length + 1 },
+        limits: { ...base.limits, maxChecks: base.limits.maxChecks + slots.length + 2 },
       }),
       ...(base?.agentChecks.length && { agentChecks: base.agentChecks }),
       async validate(answer, context) {
         const previous = base ? await original(base, answer, context) : [];
         const pending = await Promise.all(slots.map((s) => runSlot(s, host, answer, context)));
-        return { checks: [...previous, ...pending.map((finish) => finish())] };
+        return {
+          checks: [
+            ...previous,
+            ...pending.map((finish) => finish()),
+            ...(declared ? undeclared(answer, declared, previous) : []),
+          ],
+        };
       },
     },
     pin,

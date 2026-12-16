@@ -15,7 +15,10 @@ module keeps plan construction private. The builder binds a plan to its own runt
   Host code that blocks the event loop cannot be preempted.
 - [Composition](index.ts) supplies one native answer validator. Default enrollment
   observes only. Supplying a base validator explicitly composes its policy, including
-  enforcement. A routed pass cannot fill in a missing host comparison.
+  enforcement. A routed pass cannot fill in a missing host comparison. A plan
+  marked `closed` owes a verdict on every top-level field of the answer: one
+  that no obligation names and no base check compared adds an `undeclared-field`
+  gap, without naming the field.
 - [Recovery](../../core/agent/verificationPlan.ts) requires the same plan for pause
   and error recovery. A new user turn can select again. Reopening a saved assessment
   reads the recorded outcomes without re-running the algorithms.

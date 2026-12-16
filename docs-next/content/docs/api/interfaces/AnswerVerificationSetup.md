@@ -27,6 +27,18 @@ Defined in: [src/answer-validation/verification/types.ts:57](https://github.com/
 
 ***
 
+### closed?
+
+> `readonly` `optional` **closed?**: `boolean`
+
+Defined in: [src/answer-validation/verification/types.ts:62](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/types.ts#L62)
+
+When true, a top-level answer field that no obligation names and no base check
+compared leaves the report unverified (`undeclared-field`), so an answer carrying
+unchecked content cannot read as verified. Default false.
+
+***
+
 ### obligations
 
 > `readonly` **obligations**: readonly `Obligation`[]
