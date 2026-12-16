@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [21.7.1] - 2026-12-16
+
+### Fixed
+
+- **A saved answer the library marked "Not sure" after a failed memory search reads back as "not sure" from captured account evidence.** With `accountEvidence: true`, the captured state left out the turn's iteration count, so an answer whose memory search timed out, or found nothing above the score floor, was explained as "not assessed" and the library's own warning line was shown as the model's words. The key is now captured and the evidence version is raised. Evidence filed by 21.4.0 to 21.7.0 cannot be told apart from good evidence, so a reader on this release explains those filings from the whole recording instead, under the same byte ceiling. A store that reports no digests now keeps the recording under the ordinary index instead of refusing the whole filing.
+
+- **`toolFieldVerification` no longer lets an answer with an unchecked extra field read as verified.** A top-level answer field that no requirement names, and no base check compared, now leaves the report `unverified` with the reason `undeclared-field`; under an enforcing base policy that answer is withheld. Before, such a field was delivered under a passed report. Project your output schema to the declared fields, or compare the others in your base policy. `VerificationSetup` gains the optional `closed` flag that carries this rule; plans without it are unchanged and keep their pin, while a `toolFieldVerification` plan has a new pin, so a run paused on the previous release under that helper must start again. The documentation now states what the helper compares: each field against the value the host's reader returns for the call, not against the tool result the run recorded. The host answers for those two being the same, and in `parent` mode for the occurrence as well.
+
 ## [21.7.0] - 2026-12-15
 
 ### Added
