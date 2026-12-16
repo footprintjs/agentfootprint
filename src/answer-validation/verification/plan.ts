@@ -60,7 +60,8 @@ export interface Slot {
 
 /** Freeze exactly one choice per obligation. A route miss is an owed, unresolved check. */
 export function compile<T>(setup: VerificationSetup<T>, base?: ResolvedAnswerValidation) {
-  const { task, revision } = setup;
+  const { task, revision, closed } = setup;
+  requireValid(closed === undefined || typeof closed === 'boolean', 'closed flag');
   const obligations = copyJson(setup.obligations, 32768, true) as readonly Obligation[];
   const routes = copyJson(setup.routes, 65536, true) as readonly Route[];
   requireValid(
@@ -114,6 +115,8 @@ export function compile<T>(setup: VerificationSetup<T>, base?: ResolvedAnswerVal
   const identity = stableJson({
     task,
     revision,
+    // Absent when open, so every plan compiled before the flag keeps its pin.
+    ...(closed === true && { closed: true }),
     slots: slots.map(({ id, obligation, timeoutMs, verifier }) => [
       id,
       obligation,

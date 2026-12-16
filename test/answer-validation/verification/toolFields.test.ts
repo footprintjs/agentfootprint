@@ -73,6 +73,80 @@ describe('tool field verification', () => {
     expect(missing.unverifiedRequiredPaths).toEqual(['/samples', '/depth_m']);
   });
 
+  it('leaves an answer with a field no requirement names unverified, without naming it', async () => {
+    const extra = await check({}, { ...values, note: 'Station B flooded.' });
+    expect(extra.status).toBe('unverified');
+    expect(extra.checks.at(-1)).toEqual({
+      id: 'verification:undeclared-field',
+      disposition: 'unreachable',
+      reason: 'undeclared-field',
+    });
+    // Every declared field still has its own verdict; the key and its text stay out.
+    expect(extra.checks.filter((c) => c.disposition === 'checked-pass')).toHaveLength(3);
+    expect(JSON.stringify(extra)).not.toContain('note');
+    expect(JSON.stringify(extra)).not.toContain('flooded');
+    expect((await check()).checks.map((c) => c.reason)).not.toContain('undeclared-field');
+  });
+
+  it('counts a field the base policy compared as declared', async () => {
+    const report = (base: 'checked-pass' | 'unreachable', path = '/note') =>
+      executeAnswerValidation(
+        JSON.stringify({ ...values, note: 'Checked elsewhere.' }),
+        { parse: (value) => value },
+        resolveAnswerValidation(
+          routeVerification({
+            ...toolFieldVerification(policy),
+            base: {
+              id: 'host',
+              version: '1',
+              mode: 'enforce',
+              validate: () => ({ checks: [{ id: 'host:note', path, disposition: base }] }),
+            },
+          }),
+        ),
+        undefined,
+        { conversationId: 'now' },
+        undefined,
+        run,
+      );
+    expect((await report('checked-pass')).report.status).toBe('passed');
+    const unchecked = (await report('unreachable')).report;
+    expect(unchecked.status).toBe('unverified');
+    expect(unchecked.checks.map((c) => c.reason)).toContain('undeclared-field');
+    // A check inside the field says nothing about the rest of it.
+    const inside = (await report('checked-pass', '/note/0')).report;
+    expect(inside.checks.map((c) => c.reason)).toContain('undeclared-field');
+  });
+
+  it('cannot close over an answer that is not a plain object', async () => {
+    for (const candidate of [[values], 'F.01', 7, null]) {
+      const report = await check({}, candidate);
+      expect(report.status).toBe('unverified');
+      expect(report.checks.map((c) => c.reason)).toContain('undeclared-field');
+    }
+  });
+
+  it('keeps an open plan open and gives a closed plan its own pin', async () => {
+    const plan = toolFieldVerification(policy);
+    expect(plan.closed).toBe(true);
+    const pinOf = (setup: typeof plan) =>
+      verificationPin(resolveAnswerValidation(routeVerification(setup)));
+    const { closed: _closed, ...open } = plan;
+    expect(pinOf(plan)).not.toEqual(pinOf(open));
+    expect(pinOf({ ...open, closed: false })).toEqual(pinOf(open));
+    expect(() => routeVerification({ ...open, closed: 'yes' as never })).toThrow(/closed/);
+    const result = await executeAnswerValidation(
+      JSON.stringify({ ...values, note: 'Unchecked.' }),
+      { parse: (value) => value },
+      resolveAnswerValidation(routeVerification(open)),
+      undefined,
+      { conversationId: 'now' },
+      undefined,
+      run,
+    );
+    expect(result.report.status).toBe('passed');
+  });
+
   it('never accepts a malformed reference, even when it matches exactly', async () => {
     for (const bad of [
       { station: ' ' },

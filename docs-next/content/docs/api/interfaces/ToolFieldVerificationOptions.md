@@ -4,11 +4,13 @@ title: ToolFieldVerificationOptions
 
 # Interface: ToolFieldVerificationOptions
 
-Defined in: [src/answer-validation/verification/fields/index.ts:13](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/index.ts#L13)
+Defined in: [src/answer-validation/verification/fields/index.ts:15](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/index.ts#L15)
 
 Trusted field requirements for one structured response, fixed before the model answers.
 Bind the reader to the current authorized run, tool occurrence and data revision.
 It must return the exact values shown to the model. Reject stale or ambiguous data.
+The library compares each field with what this reader returns. It does not compare
+the reading with the tool result the run recorded: that agreement is the host's.
 The synchronous grant check runs before reading and through final admission.
 
 ## Extends
@@ -21,7 +23,7 @@ The synchronous grant check runs before reading and through final admission.
 
 > `readonly` **fields**: readonly `object`[]
 
-Defined in: [src/answer-validation/verification/fields/index.ts:19](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/index.ts#L19)
+Defined in: [src/answer-validation/verification/fields/index.ts:21](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/index.ts#L21)
 
 One to 32 distinct non-sensitive top-level keys in replay order.
 Name each requirement with a key and its kind, 'text', 'count' or 'measurement'.
@@ -60,7 +62,7 @@ Select one successful named call here or authorize an exact parent call in a too
 
 > `readonly` **task**: `string`
 
-Defined in: [src/answer-validation/verification/fields/index.ts:15](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/index.ts#L15)
+Defined in: [src/answer-validation/verification/fields/index.ts:17](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/index.ts#L17)
 
 Stable, non-sensitive task ID used to pin the plan.
 
