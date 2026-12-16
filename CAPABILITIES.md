@@ -22,6 +22,14 @@ not in this table, search `src/index.ts` for the nearest noun before writing cod
 
 | If you are about to build… | It is | Where | Since |
 |---|---|---|---|
+| Check an accepted nested effect from an authorized whole recording | `readApproval` | `src/hosting/durableApproval/types.ts` | 21.8.0 |
+| Explain an oversized saved answer from an earlier recording in parts | `archivedParts` | `src/hosting/answerAccounts.ts` | 21.8.0 |
+| Trace a checked argument through a recorded input handoff | `readArgumentHandoff` | `src/trace-toolpack/argumentHandoff.ts` | 21.8.0 |
+| Include direct parallel branches, loop visits and chosen branches in a group's assessment | `groupAssessment` | `src/core-flow/Parallel/types.ts` | 21.8.0 |
+| Record a bounded decision trace and individual Invoke Model Gateway attempts | `decisionRecorder` | `src/recorders/observability/decisions/index.ts` | 21.8.0 |
+| Open selected ReAct passes without loading the recording root | `openSavedPassIndex` | `src/time-travel/savedPassIndex.ts` | 21.8.0 |
+| Identify an exact failed tool call at retry entry | `retryIdentity` | `src/tools/tools.ts` | 21.8.0 |
+| Record each ReAct pass as one native visit | `reactMode` | `src/core/agent/types.ts` | 21.8.0 |
 | Verify structured answer fields against the host's reading of one authorized tool call (the host answers for that reading matching what the tool returned) with automatic text, count and measurement checks, one saved decision per field; an answer field no requirement names leaves the report unverified | `toolFieldVerification` | `src/answer-validation/verification/fields/index.ts` | 21.7.0 |
 | Check structured answer fields against scoped evidence and inspect each decision in a recording | `answerVerification` | `src/core/agent/AgentBuilder.ts` | 21.6.0 |
 | Choose a compact skill list or a stable directory with summaries while retaining routing and permission checks | `readSkillDescription` | `src/core/agent/types/skillContext.ts` | 21.5.0 |
