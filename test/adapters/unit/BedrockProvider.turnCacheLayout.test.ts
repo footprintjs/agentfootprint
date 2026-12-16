@@ -38,6 +38,7 @@ async function command(
   disabled = false,
   firstText = 'Segment A.',
   steeringPolicy?: 'always' | 'never',
+  defaultModel?: string,
 ) {
   const bodies: Body[] = [];
   class Converse {
@@ -45,6 +46,7 @@ async function command(
   }
   class ConverseStream extends Converse {}
   const provider = bedrock({
+    ...(defaultModel !== undefined && { defaultModel }),
     _commands: { Converse, ConverseStream },
     _client: {
       async send(cmd) {
@@ -112,6 +114,21 @@ describe.each([false, true])('native stock Agent cache layout (stream %s)', (str
     expect(body.toolConfig.tools.at(-1)).toEqual(long);
     expect(body.system).toEqual([base, long, a, short, b]);
     expect(body.messages[0]!.content.at(-1)).toEqual(short);
+  });
+  it('keeps the named memory point when the model is the `bedrock` shorthand', async () => {
+    // The checkpoint is planned against the asked name and the wire carries the resolved ID.
+    const explicit = await command(stream, both);
+    const shorthand = await command(
+      stream,
+      both,
+      'bedrock',
+      false,
+      'Segment A.',
+      undefined,
+      profile,
+    );
+    expect(shorthand.system).toEqual([base, long, a, short, b]);
+    expect(shorthand).toEqual(explicit);
   });
   it('retains the stable layout when a preceding default-policy memory lacks admission', async () => {
     const ordinary = await command(stream);

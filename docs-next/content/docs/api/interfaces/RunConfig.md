@@ -36,9 +36,12 @@ whole prompt.
 
 > `readonly` `optional` **cacheLayout?**: `object`
 
-Defined in: [src/core/agent/types/configuration.ts:51](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L51)
+Defined in: [src/core/agent/types/configuration.ts:55](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types/configuration.ts#L55)
 
-Optional breakpoint layout for a supporting provider and model.
+Optional breakpoint layout for a supporting provider and model: the Bedrock adapter
+on a model it knows, and an Invoke Model gateway that declares the capability. Any
+other provider, the stock Anthropic and OpenAI adapters included, sends the request
+unchanged and reports no error. Read the request receipt's `cache` to see what was applied.
 
 #### afterMemory?
 

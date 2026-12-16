@@ -44,6 +44,10 @@ import type {
 } from '../../provider-contract/types.js';
 import { throwIfAborted, untilAborted } from '../../lib/abort.js';
 import { forcedToolChoiceFor } from '../../provider-contract/forcedToolChoice.js';
+import {
+  bindCheckpointRoute,
+  forwardCheckpointRoute,
+} from '../../provider-contract/checkpointRoute.js';
 import { forbidAutomaticReplay } from '../../provider-contract/replaySafety.js';
 import { anthropicTakesForcedToolChoice } from './anthropicModels.js';
 import { bedrockPromptCaching } from './bedrockCacheWire.js';
@@ -118,6 +122,7 @@ export function bedrock(options: BedrockProviderOptions = {}): LLMProvider {
       defaultMaxTokens,
       cacheFacts(model),
       parallelToolCalls,
+      modelOf,
     );
     if (guardrail !== undefined) input.guardrailConfig = guardrailWire(guardrail, false);
     const command = prepareCacheCommand(hooks, {
@@ -172,6 +177,7 @@ export function bedrock(options: BedrockProviderOptions = {}): LLMProvider {
         defaultMaxTokens,
         cacheFacts(model),
         parallelToolCalls,
+        modelOf,
       );
       if (guardrail !== undefined) input.guardrailConfig = guardrailWire(guardrail, true);
       const command = prepareCacheCommand(hooks, { operation: 'ConverseStream', ...cache });
@@ -246,12 +252,13 @@ export function bedrock(options: BedrockProviderOptions = {}): LLMProvider {
   };
 
   registerCatalogLeaf(provider, (input) => cacheFacts(modelOf(input)) && modelOf(input));
-  return provider;
+  return bindCheckpointRoute(provider, modelOf);
 }
 
 export class BedrockProvider implements LLMProvider {
   readonly name = 'bedrock';
   readonly carriesInMessages = CARRIES_IN_MESSAGES;
+  readonly carriesToolResultStatus = true;
   readonly carriesParallelToolCalls = true;
   readonly carriesForcedToolChoice = true;
   readonly thinkingMode: (model: string) => 'none' = () => 'none';
@@ -269,6 +276,7 @@ export class BedrockProvider implements LLMProvider {
     );
     this.promptCaching = this.inner.promptCaching;
     this.supportsForcedToolChoice = (model) => forcedToolChoiceFor(this.inner, model);
+    forwardCheckpointRoute(this, this.inner);
   }
 
   // `hooks` is FORWARDED, not dropped — see LLMCallHooks in provider-contract/types.ts.
