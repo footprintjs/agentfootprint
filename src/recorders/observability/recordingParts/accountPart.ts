@@ -59,7 +59,8 @@ export interface EvidenceBinding {
   readonly snapshotRunId: string;
 }
 
-type FactLoad = { data: object } | { refused: 'too-large' | 'not-found' };
+/** `outdated`: an earlier evidence version. The whole recording still answers. */
+type FactLoad = { data: object } | { refused: 'too-large' | 'not-found' | 'outdated' };
 interface AccountReader {
   readonly indexDigest: string;
   readonly bytes: number;
@@ -116,9 +117,8 @@ export function bindEvidence(
             recording.runId,
             limit,
           );
-          if (data !== undefined) {
-            return { data };
-          }
+          if (data === 'outdated') return { refused: 'outdated' };
+          if (data !== undefined) return { data };
         }
       } catch (error) {
         if (error instanceof AccountEvidenceTooLarge) return { refused: 'too-large' };
