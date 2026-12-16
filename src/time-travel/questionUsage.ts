@@ -191,6 +191,13 @@ function collect(sources: readonly unknown[]) {
  * attempts. Charges outside those boundaries and provider invoices are
  * unavailable. Missing values stay unknown and cost never affects the run.
  *
+ * `incomplete: 0` is not "the whole bill". A composition root counts as one
+ * unavailable leg, whatever its members called: pass each member Agent instead.
+ * Calls made by a mounted child Agent are not guaranteed to be included, and
+ * helper model calls outside the Agent's request receipts (history summarizers,
+ * memory extractors, the constrained skill pick) are not. Those two add no gap
+ * count.
+ *
  * @example
  * ```ts
  * import { questionUsage } from 'agentfootprint/observe';

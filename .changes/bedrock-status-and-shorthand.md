@@ -1,0 +1,4 @@
+---
+type: fixed
+---
+**`new BedrockProvider()` sends a failed tool result's error status, and the `bedrock` model shorthand keeps its named cache point.** The class form of the Bedrock adapter did not declare that it carries the tool-result status, so a failed tool went out without `status: 'error'` while `bedrock()` sent it. With `model: 'bedrock'`, a `cacheLayout.afterMemory` checkpoint was planned against the name `bedrock` and compared on the wire with the resolved model ID, so the named point was silently dropped (three cache points instead of four) and the request receipt still listed the marker. Both forms now behave the same, and the shorthand carries its planned resolution to the wire as the Invoke Model gateway already did. `RunConfig.cacheLayout` now documents which providers apply it: Bedrock and a gateway that declares the capability. The stock Anthropic and OpenAI adapters do not, and send the request unchanged.

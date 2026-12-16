@@ -700,6 +700,27 @@ OpenAI-compatible adapters and the Invoke Model gateway report usage when
 their transport supplies it, and can identify the effective model route.
 OpenAI streaming still requires its usage option.
 
+### What the result does not count
+
+`questionUsage` reads the Agent's own model calls, one prepared request each.
+The billed work below is outside it or not guaranteed to be in it, and the
+last two kinds add no gap count, so `incomplete: 0` does not mean "the whole
+bill":
+
+- **A composition root.** A `Sequence`, `Parallel` or other composition is
+  not an Agent leg. Passed alone, it counts as one unavailable leg however
+  many model calls its members made. Pass each member Agent's own snapshot or
+  recording instead.
+- **Calls a mounted child Agent made.** Not guaranteed to be included. Read
+  the child's own recording.
+- **Helper model calls.** History summarizers, memory fact and beat
+  extractors, and the constrained skill pick call the provider outside the
+  Agent's request receipts.
+
+The OpenAI adapter reports input that includes its cached share. When the
+reply itemizes that share, fresh input is the remainder and no cache write is
+billed. When it does not, the split is unknown and the input is not priced.
+
 A custom provider publishes the latest cumulative counters for that attempt
 through `hooks?.onUsageReported?.(report)`. Forward the hooks when wrapping
 a provider or a retry decorator. Include the actual `inputBasis`, preserve

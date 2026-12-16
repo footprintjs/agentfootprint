@@ -47,7 +47,11 @@ export interface RunConfig {
    * setting. It does not change how a received batch executes.
    */
   readonly parallelToolCalls?: boolean;
-  /** Optional breakpoint layout for a supporting provider and model. */
+  /** Optional breakpoint layout for a supporting provider and model: the Bedrock adapter
+   * on a model it knows, and an Invoke Model gateway that declares the capability. Any
+   * other provider, the stock Anthropic and OpenAI adapters included, sends the request
+   * unchanged and reports no error. Read the request receipt's `cache` to see what was applied.
+   */
   readonly cacheLayout?: {
     /**
      * Request a short checkpoint through this mounted memory's single system block.
