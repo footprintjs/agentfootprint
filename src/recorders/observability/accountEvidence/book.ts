@@ -5,6 +5,7 @@ import { sha256Hex } from '../../../lib/sha256.js';
 import {
   eventFields,
   snapshotFields,
+  EVIDENCE_VERSION,
   MAX_BYTES,
   MAX_EVENTS,
   MAX_EXPANDED_BYTES,
@@ -16,7 +17,7 @@ import {
  * even if its content duplicates a previous event in this or another group. */
 type Group = readonly [stage: string, session: string | null, facts: readonly number[]];
 interface EvidenceBody extends AccountFieldSnapshot {
-  readonly version: 1;
+  readonly version: typeof EVIDENCE_VERSION;
   /** Named event owner, separate from the executor ID on the snapshot. */
   readonly ownerRunId: string;
   readonly groups: readonly Group[];
@@ -100,7 +101,7 @@ export class EvidenceBook {
     const ownerRunId = this.owner;
     if (typeof ownerRunId !== 'string') throw new Error('Missing event owner.');
     const body: EvidenceBody = {
-      version: 1,
+      version: EVIDENCE_VERSION,
       ownerRunId,
       ...projected,
       groups: Object.freeze(

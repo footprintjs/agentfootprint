@@ -197,9 +197,12 @@ export async function fileRecordingParts(
     // other artifacts to admit early parts, and then the filing would stop.
     const facts = split.evidence;
     const matching = runId === undefined || runId === facts?.runId || runId === facts?.ownerRunId;
-    const evidence = await planEvidence(store, scope, split, matching ? facts : undefined);
-    requireDigest = evidence !== undefined;
+    const planned = await planEvidence(store, scope, split, matching ? facts : undefined);
     const base = await put(RECORDING_PART_ARTIFACT_KIND, split.base);
+    // The evidence part is bound to the index by the store's digests. A store
+    // that reports none keeps the recording, under the ordinary index.
+    const evidence = base.digest === undefined ? undefined : planned;
+    requireDigest = evidence !== undefined;
     const parts: ArtifactMeta[] = [];
     for (const part of split.parts) parts.push(await put(RECORDING_PART_ARTIFACT_KIND, part));
     let text = recordingIndexText(split.draft, {

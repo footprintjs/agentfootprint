@@ -33,8 +33,14 @@ interface describes the source, reader and permission check. Choose the fields b
 generation. Use one to 32 distinct top-level keys. Start each key with an ASCII
 letter and use only letters, digits, underscores, periods or hyphens, up to
 48 characters. The keys `agent` and `verification` are reserved.
-Project your schema to the checked fields. An extra field or free prose receives
-no verdict from this helper.
+Project your schema to the checked fields. A top-level field that no requirement
+names, and no base check compared, leaves the report `unverified` with the reason
+`undeclared-field`, so an answer that carries unchecked content cannot read as
+verified. The row does not name the field.
+
+The library compares each field with what your reader returns. It does not
+compare that reading with the tool result the run recorded. Your reader answers
+for the two being the same.
 
 | Kind | Valid reference | Comparison |
 | --- | --- | --- |
@@ -45,7 +51,8 @@ no verdict from this helper.
 In `tool` mode the run needs one successful call of the named tool with a
 unique call ID. In a tool-free child, use
 `source: { mode: 'parent', occurrence: issuedCallId }` for a reading the host
-has already authorized and supplied. The host must bind the read to the
+has already authorized and supplied. In `parent` mode the run records no call,
+so the occurrence and the reading rest on the host alone. The host must bind the read to the
 correct conversation, run, call, subject, units and data revision. Keep
 the receipt in that scope. A repeated ID alone cannot identify a prior read.
 

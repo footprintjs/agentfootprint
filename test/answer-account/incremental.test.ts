@@ -172,7 +172,10 @@ describe('incremental answer inputs from a real run', () => {
     expect(readAccountEvidence(evidence, evidence.runId, evidence.ownerRunId)).toBeDefined();
     expect(readAccountEvidence(evidence, 'other')).toBeUndefined();
     expect(readAccountEvidence(evidence, evidence.runId, 'other')).toBeUndefined();
-    expect(readAccountEvidence({ ...evidence, version: 2 })).toBeUndefined();
+    expect(readAccountEvidence({ ...evidence, version: 3 })).toBeUndefined();
+    // An earlier version is not damage: the caller reads the whole recording.
+    expect(readAccountEvidence({ ...evidence, version: 1 })).toBe('outdated');
+    expect(readAccountEvidence({ ...evidence, version: 0 })).toBeUndefined();
     expect(readAccountEvidence({ ...evidence, groups: evidence.groups.slice(1) })).toBeUndefined();
     expect(
       readAccountEvidence({ ...evidence, sharedState: { ...evidence.sharedState, history: [] } }),

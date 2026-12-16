@@ -119,12 +119,12 @@ export async function explainPartsRecording(
         throw error;
       }
     }
-    if (reader) {
-      const evidence = await reader.read(ceiling);
-      if ('refused' in evidence) {
-        if (evidence.refused === 'too-large') throw new RecordingTooLargeForAccountError(ceiling);
-        return null;
-      }
+    const evidence = await reader?.read(ceiling);
+    if (evidence && 'refused' in evidence) {
+      if (evidence.refused === 'too-large') throw new RecordingTooLargeForAccountError(ceiling);
+      if (evidence.refused !== 'outdated') return null;
+      // An earlier evidence version: explained from the whole recording below.
+    } else if (evidence) {
       // Retention can run during the companion read. A swept child cannot
       // be treated as present just because it was there before that await.
       if ((await opened.checkParts()).status !== 'ready') return null;

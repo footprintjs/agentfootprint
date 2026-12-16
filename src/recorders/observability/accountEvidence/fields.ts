@@ -15,9 +15,18 @@ export const MAX_BYTES = 2 * 1024 * 1024;
 export const MAX_EXPANDED_BYTES = 8 * 1024 * 1024;
 export const MAX_EVENTS = 32_768;
 
-const stateKeys = [
+/** Evidence filed before a key was added here cannot be told apart from
+ * evidence that has it. Adding a key therefore raises EVIDENCE_VERSION. */
+export const EVIDENCE_VERSION = 2;
+
+/** Every committed state key the answer account or the standing fold reads.
+ * test/answer-account/incremental-state-keys.test.ts removes each OTHER key
+ * from a real recording and requires the same account. */
+export const ACCOUNT_STATE_KEYS = [
   'userMessage',
   'turnNumber',
+  // assessment/results/retrieval · retrievalReasons counts this turn's requests against it.
+  'iteration',
   'history',
   'pausedToolCallId',
   'turnRoute',
@@ -42,6 +51,7 @@ const stateKeys = [
   'stoppedEarly',
   'llmLatestStopReason',
 ] as const;
+const stateKeys = ACCOUNT_STATE_KEYS;
 
 function select(source: Fields, keys: readonly string[]): Fields {
   const result: Record<string, unknown> = {};

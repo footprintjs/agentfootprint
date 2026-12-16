@@ -8,6 +8,10 @@ import {
 } from '../../src/index.js';
 import { mock } from '../../src/llm-providers.js';
 import { bindArtifacts } from '../../src/artifacts/capability.js';
+import { computeArtifactDigest } from '../../src/artifacts/payload.js';
+import { utf8Length } from '../../src/lib/utf8.js';
+import { toWireJson } from '../../src/lib/wireJson.js';
+import { digestOf } from '../../src/recorders/observability/accountEvidence/book.js';
 import { openSavedRecording, recordRun } from '../../src/observe.js';
 import { fileRecordingParts } from '../../src/recorders/observability/recordingParts/file.js';
 import { harness, type FilingHost } from './turnArtifactsHarness.js';
@@ -158,6 +162,58 @@ describe('hosted incremental evidence', () => {
     expect((await get(await reader(raw), ref)).code).toBe('ERR_ARTIFACT_NOT_FOUND');
   });
 
+  it('explains a filing whose evidence is an earlier version from the whole recording', async () => {
+    const raw = inMemoryArtifacts();
+    const recording = await record();
+    const filed = await issue(raw, recording);
+    const companion = (await raw.get(scope, filed.index.account.ref))!;
+    const { source, evidence } = JSON.parse(String(companion.data));
+    // What 21.4.0 to 21.7.0 filed: version 1, without the `iteration` state key.
+    const { digest: _digest, ...body } = evidence;
+    const { iteration: _iteration, ...sharedState } = body.sharedState;
+    const earlier = { ...body, version: 1, sharedState };
+    const text = toWireJson({ source, evidence: { ...earlier, digest: digestOf(earlier) } });
+    const { kind, mediaType, label } = companion.meta;
+    const part = await raw.put(scope, { kind, mediaType, label, digest: 'sha-256', data: text });
+    const account = {
+      ref: part.meta.ref,
+      bytes: utf8Length(text),
+      digest: await computeArtifactDigest(text),
+    };
+    const root = (await raw.get(scope, filed.ref))!;
+    const earlierRef = (
+      await raw.put(scope, {
+        kind: root.meta.kind,
+        mediaType: root.meta.mediaType,
+        label: root.meta.label,
+        digest: 'sha-256',
+        data: JSON.stringify({ ...filed.index, account }),
+      })
+    ).meta.ref;
+    const whole = (await raw.put(scope, recordingPutInput(recording, {}))).meta;
+    const reads: string[] = [];
+    const store: ArtifactStore = {
+      ...raw,
+      async get(id, key) {
+        reads.push(key);
+        return raw.get(id, key);
+      },
+    };
+    const host = await reader(store);
+    const oracle = await get(host, whole.ref);
+    reads.length = 0;
+    const response = await get(host, earlierRef);
+    expect(response.artifact?.answer).toBeDefined();
+    expect(response.artifact?.answer).toEqual(oracle.artifact?.answer);
+    // The earlier evidence was read, found unusable, and every part was read instead.
+    expect(reads.slice(0, 2)).toEqual([earlierRef, account.ref]);
+    expect(reads.length).toBeGreaterThan(2);
+    // Too small for the whole recording: the named refusal, not a partial account.
+    expect((await get(await reader(raw, 16), earlierRef)).code).toBe(
+      'ERR_RECORDING_TOO_LARGE_FOR_ACCOUNT',
+    );
+  });
+
   it('uses the ordinary format if a detached copy or budget cannot carry the extra facts', async () => {
     const recording = await record();
     const ordinary = await issue(inMemoryArtifacts(), JSON.parse(JSON.stringify(recording)));
@@ -169,6 +225,29 @@ describe('hosted incremental evidence', () => {
     expect((await get(await reader(store, 16), filed.ref)).code).toBe(
       'ERR_RECORDING_TOO_LARGE_FOR_ACCOUNT',
     );
+  });
+
+  it('keeps the recording under the ordinary index when the store reports no digests', async () => {
+    const raw = inMemoryArtifacts();
+    const bare = <T extends { digest?: string }>({ digest: _digest, ...meta }: T) => meta;
+    const store: ArtifactStore = {
+      ...raw,
+      async put(id, input) {
+        const result = await raw.put(id, input);
+        return { ...result, meta: bare(result.meta) };
+      },
+      async head(id, key) {
+        const meta = await raw.head(id, key);
+        return meta && bare(meta);
+      },
+      async get(id, key) {
+        const row = await raw.get(id, key);
+        return row && { ...row, meta: bare(row.meta) };
+      },
+    };
+    const filed = await issue(store, await record());
+    expect(filed.index.format).toBe('agentfootprint.recording.index.v2');
+    expect((await get(await reader(store), filed.ref)).artifact?.answer).toBeDefined();
   });
 
   it('rejects a misleading enrollment on a whole recording', () => {

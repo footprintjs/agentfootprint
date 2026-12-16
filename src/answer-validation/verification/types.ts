@@ -55,4 +55,11 @@ export interface VerificationSetup<T = unknown> {
   ): Witness | undefined | Promise<Witness | undefined>;
   admit(input: Comparison, proposed: Decision): boolean;
   readonly base?: AnswerValidationOptions<T>;
+  /** When true, a top-level answer field that no obligation names and no base check
+   * compared leaves the report unverified (`undeclared-field`), so an answer carrying
+   * unchecked content cannot read as verified. Only a check on the whole field counts:
+   * its path is exactly `/<field>`. An answer that is not a plain object is unverified.
+   * Default false.
+   */
+  readonly closed?: boolean;
 }
