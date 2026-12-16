@@ -1,4 +1,0 @@
----
-type: fixed
----
-**`questionUsage` prices OpenAI input.** The OpenAI adapter reports input that includes its cached share and never reported a cache-write count, so the reader could not establish fresh input and priced output only, with the estimate marked incomplete. The adapter now reports zero cache-write tokens whenever the reply itemizes its cached share, which is what that API bills, so fresh input, cache read and output are all priced and the estimate is complete. A reply that does not itemize its cached share still leaves the input unpriced and incomplete. The documentation now lists what the result does not count: a composition root passed as a leg, and helper model calls outside the Agent's request receipts (history summarizers, memory extractors, the constrained skill pick). Calls made by a mounted child Agent are not guaranteed to be included.

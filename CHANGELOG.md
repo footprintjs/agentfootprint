@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [21.7.2] - 2026-12-16
+
+### Fixed
+
+- **`new BedrockProvider()` sends a failed tool result's error status, and the `bedrock` model shorthand keeps its named cache point.** The class form of the Bedrock adapter did not declare that it carries the tool-result status, so a failed tool went out without `status: 'error'` while `bedrock()` sent it. With `model: 'bedrock'`, a `cacheLayout.afterMemory` checkpoint was planned against the name `bedrock` and compared on the wire with the resolved model ID, so the named point was silently dropped (three cache points instead of four) and the request receipt still listed the marker. Both forms now behave the same, and the shorthand carries its planned resolution to the wire as the Invoke Model gateway already did. `RunConfig.cacheLayout` now documents which providers apply it: Bedrock and a gateway that declares the capability. The stock Anthropic and OpenAI adapters do not, and send the request unchanged.
+
+- **`questionUsage` prices OpenAI input.** The OpenAI adapter reports input that includes its cached share and never reported a cache-write count, so the reader could not establish fresh input and priced output only, with the estimate marked incomplete. The adapter now reports zero cache-write tokens whenever the reply itemizes its cached share, which is what that API bills, so fresh input, cache read and output are all priced and the estimate is complete. A reply that does not itemize its cached share still leaves the input unpriced and incomplete. The documentation now lists what the result does not count: a composition root passed as a leg, and helper model calls outside the Agent's request receipts (history summarizers, memory extractors, the constrained skill pick). Calls made by a mounted child Agent are not guaranteed to be included.
+
 ## [21.7.1] - 2026-12-16
 
 ### Fixed
