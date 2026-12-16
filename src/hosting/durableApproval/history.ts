@@ -31,7 +31,7 @@ export interface ApprovalProjection {
   readonly status: 'accepted';
 }
 
-export interface Witness {
+export interface ApprovalHistoryWitness {
   address: ApprovalAddress;
   generation: number;
   bytes: number;
@@ -53,7 +53,7 @@ export interface PendingProof {
   readonly claim: ApprovalClaim;
   active: boolean;
   completedLeg?: Leg;
-  witness?: Witness;
+  witness?: ApprovalHistoryWitness;
 }
 
 function sameAddress(a: ApprovalAddress, b: ApprovalAddress) {
@@ -70,7 +70,7 @@ function sameAddress(a: ApprovalAddress, b: ApprovalAddress) {
 
 /** Check a misplaced or modified witness against the accepted service row.
  * The private SQLite database and the host's grants are trusted. */
-function bindingOf(w: Omit<Witness, 'binding'>, effectKey: string) {
+function bindingOf(w: Omit<ApprovalHistoryWitness, 'binding'>, effectKey: string) {
   return sha256Hex(
     JSON.stringify([
       w.gateHash,
@@ -227,7 +227,7 @@ export function historyPort(
         !row.effectKey
       )
         return;
-      const proof = JSON.parse(row.history) as Witness;
+      const proof = JSON.parse(row.history) as ApprovalHistoryWitness;
       if (
         proof.binding !== bindingOf(proof, row.effectKey) ||
         !sameAddress(proof.address, a) ||

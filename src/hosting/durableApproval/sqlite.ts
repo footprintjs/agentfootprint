@@ -218,7 +218,7 @@ export function openApprovalDatabase(file: string) {
       input: CheckpointEnvelope,
       claim: ApprovalClaim | undefined,
       revision: string,
-      witness?: import('./history.js').Witness,
+      witness?: import('./history.js').ApprovalHistoryWitness,
     ) {
       const checked = checkEnvelope(input, id);
       const next =
