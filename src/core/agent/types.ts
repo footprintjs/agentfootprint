@@ -21,22 +21,7 @@ import type { ExternalGroundsProvider } from './types/grounds.js';
 import type { AgentArtifactsOptions } from './types/artifacts.js';
 import type { HostTurnOptions } from './types/hostTurn.js';
 import type { AgentSkillContextOptions } from './types/skillContext.js';
-import type { InvocationState } from './types/state/invocation.js';
-import type { PauseState } from './types/state/pause.js';
-import type { MiddlewareState } from './types/state/middleware.js';
-import type { OutputState } from './types/state/output.js';
-import type { EvidenceState } from './types/state/evidence.js';
-import type { BudgetState } from './types/state/budget.js';
-import type { DeliveryState } from './types/state/delivery.js';
-import type { RoutingState } from './types/state/routing.js';
-import type { RecordsState } from './types/state/records.js';
-import type { ScriptState } from './types/state/scripts.js';
-import type { HonestyState } from './types/state/honesty.js';
-import type { ChoiceState } from './types/state/choice.js';
-import type { ConfigurationState } from './types/state/configuration.js';
-import type { WindowState } from './types/state/window.js';
-import type { TerminationState } from './types/state/termination.js';
-import type { ResponseState } from './types/state/response.js';
+import type { AgentStateDomains } from './types/state/domains.js';
 
 export type { ObserverDeliveryOptions, WriteProvenanceMode } from './types/observation.js';
 export type { ExternalGroundsProvider } from './types/grounds.js';
@@ -1141,23 +1126,7 @@ export interface AgentOptions
  *     each iteration's value REPLACES the prior iteration's, not
  *     appends.
  */
-export interface AgentState
-  extends InvocationState,
-    PauseState,
-    MiddlewareState,
-    OutputState,
-    EvidenceState,
-    BudgetState,
-    DeliveryState,
-    RoutingState,
-    RecordsState,
-    ScriptState,
-    HonestyState,
-    ChoiceState,
-    ConfigurationState,
-    WindowState,
-    TerminationState,
-    ResponseState {
+export interface AgentState extends AgentStateDomains {
   /**
    * Why the loop stopped before the model said it was done (8.14.0).
    *

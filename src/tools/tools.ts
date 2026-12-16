@@ -37,7 +37,9 @@ import type { TimeContext } from '../time/wire.js';
 import type { CheckInDemand } from '../core/checkin.js';
 import type { TeardownOptions, TeardownScope } from './toolSessions.js';
 import type { ToolDispatch } from './dispatch.js';
+import type { ToolResultCeiling } from './resultCeiling.js';
 import { assertDisplayName } from './displayName.js';
+export type { ToolResultCeiling } from './resultCeiling.js';
 export type { ToolDispatch, ToolDispatchCallOptions } from './dispatch.js';
 export { assertDisplayName } from './displayName.js';
 
@@ -545,34 +547,6 @@ export function assertToolEffects(toolName: string, effects: unknown, remote = f
 export interface ToolOwner {
   readonly kind: import('../events/types.js').ContextSource;
   readonly id: string;
-}
-
-/**
- * A declared cap on ONE tool's result that REFUSES instead of truncating
- * (9.20.0).
- *
- * WHY refusal: a truncated result reads as a complete one — the model cannot
- * tell the data ends where the cut happened, so it fabricates from the part it
- * saw. A refusal that names the size, the ceiling and the parameters to narrow
- * produces a clean retry instead (field-verified on a ~191k-char return). The
- * agent-level `maxToolResultChars` remains the OTHER answer — truncate with a
- * verbatim head and a marker — for operators capping tools they did not write;
- * this one is the TOOL AUTHOR's contract, and only the author knows which
- * parameters (`narrowBy`) make the retry smaller.
- *
- * The record keeps the truth: a typed `agentfootprint.tools.result_refused`
- * event carries the true size, and the delivered result carries status
- * `'invalid'` so `onToolStatus` edges can route on it.
- */
-export interface ToolResultCeiling {
-  /** The ceiling, in characters of the stringified result. Positive whole
-   *  number; anything else is refused at `defineTool`. */
-  readonly maxChars: number;
-  /** Parameter names the refusal suggests narrowing by (e.g. `['limit',
-   *  'fields']`). Optional; when present it must name at least one — an empty
-   *  list is refused, because omitting the field is how "no suggestions" is
-   *  said. */
-  readonly narrowBy?: readonly string[];
 }
 
 /**

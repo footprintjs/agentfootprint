@@ -57,7 +57,7 @@ import type { ReplayPreparation } from '../../thinking/replay.js';
 import { anthropicThinkingHandler } from '../../thinking/AnthropicThinkingHandler.js';
 import type { ThinkingMode } from '../../thinking/types.js';
 import { retryAfterMsFromHeaders } from './retryAfter.js';
-import { isSlash, trimTrailing } from '../../lib/linearText.js';
+import { readGatewayOptions } from './invokeModelGatewayOptions.js';
 import { abortErrorOf, throwIfAborted, untilAborted } from '../../lib/abort.js';
 
 /** The literal this wire requires in the body in place of a version header. */
@@ -264,10 +264,7 @@ function isTransient(reason: InvokeModelGatewayErrorReason, status: number | und
  * ```
  */
 export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvider {
-  const baseUrl = checkedBaseUrl(options.baseUrl);
-  const apiKeyHeader = checkedHeader(options.apiKeyHeader);
-  checkKeySource(options.apiKey);
-  const timeoutMs = checkedTimeout(options.timeoutMs);
+  const { baseUrl, apiKeyHeader, timeoutMs } = readGatewayOptions(options, InvokeModelGatewayError);
   const defaultMaxTokens = options.defaultMaxTokens ?? DEFAULT_MAX_TOKENS;
   const fetchImpl: InvokeModelGatewayFetch = options.fetch ?? ((input, init) => fetch(input, init));
   /** The ONE mode function: declared below and used for every body. */
@@ -368,14 +365,7 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
         exchange?.end('ok');
         return result;
       } catch (error) {
-        exchange?.end(
-          req.signal?.aborted
-            ? 'aborted'
-            : error instanceof InvokeModelGatewayError && error.reason === 'timeout'
-            ? 'timeout'
-            : 'failed',
-        );
-        throw gatewayFailure(error, hooks, req.signal);
+        throw gatewayFailure(error, exchange, hooks, req.signal);
       } finally {
         exchange?.end('aborted');
         deadline.dispose();
@@ -423,14 +413,7 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
           },
         });
       } catch (error) {
-        exchange?.end(
-          req.signal?.aborted
-            ? 'aborted'
-            : error instanceof InvokeModelGatewayError && error.reason === 'timeout'
-            ? 'timeout'
-            : 'failed',
-        );
-        throw gatewayFailure(error, hooks, req.signal);
+        throw gatewayFailure(error, exchange, hooks, req.signal);
       } finally {
         exchange?.end('aborted');
         deadline.dispose();
@@ -905,62 +888,20 @@ function deadlineFor(
   };
 }
 
-// ─── Option checks ──────────────────────────────────────────────────
-
-function checkedTimeout(raw: number | undefined): number | undefined {
-  if (raw === undefined) return undefined;
-  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0) {
-    throw new InvokeModelGatewayError({
-      reason: 'invalid-options',
-      message: `timeoutMs must be a positive number of milliseconds, got ${JSON.stringify(raw)}.`,
-    });
-  }
-  return raw;
-}
-
-function checkedBaseUrl(raw: string): string {
-  let url: URL | undefined;
-  try {
-    url = new URL(raw);
-  } catch {
-    url = undefined;
-  }
-  if (!url || (url.protocol !== 'https:' && url.protocol !== 'http:')) {
-    throw new InvokeModelGatewayError({
-      reason: 'invalid-options',
-      message: `baseUrl must be an http(s) URL, got ${JSON.stringify(raw)}.`,
-    });
-  }
-  return trimTrailing(raw, isSlash);
-}
-
-function checkedHeader(raw: string): string {
-  // RFC 9110 token characters — a header name the fetch API will accept.
-  if (typeof raw !== 'string' || !/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(raw)) {
-    throw new InvokeModelGatewayError({
-      reason: 'invalid-options',
-      message: `apiKeyHeader must be a header name such as 'api-key', got ${JSON.stringify(raw)}.`,
-    });
-  }
-  return raw;
-}
-
-function checkKeySource(source: InvokeModelGatewayKey): void {
-  const ok =
-    (typeof source === 'string' && source.length > 0) ||
-    typeof source === 'function' ||
-    (source !== null && typeof source === 'object' && Object.keys(source).length > 0);
-  if (!ok) {
-    throw new InvokeModelGatewayError({
-      reason: 'invalid-options',
-      message:
-        'apiKey is required: a key, a map from model id to key, or a function of the model id.',
-    });
-  }
-}
-
 // A transport can echo the entire request. Project before retry hooks and recorders see it.
-function gatewayFailure(error: unknown, hooks?: LLMCallHooks, signal?: AbortSignal): unknown {
+function gatewayFailure(
+  error: unknown,
+  exchange: ReturnType<typeof gatewayExchange>,
+  hooks?: LLMCallHooks,
+  signal?: AbortSignal,
+): unknown {
+  exchange?.end(
+    signal?.aborted
+      ? 'aborted'
+      : error instanceof InvokeModelGatewayError && error.reason === 'timeout'
+      ? 'timeout'
+      : 'failed',
+  );
   if (!carriesTurnData(hooks)) return error;
   throwIfAborted(signal);
   if (automaticReplayForbidden(error)) return refuseTurnData();
