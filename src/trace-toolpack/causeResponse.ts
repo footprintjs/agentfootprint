@@ -97,6 +97,7 @@ export function causeResponse(
   maxChars: number,
   capture?: SnapshotCapture | true,
   storage?: StoredAssessment,
+  boundedDisplay?: () => string | undefined,
 ): string {
   const text = JSON.stringify({
     tool,
@@ -106,5 +107,7 @@ export function causeResponse(
     ...(storage === undefined ? {} : { storage }),
     interpretation: interpretationFor(interpretation, capture, storage),
   });
-  return text.length <= maxChars ? text : causeGap(tool, 'truncated', capture, storage, maxChars);
+  return text.length <= maxChars
+    ? text
+    : boundedDisplay?.() ?? causeGap(tool, 'truncated', capture, storage, maxChars);
 }

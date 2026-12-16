@@ -1,3 +1,5 @@
+import { inspectInputs } from './inputs.js';
+import { indexedArtifacts } from './display.js';
 import { copyJson } from '../../lib/boundedJson.js';
 import { MAX_COMMITS } from '../../recorders/observability/indexedCause/capture.js';
 import {
@@ -39,12 +41,16 @@ const unknown = (reason: IndexedCauseGap['reason']): IndexedCauseGap => ({
  * Retain the receipt privately. The database and its retention are host-owned. */
 export async function indexRecordedCause(
   input: RecordedCauseInput,
-  options: { readonly db: RecordedCauseDatabase },
+  options: {
+    readonly db: RecordedCauseDatabase;
+    /** One host-selected root field. Keep any returned names private with the receipt. */
+    readonly inspectInputsOf?: string;
+  },
 ): Promise<IndexRecordedCauseResult> {
   const root = takeRecordedCause(input);
   if (!root) return unknown('invalid-data');
   try {
-    const { db } = options;
+    const { db, inspectInputsOf } = options;
     const api = await peer();
     if (!api) return unknown('unsupported');
     const revision = await revisionFor(input.scope, input.ticket, root.address.logRunId);
@@ -52,7 +58,9 @@ export async function indexRecordedCause(
       maxCommits: MAX_COMMITS,
       maxFields: 200_000,
     });
-    return { status: 'ready', ref };
+    const inputs =
+      inspectInputsOf === undefined ? undefined : inspectInputs(root.commitLog, inspectInputsOf);
+    return { status: 'ready', ref, ...(inputs && { inputs }) };
   } catch {
     return unknown('unavailable');
   }
@@ -103,7 +111,7 @@ export async function openIndexedCause(
     });
     return {
       status: 'ready',
-      cause: Object.freeze({ graph }),
+      cause: indexedArtifacts(graph),
       async latestWriter(key, signal): Promise<RecordedCauseTarget> {
         if (signal?.aborted) return unknown('cancelled');
         try {

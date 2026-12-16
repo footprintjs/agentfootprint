@@ -131,8 +131,8 @@ export function readTurnCalls(
   }
 }
 
-/** Read each outcome from its own occurrence. No current producer proves
- * recovery of a different occurrence, and this reader has no labelled legacy provenance. */
+/** Read each outcome from its own occurrence. The settlement reader handles
+ * explicit recovery. Legacy messages alone cannot establish it. */
 export function readCallOutcomes(results: readonly TurnResult[], g: Gathered): void {
   for (const result of results) {
     const at = historyPointer(result);

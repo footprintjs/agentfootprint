@@ -590,6 +590,8 @@ export function buildChart(
   // flat chart; they differ only in `chartDeps.reactMode` (whether the Context
   // selector re-engineers the static slots each turn). Grouping is dynamic-only
   // (it re-seeds context every turn by design), so there is no classic-grouped.
+  if (this.configuration.reactMode === 'dynamic-whole-pass')
+    return buildDynamicAgentChart(chartDeps, true);
   return this.configuration.reactMode === 'dynamic-grouped'
     ? buildDynamicAgentChart(chartDeps)
     : buildAgentChart(chartDeps);

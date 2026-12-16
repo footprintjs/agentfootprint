@@ -7,6 +7,7 @@
  * Emits:   N/A (types only).
  */
 
+import type { CallOccurrenceKey } from '../lib/callOccurrence.js';
 import type { RedactionPolicy } from 'footprintjs';
 
 import type { LLMToolSchema, ToolCapability } from '../provider-contract/types.js';
@@ -50,6 +51,18 @@ export { assertDisplayName } from './displayName.js';
  */
 export interface Tool<TArgs = Record<string, unknown>, TResult = unknown> {
   readonly schema: LLMToolSchema;
+  /** Optional synchronous host attestation, called at native entry on an assessed turn.
+   * Give every attempt of one request the same non-sensitive opaque proposal (1–128 characters).
+   * Only an explicit retries address can retire that exact earlier failed call. The host
+   * must verify the request independently of model text, provider IDs and equal arguments.
+   * Keep addresses scoped to the current request. The record stores the proposal digest.
+   * This declares evidence only and never requests another execution.
+   */
+  readonly retryIdentity?: (entry: {
+    readonly runId?: string;
+    readonly toolCallId: string;
+    readonly callOccurrenceKey: CallOccurrenceKey;
+  }) => { readonly proposal: string; readonly retries?: CallOccurrenceKey } | undefined;
   /** Declare-and-push: a credential this tool needs. The framework resolves it
    *  BEFORE invoking and injects `ctx.credential`; it is NOT in `schema`, so the
    *  LLM never sees or fills it. */
@@ -1047,6 +1060,8 @@ export interface ToolRegistryEntry {
  * properties: {} }` or omit and we'll default to that.
  */
 export interface DefineToolOptions<TArgs, TResult> {
+  /** Attest an explicit link between attempts of one host request. See {@link Tool.retryIdentity}. */
+  readonly retryIdentity?: Tool['retryIdentity'];
   readonly name: string;
   readonly description: string;
   readonly inputSchema?: Readonly<Record<string, unknown>>;
@@ -1249,6 +1264,7 @@ export function defineTool<TArgs = Record<string, unknown>, TResult = unknown>(
       description: options.description,
       inputSchema: options.inputSchema ?? { type: 'object', properties: {} },
     },
+    ...(options.retryIdentity !== undefined && { retryIdentity: options.retryIdentity }),
     ...(options.needs && { needs: options.needs }),
     ...(options.wants !== undefined && { wants: options.wants }),
     // The call-site predicate is typed to TArgs; the stored Tool keeps the

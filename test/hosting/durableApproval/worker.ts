@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as delay } from 'node:timers/promises';
-import { Agent, askHuman, defineTool } from '../../../src/index.js';
+import { Agent, askHuman, defineTool, fileArtifacts } from '../../../src/index.js';
 import { mock } from '../../../src/llm-providers.js';
 import {
   nodeHost,
@@ -19,9 +19,27 @@ import { financeChart, lookupVip } from '../../core/nestedToolApprovals/finance.
 import { registerFinance } from '../../core/nestedToolApprovals/financeGuide.js';
 
 type Input = {
+  history?: boolean;
+  later?: boolean;
+  denyHistory?:
+    | 'recording'
+    | 'service'
+    | 'expire'
+    | 'conflict'
+    | 'unresolved'
+    | 'late'
+    | 'outage'
+    | 'index'
+    | 'changed'
+    | 'wrongKind'
+    | 'wrongDigest'
+    | 'tamper'
+    | 'firstGet'
+    | 'lastGet';
+  change?: 'runId' | 'stage' | 'recordingRef' | 'tenant' | 'conversationId' | 'sessionId';
   dir: string;
   variant: 'chart' | 'runbook' | 'ordinary';
-  op?: 'prepare-recovery' | 'inspect' | 'apply-pending';
+  op?: 'history' | 'prepare-recovery' | 'inspect' | 'apply-pending';
   answer?: string;
   approved?: boolean;
   foreign?: boolean;
@@ -34,7 +52,7 @@ type Input = {
   barrier?: 'a' | 'b';
 };
 const input = JSON.parse(process.env.AF_DURABLE_APPROVAL_FIXTURE!) as Input;
-const id = 'finance-session';
+const id = input.later ? 'later-session' : 'finance-session';
 const effectDb = new DatabaseSync(join(input.dir, 'effect.sqlite'));
 effectDb.exec('PRAGMA busy_timeout=5000');
 const effectCounts = () => ({
@@ -54,7 +72,35 @@ function apply(key: string): DurableApprovalReceipt {
 }
 let serves = 0;
 const authorizations: string[] = [];
+const archive = fileArtifacts({ directory: join(input.dir, 'archive') });
+const handle = join(input.dir, 'saved.json');
+let resolved = false;
+let revoked = false;
 const store = sqliteApprovalSessions({
+  ...(input.history && {
+    history: {
+      store: {
+        async get(scope, ref) {
+          const value = await archive.get(scope, ref);
+          if (!value) return null;
+          if (input.denyHistory === (resolved ? 'lastGet' : 'firstGet')) revoked = true;
+          if (input.denyHistory === 'wrongKind')
+            return { ...value, meta: { ...value.meta, kind: 'recording/run-index' } };
+          if (input.denyHistory === 'wrongDigest')
+            return { ...value, meta: { ...value.meta, digest: 'sha-256:' + '5'.repeat(64) } };
+          if (input.denyHistory === 'changed')
+            return { ...value, data: 'Z' + String(value.data).slice(1) };
+          return value;
+        },
+      },
+      recording(address) {
+        if (input.denyHistory === 'outage') throw new Error(secret);
+        if (!input.op) writeFileSync(handle, JSON.stringify(address));
+        return input.denyHistory !== 'recording' && !(input.denyHistory === 'late' && resolved);
+      },
+      historicalService: () => input.denyHistory !== 'service',
+    },
+  }),
   file: join(input.dir, 'host.sqlite'),
   async authorize({ phase, userId }) {
     if (phase === 'claim' && input.barrier) {
@@ -71,7 +117,7 @@ const store = sqliteApprovalSessions({
         : phase === input.phase;
     authorizations.push(phase + ':' + (denied ? 'refuse' : 'allow'));
     if (denied && input.authOutage) throw new Error('PRIVATE_AUTH_PROVIDER_SENTINEL');
-    return userId === 'alice' && !denied;
+    return userId === 'alice' && !denied && !revoked;
   },
   effect: {
     revision: input.effectRevision ?? 'local-finance-refund-v1',
@@ -83,6 +129,9 @@ const store = sqliteApprovalSessions({
       return receipt;
     },
     async lookup(key) {
+      resolved = true;
+      if (input.denyHistory === 'conflict') return { effectKey: key, receiptId: 'other' };
+      if (input.denyHistory === 'unresolved') return;
       return receiptFor(key);
     },
     project: ({ receiptId }) => 'Receipt ' + receiptId,
@@ -90,6 +139,31 @@ const store = sqliteApprovalSessions({
 });
 const counts = { lookup: 0, orderRead: 0, gateEntries: 0, answers: 0, effects: 0 };
 async function run() {
+  if (input.op === 'history') {
+    if (!existsSync(handle)) return { ...effectCounts(), resolved: false };
+    const address = JSON.parse(readFileSync(handle, 'utf8'));
+    if (input.denyHistory === 'tamper') {
+      const host = new DatabaseSync(join(input.dir, 'host.sqlite'));
+      try {
+        host
+          .prepare(
+            "UPDATE durable_approval_sessions_v1 SET history=json_set(history,'$.gateHash',?) WHERE sessionId=?",
+          )
+          .run('0'.repeat(64), id);
+      } finally {
+        host.close();
+      }
+    }
+    if (input.foreign) address.userId = 'bob';
+    if (input.change) address[input.change] = 'wrong';
+    if (input.denyHistory === 'expire')
+      await archive.delete(
+        { principal: 'alice', conversationId: address.conversationId },
+        address.recordingRef,
+      );
+    const proof = await store.readApproval?.(address);
+    return { ...effectCounts(), proof, resolved };
+  }
   if (input.op === 'prepare-recovery')
     return { prepared: store.prepareRecovery(id, input.answer!) };
   if (input.op === 'apply-pending') {
@@ -155,6 +229,12 @@ async function run() {
       },
     },
     model: 'mock',
+    ...(input.history && {
+      artifacts: {
+        store: archive,
+        recordings: input.denyHistory === 'index' ? { layout: 'parts' as const } : (true as const),
+      },
+    }),
     reactMode: 'dynamic',
     maxIterations: 3,
     ...(plain ? {} : { redact: { keys: ['internal'] } }),

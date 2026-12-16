@@ -4,15 +4,25 @@ title: LoopOptions
 
 # Interface: LoopOptions
 
-Defined in: [src/core-flow/Loop.ts:42](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L42)
+Defined in: [src/core-flow/Loop.ts:43](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L43)
 
 ## Properties
+
+### groupAssessment?
+
+> `readonly` `optional` **groupAssessment?**: `true`
+
+Defined in: [src/core-flow/Loop.ts:45](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L45)
+
+Include standing and coverage for direct Agent executions in the exit event.
+
+***
 
 ### groupTranslator?
 
 > `readonly` `optional` **groupTranslator?**: [`GroupTranslator`](/docs/api/interfaces/GroupTranslator)\<`unknown`\>
 
-Defined in: [src/core-flow/Loop.ts:60](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L60)
+Defined in: [src/core-flow/Loop.ts:63](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L63)
 
 Optional per-COMPOSITION translator (UI-agnostic). See
 `core/translator.ts`. When attached, `runner.getUIGroup()` invokes
@@ -26,7 +36,7 @@ Returns `undefined` when omitted.
 
 > `readonly` `optional` **id?**: `string`
 
-Defined in: [src/core-flow/Loop.ts:44](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L44)
+Defined in: [src/core-flow/Loop.ts:47](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L47)
 
 ***
 
@@ -34,7 +44,7 @@ Defined in: [src/core-flow/Loop.ts:44](https://github.com/footprintjs/agentfootp
 
 > `readonly` `optional` **name?**: `string`
 
-Defined in: [src/core-flow/Loop.ts:43](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L43)
+Defined in: [src/core-flow/Loop.ts:46](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L46)
 
 ***
 
@@ -42,7 +52,7 @@ Defined in: [src/core-flow/Loop.ts:43](https://github.com/footprintjs/agentfootp
 
 > `readonly` `optional` **structureRecorders?**: readonly `StructureRecorder`[]
 
-Defined in: [src/core-flow/Loop.ts:52](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L52)
+Defined in: [src/core-flow/Loop.ts:55](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L55)
 
 Optional build-time recorders passed through to footprintjs's
 `flowChart()` factory. Each recorder observes per-node build

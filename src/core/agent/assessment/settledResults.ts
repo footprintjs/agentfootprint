@@ -38,7 +38,7 @@ export function placeSettledResults(
       ...(fact.reportedStatus !== undefined && { reportedStatus: fact.reportedStatus }),
     };
     byKey.set(key, kept);
-    return [kept];
+    return settlements.recovered?.has(key) ? [] : [kept];
   });
   return { retained, byKey };
 }
@@ -64,7 +64,7 @@ export function readSettledResults(
       result === undefined
         ? statePointer('settledToolCalls', index, field)
         : historyPointer(result);
-    if (result === undefined) {
+    if (result === undefined && !settlements.recovered?.has(key)) {
       if (fact.outcome !== undefined) fire(g, 'call-not-completed', at('outcome'));
       else if (fact.reportedStatus !== undefined)
         fire(g, 'work-not-finished', at('reportedStatus'));

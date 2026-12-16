@@ -1,3 +1,4 @@
+import { gatewayExchange } from '../../provider-contract/nativeExchange.js';
 /**
  * InvokeModelGatewayProvider sends Anthropic Messages to an API-key gateway.
  * The model ID lives in the path, anthropic_version is bedrock-2023-05-31,
@@ -278,6 +279,7 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
     req: LLMRequest,
     operation: 'invoke' | 'invoke-with-response-stream',
     deadline: Deadline,
+    exchange: ReturnType<typeof gatewayExchange>,
     hooks?: LLMCallHooks,
   ): Promise<{
     response: Response;
@@ -312,8 +314,10 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
     turnData?.authorize();
     throwIfAborted(req.signal);
     try {
+      const url = `${baseUrl}/model/${encodeURIComponent(modelId)}/${operation}`;
+      exchange?.sent();
       response = await deadline.within(
-        fetchImpl(`${baseUrl}/model/${encodeURIComponent(modelId)}/${operation}`, {
+        fetchImpl(url, {
           method: 'POST',
           headers: { 'content-type': 'application/json', [apiKeyHeader]: key },
           body: serializedBody,
@@ -345,23 +349,35 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
       throwIfAborted(req.signal);
       const modelId = modelIdFor(req, options.model);
       const deadline = deadlineFor(timeoutMs, req.signal, modelId);
+      const exchange = gatewayExchange(hooks, false);
       try {
         const { response, body, bindingFactory, omissions } = await post(
           req,
           'invoke',
           deadline,
+          exchange,
           hooks,
         );
         const message = await deadline.within(readMessage(response, modelId), 'the response body');
         hooks?.onUsageReported?.(anthropicUsageReport(message.usage, modelId));
-        return {
+        const result = {
           ...fromAnthropicResponse(message, message.id ? bindingFactory(message.id) : undefined),
           wireManifest: toolManifestOf(body.tools),
           ...(omissions.length > 0 && { replayOmissions: omissions }),
         };
+        exchange?.end('ok');
+        return result;
       } catch (error) {
+        exchange?.end(
+          req.signal?.aborted
+            ? 'aborted'
+            : error instanceof InvokeModelGatewayError && error.reason === 'timeout'
+            ? 'timeout'
+            : 'failed',
+        );
         throw gatewayFailure(error, hooks, req.signal);
       } finally {
+        exchange?.end('aborted');
         deadline.dispose();
       }
     },
@@ -370,11 +386,13 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
       throwIfAborted(req.signal);
       const modelId = modelIdFor(req, options.model);
       const deadline = deadlineFor(timeoutMs, req.signal, modelId);
+      const exchange = gatewayExchange(hooks, true);
       try {
         const { response, body, bindingFactory, omissions } = await post(
           req,
           'invoke-with-response-stream',
           deadline,
+          exchange,
           hooks,
         );
         if (!response.body) {
@@ -386,6 +404,7 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
         }
         yield* assembleAnthropicStream(readGatewayEvents(response.body, modelId, deadline), {
           bindingFactory,
+          ...(exchange && { onTerminal: () => exchange.end('ok') }),
           ...(hooks?.onUsageReported && {
             usageObserver: { model: modelId, report: hooks.onUsageReported },
           }),
@@ -404,8 +423,16 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
           },
         });
       } catch (error) {
+        exchange?.end(
+          req.signal?.aborted
+            ? 'aborted'
+            : error instanceof InvokeModelGatewayError && error.reason === 'timeout'
+            ? 'timeout'
+            : 'failed',
+        );
         throw gatewayFailure(error, hooks, req.signal);
       } finally {
+        exchange?.end('aborted');
         deadline.dispose();
       }
     },

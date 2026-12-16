@@ -2,6 +2,7 @@ import { type CauseGraph, attentionList, explain } from 'foottrace/cause';
 import type { TraceCauseOperation, TraceCauseQuestion } from './causeTypes.js';
 import type { CauseLimits } from './causeLimits.js';
 import { snapshotCauseArtifacts } from './causeSnapshot.js';
+import { indexedPrefix } from './indexedCause/display.js';
 import { causeGap, causeResponse } from './causeResponse.js';
 import { causeContextAssessment, type CauseContext } from './causeContext.js';
 
@@ -124,5 +125,8 @@ export async function readCause(
     maxChars,
     capture,
     storage,
+    context.kind === 'graph' && limits.includeBackward
+      ? () => indexedPrefix(context.cause, finding, maxChars)
+      : undefined,
   );
 }

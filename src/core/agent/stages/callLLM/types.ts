@@ -365,6 +365,7 @@ export interface CallLLMStageDeps {
    */
   readonly recordReceipt?: boolean;
   readonly recordUsageReceipts?: true;
+  readonly recordGatewayAttempts?: true;
   /**
    * The turns the window stage evicted at this iteration's head (9.93.0),
    * handed across in memory so the receipt can name them without a scope read

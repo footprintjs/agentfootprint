@@ -4,7 +4,7 @@ title: Conditional
 
 # Class: Conditional
 
-Defined in: [src/core-flow/Conditional.ts:103](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L103)
+Defined in: [src/core-flow/Conditional.ts:106](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L106)
 
 Every primitive (LLMCall, Agent), every composition (Sequence, Parallel,
 Conditional, Loop), and every pattern factory result implements Runner.
@@ -13,7 +13,7 @@ composition.
 
 ## Extends
 
-- [`RunnerBase`](/docs/api/classes/RunnerBase)\<[`ConditionalInput`](/docs/api/interfaces/ConditionalInput), [`ConditionalOutput`](/docs/api/type-aliases/ConditionalOutput)\>
+- [`RunnerBase`](/docs/api/classes/RunnerBase)\<[`ConditionalInput`](/docs/api/interfaces/ConditionalInput), [`ConditionalOutput`](/docs/api/type-aliases/ConditionalOutput), `GroupValues`\>
 
 ## Constructors
 
@@ -21,7 +21,7 @@ composition.
 
 > **new Conditional**(`opts`, `branches`, `fallbackId`): `Conditional`
 
-Defined in: [src/core-flow/Conditional.ts:110](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L110)
+Defined in: [src/core-flow/Conditional.ts:113](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L113)
 
 #### Parameters
 
@@ -68,7 +68,7 @@ instead of N `.on()` subscriptions.
 
 > `readonly` **id**: `string`
 
-Defined in: [src/core-flow/Conditional.ts:105](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L105)
+Defined in: [src/core-flow/Conditional.ts:108](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L108)
 
 ***
 
@@ -76,7 +76,7 @@ Defined in: [src/core-flow/Conditional.ts:105](https://github.com/footprintjs/ag
 
 > `readonly` **name**: `string`
 
-Defined in: [src/core-flow/Conditional.ts:104](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L104)
+Defined in: [src/core-flow/Conditional.ts:107](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L107)
 
 ## Methods
 
@@ -197,7 +197,7 @@ host.onSessionEnd(async (sessionId) => {
 
 > `static` **create**(`opts?`): [`ConditionalBuilder`](/docs/api/classes/ConditionalBuilder)
 
-Defined in: [src/core-flow/Conditional.ts:141](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L141)
+Defined in: [src/core-flow/Conditional.ts:144](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L144)
 
 #### Parameters
 
@@ -711,7 +711,7 @@ calling if you still want them. Does NOT touch attached recorders
 
 > **resume**(`checkpoint`, `input?`, `options?`): `Promise`\<`string` \| [`RunnerPauseOutcome`](/docs/api/interfaces/RunnerPauseOutcome)\>
 
-Defined in: [src/core-flow/Conditional.ts:192](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L192)
+Defined in: [src/core-flow/Conditional.ts:202](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L202)
 
 Resume a paused run from its checkpoint. Default behavior: rebuild the
 chart, wire the same core recorders + consumer recorders, call
@@ -746,7 +746,7 @@ returning. Subclass overrides only if it needs specialized behavior.
 
 > **run**(`input`, `options?`): `Promise`\<`string` \| [`RunnerPauseOutcome`](/docs/api/interfaces/RunnerPauseOutcome)\>
 
-Defined in: [src/core-flow/Conditional.ts:174](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L174)
+Defined in: [src/core-flow/Conditional.ts:177](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L177)
 
 Execute the runner. Subclass may override for specialized input
 mapping, but default invokes getSpec() + FlowChartExecutor.

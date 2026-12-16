@@ -1,3 +1,4 @@
+import { passModeFields, requirePassMode, activePass, PASS_MODE } from '../../passMode.js';
 import { needsSignedReplay } from '../../turnResourceCatalog/signed.js';
 import { requireVerificationPlan, verificationPlanFields } from '../../verificationPlan.js';
 import type { AgentRunOptions } from '../runOptions/options.js';
@@ -105,7 +106,12 @@ export function checkpointFor(
 ): AgentRunCheckpoint | undefined {
   const snapshot = selected?.view.snapshot();
   if (!snapshot) return undefined;
-  const state = snapshot.sharedState as Partial<AgentState> | undefined;
+  const pause = selected?.value.pauseOutcome?.checkpoint;
+  const state = (
+    pause && this.configuration.reactMode === PASS_MODE
+      ? activePass(pause, PASS_MODE)
+      : snapshot.sharedState
+  ) as Partial<AgentState> | undefined;
   // Admission is decided by seed, before any conversation state is written.
   // Do not manufacture a blank replay carrier for an unadmitted attempt.
   if (this.lastInputRefused(selected?.view)) return undefined;
@@ -155,6 +161,7 @@ export function checkpointFor(
   return {
     version: AGENT_CHECKPOINT_VERSION,
     runId: selected!.context.runId,
+    ...passModeFields(this.configuration.reactMode),
     ...verificationPlanFields(this.configuration.answerValidationConfig),
     ...(state?.resolvedCurrentTurnData && { currentTurnDataRequired: true }),
     ...(state?.turnCatalogCapture && { turnCatalogCapture: state.turnCatalogCapture }),
@@ -337,6 +344,7 @@ export function applyContinuation(
   door: string,
   appendsUserTurn: boolean,
 ): void {
+  requirePassMode(cp, this.configuration.reactMode);
   assertContinuable(cp, this.configuration.explicitId, door);
   if (!appendsUserTurn) requireVerificationPlan(cp, this.configuration.answerValidationConfig);
   if (!appendsUserTurn && cp.currentTurnDataRequired) throw new TypeError(TURN_DATA_EXPIRED);

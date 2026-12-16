@@ -344,6 +344,8 @@ export interface MalformedToolArgs {
 }
 
 export interface StreamAssemblyOptions {
+  /** Fires before handing back the terminal chunk. A reader can stop there. */
+  readonly onTerminal?: () => void;
   readonly usageObserver?: {
     readonly model: string;
     readonly report: NonNullable<
@@ -573,6 +575,7 @@ export async function* assembleAnthropicStream(
   // Preserve the old text-only compatibility behavior for incomplete custom
   // stream transports, without certifying any order they did not provide.
   if (hasUnindexedText) (response as { content: string }).content = receivedText.join('');
+  options.onTerminal?.();
   yield {
     tokenIndex,
     content: '',

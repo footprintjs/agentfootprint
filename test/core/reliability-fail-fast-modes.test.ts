@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest';
 import { Agent, allow, type LLMProvider } from '../../src/index.js';
 import { ReliabilityFailFastError, type ReliabilityConfig } from '../../src/doors/resilience.js';
 
-const MODES = ['classic', 'dynamic', 'dynamic-grouped'] as const;
+const MODES = ['classic', 'dynamic', 'dynamic-grouped', 'dynamic-whole-pass'] as const;
 type Mode = (typeof MODES)[number];
 
 const DRAFT = 'not-json-draft';

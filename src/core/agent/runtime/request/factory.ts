@@ -45,7 +45,7 @@ export function requestFactory(environment: RequestEnvironment) {
       ? undefined
       : retrievalRequestWriter(
           memories.map(({ id }) => id),
-          reactMode === 'dynamic-grouped',
+          reactMode === 'dynamic-grouped' || reactMode === 'dynamic-whole-pass',
         );
   return (run: RunnerScopeValues<AgentRunValues>) =>
     buildCallLLMStage({
@@ -149,6 +149,7 @@ export function requestFactory(environment: RequestEnvironment) {
       // hands `callLLM` exactly the dep bag it always did.
       ...(environment.configuration.recordReceiptValue === false && { recordReceipt: false }),
       ...(environment.configuration.recordUsageReceipts && { recordUsageReceipts: true }),
+      ...(environment.configuration.recordGatewayAttempts && { recordGatewayAttempts: true }),
       // …and the window's evictions for `omittedForAttention` (9.93.0) — only
       // an agent with a window strategy has any, and only it hands the seam.
       ...(run.value.evictedTurnsHandle !== undefined && {

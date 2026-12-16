@@ -92,6 +92,7 @@ const nameRule = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 // Keep native declarations even when a class exposes them through a getter.
 // Schema, invocation, capabilities and credentials have dedicated captures.
 const toolDeclarations = {
+  retryIdentity: true,
   wants: true,
   checkIn: true,
   checkInComponent: true,

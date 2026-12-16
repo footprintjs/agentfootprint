@@ -19,6 +19,7 @@ export interface ToolCallsHandlerDeps
     ToolArtifactsPort,
     ToolObservationPort,
     ToolResultsPort {
+  readonly withinChild?: import('../../../../runnerLive.js').WithinChild;
   readonly citationOptions?: ResolvedProseCitations;
   readonly sourceConsultation?: SourceConsultation;
 }

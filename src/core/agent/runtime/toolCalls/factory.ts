@@ -71,6 +71,7 @@ function evidenceExemptOf(
 export function toolCallsFactory(environment: ToolCallsEnvironment) {
   return (run: RunnerScopeValues<AgentRunValues>) =>
     buildToolCallsHandler({
+      ...(run.value.withinChild && { withinChild: run.value.withinChild }),
       ...(environment.configuration.answerLayerOption?.sourceNotConsulted === true && {
         get sourceConsultation() {
           return run.value.sourceConsultation;

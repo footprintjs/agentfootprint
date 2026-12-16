@@ -371,9 +371,26 @@ receipt projection at serving. The host check happens before the effect call.
 
 This option supports two workers on one machine with a dedicated file and one
 consequential effect on the final approval of a session. Give each new durable
-run its own session. Streaming, saved reads, other host protocols, database
+run its own session. Streaming, other host protocols, database
 restore and external-service acceptance fencing are outside this option.
 Existing `sqliteSessions` users continue using their current store.
+
+### Read a saved acceptance privately
+
+The optional `history` policy uses the same artifact store as the Agent and
+requires two synchronous grants for the exact address. Use the authenticated
+principal, session, tenant, conversation, recording reference, run and runtime
+stage from a trusted host. Derive the caller from the current request every
+time. Never use an address received from the model as authority.
+
+<CodeFile path="examples/features/134-durable-nested-approval.ts" region="history" />
+
+The host returns the run, stage and accepted status only after checking the
+original recording bytes, current permissions and service lookup. Denial,
+expiry, missing evidence, a changed revision or a failed lookup yields
+`undefined`. No second action is dispatched. This requires an immutable
+whole recording. Older rows without a witness and recordings in parts are
+unavailable. The completed session remains closed to ordinary requests.
 
 ## Next steps
 

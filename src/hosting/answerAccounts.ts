@@ -61,6 +61,12 @@ export interface AnswerAccountsOptions {
    */
   readonly declarations?: AnswerAccountDeclarations;
   /**
+   * Try a verified, bounded root projection for a complete parts recording
+   * that lacks a companion and exceeds the whole-read ceiling. Requires
+   * digest-bearing tickets and all parts to remain available. Default false.
+   */
+  readonly archivedParts?: boolean;
+  /**
    * The largest recording this host will explain, in bytes (the ticket's
    * `bytes`). Default {@link DEFAULT_ANSWER_ACCOUNT_MAX_RECORDING_BYTES}
    * (16 MiB). A recording over it is refused with
@@ -100,6 +106,7 @@ export interface LoadedRecording {
  */
 export interface AnswerAccounts {
   readonly maxRecordingBytes: number;
+  readonly archivedParts: boolean;
   /** The cache key for a ref redeemed under `scope`. */
   keyFor(scope: ArtifactScope, ref: string): string;
   /** A cached answer, marked most recently used — or `undefined`. */
@@ -133,6 +140,8 @@ export function answerAccounts(options: AnswerAccountsOptions | true): AnswerAcc
   const declarations = validateAtBoot(given.declarations);
   const maxRecordingBytes = given.maxRecordingBytes ?? DEFAULT_ANSWER_ACCOUNT_MAX_RECORDING_BYTES;
   const cacheEntries = given.cacheEntries ?? DEFAULT_ANSWER_ACCOUNT_CACHE_ENTRIES;
+  if (given.archivedParts !== undefined && typeof given.archivedParts !== 'boolean')
+    throw new Error('[hosting] answerAccounts.archivedParts must be a boolean.');
   checkCeiling(maxRecordingBytes);
   checkCacheEntries(cacheEntries);
   const suffix = `@${ANSWER_ACCOUNT_TEMPLATE_SET_VERSION}#${declarationsDigest(declarations)}`;
@@ -165,6 +174,7 @@ export function answerAccounts(options: AnswerAccountsOptions | true): AnswerAcc
 
   return {
     maxRecordingBytes,
+    archivedParts: given.archivedParts === true,
     keyFor(scope, ref) {
       // JSON of a fixed-order tuple: no field value can forge a separator.
       return `${JSON.stringify([
@@ -329,6 +339,7 @@ const OPTION_KEYS: ReadonlySet<string> = new Set([
   'declarations',
   'maxRecordingBytes',
   'cacheEntries',
+  'archivedParts',
 ]);
 
 function readOptions(options: AnswerAccountsOptions | true): AnswerAccountsOptions {
@@ -337,14 +348,14 @@ function readOptions(options: AnswerAccountsOptions | true): AnswerAccountsOptio
     throw new Error(
       `[hosting] standingAgent was given answerAccounts: ${String(options)}. Pass true to ` +
         `serve the 'answer-account' op with every default, or an object — ` +
-        `{ declarations?, maxRecordingBytes?, cacheEntries? } — or drop the option.`,
+        `{ declarations?, maxRecordingBytes?, cacheEntries?, archivedParts? } — or drop the option.`,
     );
   }
   for (const key of Object.keys(options)) {
     if (!OPTION_KEYS.has(key)) {
       throw new Error(
         `[hosting] standingAgent's answerAccounts has an unknown key "${key}". It takes ` +
-          `declarations, maxRecordingBytes and cacheEntries.`,
+          `declarations, maxRecordingBytes, cacheEntries and archivedParts.`,
       );
     }
   }

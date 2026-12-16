@@ -16,7 +16,7 @@ import type { StructureRecorder } from 'footprintjs';
 import type { GroupMember, GroupMetadata, GroupTranslator } from '../core/translator.js';
 import type { RunnerPauseOutcome } from '../core/pause.js';
 import type { Runner } from '../core/runner.js';
-import { RunnerBase, type RunnerCoreValues } from '../core/RunnerBase.js';
+import { RunnerBase } from '../core/RunnerBase.js';
 import type { RunnerInvocation } from '../core/runnerExecution.js';
 import { normalizeRunInput } from '../core/runInput.js';
 import { typedEmit } from '../recorders/core/typedEmit.js';
@@ -27,7 +27,7 @@ import type { MemoryIdentity } from '../memory/identity/types.js';
 import { adoptMemberRedaction } from '../redaction/declared.js';
 import { commitRunRedaction } from '../core/agent/run/commitRunRedaction.js';
 import { carryVerdict, childOutcome, raiseChildVerdict } from './childOutcome.js';
-import { sequenceAssessment } from './groupAssessment/sequence.js';
+import { prepareGroup, type GroupValues } from './groupAssessment/install.js';
 
 export interface SequenceOptions {
   /** Record group standing and coverage for a directly run Sequence, with zero witness examples. */
@@ -102,11 +102,7 @@ interface SequenceState {
   [k: string]: unknown;
 }
 
-interface SequenceValues extends RunnerCoreValues {
-  groupAssessment?: ReturnType<typeof sequenceAssessment>;
-}
-
-export class Sequence extends RunnerBase<SequenceInput, SequenceOutput, SequenceValues> {
+export class Sequence extends RunnerBase<SequenceInput, SequenceOutput, GroupValues> {
   readonly name: string;
   readonly id: string;
   private readonly steps: readonly StepEntry[];
@@ -214,30 +210,22 @@ export class Sequence extends RunnerBase<SequenceInput, SequenceOutput, Sequence
   }
 
   private sequenceRunSetup(
-    invocation: RunnerInvocation<SequenceValues>,
+    invocation: RunnerInvocation<GroupValues>,
     hasScopeGap: boolean,
     resumeLeg?: ReturnType<Sequence['emitPauseResume']>,
   ) {
-    if (this.opts.groupAssessment !== true) return this.compositionRunSetup(invocation, resumeLeg);
-    const assessment = sequenceAssessment(
-      this.steps.map(({ id }) => id),
+    return prepareGroup(
+      invocation,
+      this.opts.groupAssessment,
+      'Sequence',
+      () => this.steps.map(({ id }) => id),
       hasScopeGap,
-      {
-        runId: () => invocation.context().runId,
-        authored: (event) =>
-          invocation.value.redaction?.turnMetaAt(event.name, event.runtimeStageId)?.mountedTurn ===
-          true,
-        snapshot: () => invocation.view.snapshot({ redact: true }),
-      },
+      (extra) => this.compositionRunSetup(invocation, resumeLeg, extra),
     );
-    invocation.value.groupAssessment = assessment;
-    const prepared = this.compositionRunSetup(invocation, resumeLeg, [assessment.recorder]);
-    invocation.value.redaction?.trackMountedTurns();
-    return prepared;
   }
 
   private finalizeResult(
-    invocation: RunnerInvocation<SequenceValues>,
+    invocation: RunnerInvocation<GroupValues>,
     result: unknown,
   ): SequenceOutput | RunnerPauseOutcome {
     const paused = this.detectPause(invocation, result);

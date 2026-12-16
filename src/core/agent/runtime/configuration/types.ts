@@ -205,6 +205,7 @@ export interface AgentConfiguration extends ModelConfiguration {
    *  Default `'off'` (footprintjs's own): recordings stay byte-identical
    *  unless a consumer opts in. See AgentOptions.writeProvenance. */
   readonly writeProvenance: WriteProvenanceMode;
+  readonly argumentHandoffs?: AgentOptions['argumentHandoffs'];
 
   readonly credentialProvider?: CredentialProvider;
 
@@ -447,8 +448,8 @@ export interface AgentConfiguration extends ModelConfiguration {
    *  flat chart), 'classic' (engineer context once, loop→Messages only, flat
    *  chart), or 'dynamic-grouped' (dynamic semantics + LLM turn wrapped in an
    *  sf-llm-call subflow for richer Lens grouping). Set from `opts.reactMode`.
-   *  See AgentOptions. */
-  readonly reactMode: 'classic' | 'dynamic' | 'dynamic-grouped';
+   *  The experimental dynamic-whole-pass adds a native parent for each pass. */
+  readonly reactMode: 'classic' | 'dynamic' | 'dynamic-grouped' | 'dynamic-whole-pass';
 
   /** The recipes `.recipe()` applied, in declaration order. Held for ONE
    *  purpose: the run manifest's `recipes` rows, so a recording can say which
@@ -479,6 +480,7 @@ export interface AgentConfiguration extends ModelConfiguration {
    *  the mint at `callLLM`; nothing else about the run changes. */
   readonly recordReceiptValue: boolean;
   readonly recordUsageReceipts: boolean;
+  readonly recordGatewayAttempts: boolean;
 
   readonly answerValidationConfig?: ResolvedAnswerValidation;
 

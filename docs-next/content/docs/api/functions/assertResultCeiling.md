@@ -6,7 +6,7 @@ title: assertResultCeiling
 
 > **assertResultCeiling**(`toolName`, `ceiling`): `void`
 
-Defined in: [src/tools/tools.ts:571](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L571)
+Defined in: [src/tools/tools.ts:584](https://github.com/footprintjs/agentfootprint/blob/main/src/tools/tools.ts#L584)
 
 Refuse a `resultCeiling` this library cannot honor, at definition time —
 naming the tool and the fix, never failing at the first oversized result of

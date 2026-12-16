@@ -276,6 +276,7 @@ export const words0 = {
   'duplicate-execution': true,
   dynamic: true,
   'dynamic-grouped': true,
+  'dynamic-whole-pass': true,
   earlier: true,
   'earlier-proposal': true,
   empty: true,
@@ -301,5 +302,4 @@ export const words0 = {
   expired: true,
   explicit: true,
   exploratory: true,
-  external_net: true,
 } as const;

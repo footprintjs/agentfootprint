@@ -1,3 +1,5 @@
+import { startPass, continuePass, passRoute } from './buildDynamicAgentChart/wholePass.js';
+import { PASS_ID, PASS_MODE } from './passMode.js';
 import { groupedFinalBranch } from './buildDynamicAgentChart/finalBranch.js';
 import { groupedTurnBoundary } from './buildDynamicAgentChart/boundary.js';
 import { groupedEngineBoundary } from './buildDynamicAgentChart/engineBoundary.js';
@@ -75,9 +77,9 @@ import { routeForToolOffer } from '../slots/composeSkillCatalog.js';
 /**
  * Build the Dynamic-ReAct agent chart from the shared `AgentChartDeps`.
  */
-export function buildDynamicAgentChart(deps: AgentChartDeps): FlowChart {
-  const boundary = groupedTurnBoundary(deps);
-  const engineBoundary = groupedEngineBoundary(deps);
+export function buildDynamicAgentChart(deps: AgentChartDeps, wholePass = false): FlowChart {
+  const boundary = groupedTurnBoundary(deps, wholePass);
+  const engineBoundary = groupedEngineBoundary(deps, wholePass);
   // Memory ids whose recall must be bridged into the slot composers (see
   // memoryRecallInjections). Empty → withMemoryRecall is a no-op.
   // Carries the flavor too (8.8.0): a corpus retrieval composes as
@@ -314,7 +316,13 @@ export function buildDynamicAgentChart(deps: AgentChartDeps): FlowChart {
   // ── Outer chart ──────────────────────────────────────────────
   // Description prefix `Agent:` is the taxonomy marker Lens reads to
   // flag this as a true agent boundary.
-  let builder = flowChart<AgentState>('Initialize', deps.seed as never, STAGE_IDS.SEED, {
+  const initialize = wholePass
+    ? (scope: TypedScope<AgentState>) => {
+        scope.$setValue('passMode', PASS_MODE);
+        return deps.seed(scope as never);
+      }
+    : deps.seed;
+  let builder = flowChart<AgentState>('Initialize', initialize as never, STAGE_IDS.SEED, {
     ...(deps.structureRecorders !== undefined && {
       structureRecorders: [...deps.structureRecorders],
     }),
@@ -344,6 +352,9 @@ export function buildDynamicAgentChart(deps: AgentChartDeps): FlowChart {
     );
   }
 
+  const root = builder;
+  const pass = wholePass ? startPass(deps) : undefined;
+  if (pass) builder = pass.builder;
   // ── The results layer — conditional mount at the LOOP HEAD (honesty layer 3).
   // The flat chart's twin, through the same helper: on the OUTER chart, before
   // the window strategy, and the loop target below. Absent → untouched.
@@ -365,12 +376,13 @@ export function buildDynamicAgentChart(deps: AgentChartDeps): FlowChart {
   // The results layer (honesty layer 3) heads the loop when armed: every
   // tool-calls loop enters it first, so it reads the batch just run before any
   // window strategy folds it away (`honesty/mounts.ts` · `mountResultsLayer`).
-  const loopTarget: string =
-    deps.resultsLayer !== undefined
-      ? RESULTS_LOOP_TARGET
-      : deps.windowStage
-      ? STAGE_IDS.COMPACT
-      : SUBFLOW_IDS.LLM_CALL;
+  const loopTarget = wholePass
+    ? undefined
+    : deps.resultsLayer !== undefined
+    ? RESULTS_LOOP_TARGET
+    : deps.windowStage
+    ? STAGE_IDS.COMPACT
+    : SUBFLOW_IDS.LLM_CALL;
 
   const withLlmCall = builder
     .addSubFlowChartNext(SUBFLOW_IDS.LLM_CALL, llmCallSubflow, 'LLM', {
@@ -392,9 +404,15 @@ export function buildDynamicAgentChart(deps: AgentChartDeps): FlowChart {
   // The flat chart's twin, through the same helper: OUTSIDE `sf-llm-call`, at
   // the same place — after the LLM call, before Route. Absent → untouched.
   let decider = mountInputsLayer(withLlmCall, deps.inputsLayer)
-    .addDeciderFunction('Route', deps.routeDecider as never, SUBFLOW_IDS.ROUTE, 'ReAct routing', {
-      tags: milestoneTagsFor(SUBFLOW_IDS.ROUTE),
-    })
+    .addDeciderFunction(
+      'Route',
+      (wholePass ? passRoute(deps) : deps.routeDecider) as never,
+      SUBFLOW_IDS.ROUTE,
+      'ReAct routing',
+      {
+        tags: milestoneTagsFor(SUBFLOW_IDS.ROUTE),
+      },
+    )
     .addPausableFunctionBranch(
       'tool-calls',
       'ToolCalls',
@@ -407,7 +425,7 @@ export function buildDynamicAgentChart(deps: AgentChartDeps): FlowChart {
       // Survives pause/resume (human-in-the-loop tool approval): the engine
       // resolves the subflow loop target on resume — footprintjs
       // FlowChartExecutor.resume + test/lib/pause/resume-branch-loop-subflow.
-      { loopTo: loopTarget, tags: milestoneTagsFor('tool-calls') },
+      { ...(loopTarget && { loopTo: loopTarget }), tags: milestoneTagsFor('tool-calls') },
     );
 
   // ── The schema re-ask — conditional mount (7.26) ────────────────
@@ -421,7 +439,7 @@ export function buildDynamicAgentChart(deps: AgentChartDeps): FlowChart {
       'SchemaRetry',
       deps.outputRetryStage as never,
       'Answer failed the output schema — put the correction back and ask again',
-      { loopTo: loopTarget, tags: milestoneTagsFor(STAGE_IDS.OUTPUT_RETRY) },
+      { ...(loopTarget && { loopTo: loopTarget }), tags: milestoneTagsFor(STAGE_IDS.OUTPUT_RETRY) },
     );
   }
 
@@ -434,7 +452,7 @@ export function buildDynamicAgentChart(deps: AgentChartDeps): FlowChart {
       'StepNudge',
       deps.stepNudgeStage as never,
       'Answer left declared steps unrun — one teaching nudge goes back (once per turn)',
-      { loopTo: loopTarget, tags: milestoneTagsFor(STAGE_IDS.STEP_NUDGE) },
+      { ...(loopTarget && { loopTo: loopTarget }), tags: milestoneTagsFor(STAGE_IDS.STEP_NUDGE) },
     );
   }
 
@@ -448,7 +466,10 @@ export function buildDynamicAgentChart(deps: AgentChartDeps): FlowChart {
       'NegativeCitationCorrection',
       deps.negativeRecheckStage as never,
       'Correct a citation once with tools disabled',
-      { loopTo: loopTarget, tags: milestoneTagsFor(STAGE_IDS.NEGATIVE_RECHECK) },
+      {
+        ...(loopTarget && { loopTo: loopTarget }),
+        tags: milestoneTagsFor(STAGE_IDS.NEGATIVE_RECHECK),
+      },
     );
   }
 
@@ -458,7 +479,10 @@ export function buildDynamicAgentChart(deps: AgentChartDeps): FlowChart {
       'EvidenceRecheck',
       deps.evidenceRecheckStage as never,
       'Answer stated values no tool result carried — naming them back for one revision',
-      { loopTo: loopTarget, tags: milestoneTagsFor(STAGE_IDS.EVIDENCE_RECHECK) },
+      {
+        ...(loopTarget && { loopTo: loopTarget }),
+        tags: milestoneTagsFor(STAGE_IDS.EVIDENCE_RECHECK),
+      },
     );
   }
 
@@ -471,7 +495,10 @@ export function buildDynamicAgentChart(deps: AgentChartDeps): FlowChart {
       'AnswerReview',
       deps.answerReviewStage as never,
       'Answer rests on recorded facts — showing them to the model for one review',
-      { loopTo: loopTarget, tags: milestoneTagsFor(STAGE_IDS.ANSWER_REVIEW) },
+      {
+        ...(loopTarget && { loopTo: loopTarget }),
+        tags: milestoneTagsFor(STAGE_IDS.ANSWER_REVIEW),
+      },
     );
   }
 
@@ -485,10 +512,33 @@ export function buildDynamicAgentChart(deps: AgentChartDeps): FlowChart {
       'WrapUp',
       deps.wrapUpStage as never,
       'Action budget exhausted — one last call with the tools withheld, for a real answer',
-      { loopTo: loopTarget, tags: milestoneTagsFor(STAGE_IDS.WRAP_UP) },
+      { ...(loopTarget && { loopTo: loopTarget }), tags: milestoneTagsFor(STAGE_IDS.WRAP_UP) },
     );
   }
 
+  if (pass) {
+    const body = decider
+      .addFunctionBranch(
+        SUBFLOW_IDS.FINAL,
+        'Return to Final',
+        () => undefined,
+        'Send the settled pass to root Final',
+      )
+      .setDefault(SUBFLOW_IDS.FINAL)
+      .end()
+      .build();
+    decider = root
+      .addSubFlowChartNext(PASS_ID, body, 'ReAct pass', pass.options)
+      .addDeciderFunction(
+        'Continue pass',
+        continuePass as never,
+        'pass-continue',
+        'Follow the committed route without evaluating policy again',
+      )
+      .addFunctionBranch('repeat', 'Repeat', () => undefined, 'Begin the next pass', {
+        loopTo: PASS_ID,
+      });
+  }
   const chart = decider
     .addSubFlowChartBranch(SUBFLOW_IDS.FINAL, finalBranchChart, 'Final', {
       tags: milestoneTagsFor(SUBFLOW_IDS.FINAL),

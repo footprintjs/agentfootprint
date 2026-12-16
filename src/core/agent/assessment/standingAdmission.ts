@@ -14,6 +14,7 @@ import {
   entryEvidenceOf,
   legacyEntryKeys,
 } from './entryEvidence.js';
+import { recoveredCalls } from '../honesty/toolRetry.js';
 import { citationConflictIndex } from './pointer.js';
 import { reasonClassOf, isDeclarationWitness, type ReasonWitnessKind } from './reasonClasses.js';
 import { isRecord } from './recordValues.js';
@@ -258,6 +259,13 @@ export function standingAdmission(
         ? undefined
         : {
             ...settlements,
+            recovered:
+              settlements.complete &&
+              entryEvidence?.complete &&
+              !entryEvidence.legacy &&
+              entryEvidence.retries?.length
+                ? recoveredCalls(entryEvidence.retries, settlements.byKey)
+                : undefined,
             windowDrops: windowDropWitnesses(
               state.libraryResultLimits,
               state.turnNumber,

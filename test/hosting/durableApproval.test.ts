@@ -10,6 +10,8 @@ const worker = fileURLToPath(new URL('./durableApproval/worker.ts', import.meta.
 let compiled: Awaited<ReturnType<typeof prepareChildProcess>>;
 const directories: string[] = [];
 type Result = {
+  proof?: { status: string; runId: string; stage: string };
+  resolved?: boolean;
   waiting?: boolean;
   requestId?: string;
   sends: number;
@@ -30,7 +32,26 @@ type Result = {
 };
 type Variant = 'chart' | 'runbook' | 'ordinary';
 type Step = {
-  op?: 'prepare-recovery' | 'apply-pending' | 'inspect';
+  history?: boolean;
+  later?: boolean;
+  denyHistory?:
+    | 'recording'
+    | 'service'
+    | 'expire'
+    | 'conflict'
+    | 'unresolved'
+    | 'late'
+    | 'outage'
+    | 'index'
+    | 'changed'
+    | 'wrongKind'
+    | 'wrongDigest'
+    | 'tamper'
+    | 'firstGet'
+    | 'lastGet';
+  change?: 'runId' | 'stage' | 'recordingRef' | 'tenant' | 'conversationId' | 'sessionId';
+
+  op?: 'history' | 'prepare-recovery' | 'apply-pending' | 'inspect';
   answer?: string;
   approved?: boolean;
   foreign?: boolean;
@@ -91,6 +112,93 @@ function crashResume(f: Awaited<ReturnType<typeof secondGate>>, mode: 'crash' | 
   expect(f.run({ op: 'prepare-recovery', answer: f.second.requestId }).prepared).toBe(true);
 }
 describe.each(['chart', 'runbook'] as const)('durable %s approval', (variant) => {
+  it('reads only the original accepted leg after restart and checks both current grants', async () => {
+    const f = await secondGate(variant);
+    const result = f.answer({ history: true });
+    expect(result).toMatchObject({ sends: 1, applied: 1 });
+    const reopen = (options: Step = {}) => f.run({ history: true, op: 'history', ...options });
+    f.run({ later: true });
+    const first = reopen();
+    expect(first.proof).toEqual({
+      status: 'accepted',
+      runId: expect.any(String),
+      stage: expect.stringContaining('tool-calls'),
+    });
+    expect(f.run({}).error).toBeTruthy();
+    for (const change of [
+      'runId',
+      'stage',
+      'recordingRef',
+      'tenant',
+      'conversationId',
+      'sessionId',
+    ] as const)
+      expect(reopen({ change })).toEqual({ sends: 1, applied: 1, resolved: false });
+    for (const step of [
+      { foreign: true },
+      { effectRevision: 'different' },
+      { phase: 'serve' },
+    ] as const)
+      expect(reopen(step)).toEqual({ sends: 1, applied: 1, resolved: false });
+    for (const denyHistory of [
+      'recording',
+      'service',
+      'outage',
+      'conflict',
+      'unresolved',
+      'late',
+      'changed',
+      'wrongKind',
+      'wrongDigest',
+      'firstGet',
+      'lastGet',
+    ] as const)
+      expect(reopen({ denyHistory })).toEqual({
+        sends: 1,
+        applied: 1,
+        resolved: ['late', 'conflict', 'unresolved', 'lastGet'].includes(denyHistory),
+      });
+    expect(reopen()).toEqual(first);
+    expect(reopen({ denyHistory: 'expire' })).toEqual({ sends: 1, applied: 1, resolved: false });
+  }, 60000);
+  it('reconciles an accepted service receipt into one saved proof without replaying the send', async () => {
+    const f = await secondGate(variant);
+    crashResume(f, 'crash');
+    f.answer({ history: true });
+    expect(f.run({ op: 'history', history: true })).toMatchObject({
+      sends: 1,
+      applied: 1,
+      proof: { status: 'accepted' },
+    });
+    expect(f.run({ op: 'history', history: true, denyHistory: 'tamper' })).toEqual({
+      sends: 1,
+      applied: 1,
+      resolved: false,
+    });
+  }, 20000);
+  it('withholds an acceptance when filing authority was revoked', async () => {
+    const f = await secondGate(variant);
+    f.answer({ history: true, denyHistory: 'service' });
+    expect(f.run({ op: 'history', history: true })).toEqual({
+      sends: 1,
+      applied: 1,
+      resolved: false,
+    });
+  }, 15000);
+  it('declines a multi-part index without an immutable whole recording', async () => {
+    const f = await secondGate(variant);
+    expect(f.answer({ history: true, denyHistory: 'index' })).toMatchObject({
+      sends: 1,
+      applied: 1,
+    });
+    // No witness can be filed before the whole recording is available.
+    expect(f.run({ op: 'inspect' }).acceptedReceiptId).toBeTruthy();
+    expect(f.run({ op: 'history', history: true })).toEqual({
+      sends: 1,
+      applied: 1,
+      resolved: false,
+    });
+  }, 15000);
   it('admits only one of two workers answering the same approval', async () => {
     const f = await secondGate(variant);
     const pair = await Promise.all(

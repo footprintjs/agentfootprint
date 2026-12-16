@@ -8,10 +8,11 @@ import { failFastRecordOf } from '../../../reliability/failFastRecord.js';
 import { interventionRecordOf } from '../../providerIntervention.js';
 
 /** Whole boundary mappers, owned by the grouped chart facade. */
-export function groupedTurnBoundary(deps: AgentChartDeps) {
+export function groupedTurnBoundary(deps: AgentChartDeps, wholePass = false) {
   return {
     input: (parent: Record<string, unknown>) => ({
       ...dynamicTurnInput(parent, deps),
+      ...(wholePass && parent.passSlots !== undefined && { priorPassSlots: parent.passSlots }),
       ...(parent.servedSystemSkillBodies !== undefined && {
         priorSystemSkillBodies: parent.servedSystemSkillBodies,
       }),
@@ -22,6 +23,7 @@ export function groupedTurnBoundary(deps: AgentChartDeps) {
     output: (sf: Record<string, unknown>, parent: Record<string, unknown>) => {
       const s = sf as Record<string, unknown>;
       return {
+        ...(wholePass && { passSlots: [s.activeByslot] }),
         ...retrievalFindingsOf(s, parent as Record<string, unknown>),
         // LLM result the outer Route / tool-calls / final read.
         llmLatestContent: s.llmLatestContent,

@@ -4,7 +4,7 @@ title: ConditionalBuilder
 
 # Class: ConditionalBuilder
 
-Defined in: [src/core-flow/Conditional.ts:360](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L360)
+Defined in: [src/core-flow/Conditional.ts:378](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L378)
 
 Fluent builder. Branches evaluate in registration order; first matching
 predicate wins. `.otherwise()` is the mandatory fallback.
@@ -15,7 +15,7 @@ predicate wins. `.otherwise()` is the mandatory fallback.
 
 > **new ConditionalBuilder**(`opts`): `ConditionalBuilder`
 
-Defined in: [src/core-flow/Conditional.ts:367](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L367)
+Defined in: [src/core-flow/Conditional.ts:385](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L385)
 
 #### Parameters
 
@@ -33,7 +33,7 @@ Defined in: [src/core-flow/Conditional.ts:367](https://github.com/footprintjs/ag
 
 > **build**(): [`Conditional`](/docs/api/classes/Conditional)
 
-Defined in: [src/core-flow/Conditional.ts:444](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L444)
+Defined in: [src/core-flow/Conditional.ts:462](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L462)
 
 #### Returns
 
@@ -45,7 +45,7 @@ Defined in: [src/core-flow/Conditional.ts:444](https://github.com/footprintjs/ag
 
 > **otherwise**(`id`, `runner`, `nameOrOpts?`): `this`
 
-Defined in: [src/core-flow/Conditional.ts:417](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L417)
+Defined in: [src/core-flow/Conditional.ts:435](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L435)
 
 Register the fallback branch. Exactly ONE must be registered before build().
 Third arg accepts a legacy `name` string OR a `ConditionalBranchOptions`
@@ -75,7 +75,7 @@ bag (same shape as `.when()`).
 
 > **when**(`id`, `predicate`, `runner`, `nameOrOpts?`): `this`
 
-Defined in: [src/core-flow/Conditional.ts:381](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L381)
+Defined in: [src/core-flow/Conditional.ts:399](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L399)
 
 Register a predicate-gated branch. `predicate` is a pure sync function
 of the Conditional's input; if it returns true, the corresponding

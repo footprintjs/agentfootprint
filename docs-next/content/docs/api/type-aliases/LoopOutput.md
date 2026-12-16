@@ -6,4 +6,4 @@ title: LoopOutput
 
 > **LoopOutput** = `string`
 
-Defined in: [src/core-flow/Loop.ts:74](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L74)
+Defined in: [src/core-flow/Loop.ts:77](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L77)

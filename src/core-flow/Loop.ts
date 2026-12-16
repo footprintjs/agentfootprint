@@ -28,7 +28,8 @@ import type { RunOptions } from '../core/runner.js';
 import type { GroupMember, GroupMetadata, GroupTranslator } from '../core/translator.js';
 import type { RunnerPauseOutcome } from '../core/pause.js';
 import type { Runner } from '../core/runner.js';
-import { RunnerBase, type RunnerCoreValues } from '../core/RunnerBase.js';
+import { RunnerBase } from '../core/RunnerBase.js';
+import { prepareGroup, groupExit, type GroupValues } from './groupAssessment/install.js';
 import type { RunnerInvocation } from '../core/runnerExecution.js';
 import { normalizeRunInput } from '../core/runInput.js';
 import { parentRunIn, readsParentRun, withParentRun } from '../core/memberRun.js';
@@ -40,6 +41,8 @@ import { composedInput, readsMessageFromIfAny } from '../core/messageFrom.js';
 import { adoptMemberRedaction } from '../redaction/declared.js';
 
 export interface LoopOptions {
+  /** Include standing and coverage for direct Agent executions in the exit event. */
+  readonly groupAssessment?: true;
   readonly name?: string;
   readonly id?: string;
   /**
@@ -107,7 +110,7 @@ interface LoopState {
   [k: string]: unknown;
 }
 
-export class Loop extends RunnerBase<LoopInput, LoopOutput> {
+export class Loop extends RunnerBase<LoopInput, LoopOutput, GroupValues> {
   readonly name: string;
   readonly id: string;
   private readonly body: BodyChild;
@@ -201,7 +204,14 @@ export class Loop extends RunnerBase<LoopInput, LoopOutput> {
       const request = requestOf(options, 'Loop.run');
       const runInput = normalizeRunInput<LoopInput>(input, 'Loop.run');
       this.prepareCompositionRun(invocation, runInput.identity, request, 'Loop.run');
-      const prepared = this.compositionRunSetup(invocation);
+      const prepared = prepareGroup(
+        invocation,
+        this.opts.groupAssessment,
+        'Loop',
+        () => ['body'],
+        false,
+        (extra) => this.compositionRunSetup(invocation, undefined, extra),
+      );
       const result = await invocation.execute(
         { kind: 'run', options: { ...options, input: { message: runInput.message } } },
         prepared.setup,
@@ -221,7 +231,14 @@ export class Loop extends RunnerBase<LoopInput, LoopOutput> {
       const request = requestOf(options, 'Loop.resume');
       this.prepareCompositionResume(invocation, checkpoint, request, 'Loop.resume');
       const resumeLeg = this.emitPauseResume(checkpoint, input);
-      const prepared = this.compositionRunSetup(invocation, resumeLeg);
+      const prepared = prepareGroup(
+        invocation,
+        this.opts.groupAssessment,
+        'Loop',
+        () => ['body'],
+        true,
+        (extra) => this.compositionRunSetup(invocation, resumeLeg, extra),
+      );
       const result = await invocation.execute(
         { kind: 'resume', mode: 'fresh', checkpoint, input, options },
         prepared.setup,
@@ -232,7 +249,7 @@ export class Loop extends RunnerBase<LoopInput, LoopOutput> {
   }
 
   private finalizeResult(
-    invocation: RunnerInvocation<RunnerCoreValues>,
+    invocation: RunnerInvocation<GroupValues>,
     result: unknown,
   ): LoopOutput | RunnerPauseOutcome {
     const paused = this.detectPause(invocation, result);
@@ -304,6 +321,7 @@ export class Loop extends RunnerBase<LoopInput, LoopOutput> {
           reason: exitReason,
         });
         typedEmit(scope, 'agentfootprint.composition.exit', {
+          ...groupExit(this.runExecution().forScope(scope).value, iteration),
           kind: 'Loop',
           id: compositionId,
           name: compositionName,

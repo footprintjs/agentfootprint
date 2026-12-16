@@ -1,11 +1,13 @@
 import type { StructureRecorder } from 'footprintjs';
 import type { GroupTranslator } from '../../core/translator.js';
 import type { Runner } from '../../core/runner.js';
-import type { RunnerCoreValues } from '../../core/RunnerBase.js';
+import type { GroupValues } from '../groupAssessment/install.js';
 import type { MemoryIdentity } from '../../memory/identity/types.js';
 import type { LLMProvider } from '../../provider-contract/types.js';
 
 export interface ParallelOptions {
+  /** Include standing and coverage for direct Agent executions in the exit event. */
+  readonly groupAssessment?: true;
   readonly name?: string;
   readonly id?: string;
   /**
@@ -176,6 +178,6 @@ export interface ParallelState {
   [k: string]: unknown;
 }
 
-export interface ParallelRunValues extends RunnerCoreValues {
+export interface ParallelRunValues extends GroupValues {
   readonly branchErrors: Map<string, BranchErrorRecord>;
 }

@@ -24,7 +24,8 @@ import type { RunOptions } from '../core/runner.js';
 import type { GroupMember, GroupMetadata, GroupTranslator } from '../core/translator.js';
 import type { RunnerPauseOutcome } from '../core/pause.js';
 import type { Runner } from '../core/runner.js';
-import { RunnerBase, type RunnerCoreValues } from '../core/RunnerBase.js';
+import { RunnerBase } from '../core/RunnerBase.js';
+import { prepareGroup, groupExit, type GroupValues } from './groupAssessment/install.js';
 import type { RunnerInvocation } from '../core/runnerExecution.js';
 import { normalizeRunInput } from '../core/runInput.js';
 import { parentRunIn, readsParentRun, withParentRun } from '../core/memberRun.js';
@@ -36,6 +37,8 @@ import { composedInput, readsMessageFromIfAny } from '../core/messageFrom.js';
 import { adoptMemberRedaction } from '../redaction/declared.js';
 
 export interface ConditionalOptions {
+  /** Include standing and coverage for direct Agent executions in the exit event. */
+  readonly groupAssessment?: true;
   readonly name?: string;
   readonly id?: string;
   /**
@@ -100,7 +103,7 @@ interface ConditionalState {
   [k: string]: unknown;
 }
 
-export class Conditional extends RunnerBase<ConditionalInput, ConditionalOutput> {
+export class Conditional extends RunnerBase<ConditionalInput, ConditionalOutput, GroupValues> {
   readonly name: string;
   readonly id: string;
   private readonly branches: readonly BranchEntry[];
@@ -179,7 +182,14 @@ export class Conditional extends RunnerBase<ConditionalInput, ConditionalOutput>
       const request = requestOf(options, 'Conditional.run');
       const runInput = normalizeRunInput<ConditionalInput>(input, 'Conditional.run');
       this.prepareCompositionRun(invocation, runInput.identity, request, 'Conditional.run');
-      const prepared = this.compositionRunSetup(invocation);
+      const prepared = prepareGroup(
+        invocation,
+        this.opts.groupAssessment,
+        'Conditional',
+        () => this.branches.map(({ id }) => id),
+        false,
+        (extra) => this.compositionRunSetup(invocation, undefined, extra),
+      );
       const result = await invocation.execute(
         { kind: 'run', options: { ...options, input: { message: runInput.message } } },
         prepared.setup,
@@ -199,7 +209,14 @@ export class Conditional extends RunnerBase<ConditionalInput, ConditionalOutput>
       const request = requestOf(options, 'Conditional.resume');
       this.prepareCompositionResume(invocation, checkpoint, request, 'Conditional.resume');
       const resumeLeg = this.emitPauseResume(checkpoint, input);
-      const prepared = this.compositionRunSetup(invocation, resumeLeg);
+      const prepared = prepareGroup(
+        invocation,
+        this.opts.groupAssessment,
+        'Conditional',
+        () => this.branches.map(({ id }) => id),
+        true,
+        (extra) => this.compositionRunSetup(invocation, resumeLeg, extra),
+      );
       const result = await invocation.execute(
         { kind: 'resume', mode: 'fresh', checkpoint, input, options },
         prepared.setup,
@@ -210,7 +227,7 @@ export class Conditional extends RunnerBase<ConditionalInput, ConditionalOutput>
   }
 
   private finalizeResult(
-    invocation: RunnerInvocation<RunnerCoreValues>,
+    invocation: RunnerInvocation<GroupValues>,
     result: unknown,
   ): ConditionalOutput | RunnerPauseOutcome {
     const paused = this.detectPause(invocation, result);
@@ -337,6 +354,7 @@ export class Conditional extends RunnerBase<ConditionalInput, ConditionalOutput>
         // A branch that ended on a verdict raises its error instead (`childOutcome.ts`).
         raiseChildVerdict((key) => scope.$getValue(key));
         typedEmit(scope, 'agentfootprint.composition.exit', {
+          ...groupExit(this.runExecution().forScope(scope).value),
           kind: 'Conditional',
           id: compositionId,
           name: compositionName,

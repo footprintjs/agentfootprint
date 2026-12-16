@@ -482,6 +482,14 @@ export interface AgentOptions
    * guess. Cost is one small array copy per write.
    */
   readonly writeProvenance?: WriteProvenanceMode;
+  /** Opt in to native argument handoff metadata with subflowCapture({ input: true })
+   * from footprintjs/subflow-capture. Keep the same module instance. The host
+   * must authorize both the parent and child when inspecting the recording. */
+  readonly argumentHandoffs?: {
+    readonly captureInputHandoff: boolean;
+    readonly captureFanoutHandoff: boolean;
+    readonly subflowCapture: object;
+  };
   /**
    * Keep named values out of everything this agent RECORDS — a footprintjs
    * `RedactionPolicy`, handed to the run's executor, so footprintjs's one
@@ -1105,8 +1113,13 @@ export interface AgentOptions
    * with its slots inside, with zero bespoke collapsing. Behaviour is identical
    * to `'dynamic'`; only the chart's nesting differs. (Grouping is dynamic-only:
    * it re-seeds context every turn by design, so there is no classic-grouped.)
+   *
+   * 'dynamic-whole-pass' (experimental) nests each complete pass, including
+   * routing and tool work, in sf-react-pass. It preserves the prior declared
+   * injection buckets across passes and requires matching checkpoints. A pass
+   * can increase total storage and does not relax viewer or reader limits.
    */
-  readonly reactMode?: 'classic' | 'dynamic' | 'dynamic-grouped';
+  readonly reactMode?: 'classic' | 'dynamic' | 'dynamic-grouped' | 'dynamic-whole-pass';
 }
 
 // ─── INTERNAL state (stage functions) ──────────────────────────────

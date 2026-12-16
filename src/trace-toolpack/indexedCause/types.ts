@@ -65,6 +65,15 @@ export type IndexRecordedCauseResult =
   | {
       readonly status: 'ready';
       readonly ref: RecordedCauseRef;
+      /** Producer-only report for the requested field's last unique write.
+       * Absent if unavailable. Names are literal read keys without an
+       * earlier exact path write, never evidence that a value was absent. */
+      readonly inputs?: {
+        readonly key: string;
+        readonly commitIdx: number;
+        readonly runtimeStageId: string;
+        readonly noEarlierWrite: readonly string[];
+      };
     };
 
 export type RecordedCauseTarget =

@@ -196,8 +196,13 @@ function compare(
 
 function isReactMode(
   value: string | undefined,
-): value is 'classic' | 'dynamic' | 'dynamic-grouped' {
-  return value === 'classic' || value === 'dynamic' || value === 'dynamic-grouped';
+): value is 'classic' | 'dynamic' | 'dynamic-grouped' | 'dynamic-whole-pass' {
+  return (
+    value === 'classic' ||
+    value === 'dynamic' ||
+    value === 'dynamic-grouped' ||
+    value === 'dynamic-whole-pass'
+  );
 }
 
 function isPosture(value: string | undefined): value is 'assist' | 'guard' | 'rails' {

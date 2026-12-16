@@ -208,6 +208,7 @@ export function configureAgent(
   // `false` is remembered and every other agent's dep bag is byte-identical.
   if (opts.recordReceipt === false) config.recordReceiptValue = false;
   config.recordUsageReceipts = opts.recordUsageReceipts === true;
+  config.recordGatewayAttempts = opts.recordGatewayAttempts === true;
   config.memories = memories;
   config.outputSchemaParser = outputSchemaParser;
   config.outputEnforcement = outputEnforcement;
@@ -364,6 +365,12 @@ export function configureAgent(
   // to `coverage: 'exact'` and lets `walkToRoot` hop by recorded dataflow
   // instead of embedding similarity.
   config.writeProvenance = opts.writeProvenance ?? 'off';
+  if (opts.argumentHandoffs !== undefined) {
+    const { captureInputHandoff, captureFanoutHandoff, subflowCapture } = opts.argumentHandoffs;
+    if (captureInputHandoff !== true || captureFanoutHandoff !== false || !subflowCapture)
+      throw new TypeError('argumentHandoffs requires subflowCapture({ input: true }).');
+    config.argumentHandoffs = { captureInputHandoff, captureFanoutHandoff, subflowCapture };
+  }
   // The redaction door: refused here, where it was declared, when it is not
   // a policy footprintjs can apply — then declared for every run of this
   // agent and of any composition that mounts it (`src/redaction/declared.ts`).

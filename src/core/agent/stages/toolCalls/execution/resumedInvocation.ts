@@ -6,6 +6,7 @@ import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../../../types.js';
 import { markWantedResultsRead } from '../../../honesty/libraryResultLimits.js';
 import { noteExecutionEntry } from '../../../scripts/executionEvidence.js';
+import { retryAtEntry } from '../../../honesty/toolRetry.js';
 import { recordToolEntry } from '../../../honesty/enteredToolCalls.js';
 import type { PausedGatePolicy } from '../../../types/state/pause.js';
 import type { Resolution, ResumedCallFacts } from '../contracts/callFacts.js';
@@ -313,7 +314,16 @@ export function buildResumedInvocation(
       let declaredFailure: ReturnType<typeof captureToolReturn>['declaredFailure'];
       try {
         markWantedResultsRead(scope, wantedMeta);
-        recordToolEntry(scope, seen?.callOccurrenceKey);
+        const proof = retryAtEntry(
+          scope,
+          tool,
+          toolName,
+          toolCallId,
+          seen?.callOccurrenceKey,
+          executionContext.runId,
+        );
+        env.signal?.throwIfAborted();
+        recordToolEntry(scope, seen?.callOccurrenceKey, proof);
         noteExecutionEntry(scope);
         toolInvoked = true;
         const dispatch = beginDeclaredToolDispatch(scope, toolName);

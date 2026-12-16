@@ -57,3 +57,37 @@ A missing claim or invalid reference leaves a gap. A valid reference and
 a different value produce a failed comparison. By default the agent observes
 the result. Inspect it before displaying the answer, as above, or pass
 `{ ...plan, base: yourValidationPolicy }` to retain an enforcing policy.
+
+## Recognize an exact retry
+
+A second lookup can succeed while the first request remains unresolved. Set
+`retryIdentity` on the tool only when the host independently knows which
+request it is executing. Return a non-sensitive opaque proposal ID, up to 128
+characters, and the exact earlier occurrence on a retry. Keep that state local
+to the request. Equal arguments, repeated provider IDs and the model's claim
+that it retried are insufficient. The callback is synchronous and must be
+side-effect free outside the host's request record. It does not schedule work.
+
+<CodeFile path="examples/features/149-retry-handoff.ts" region="retry" />
+
+A native successful return can retire only the linked prior failure of that
+same tool and proposal. The original recorded failure stays inspectable.
+A denied, withheld, rewritten or partial result cannot resolve it.
+
+## Locate the checked argument in a saved run
+
+Use `argumentHandoffs` with native input capture and declared argument
+sources. For a trusted saved JSON snapshot, `readArgumentHandoff` from
+`agentfootprint/observe` follows one physical inputs mount in a flat Agent.
+Supply the scope permission function through `ArgumentHandoffOptions`.
+The returned `ArgumentHandoffResult` reports an unknown reason or gives
+positions for a checked current user quote or a uniquely identified
+tool result served to that model call. The host must authorize the full parent
+and child scopes separately, including when the reader rechecks the grants.
+Use a trusted physical address from this recording, never a model-supplied ID.
+
+<CodeFile path="examples/features/149-retry-handoff.ts" region="handoff" />
+
+The reader accepts up to 4,096 parent commits and 64 child commits, with an
+8 MiB limit on each log. Missing, withheld, ambiguous or unsupported evidence
+returns an unknown result. Capture is off by default.

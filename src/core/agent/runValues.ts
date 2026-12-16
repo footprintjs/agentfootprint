@@ -39,6 +39,7 @@ export interface AgentRunValues extends RunnerCoreValues {
   /** The accepted caller-visible citation report for this run's Final fold. */
   retainedCitations?: RetainedCitationReport;
   recording?: HostedRecording;
+  withinChild?: import('../runnerLive.js').WithinChild;
   checkpointTracker?: RunCheckpointTracker;
   checkpointObservationFailed?: true;
   causalEvidence?: CausalEvidenceRecorderHandle;

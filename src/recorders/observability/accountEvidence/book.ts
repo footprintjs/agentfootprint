@@ -95,8 +95,8 @@ export class EvidenceBook {
     this.count++;
   }
 
-  finish(snapshot: unknown): AccountEvidence {
-    const projected = snapshotFields(snapshot);
+  finish(snapshot: unknown, archive?: 'held-history'): AccountEvidence {
+    const projected = snapshotFields(snapshot, archive);
     const ownerRunId = this.owner;
     if (typeof ownerRunId !== 'string') throw new Error('Missing event owner.');
     const body: EvidenceBody = {

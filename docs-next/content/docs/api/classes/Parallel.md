@@ -4,7 +4,7 @@ title: Parallel
 
 # Class: Parallel
 
-Defined in: [src/core-flow/Parallel.ts:57](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel.ts#L57)
+Defined in: [src/core-flow/Parallel.ts:58](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel.ts#L58)
 
 Every primitive (LLMCall, Agent), every composition (Sequence, Parallel,
 Conditional, Loop), and every pattern factory result implements Runner.
@@ -21,7 +21,7 @@ composition.
 
 > **new Parallel**(`opts`, `branches`, `merge`): `Parallel`
 
-Defined in: [src/core-flow/Parallel.ts:76](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel.ts#L76)
+Defined in: [src/core-flow/Parallel.ts:77](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel.ts#L77)
 
 #### Parameters
 
@@ -68,7 +68,7 @@ instead of N `.on()` subscriptions.
 
 > `readonly` **id**: `string`
 
-Defined in: [src/core-flow/Parallel.ts:59](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel.ts#L59)
+Defined in: [src/core-flow/Parallel.ts:60](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel.ts#L60)
 
 ***
 
@@ -76,7 +76,7 @@ Defined in: [src/core-flow/Parallel.ts:59](https://github.com/footprintjs/agentf
 
 > `readonly` **name**: `string`
 
-Defined in: [src/core-flow/Parallel.ts:58](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel.ts#L58)
+Defined in: [src/core-flow/Parallel.ts:59](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel.ts#L59)
 
 ## Methods
 
@@ -197,7 +197,7 @@ host.onSessionEnd(async (sessionId) => {
 
 > `static` **create**(`opts?`): [`ParallelBuilder`](/docs/api/classes/ParallelBuilder)
 
-Defined in: [src/core-flow/Parallel.ts:110](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel.ts#L110)
+Defined in: [src/core-flow/Parallel.ts:111](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel.ts#L111)
 
 #### Parameters
 
@@ -711,7 +711,7 @@ calling if you still want them. Does NOT touch attached recorders
 
 > **resume**(`checkpoint`, `input?`, `options?`): `Promise`\<`string` \| [`RunnerPauseOutcome`](/docs/api/interfaces/RunnerPauseOutcome)\>
 
-Defined in: [src/core-flow/Parallel.ts:176](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel.ts#L176)
+Defined in: [src/core-flow/Parallel.ts:177](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel.ts#L177)
 
 Resume a paused run from its checkpoint. Default behavior: rebuild the
 chart, wire the same core recorders + consumer recorders, call
@@ -746,7 +746,7 @@ returning. Subclass overrides only if it needs specialized behavior.
 
 > **run**(`input`, `options?`): `Promise`\<`string` \| [`RunnerPauseOutcome`](/docs/api/interfaces/RunnerPauseOutcome)\>
 
-Defined in: [src/core-flow/Parallel.ts:153](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel.ts#L153)
+Defined in: [src/core-flow/Parallel.ts:154](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel.ts#L154)
 
 Execute the runner. Subclass may override for specialized input
 mapping, but default invokes getSpec() + FlowChartExecutor.

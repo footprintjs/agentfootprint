@@ -1,4 +1,5 @@
 import type { ArtifactScope } from '../../../../artifacts/types.js';
+import { sha256Hex } from '../../../../lib/sha256.js';
 import { isArtifactRef } from '../../../../artifacts/naming.js';
 import { recordingPutInput } from '../../../../artifacts/recordingArtifact.js';
 import { eventBelongsToRun } from '../../../../bridge/eventMeta.js';
@@ -152,10 +153,18 @@ async function fileRunRecording(
   }
   try {
     const scope = Object.freeze(runArtifactScope(invocation));
+    const approvalDigest =
+      invocation.value.withinChild && typeof input.data === 'string'
+        ? sha256Hex(input.data)
+        : undefined;
     const result = await store.put(scope, input);
     const { ref, bytes } = result.meta;
     if (isArtifactRef(ref) && Number.isSafeInteger(bytes) && bytes >= 0) {
-      invocation.value.recording = { scope, receipt: Object.freeze({ ref, bytes }) };
+      invocation.value.recording = {
+        scope,
+        receipt: Object.freeze({ ref, bytes }),
+        ...(approvalDigest && { approvalDigest }),
+      };
     }
     // Sweeps ride the put result, so retention that evicted an older
     // recording to make room says so on the record — the same law a tool's

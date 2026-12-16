@@ -3,6 +3,7 @@ import { lazyRequire } from '../../lib/lazyRequire.js';
 import type { SessionLifecycle } from '../types.js';
 import { approvalBinding, approvalDecision, DurableApprovalError } from './binding.js';
 import { openApprovalDatabase } from './sqlite.js';
+import { historyPort, type PendingProof } from './history.js';
 import type {
   ApprovalClaim,
   DurableApprovalPort,
@@ -33,7 +34,7 @@ export function durableApprovalPort(store: SessionLifecycle): DurableApprovalPor
   return ports.get(store);
 }
 
-interface ActiveAnswer {
+interface ActiveAnswer extends PendingProof {
   readonly claim: ApprovalClaim;
   readonly recovered?: DurableApprovalReceipt;
   active: boolean;
@@ -91,12 +92,26 @@ export function sqliteApprovalSessions(
     }
   }
 
+  const history =
+    options.history &&
+    historyPort(
+      options.history,
+      () => context.getStore(),
+      database.historyRow,
+      revision,
+      async (address) => (await authority(address, 'serve')) === 'allowed',
+      async (key, id) => {
+        const receipt = await lookup(key);
+        return receipt?.effectKey === key && receipt.receiptId === id;
+      },
+    );
   const sessions: SqliteApprovalSessions = {
+    ...(history && { readApproval: history.read }),
     hydrate: async (id) => database.envelope(id),
     persist: async (id, envelope) => {
       const answer = context.getStore();
       if (answer && !answer.active) throw new DurableApprovalError();
-      database.persist(id, envelope, answer?.claim, revision);
+      database.persist(id, envelope, answer?.claim, revision, answer?.witness);
     },
     async runEffect() {
       const answer = context.getStore();
@@ -130,6 +145,7 @@ export function sqliteApprovalSessions(
         throw new DurableApprovalError();
       }
       if (typeof output !== 'string' || output.length > 16 * 1024) throw new DurableApprovalError();
+      history?.accepted(answer, receipt.receiptId);
       return output;
     },
     prepareRecovery: database.prepareRecovery,
@@ -137,6 +153,7 @@ export function sqliteApprovalSessions(
   };
 
   ports.set(sessions, {
+    ...(history && { bind: history.bind, finalize: history.finalize }),
     closed: database.closed,
     async answer(sessionId, userId, paused, input, signal, prepare, continueAnswer) {
       const binding = approvalBinding(paused);

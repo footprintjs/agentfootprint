@@ -21,6 +21,7 @@ import {
   inMemoryArtifacts,
   RECORDING_INDEX_ARTIFACT_KIND,
 } from '../../src/index.js';
+import type { AnswerAccountsOptions } from '../../src/doors/hosting.js';
 import { mock } from '../../src/doors/providers.js';
 import { openSavedRecording } from '../../src/doors/observe.js';
 import { isCliEntry, printResult, type ExampleMeta } from '../helpers/cli.js';
@@ -35,6 +36,14 @@ export const meta: ExampleMeta = {
   providerSlots: [],
   tags: ['features', 'observability'],
 };
+
+// #region archive
+// Pass this option to standingAgent when serving earlier recordings.
+export const answerAccounts: AnswerAccountsOptions = {
+  archivedParts: true,
+  maxRecordingBytes: 16 * 1024 * 1024,
+};
+// #endregion archive
 
 export async function run(input: string): Promise<unknown> {
   const pages = defineTool<{ page: number }, unknown>({

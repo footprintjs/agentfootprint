@@ -28,6 +28,8 @@ export interface DurableApprovalEffect {
 export interface SqliteApprovalSessionsOptions {
   /** Dedicated file on one machine. A legacy sqliteSessions file is refused. */
   readonly file: string;
+  /** Private host reader. Both checks must confirm the exact saved scope at use time. */
+  readonly history?: import('./history.js').ApprovalHistoryPolicy;
   readonly authorize: (request: DurableApprovalAuthority) => boolean | Promise<boolean>;
   readonly effect: DurableApprovalEffect;
 }
@@ -35,6 +37,10 @@ export interface SqliteApprovalSessionsOptions {
 export interface SqliteApprovalSessions extends SessionLifecycle {
   /** Called from the registered child at its single effect point. */
   runEffect(): Promise<string>;
+  /** Pass the authenticated identity and the exact, independently selected recording. */
+  readApproval?(
+    address: import('./history.js').ApprovalAddress,
+  ): Promise<import('./history.js').ApprovalProjection | undefined>;
   /** After the host has stopped the old worker, permit receipt-only recovery. */
   prepareRecovery(sessionId: string, requestId: string): boolean;
   close(): void;
@@ -54,6 +60,8 @@ export interface ApprovalBinding {
 }
 
 export interface DurableApprovalPort {
+  bind?(invocation: import('../../core/runnerLive.js').HostedInvocation): void;
+  finalize?(completed: import('../../core/runnerLive.js').HostedTurn): Promise<void>;
   closed(sessionId: string): boolean;
   answer<T>(
     sessionId: string,
@@ -68,6 +76,7 @@ export interface DurableApprovalPort {
 }
 
 export interface SessionRow {
+  readonly history: string | null;
   readonly sessionId: string;
   readonly envelope: string;
   readonly owner: string | null;

@@ -4,7 +4,7 @@ title: Loop
 
 # Class: Loop
 
-Defined in: [src/core-flow/Loop.ts:110](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L110)
+Defined in: [src/core-flow/Loop.ts:113](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L113)
 
 Every primitive (LLMCall, Agent), every composition (Sequence, Parallel,
 Conditional, Loop), and every pattern factory result implements Runner.
@@ -13,7 +13,7 @@ composition.
 
 ## Extends
 
-- [`RunnerBase`](/docs/api/classes/RunnerBase)\<[`LoopInput`](/docs/api/interfaces/LoopInput), [`LoopOutput`](/docs/api/type-aliases/LoopOutput)\>
+- [`RunnerBase`](/docs/api/classes/RunnerBase)\<[`LoopInput`](/docs/api/interfaces/LoopInput), [`LoopOutput`](/docs/api/type-aliases/LoopOutput), `GroupValues`\>
 
 ## Constructors
 
@@ -21,7 +21,7 @@ composition.
 
 > **new Loop**(`opts`, `body`, `config`): `Loop`
 
-Defined in: [src/core-flow/Loop.ts:122](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L122)
+Defined in: [src/core-flow/Loop.ts:125](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L125)
 
 #### Parameters
 
@@ -82,7 +82,7 @@ instead of N `.on()` subscriptions.
 
 > `readonly` **id**: `string`
 
-Defined in: [src/core-flow/Loop.ts:112](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L112)
+Defined in: [src/core-flow/Loop.ts:115](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L115)
 
 ***
 
@@ -90,7 +90,7 @@ Defined in: [src/core-flow/Loop.ts:112](https://github.com/footprintjs/agentfoot
 
 > `readonly` **name**: `string`
 
-Defined in: [src/core-flow/Loop.ts:111](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L111)
+Defined in: [src/core-flow/Loop.ts:114](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L114)
 
 ## Methods
 
@@ -211,7 +211,7 @@ host.onSessionEnd(async (sessionId) => {
 
 > `static` **create**(`opts?`): [`LoopBuilder`](/docs/api/classes/LoopBuilder)
 
-Defined in: [src/core-flow/Loop.ts:156](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L156)
+Defined in: [src/core-flow/Loop.ts:159](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L159)
 
 #### Parameters
 
@@ -725,7 +725,7 @@ calling if you still want them. Does NOT touch attached recorders
 
 > **resume**(`checkpoint`, `input?`, `options?`): `Promise`\<`string` \| [`RunnerPauseOutcome`](/docs/api/interfaces/RunnerPauseOutcome)\>
 
-Defined in: [src/core-flow/Loop.ts:214](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L214)
+Defined in: [src/core-flow/Loop.ts:224](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L224)
 
 Resume a paused run from its checkpoint. Default behavior: rebuild the
 chart, wire the same core recorders + consumer recorders, call
@@ -760,7 +760,7 @@ returning. Subclass overrides only if it needs specialized behavior.
 
 > **run**(`input`, `options?`): `Promise`\<`string` \| [`RunnerPauseOutcome`](/docs/api/interfaces/RunnerPauseOutcome)\>
 
-Defined in: [src/core-flow/Loop.ts:196](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L196)
+Defined in: [src/core-flow/Loop.ts:199](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L199)
 
 Execute the runner. Subclass may override for specialized input
 mapping, but default invokes getSpec() + FlowChartExecutor.

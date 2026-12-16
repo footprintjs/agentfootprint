@@ -10,6 +10,9 @@ import type { ProseCitationOptions } from '../citations/config.js';
 
 /** Options for the events an Agent serves to live observers. */
 export interface AgentObservationOptions {
+  /** Trace each InvokeModelGateway HTTP exchange through the native call stage.
+   * Keeps wrapper retry policy and response decoding unchanged. Default false. */
+  readonly recordGatewayAttempts?: boolean;
   /** Offer citations in prose on adapters that can prove which tool bodies were submitted. */
   readonly citations?: ProseCitationOptions;
   /**
