@@ -4,6 +4,7 @@ import { digestOf, type AccountEvidence } from './book.js';
 import {
   checkState,
   eventFields,
+  EVIDENCE_VERSION,
   MAX_BYTES,
   MAX_EVENTS,
   MAX_EXPANDED_BYTES,
@@ -96,6 +97,19 @@ export function checkEvents(
   required(ended && seen === count && factCount === facts.length);
 }
 
+/** An earlier version lacks state the account reads now. It is not damaged,
+ * only unusable as a shortcut: the caller reads the whole recording instead.
+ * Nothing in it is trusted to say so beyond its own version number. */
+function isEarlierVersion(value: unknown): boolean {
+  const version: unknown = ownData(value).version;
+  return (
+    typeof version === 'number' &&
+    Number.isSafeInteger(version) &&
+    version >= 1 &&
+    version < EVIDENCE_VERSION
+  );
+}
+
 /** Read only after the caller's normal artifact checks. No path through
  * malformed or oversized data produces a partial, apparently complete fold. */
 export function readAccountEvidence(
@@ -103,8 +117,9 @@ export function readAccountEvidence(
   expectedRunId?: string,
   expectedOrigin?: string,
   limit = Infinity,
-): AccountInput | undefined {
+): AccountInput | 'outdated' | undefined {
   try {
+    if (isEarlierVersion(value)) return 'outdated';
     const data = copyJson(value, MAX_BYTES, true, 64) as AccountEvidence;
     ownData(data, [
       'version',
@@ -119,7 +134,10 @@ export function readAccountEvidence(
     const { digest, ...body } = data;
     const { version, runId, sharedState } = body;
     required(
-      version === 1 && typeof runId === 'string' && runId.length > 0 && runId.length <= 1024,
+      version === EVIDENCE_VERSION &&
+        typeof runId === 'string' &&
+        runId.length > 0 &&
+        runId.length <= 1024,
     );
     required(expectedRunId === undefined || expectedRunId === runId);
     required(

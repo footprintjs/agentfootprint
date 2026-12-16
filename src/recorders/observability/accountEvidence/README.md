@@ -31,12 +31,19 @@ same access restrictions as the recording. A policy marker, resume, source
 omission requiring commit evidence, missing call address, dropped timeline,
 unreadable input or exceeded bound disables this shortcut. The ordinary
 recording remains available under its existing rules. An invalid saved index
-does not authorize reconstructing an answer from partial data.
+does not authorize reconstructing an answer from partial data. Evidence of
+an earlier version is not invalid, only unusable: it predates a state key the
+account reads now, so that filing is explained from the whole recording, under
+the same byte ceiling.
 
 Bounds are 32,768 events, 2 MiB for serialized evidence and 8 MiB for the
 logical expanded input, using conservative per-event charges. Host limits
-still apply. If the account starts reading a new field, update the projection,
-version compatibility and both parity tests together.
+still apply. If the account starts reading a new field, add it to the
+projection and raise `EVIDENCE_VERSION` in the same change: evidence filed
+without the field cannot be told apart from evidence that has it. The state-key
+guard removes every key the projection leaves out from a real recording and
+requires the same account, so a missed key fails by name.
 
 - [Real agent and two declaration sets](../../../../test/answer-account/incremental.test.ts)
 - [Bounds and refusal controls](../../../../test/answer-account/incremental-boundaries.test.ts)
+- [State-key guard and failed memory searches](../../../../test/answer-account/incremental-state-keys.test.ts)
