@@ -48,7 +48,11 @@ export async function run() {
       recordings: {
         layout: 'parts',
         async onCauseReady(input) {
-          const saved = await indexRecordedCause(input, { db });
+          const saved = await indexRecordedCause(input, {
+            db,
+            inspectInputsOf: 'llmLatestContent',
+          });
+          // saved.inputs, when present, belongs only in the producer's private diagnostics.
           if (saved.status === 'ready') receipts.set(input.ticket.ref, saved.ref);
         },
       },

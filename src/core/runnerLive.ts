@@ -49,6 +49,8 @@ export interface PauseOwnership {
 
 /** The native root mint and its filing scope, before the host checks its binding. */
 export interface HostedRecording {
+  /** Private whole-recording binding for a resumed durable approval only. */
+  readonly approvalDigest?: string;
   readonly scope: ArtifactScope;
   readonly receipt: Pick<ArtifactMeta, 'ref' | 'bytes'>;
 }
@@ -63,7 +65,19 @@ export interface HostedTurn {
 }
 
 /** The invocation a host admitted, independent of the runner's selected view. */
+export type WithinChild = <T>(
+  link: {
+    requestId: string;
+    childGate: string;
+    revision: number;
+    occurrence: string;
+    stage: string;
+  },
+  invoke: () => Promise<T> | T,
+) => Promise<T>;
+
 export interface HostedInvocation {
+  withinChild?(observer: WithinChild): void;
   readonly view: RunView;
   runId(): string | undefined;
   /**

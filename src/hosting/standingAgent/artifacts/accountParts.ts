@@ -5,14 +5,12 @@
  * digest and source index are checked, each underlying ticket is required
  * even on hits, and the same account builder applies current declarations.
  * The byte ceiling applies to the projection and its expanded facts.
- * For other indexes the account is explained from the whole recording, read back with
- * `openSavedRecording(…).readWhole()`: bounded, all or nothing, and equal to
- * the recording filed whole by construction. Not from the base part alone: the
- * account's omission witness locates each model call through
- * `time-travel/epochs.ts · epochLocations`, which under
- * `reactMode: 'dynamic-grouped'` finds the call (and its tool selection) only
- * inside `subflowResults`. A base-only account would there be less cautious
- * than the whole recording's, for the same run.
+ * An opted-in host may also project from a complete, verified format-2
+ * archive with a bounded base and no companion. A resumed leg must have
+ * the exact held proposal and reply. Log-dependent omissions still require
+ * the full recording. The account's omission witness finds some model calls
+ * only inside subflowResults under dynamic-grouped execution.
+ * For all other indexes the account is explained from the whole recording.
  *
  * The same order as the whole path (`wire.ts · explainAnswer`):
  *
@@ -52,6 +50,8 @@
 
 import { bindArtifacts } from '../../../artifacts/capability.js';
 import type { ArtifactScope, ArtifactStore } from '../../../artifacts/types.js';
+import { AccountEvidenceTooLarge } from '../../../recorders/observability/accountEvidence.js';
+import { archiveReader } from '../../../recorders/observability/recordingParts/archive.js';
 import { accountReader } from '../../../recorders/observability/recordingParts/accountPart.js';
 import { openSavedRecording } from '../../../recorders/observability/recordingParts/open.js';
 import type { AnswerAccountWireBody } from '../../artifactWire.js';
@@ -86,10 +86,13 @@ export async function explainPartsRecording(
   if (opened.status !== 'ready' || opened.layout !== 'parts') return { status: 'not-found' };
 
   const reader = accountReader(opened);
+  const total = opened.sizes.restoredBytes - (opened.sizes.index ?? 0);
+  const archive =
+    !reader && service.archivedParts && total > ceiling ? archiveReader(opened) : undefined;
   const baseKey = service.keyFor(scope, ref);
-  const key = reader ? JSON.stringify([baseKey, reader.indexDigest]) : baseKey;
-  const present = await opened.checkParts();
-  if (present.status !== 'ready') {
+  const digest = reader?.indexDigest ?? archive?.indexDigest;
+  const key = digest ? JSON.stringify([baseKey, digest]) : baseKey;
+  if (archive ? !(await archive.present()) : (await opened.checkParts()).status !== 'ready') {
     service.drop(key);
     return { status: 'not-found' };
   }
@@ -98,35 +101,50 @@ export async function explainPartsRecording(
   // the index's claim, so this only refuses early: a pass is provisional, and
   // `readWhole` measures what it restores against the same ceiling (a figure
   // that does not match is `part-changed`, the op's one not-found).
-  if ((reader?.bytes ?? opened.sizes.restoredBytes - (opened.sizes.index ?? 0)) > ceiling)
+  if ((reader?.bytes ?? (archive ? opened.sizes.base ?? total : total)) > ceiling)
     return { status: 'too-large' };
 
-  const answer =
-    service.cached(key) ??
-    (await service.compute(key, async () => {
-      reading = bound;
-      const evidence = await reader?.read(ceiling);
-      if (evidence && 'refused' in evidence) {
-        if (evidence.refused === 'too-large') throw new RecordingTooLargeForAccountError(ceiling);
-        if (evidence.refused !== 'outdated') return null;
-        // An earlier evidence version: explained from the whole recording below.
-      } else if (evidence) {
-        // Retention can run during the companion read. A swept child cannot
-        // be treated as present just because it was there before that await.
-        if ((await opened.checkParts()).status !== 'ready') return null;
-        return { data: evidence.data, ...(opened.runId !== undefined && { runId: opened.runId }) };
+  const hit = service.cached(key);
+  if (hit) return { status: 'answered', answer: hit };
+  const answer = await service.compute(key, async () => {
+    reading = bound;
+    if (archive) {
+      try {
+        const data = await archive.read(ceiling);
+        if (!data) return null;
+        return { data, ...(opened.runId !== undefined && { runId: opened.runId }) };
+      } catch (error) {
+        if (error instanceof AccountEvidenceTooLarge)
+          throw new RecordingTooLargeForAccountError(ceiling);
+        throw error;
       }
-      const whole = await opened.readWhole({ maxBytes: ceiling });
-      if (whole.status === 'ready') {
-        return {
-          data: whole.recording,
-          ...(opened.runId !== undefined && { runId: opened.runId }),
-        };
-      }
-      // Past the ceiling once expanded: the op's named 413, as a packed whole
-      // recording gets — thrown, so joined waiters share it.
-      if (whole.reason === 'too-large') throw new RecordingTooLargeForAccountError(ceiling);
-      return null;
-    }));
+    }
+    const evidence = await reader?.read(ceiling);
+    if (evidence && 'refused' in evidence) {
+      if (evidence.refused === 'too-large') throw new RecordingTooLargeForAccountError(ceiling);
+      if (evidence.refused !== 'outdated') return null;
+      // An earlier evidence version: explained from the whole recording below.
+    } else if (evidence) {
+      // Retention can run during the companion read. A swept child cannot
+      // be treated as present just because it was there before that await.
+      if ((await opened.checkParts()).status !== 'ready') return null;
+      return { data: evidence.data, ...(opened.runId !== undefined && { runId: opened.runId }) };
+    }
+    const whole = await opened.readWhole({ maxBytes: ceiling });
+    if (whole.status === 'ready') {
+      return {
+        data: whole.recording,
+        ...(opened.runId !== undefined && { runId: opened.runId }),
+      };
+    }
+    // Past the ceiling once expanded: the op's named 413, as a packed whole
+    // recording gets — thrown, so joined waiters share it.
+    if (whole.reason === 'too-large') throw new RecordingTooLargeForAccountError(ceiling);
+    return null;
+  });
+  if (archive && answer !== null && !(await archive.present())) {
+    service.drop(key);
+    return { status: 'not-found' };
+  }
   return answer === null ? { status: 'not-found' } : { status: 'answered', answer };
 }

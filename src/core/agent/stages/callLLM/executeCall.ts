@@ -8,6 +8,7 @@ import type { trackCallUsage } from '../../receipt/usage.js';
 import type { TypedScope } from 'footprintjs';
 import type { LLMRequest, LLMResponse } from '../../../../provider-contract/types.js';
 import { liveChunkEmitter } from './liveChunks.js';
+import { bindExchange } from '../../../../provider-contract/nativeExchange.js';
 import {
   assertForcedRequestSupported,
   describeProviderDispatch,
@@ -133,6 +134,7 @@ export async function executeCall(
   let acceptedSystemSkillBodies: typeof skillRecords = [];
   const singleProviderCall: LLMCallFn = async (req, hooks): Promise<LLMResponse> => {
     let dataBinding: ReturnType<NonNullable<typeof prepared.turnData>['open']> | undefined;
+    let exchange: ReturnType<typeof bindExchange> | undefined;
     let catalogBinding:
       | ReturnType<typeof import('../../../../provider-contract/turnCatalog.js').catalogHooks>
       | undefined;
@@ -208,10 +210,14 @@ export async function executeCall(
         textFilter: shown,
         onFirstChunk: hooks.onFirstChunk,
       });
+      if (deps.recordGatewayAttempts) {
+        const stage = scope.$attempt();
+        exchange = bindExchange(attemptHooks, (report) => stage.observed(report));
+      }
       const observedResponse = await callObserved(
         dataBinding?.transport ?? catalogBinding?.transport ?? selectedProvider,
         attempts.request,
-        attemptHooks,
+        exchange?.hooks ?? attemptHooks,
         runSignal,
         liveChunks,
         () => {
@@ -275,6 +281,7 @@ export async function executeCall(
       throw error;
     } finally {
       dataBinding?.close();
+      exchange?.close();
       catalogBinding?.close();
     }
   };

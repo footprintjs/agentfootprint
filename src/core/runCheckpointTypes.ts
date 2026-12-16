@@ -54,6 +54,8 @@ export interface AnswerReviewCheckpoint {
  * Version 2 distinguishes checkpoints produced with catalog provenance.
  */
 export interface AgentRunCheckpoint {
+  /** Present on the opt-in whole-pass chart. Legacy charts omit this binding. */
+  readonly passMode?: 'dynamic-whole-pass';
   /** This turn required an invocation-only reader. Its history may start a new turn,
    * but resumeOnError cannot reconstruct the original authorization or data. */
   readonly currentTurnDataRequired?: true;

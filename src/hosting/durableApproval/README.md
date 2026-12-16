@@ -14,6 +14,11 @@ effect. Missing evidence stops recovery without another send.
 
 This Node-only path requires an authenticated standing host and a dedicated
 database. It qualifies one consequential effect on the final approval of a
-session. It does not migrate legacy stores, add a receipt reader, or change
-native tool-end events. Passed-in permission and effect adapters belong to the
+session. The optional [private history reader](history.ts) checks a completed
+whole recording by its original scope, reference, digest, run and stage.
+It rechecks the host and both read permissions around asynchronous work.
+A missing or changed receipt, an expired recording or a legacy session with
+no witness leaves the read unavailable. An index alone cannot qualify.
+A legacy approval database gains a nullable witness column. The ordinary
+session store and native tool-end events stay unchanged. Passed-in permission and effect adapters belong to the
 application. See the runnable local example for the exact recovery boundary.

@@ -76,6 +76,7 @@ const HELPER_FILES: Readonly<Record<string, string>> = {
   'BedrockProvider/guardedStream.ts':
     'configured SDK event admission; cancellation uses the shared abort owner',
   'googleGenAI.ts': 'the Google client resolver both Gemini doors share',
+  'invokeModelGatewayOptions.ts': 'synchronous option validation before the gateway is constructed',
   'ollamaErrors.ts': 'bounded wire-error parsing with no provider construction or I/O',
   'openAIUsage.ts': 'projects reported SDK counters; no client or dispatch',
   'retryAfter.ts': 'Retry-After parsing',

@@ -6,6 +6,7 @@ import type { ToolArgs } from '../../../../../tools/runChain.js';
 import type { Tool, ToolExecutionContext } from '../../../../../tools/tools.js';
 import { beginDeclaredToolDispatch } from '../../../honesty/declaredToolDispatch.js';
 import { markWantedResultsRead } from '../../../honesty/libraryResultLimits.js';
+import { retryAtEntry } from '../../../honesty/toolRetry.js';
 import { recordToolEntry } from '../../../honesty/enteredToolCalls.js';
 import {
   recordInitialArgumentCheck,
@@ -23,8 +24,25 @@ import {
   type PreparedInitialArgumentAdmission,
 } from './initialArgumentAdmission.js';
 
-function recordEntry(scope: TypedScope<AgentState>, call: DispatchCall) {
-  recordToolEntry(scope, call.callOccurrenceKey);
+function recordEntry(
+  scope: TypedScope<AgentState>,
+  call: DispatchCall,
+  tool: Tool,
+  context: ToolExecutionContext,
+  alreadyEntered = false,
+) {
+  const proof = retryAtEntry(
+    scope,
+    tool,
+    call.name,
+    call.id,
+    call.callOccurrenceKey,
+    context.runId,
+  );
+  // An identity callback may synchronously cancel this turn. A dispatch that
+  // has already entered must still be recorded on its way out.
+  if (!alreadyEntered) throwIfAborted(context.signal);
+  recordToolEntry(scope, call.callOccurrenceKey, proof);
   noteExecutionEntry(scope);
 }
 
@@ -96,7 +114,7 @@ export function startInitialExecution(
   const args = frame.callArguments.callArgs;
   markWantedResultsRead(scope, frame.wanted.wantedMeta);
   if (admission === undefined) {
-    recordEntry(scope, call);
+    recordEntry(scope, call, tool, context);
     mark.entered = true;
   }
   const dispatch = beginDeclaredToolDispatch(scope, call.name);
@@ -146,7 +164,7 @@ export function startInitialExecution(
   try {
     return { result: invoke(execute, receiver, parameters), dispatch, startedAt, startedMonotonic };
   } finally {
-    recordEntry(scope, call);
+    recordEntry(scope, call, tool, context, true);
     // Native entry follows acknowledgement synchronously. Recording comes
     // after entry, including a handler that throws before returning a Promise.
     recordInitialArgumentCheck(scope, runId, callOccurrenceKey, {

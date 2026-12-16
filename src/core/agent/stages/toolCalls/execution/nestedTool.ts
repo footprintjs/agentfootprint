@@ -175,12 +175,27 @@ export async function resumeNestedTool(
     resume: { wait, answer },
   });
   let result: unknown;
-  try {
+  const invoke = async () => {
     try {
       result = await tool.execute(args, context);
     } finally {
       await binding.close(signal);
     }
+  };
+  try {
+    // Admission and draining stay together inside the authenticated child leg.
+    if (deps.withinChild) {
+      await deps.withinChild(
+        {
+          requestId: wait.question.requestId,
+          childGate: wait.gate.id,
+          revision: wait.gate.revision,
+          occurrence: wait.occurrence,
+          stage: scope.$attempt().series,
+        },
+        invoke,
+      );
+    } else await invoke();
   } catch (error) {
     const next = isPauseRequest(error) ? nestedToolWaitOf(error) : undefined;
     if (next === undefined) throw error;

@@ -135,8 +135,8 @@ export interface AccountFieldSnapshot {
   readonly sharedState: Fields;
 }
 
-/** A policy marker, a resumption, or a log-dependent omission needs the full reader. */
-export function snapshotFields(value: unknown): AccountFieldSnapshot {
+/** Policy markers and log-dependent omissions require the full reader. Only the archive reader verifies held history separately. */
+export function snapshotFields(value: unknown, archive?: 'held-history'): AccountFieldSnapshot {
   const snapshot = ownData(value);
   const { runId, recorders } = snapshot;
   if (
@@ -152,7 +152,7 @@ export function snapshotFields(value: unknown): AccountFieldSnapshot {
     if (typeof item.id !== 'string' || item.id === REDACTION_MARKER_ID)
       throw new Error('Requires policy-aware replay.');
   }
-  if (ownData(snapshot.initialState).history !== undefined)
+  if (!archive && ownData(snapshot.initialState).history !== undefined)
     throw new Error('Resumed call needs prior history.');
   const selected = select(ownData(snapshot.sharedState), stateKeys);
   const sharedState = copyJson(selected, MAX_BYTES, true, 56) as Fields;

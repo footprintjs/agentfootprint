@@ -61,6 +61,9 @@ export function hostedTurns(
         if (captureEvidence === true) run.value.captureExecutionClaimSpans = true;
         const recorder = bind?.({
           view: run.view,
+          withinChild: (observer) => {
+            run.value.withinChild = observer;
+          },
           runId: () => run.run.origin?.runId,
           // The value `conversationOwner` stamps on the finished checkpoint.
           identity: () => run.value.identity,

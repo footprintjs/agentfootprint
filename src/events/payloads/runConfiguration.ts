@@ -177,7 +177,7 @@ export interface AgentRunConfiguredPayload {
   };
   /** Which chart shape ran the loop. A strategy choice with its own
    *  behaviour, not a cosmetic one (see `AgentOptions.reactMode`). */
-  readonly reactMode: 'classic' | 'dynamic' | 'dynamic-grouped';
+  readonly reactMode: 'classic' | 'dynamic' | 'dynamic-grouped' | 'dynamic-whole-pass';
   /** Every mounted memory, declaration order. `[]` means none is mounted —
    *  stated rather than omitted, because "no memory" is itself an arm. */
   readonly memories: readonly RunConfiguredMemoryPayload[];

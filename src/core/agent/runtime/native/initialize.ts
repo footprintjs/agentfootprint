@@ -73,6 +73,7 @@ export function initializeAgent(
       writeTracking: this.configuration.writeTracking,
       commitValues: this.configuration.commitValues,
       writeProvenance: this.configuration.writeProvenance,
+      ...this.configuration.argumentHandoffs,
     },
     componentSetup: (component, value, entry) => {
       value.resources = componentResources(component, () => this.toolSessions());

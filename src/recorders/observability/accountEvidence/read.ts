@@ -1,3 +1,4 @@
+import { readCallOccurrenceKey } from '../../../lib/callOccurrence.js';
 import { toWireJson } from '../../../lib/wireJson.js';
 import { copyJson, jsonBytes, ownData } from '../../../lib/boundedJson.js';
 import { digestOf, type AccountEvidence } from './book.js';
@@ -14,6 +15,12 @@ import {
 } from './fields.js';
 
 export class AccountEvidenceTooLarge extends Error {}
+
+interface HeldPause {
+  readonly initialState: Fields;
+  readonly key: string;
+  readonly toolCallId: string;
+}
 
 // JSON syntax around a meta object and a [type, payload] pair, excluding
 // the pair's own brackets and comma. The array separator is charged below.
@@ -43,6 +50,7 @@ export function checkEvents(
   data: AccountEvidence,
   visit?: (meta: Fields, fact: AccountEventFact) => void,
   limit = Infinity,
+  resumed?: HeldPause,
 ): void {
   const { groups, facts, count, runId, ownerRunId, sharedState } = data;
   required(Array.isArray(groups) && Array.isArray(facts));
@@ -56,8 +64,9 @@ export function checkEvents(
     required(toWireJson(projected.fact) === toWireJson(fact));
     return jsonBytes(fact);
   });
-  let budget = MAX_EXPANDED_BYTES - jsonBytes({ runId, sharedState }) - 32;
-  let available = limit - jsonBytes({ snapshot: { runId, sharedState }, events: [] });
+  const snapshot = { runId, sharedState, ...(resumed && { initialState: resumed.initialState }) };
+  let budget = MAX_EXPANDED_BYTES - jsonBytes(snapshot) - 32;
+  let available = limit - jsonBytes({ snapshot, events: [] });
   let started = false;
   let ended = false;
   let seen = 0;
@@ -83,8 +92,15 @@ export function checkEvents(
       const fact = facts[index];
       required((seen === 0) === (fact[0] === 'agentfootprint.agent.run_configured'));
       if (fact[0] === 'agentfootprint.agent.turn_start') {
-        required(!started && typeof fact[1].userPrompt === 'string');
+        required(!resumed && !started && typeof fact[1].userPrompt === 'string');
         started = true;
+      }
+      if (resumed && fact[0] === 'agentfootprint.stream.tool_end') {
+        const key = readCallOccurrenceKey(fact[1]);
+        if (!started) {
+          required(key === resumed.key && fact[1].toolCallId === resumed.toolCallId);
+          started = true;
+        } else required(key !== resumed.key);
       }
       if (fact[0] === 'agentfootprint.agent.turn_end') {
         required(started && !ended && typeof fact[1].finalContent === 'string');
@@ -147,11 +163,27 @@ export function readAccountEvidence(
     );
     required(typeof digest === 'string' && digestOf(body) === digest);
     checkState(sharedState);
-    const events: AccountEvent[] = [];
-    checkEvents(data, (meta, [type, payload]) => events.push({ meta, type, payload }), limit);
-    return { snapshot: { runId, sharedState }, events, structure: undefined };
+    return restoreAccountInput(data, limit);
   } catch (error) {
     if (error instanceof AccountEvidenceTooLarge) throw error;
     return undefined;
   }
+}
+
+/** A transient prior leg is supplied only by the checked archive path. */
+export function restoreAccountInput(
+  data: AccountEvidence,
+  limit: number,
+  resumed?: HeldPause,
+): AccountInput {
+  const { runId, sharedState } = data;
+  const events: AccountEvent[] = [];
+  checkEvents(
+    data,
+    (meta, [type, payload]) => events.push({ meta, type, payload }),
+    limit,
+    resumed,
+  );
+  const snapshot = { runId, sharedState, ...(resumed && { initialState: resumed.initialState }) };
+  return { snapshot, events, structure: undefined };
 }

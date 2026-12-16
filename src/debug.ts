@@ -443,3 +443,8 @@ export {
   offeredToolCandidates,
   type OfferedToolCandidates,
 } from './context-bisect/offeredTools.js';
+export {
+  readArgumentHandoff,
+  type ArgumentHandoffOptions,
+  type ArgumentHandoffResult,
+} from './trace-toolpack/argumentHandoff.js';

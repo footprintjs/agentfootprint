@@ -15,7 +15,7 @@ One epoch, located: which log holds its call, where in that log, and what
 
 > `readonly` **basis**: [`FoldBasis`](/docs/api/type-aliases/FoldBasis)
 
-Defined in: [src/time-travel/epochs.ts:108](https://github.com/footprintjs/agentfootprint/blob/main/src/time-travel/epochs.ts#L108)
+Defined in: [src/time-travel/epochs.ts:109](https://github.com/footprintjs/agentfootprint/blob/main/src/time-travel/epochs.ts#L109)
 
 How [EpochLocation.source](/docs/api/interfaces/EpochLocation#source) folds. `'log-only'` means the recording
 travelled without its fold base, so anything the log never `set` reads as
@@ -68,7 +68,7 @@ is the honest second choice, not a claim about the record.
 
 > `readonly` **hasRunLog**: `boolean`
 
-Defined in: [src/time-travel/epochs.ts:114](https://github.com/footprintjs/agentfootprint/blob/main/src/time-travel/epochs.ts#L114)
+Defined in: [src/time-travel/epochs.ts:115](https://github.com/footprintjs/agentfootprint/blob/main/src/time-travel/epochs.ts#L115)
 
 `false` when this recording carries no RUN log at all — a subtree handed
  in on its own. Every run constant is then unreadable, which
@@ -82,8 +82,8 @@ Defined in: [src/time-travel/epochs.ts:114](https://github.com/footprintjs/agent
 
 Defined in: [src/time-travel/epochs.ts:83](https://github.com/footprintjs/agentfootprint/blob/main/src/time-travel/epochs.ts#L83)
 
-The log the call committed to: the run's own under `'dynamic'`, the
- turn's inner history under `'dynamic-grouped'`.
+The call commits to the run log in `'classic'` and `'dynamic'`, or to the
+ inner model history in `'dynamic-grouped'` and `'dynamic-whole-pass'`.
 
 ***
 
@@ -91,7 +91,7 @@ The log the call committed to: the run's own under `'dynamic'`, the
 
 > `readonly` **runBasis**: [`FoldBasis`](/docs/api/type-aliases/FoldBasis)
 
-Defined in: [src/time-travel/epochs.ts:110](https://github.com/footprintjs/agentfootprint/blob/main/src/time-travel/epochs.ts#L110)
+Defined in: [src/time-travel/epochs.ts:111](https://github.com/footprintjs/agentfootprint/blob/main/src/time-travel/epochs.ts#L111)
 
 The same, for [EpochLocation.runSource](/docs/api/interfaces/EpochLocation#runsource).
 
@@ -113,7 +113,7 @@ The RUN's log, always. Run constants (a build-time fact seeded once) are
 
 > `readonly` **runSource**: `FoldSourceLike`
 
-Defined in: [src/time-travel/epochs.ts:101](https://github.com/footprintjs/agentfootprint/blob/main/src/time-travel/epochs.ts#L101)
+Defined in: [src/time-travel/epochs.ts:102](https://github.com/footprintjs/agentfootprint/blob/main/src/time-travel/epochs.ts#L102)
 
 The same, for [EpochLocation.runLog](/docs/api/interfaces/EpochLocation#runlog).
 
@@ -123,7 +123,7 @@ The same, for [EpochLocation.runLog](/docs/api/interfaces/EpochLocation#runlog).
 
 > `readonly` **source**: `FoldSourceLike`
 
-Defined in: [src/time-travel/epochs.ts:99](https://github.com/footprintjs/agentfootprint/blob/main/src/time-travel/epochs.ts#L99)
+Defined in: [src/time-travel/epochs.ts:100](https://github.com/footprintjs/agentfootprint/blob/main/src/time-travel/epochs.ts#L100)
 
 The fold source [EpochLocation.log](/docs/api/interfaces/EpochLocation#log) belongs to — the log PLUS the
 base it was recorded against. Reads go through it, never through the bare
@@ -136,7 +136,8 @@ from where it actually came from.
 
 > `readonly` `optional` **subflowScope?**: `string`
 
-Defined in: [src/time-travel/epochs.ts:92](https://github.com/footprintjs/agentfootprint/blob/main/src/time-travel/epochs.ts#L92)
+Defined in: [src/time-travel/epochs.ts:93](https://github.com/footprintjs/agentfootprint/blob/main/src/time-travel/epochs.ts#L93)
 
-The `sf-llm-call` mount this epoch was projected from — set under
- `'dynamic-grouped'` only, and the tell that `callIdx` is inner-relative.
+The model mount key, such as `sf-llm-call#2` in `'dynamic-grouped'` or
+ `sf-react-pass/sf-llm-call#4` in `'dynamic-whole-pass'`. When present,
+ `callIdx` indexes the inner model log.

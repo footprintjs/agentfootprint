@@ -29,9 +29,15 @@ export function hostWriters(memories: AgentChartDeps['memories']) {
           scope.newMessages = input.newMessages;
         },
         'delivered-turn',
+        { description: 'Load the delivered host turn for one episodic memory writer' },
       );
       const chart = mountAgentMemoryWrites(seed, { memories: [memory] })
-        .addFunction('Acknowledge projection', () => 'acknowledged', 'acknowledge')
+        .addFunction(
+          'Acknowledge projection',
+          () => 'acknowledged',
+          'acknowledge',
+          'Confirm that the memory projection completed',
+        )
         .setLogger(projectionLogger)
         .build();
       return {

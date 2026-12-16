@@ -6,7 +6,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { flowChart } from 'footprintjs';
-import { runbookAsTool } from '../../src/index.js';
+import { fileArtifacts, runbookAsTool } from '../../src/index.js';
 import { mock } from '../../src/llm-providers.js';
 import { sqliteApprovalSessions, standingAgent } from '../../src/hosting/index.js';
 import type { AgentHost, HostHandler, HostRequest } from '../../src/hosting/index.js';
@@ -28,7 +28,23 @@ export async function run(input: string): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), 'af-durable-approval-example-'));
   // #region durable-host
   const receipts = new Map<string, { effectKey: string; receiptId: string }>();
+  const archive = fileArtifacts({ directory: join(directory, 'recordings') });
+  let saved:
+    | Parameters<
+        NonNullable<import('../../src/hosting/index.js').SqliteApprovalSessions['readApproval']>
+      >[0]
+    | undefined;
   const sessions = sqliteApprovalSessions({
+    history: {
+      store: archive,
+      recording(address) {
+        // Capture only the trusted local demonstration's address.
+        if (address.userId !== 'manager' || address.sessionId !== 'finance') return false;
+        saved = address;
+        return true;
+      },
+      historicalService: ({ userId }) => userId === 'manager',
+    },
     file: join(directory, 'approvals.sqlite'),
     authorize: ({ userId }) => userId === 'manager',
     effect: {
@@ -81,6 +97,7 @@ export async function run(input: string): Promise<string> {
   // #endregion durable-host
   const agent = Agent.create({
     model: 'mock',
+    artifacts: { store: archive, recordings: true },
     reactMode: 'dynamic',
     redact: { keys: ['internal'] },
     provider: mock({
@@ -136,11 +153,17 @@ export async function run(input: string): Promise<string> {
     };
     const common = { sessionId: 'finance', headers: { authorization: 'Bearer demo-only' } };
     const requestId = await request({ ...common, input });
-    return await request({
+    const answer = await request({
       ...common,
       input: '',
       decision: { requestId, answer: { approved: true } },
     });
+    // #region history
+    if (!saved) throw new Error('No saved recording');
+    const proof = await sessions.readApproval?.(saved);
+    if (proof?.status !== 'accepted') throw new Error('Approval unavailable');
+    // #endregion history
+    return answer;
   } finally {
     await server.close();
     await agent.shutdown();

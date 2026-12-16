@@ -13,6 +13,7 @@ import {
   accountEvidenceOf,
   readAccountEvidence,
 } from '../../src/recorders/observability/accountEvidence.js';
+import { archivedAccount } from '../../src/recorders/observability/accountEvidence/archive.js';
 import { ACCOUNT_STATE_KEYS } from '../../src/recorders/observability/accountEvidence/fields.js';
 
 const reply = 'Here is the general guidance.';
@@ -34,7 +35,7 @@ const acknowledge = defineTool({
 });
 
 type Search = 'timeout' | 'below the score floor' | 'none';
-type Mode = 'dynamic' | 'dynamic-grouped' | undefined;
+type Mode = 'dynamic' | 'dynamic-grouped' | 'dynamic-whole-pass' | undefined;
 
 async function record(search: Search, reactMode: Mode) {
   let call = 0;
@@ -77,7 +78,10 @@ async function record(search: Search, reactMode: Mode) {
 }
 
 const cases = (['timeout', 'below the score floor', 'none'] as const).flatMap((search) =>
-  (['dynamic', 'dynamic-grouped', undefined] as const).map((reactMode) => ({ search, reactMode })),
+  (['dynamic', 'dynamic-grouped', 'dynamic-whole-pass', undefined] as const).map((reactMode) => ({
+    search,
+    reactMode,
+  })),
 );
 
 describe('the projection carries every state key the account reads', () => {
@@ -94,6 +98,10 @@ describe('the projection carries every state key the account reads', () => {
         expect(whole?.account.facts.standing).toMatchObject({ value: 'not-sure' });
         expect(whole?.account.facts.limitsBlock).toMatchObject({ source: 'library' });
       }
+      // Archives rebuild the facts from the base without an enrolled companion.
+      const archive = archivedAccount(data, data.snapshot.runId, runId, 1_000_000);
+      expect(archive).toBeDefined();
+      expect(explainRecording({ data: archive, runId }, {})).toStrictEqual(whole);
       expect(evidence).toBeDefined();
       const restored = readAccountEvidence(JSON.parse(toWireJson(evidence)), data.snapshot.runId);
       expect(restored).not.toBe('outdated');

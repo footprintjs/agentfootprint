@@ -21,6 +21,7 @@ import type { RunOptions } from '../core/runner.js';
 import type { GroupMember, GroupMetadata, GroupTranslator } from '../core/translator.js';
 import type { RunnerPauseOutcome } from '../core/pause.js';
 import { RunnerBase } from '../core/RunnerBase.js';
+import { prepareGroup, groupExit } from './groupAssessment/install.js';
 import type { RunnerInvocation } from '../core/runnerExecution.js';
 import { normalizeRunInput } from '../core/runInput.js';
 import { readsParentRun } from '../core/memberRun.js';
@@ -158,7 +159,7 @@ export class Parallel extends RunnerBase<ParallelInput, ParallelOutput, Parallel
       const request = requestOf(options, 'Parallel.run');
       const runInput = normalizeRunInput<ParallelInput>(input, 'Parallel.run');
       this.prepareCompositionRun(invocation, runInput.identity, request, 'Parallel.run');
-      const prepared = this.createRunSetup(invocation);
+      const prepared = this.createRunSetup(invocation, false);
       let result: unknown;
       try {
         result = await invocation.execute(
@@ -183,7 +184,7 @@ export class Parallel extends RunnerBase<ParallelInput, ParallelOutput, Parallel
       const request = requestOf(options, 'Parallel.resume');
       this.prepareCompositionResume(invocation, checkpoint, request, 'Parallel.resume');
       const resumeLeg = this.emitPauseResume(checkpoint, input);
-      const prepared = this.createRunSetup(invocation, resumeLeg);
+      const prepared = this.createRunSetup(invocation, true, resumeLeg);
       let result: unknown;
       try {
         result = await invocation.execute(
@@ -277,6 +278,7 @@ export class Parallel extends RunnerBase<ParallelInput, ParallelOutput, Parallel
     this.dispatcher.dispatch({
       type: 'agentfootprint.composition.exit',
       payload: {
+        ...groupExit(invocation.value),
         kind: 'Parallel',
         id: this.id,
         name: this.name,
@@ -289,13 +291,23 @@ export class Parallel extends RunnerBase<ParallelInput, ParallelOutput, Parallel
 
   private createRunSetup(
     invocation: RunnerInvocation<ParallelRunValues>,
+    restored: boolean,
     resumeLeg?: RedactionPolicy,
   ) {
     const dispatcher = this.getDispatcher();
-    return this.compositionRunSetup(invocation, resumeLeg, [
-      resilienceRecorder({ dispatcher, getRunContext: () => invocation.context() }),
-      this.makeBranchErrorRecorder(invocation.value.branchErrors),
-    ]);
+    return prepareGroup(
+      invocation,
+      this.opts.groupAssessment,
+      'Parallel',
+      () => this.branches.map(({ id }) => id),
+      restored,
+      (extra) =>
+        this.compositionRunSetup(invocation, resumeLeg, [
+          ...extra,
+          resilienceRecorder({ dispatcher, getRunContext: () => invocation.context() }),
+          this.makeBranchErrorRecorder(invocation.value.branchErrors),
+        ]),
+    );
   }
 
   /**
@@ -374,6 +386,7 @@ export class Parallel extends RunnerBase<ParallelInput, ParallelOutput, Parallel
       failFastEngaged: this.failFastEngaged,
       enterComposition: (scope, args) => this.enterComposition(scope, args, 'Parallel'),
       errorsFor: (scope) => this.runExecution().forScope(scope).value.branchErrors,
+      groupExit: (scope) => groupExit(this.runExecution().forScope(scope).value),
       runStartFor: (scope) => this.runExecution().forScope(scope).context.runStartMs,
     });
   }

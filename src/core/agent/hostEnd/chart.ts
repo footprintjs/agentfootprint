@@ -11,11 +11,22 @@ export function mountHostTurn(builder: FlowChartBuilder, deps: AgentChartDeps): 
       return '';
     },
     'host-admitted',
+    { description: 'Complete host admission without invoking the model' },
   ).build();
   return builder
-    .addDeciderFunction('Who supplies this reply?', deps.chooseHostTurn, 'turn-author')
+    .addDeciderFunction(
+      'Who supplies this reply?',
+      deps.chooseHostTurn,
+      'turn-author',
+      'Use a host-supplied reply when the host ends this turn',
+    )
     .addSubFlowChartBranch('host', admitted, 'Host', { propagateBreak: true })
-    .addFunctionBranch('model', 'Continue agent turn', () => undefined)
+    .addFunctionBranch(
+      'model',
+      'Continue agent turn',
+      () => undefined,
+      'Continue to the agent’s model and tool loop',
+    )
     .setDefault('model')
     .end();
 }

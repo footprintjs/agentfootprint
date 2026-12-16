@@ -451,3 +451,18 @@ export {
   type UsageEstimate,
 } from './time-travel/questionUsage.js';
 export type { CallUsageRecord, ModelUsageAttempt } from './core/agent/receipt/usage.js';
+
+export {
+  decisionRecorder,
+  type DecisionRecorder,
+  type NativeDecision,
+  type DecisionTrace,
+} from './recorders/observability/decisions/index.js';
+
+export {
+  openSavedPassIndex,
+  type SavedPass,
+  type SavedPassAddress,
+  type SavedPassIndex,
+  type SavedPassOptions,
+} from './time-travel/savedPassIndex.js';

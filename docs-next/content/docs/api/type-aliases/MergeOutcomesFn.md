@@ -6,7 +6,7 @@ title: MergeOutcomesFn
 
 > **MergeOutcomesFn** = (`outcomes`) => `string`
 
-Defined in: [src/core-flow/Parallel/types.ts:73](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel/types.ts#L73)
+Defined in: [src/core-flow/Parallel/types.ts:75](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel/types.ts#L75)
 
 ## Parameters
 

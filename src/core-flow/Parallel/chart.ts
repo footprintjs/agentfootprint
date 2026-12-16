@@ -24,6 +24,9 @@ export interface ParallelChartContext {
   readonly failFastEngaged: boolean;
   readonly enterComposition: (scope: TypedScope<ParallelState>, args: ParallelInput) => void;
   readonly errorsFor: (scope: unknown) => Map<string, BranchErrorRecord>;
+  readonly groupExit?: (
+    scope: unknown,
+  ) => ReturnType<typeof import('../groupAssessment/install.js').groupExit>;
   readonly runStartFor: (scope: unknown) => number;
 }
 
@@ -139,6 +142,7 @@ export function buildParallelChart(context: ParallelChartContext): FlowChart {
     const failedRequired = failedIds.filter((id) => requiredIds.has(id));
     if (failedIds.length > 0 && (!isTolerant || failedRequired.length > 0)) {
       typedEmit(scope, 'agentfootprint.composition.exit', {
+        ...context.groupExit?.(scope),
         kind: 'Parallel',
         id: compositionId,
         name: compositionName,
@@ -194,6 +198,7 @@ export function buildParallelChart(context: ParallelChartContext): FlowChart {
       }
     } catch (err) {
       typedEmit(scope, 'agentfootprint.composition.exit', {
+        ...context.groupExit?.(scope),
         kind: 'Parallel',
         id: compositionId,
         name: compositionName,
@@ -216,6 +221,7 @@ export function buildParallelChart(context: ParallelChartContext): FlowChart {
       totalBranchCount: branches.length,
     });
     typedEmit(scope, 'agentfootprint.composition.exit', {
+      ...context.groupExit?.(scope),
       kind: 'Parallel',
       id: compositionId,
       name: compositionName,

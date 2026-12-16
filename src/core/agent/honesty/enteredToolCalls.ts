@@ -6,12 +6,13 @@ import {
   type CallOccurrenceKey,
 } from '../../../lib/callOccurrence.js';
 import type { AgentState } from '../types.js';
+import { copyRetryProof, type RetryProof } from './toolRetry.js';
 import type { HonestyLayers } from './armed.js';
 
 /** The most entered calls a turn can retain, independent of its history window. */
 export const MAX_ENTERED_TOOL_CALLS = 1024;
 
-export interface EnteredToolCall {
+export interface EnteredToolCall extends RetryProof {
   readonly callOccurrenceKey: CallOccurrenceKey;
   readonly entered: true;
 }
@@ -36,7 +37,9 @@ export function enteredToolCallKey(row: unknown): string | undefined {
 export function copyEnteredToolCall(row: unknown): EnteredToolCall | undefined {
   if (enteredToolCallKey(row) === undefined) return undefined;
   const { callOccurrenceKey } = storedCallOccurrenceField(row as object);
-  return callOccurrenceKey === undefined ? undefined : { callOccurrenceKey, entered: true };
+  return callOccurrenceKey === undefined
+    ? undefined
+    : { callOccurrenceKey, entered: true, ...copyRetryProof(row as object) };
 }
 
 /** Start in this Agent's own state. A native pause preserves it without reseeding. */
@@ -78,6 +81,7 @@ function migrateEntryProof(
 export function recordToolEntry(
   scope: TypedScope<AgentState>,
   key: CallOccurrenceKey | undefined,
+  retry?: RetryProof,
 ): void {
   if (!('enteredToolCalls' in scope)) return;
   const prior: unknown = scope.$getValue('enteredToolCalls');
@@ -100,6 +104,6 @@ export function recordToolEntry(
   // Assign the list alone so the commit log can record only the appended row.
   scope.enteredToolCalls = [
     ...entries,
-    { callOccurrenceKey: Object.freeze([...key] as const), entered: true },
+    { callOccurrenceKey: Object.freeze([...key] as const), entered: true, ...retry },
   ];
 }

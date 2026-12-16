@@ -4,7 +4,7 @@ title: ParallelInput
 
 # Interface: ParallelInput
 
-Defined in: [src/core-flow/Parallel/types.ts:43](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel/types.ts#L43)
+Defined in: [src/core-flow/Parallel/types.ts:45](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel/types.ts#L45)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/core-flow/Parallel/types.ts:43](https://github.com/footprintjs/
 
 > `readonly` `optional` **identity?**: `MemoryIdentity`
 
-Defined in: [src/core-flow/Parallel/types.ts:51](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel/types.ts#L51)
+Defined in: [src/core-flow/Parallel/types.ts:53](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel/types.ts#L53)
 
 WHO this run is for — the same tuple as `AgentInput.identity`. Every
 member runs for it: its memory, its tools' `ctx.identity`. Omitted, every
@@ -25,4 +25,4 @@ never a namespace another run shares (`core/memberRun.ts`).
 
 > `readonly` **message**: `string`
 
-Defined in: [src/core-flow/Parallel/types.ts:44](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel/types.ts#L44)
+Defined in: [src/core-flow/Parallel/types.ts:46](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel/types.ts#L46)

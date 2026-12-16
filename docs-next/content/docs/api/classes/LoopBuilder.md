@@ -4,7 +4,7 @@ title: LoopBuilder
 
 # Class: LoopBuilder
 
-Defined in: [src/core-flow/Loop.ts:385](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L385)
+Defined in: [src/core-flow/Loop.ts:403](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L403)
 
 ## Constructors
 
@@ -12,7 +12,7 @@ Defined in: [src/core-flow/Loop.ts:385](https://github.com/footprintjs/agentfoot
 
 > **new LoopBuilder**(`opts`): `LoopBuilder`
 
-Defined in: [src/core-flow/Loop.ts:393](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L393)
+Defined in: [src/core-flow/Loop.ts:411](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L411)
 
 #### Parameters
 
@@ -30,7 +30,7 @@ Defined in: [src/core-flow/Loop.ts:393](https://github.com/footprintjs/agentfoot
 
 > **build**(): [`Loop`](/docs/api/classes/Loop)
 
-Defined in: [src/core-flow/Loop.ts:447](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L447)
+Defined in: [src/core-flow/Loop.ts:465](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L465)
 
 #### Returns
 
@@ -42,7 +42,7 @@ Defined in: [src/core-flow/Loop.ts:447](https://github.com/footprintjs/agentfoot
 
 > **forAtMost**(`ms`): `this`
 
-Defined in: [src/core-flow/Loop.ts:429](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L429)
+Defined in: [src/core-flow/Loop.ts:447](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L447)
 
 Wall-clock time budget in milliseconds. The loop exits at the next
 guard check after this elapses.
@@ -63,7 +63,7 @@ guard check after this elapses.
 
 > **repeat**(`runner`, `opts?`): `this`
 
-Defined in: [src/core-flow/Loop.ts:405](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L405)
+Defined in: [src/core-flow/Loop.ts:423](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L423)
 
 The runner that executes each iteration. Required.
 Each iteration's output string becomes the next iteration's input `{ message }`.
@@ -92,7 +92,7 @@ runner's own translator for THIS loop only — only its
 
 > **times**(`n`): `this`
 
-Defined in: [src/core-flow/Loop.ts:420](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L420)
+Defined in: [src/core-flow/Loop.ts:438](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L438)
 
 Maximum iteration count. Default 10 if only `.repeat()` is called.
 Hard ceiling 500 — larger values are clamped.
@@ -113,7 +113,7 @@ Hard ceiling 500 — larger values are clamped.
 
 > **until**(`guard`): `this`
 
-Defined in: [src/core-flow/Loop.ts:442](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L442)
+Defined in: [src/core-flow/Loop.ts:460](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L460)
 
 Exit predicate evaluated after each iteration. Return `true` to exit.
 Receives `{ iteration, latestOutput, startMs }`.

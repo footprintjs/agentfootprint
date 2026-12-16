@@ -197,7 +197,7 @@ export function lifecycleShapes() {
         strategy: oneOf('none'),
         status: oneOf('not-applicable'),
       }),
-      reactMode: oneOf('classic', 'dynamic', 'dynamic-grouped'),
+      reactMode: oneOf('classic', 'dynamic', 'dynamic-grouped', 'dynamic-whole-pass'),
       memories: listOf(
         shapeOf<ItemOf<At<PayloadOf<'agentfootprint.agent.run_configured'>, 'memories'>>>({
           id: str,

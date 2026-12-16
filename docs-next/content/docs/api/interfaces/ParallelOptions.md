@@ -8,11 +8,21 @@ Defined in: [src/core-flow/Parallel/types.ts:8](https://github.com/footprintjs/a
 
 ## Properties
 
+### groupAssessment?
+
+> `readonly` `optional` **groupAssessment?**: `true`
+
+Defined in: [src/core-flow/Parallel/types.ts:10](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel/types.ts#L10)
+
+Include standing and coverage for direct Agent executions in the exit event.
+
+***
+
 ### groupTranslator?
 
 > `readonly` `optional` **groupTranslator?**: [`GroupTranslator`](/docs/api/interfaces/GroupTranslator)\<`unknown`\>
 
-Defined in: [src/core-flow/Parallel/types.ts:40](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel/types.ts#L40)
+Defined in: [src/core-flow/Parallel/types.ts:42](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel/types.ts#L42)
 
 Optional per-COMPOSITION translator (UI-agnostic). When attached,
 `runner.getUIGroup()` invokes it with the Parallel's
@@ -33,7 +43,7 @@ When omitted, `getUIGroup()` returns `undefined`.
 
 > `readonly` `optional` **id?**: `string`
 
-Defined in: [src/core-flow/Parallel/types.ts:10](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel/types.ts#L10)
+Defined in: [src/core-flow/Parallel/types.ts:12](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel/types.ts#L12)
 
 ***
 
@@ -41,7 +51,7 @@ Defined in: [src/core-flow/Parallel/types.ts:10](https://github.com/footprintjs/
 
 > `readonly` `optional` **name?**: `string`
 
-Defined in: [src/core-flow/Parallel/types.ts:9](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel/types.ts#L9)
+Defined in: [src/core-flow/Parallel/types.ts:11](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel/types.ts#L11)
 
 ***
 
@@ -49,7 +59,7 @@ Defined in: [src/core-flow/Parallel/types.ts:9](https://github.com/footprintjs/a
 
 > `readonly` `optional` **structureRecorders?**: readonly `StructureRecorder`[]
 
-Defined in: [src/core-flow/Parallel/types.ts:25](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel/types.ts#L25)
+Defined in: [src/core-flow/Parallel/types.ts:27](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel/types.ts#L27)
 
 Optional build-time recorders passed through to footprintjs's
 `flowChart()` factory. Each recorder observes per-node build

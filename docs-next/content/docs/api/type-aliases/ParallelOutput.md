@@ -6,4 +6,4 @@ title: ParallelOutput
 
 > **ParallelOutput** = `string`
 
-Defined in: [src/core-flow/Parallel/types.ts:54](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel/types.ts#L54)
+Defined in: [src/core-flow/Parallel/types.ts:56](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Parallel/types.ts#L56)

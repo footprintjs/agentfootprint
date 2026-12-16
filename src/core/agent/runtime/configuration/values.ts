@@ -58,6 +58,7 @@ export class AgentConfigurationValues implements AgentConfiguration {
   declare writeTracking: AgentConfiguration['writeTracking'];
   declare commitValues: AgentConfiguration['commitValues'];
   declare writeProvenance: AgentConfiguration['writeProvenance'];
+  declare argumentHandoffs?: AgentConfiguration['argumentHandoffs'];
   declare credentialProvider?: AgentConfiguration['credentialProvider'];
   declare artifactStore?: AgentConfiguration['artifactStore'];
   declare artifactAutoPresent?: AgentConfiguration['artifactAutoPresent'];
@@ -100,6 +101,7 @@ export class AgentConfigurationValues implements AgentConfiguration {
   recordSystemPromptValue: AgentConfiguration['recordSystemPromptValue'] = false;
   recordReceiptValue: AgentConfiguration['recordReceiptValue'] = true;
   recordUsageReceipts = false;
+  recordGatewayAttempts = false;
   declare answerValidationConfig?: AgentConfiguration['answerValidationConfig'];
   declare negativeClaimsConfig?: AgentConfiguration['negativeClaimsConfig'];
   declare typedNegativeClaimsConfig?: AgentConfiguration['typedNegativeClaimsConfig'];

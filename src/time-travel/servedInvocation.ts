@@ -116,7 +116,8 @@ async function readTree(
   } as const;
 }
 
-function readLocated(
+/** @internal Shared fold for validated native positions. */
+export function readLocated(
   address: RecordedModelCall,
   call: { readonly tree: FoldSourceLike; readonly log: readonly CommitBundle[] },
   run: { readonly tree: FoldSourceLike; readonly log: readonly unknown[] },

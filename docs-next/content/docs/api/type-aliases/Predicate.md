@@ -6,7 +6,7 @@ title: Predicate
 
 > **Predicate** = (`input`) => `boolean`
 
-Defined in: [src/core-flow/Conditional.ts:75](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L75)
+Defined in: [src/core-flow/Conditional.ts:78](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L78)
 
 ## Parameters
 

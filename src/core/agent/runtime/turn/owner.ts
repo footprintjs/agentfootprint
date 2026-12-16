@@ -1,3 +1,4 @@
+import { passModeFields } from '../../passMode.js';
 import { deliverHostReply } from '../../hostEnd/delivery.js';
 import { verificationPlanFields } from '../../verificationPlan.js';
 import { startRunRecording } from '../recording/recording.js';
@@ -348,6 +349,7 @@ export async function runLeg(
       );
       throw new RunCheckpointError(cause, {
         ...checkpoint,
+        ...passModeFields(this.configuration.reactMode),
         ...verificationPlanFields(this.configuration.answerValidationConfig),
         ...(state?.resolvedCurrentTurnData && { currentTurnDataRequired: true }),
         ...(state?.turnCatalogCapture && { turnCatalogCapture: state.turnCatalogCapture }),

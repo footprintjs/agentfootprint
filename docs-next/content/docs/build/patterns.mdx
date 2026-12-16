@@ -40,6 +40,20 @@ Every `Agent` runs a ReAct loop: some `SystemPrompt / Messages / Tools` preamble
 |---|---|---|
 | `'dynamic'` (default) | InjectionEngine (all three slots) | All three slots + loop body |
 | `'classic'` | Messages only | Messages slot + loop body (context engineered once) |
+| `'dynamic-grouped'` | `sf-llm-call` | All three slots and the model inside one visit, with routing and tools outside |
+| `'dynamic-whole-pass'` (experimental) | `sf-react-pass` | Results, window, model, routing and selected action inside each visit |
+
+### Inspect a complete pass
+
+Use `Agent.create({ provider, model, reactMode: 'dynamic-whole-pass' })` to inspect the decision and the action together. Setup runs once. Each native pass contains its own `sf-llm-call` child. The root follows the branch chosen in that pass and runs Final once on normal completion. A tool pause resumes inside that pass. Keep the original trusted checkpoint intact and choose the same mode on the restoring agent.
+
+The injection delta compares the complete declared buckets across passes, including an empty bucket. The served request and its receipt tell you which instructions actually reached the provider. To inspect one saved call, keep the exact parent visit, child invocation path and local commit from the authorized recording. A fresh executor needs access to the archived leg for earlier evidence.
+
+The extra boundaries can increase storage. A shorter root chain can still exceed the viewer's node limit. Check `openSavedRecording` and its part statuses before offering a replay, and preserve any unavailable result.
+
+For a recording filed in parts, import `openSavedPassIndex` from `agentfootprint/observe`. Supply a scope-bound store and a synchronous permission check for that recording in `SavedPassOptions`. A ready `SavedPassIndex` lists direct passes only. Pass a `SavedPassAddress` from this index to `readPass` and check the returned `SavedPass` status before displaying any input. A selection checks permission again, validates the selected parent and model parts and folds the original model commit. The reply carries `scope: 'partial'`. It always includes the privacy warning because it leaves the root's policy marker unopened. There is no full timeline or automatic fallback. Flat, model-only grouped, whole-file and incomplete recordings still use their existing readers.
+
+<CodeFile path="examples/features/151-pass-index.ts" region="pass" title="Inspect one saved pass and revoke access" />
 
 ### Dynamic ReAct (default)
 
@@ -450,13 +464,13 @@ Conditional.create({ name: 'triage' })
 
 For dynamic specialist hand-offs inside a loop, use the `swarm()` factory shown above rather than hand-wiring the Conditional + Loop yourself.
 
-### Record a Sequence group assessment
+### Record a group assessment
 
-Enable `groupAssessment` for a directly run Sequence. Its final `agentfootprint.composition.exit` event carries the standing and assessment coverage. This option stores zero witness examples.
+Enable `groupAssessment` for a directly run Sequence, Parallel, Conditional or Loop. Its final `agentfootprint.composition.exit` event carries the standing and assessment coverage. This option stores zero witness examples.
 
 <CodeFile path="examples/core-flow/07-group-assessment.ts" region="opt-in" title="Opt in to a group assessment" />
 
-The assessment uses the member's committed evidence. A serialized checkpoint restore starts a fresh log and reports incomplete coverage for the missing prefix. If a direct member's evidence is unavailable under its disclosure policy, coverage also stays incomplete. The Sequence returns the last step's answer.
+The assessment uses the member's committed evidence. A serialized checkpoint restore starts a fresh log and reports incomplete coverage for the missing prefix. If a direct member's evidence is unavailable under its disclosure policy, coverage also stays incomplete. The Sequence returns the last step's answer. A Conditional counts only the chosen branch. Parallel includes every direct branch. A Loop checks each physical visit, preserving earlier doubt. Missing assessments and nested groups leave coverage incomplete. None of these checks edits the delivered text.
 
 ---
 

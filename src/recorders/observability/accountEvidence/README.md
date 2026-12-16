@@ -15,6 +15,7 @@ cannot use this projection as a general recording or commit log.
 | --- | --- |
 | [Facade](../accountEvidence.ts) | Attach a private capture to the recorder's result and check it against the detached export before filing. |
 | [fields.ts](fields.ts) | Select the event, stage and final state fields read by the account, including the complete terminal verdict. |
+| [archive.ts](archive.ts) | Read an eligible earlier format-2 base in memory. Match a resumed tool to its held history and exact occurrence before folding. |
 | [book.ts](book.ts) | As events arrive, index identical facts once and group adjacent events by stage and session. Each index still denotes one event in its original order. |
 | [read.ts](read.ts) | Verify version, bounds, references, owner and completion before restoring the input to the regular fold. |
 

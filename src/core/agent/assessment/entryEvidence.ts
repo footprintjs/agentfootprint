@@ -2,6 +2,7 @@ import { readOwnList } from '../../../lib/boundedJson.js';
 import { readCallOccurrenceKey } from '../../../lib/callOccurrence.js';
 import { DEFAULT_MAX_EVENTS } from '../../../events/eventTail.js';
 import { toolRanOf } from '../../../semantics/toolRan.js';
+import { copyRetryProof, type RetryProof } from '../honesty/toolRetry.js';
 import { enteredToolCallKey, MAX_ENTERED_TOOL_CALLS } from '../honesty/enteredToolCalls.js';
 import { readCallOccurrences } from '../recordedCalls.js';
 import { isRecord } from './recordValues.js';
@@ -19,16 +20,28 @@ export function entryEvidenceOf(value: unknown, complete?: unknown) {
     MAX_ENTERED_TOOL_CALLS,
   );
   const keys = new Set<string>();
+  const retries: { key: string; proof: RetryProof }[] = [];
+  let ambiguous = false;
   let unread = list === undefined || list.unread > 0;
   for (const row of list?.entries ?? []) {
     const key = enteredToolCallKey(row);
     if (key === undefined) unread = true;
-    else keys.add(key);
+    else {
+      if (keys.has(key)) ambiguous = true;
+      keys.add(key);
+      if (Object.hasOwn(row as object, 'retryProposal'))
+        retries.push({ key, proof: copyRetryProof(row as object) });
+    }
   }
   const claimedComplete = legacy
     ? Object.getOwnPropertyDescriptor(value, 'complete')?.value
     : complete;
-  return { keys, complete: !unread && claimedComplete === true, legacy };
+  return {
+    keys,
+    ...(!ambiguous && retries.length > 0 && { retries }),
+    complete: !unread && claimedComplete === true,
+    legacy,
+  };
 }
 
 /** Earlier key-bearing recordings can prove entry with their scoped tool-end. */

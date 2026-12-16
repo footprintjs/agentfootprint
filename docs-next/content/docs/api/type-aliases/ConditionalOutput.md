@@ -6,4 +6,4 @@ title: ConditionalOutput
 
 > **ConditionalOutput** = `string`
 
-Defined in: [src/core-flow/Conditional.ts:71](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L71)
+Defined in: [src/core-flow/Conditional.ts:74](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Conditional.ts#L74)

@@ -4,8 +4,9 @@
 
 - Source links are produced in the flat chart only. A grouped run's record
   carries no source-link channel.
-- Source links for an argument's declared source wait for cross-scope support
-  because its check, default fill, or kept-answer reuse runs in the inputs sub-flow.
+- The separate `readArgumentHandoff` reader follows one native inputs boundary
+  for a checked result or current user quote. Defaults and kept-answer reuse
+  have no such proof. The Foottrace source-link page stays scope-local.
 - An Agent chart mounted directly in an engine host records served rows only.
   Witnesses require AgentFootprint's own run and its native privacy policy.
 - A row whose checked output write cannot be determined yields no source link or gap.
@@ -58,7 +59,7 @@
   outcome and selected result declarations after `.window()` evicts the model's
   copy. Checks that need the original text or app-provided row paths can say
   less. A later completion cannot clear an earlier failure by matching its
-  arguments. The current dispatch records no retry link to the earlier call.
+  arguments. Only a trusted `retryIdentity` attestation links a specific failed occurrence.
 - **A correction after an evicted call with the same ID.** When a call's result
   is evicted and a later proposal with the same turn, tool and ID gets a
   library correction or another pre-dispatch row, the remaining rows can look

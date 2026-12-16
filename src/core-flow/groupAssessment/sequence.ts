@@ -14,6 +14,7 @@ interface TerminalAssessment {
 }
 
 interface MemberSettlement {
+  readonly member: string;
   readonly mount: string;
   readonly terminal?: TerminalAssessment;
 }
@@ -44,13 +45,14 @@ function standingOf(assessment: unknown): Standing | undefined {
   }
 }
 
-/** A single opted-in top-level Sequence leg. Scope both physical boundaries before retaining a terminal. */
+/** One direct composition leg. Scope both physical boundaries before retaining a terminal. */
 export function sequenceAssessment(
   steps: readonly string[],
   hasScopeGap: boolean,
   evidence: SequenceEvidence,
+  kind: 'Sequence' | 'Parallel' | 'Conditional' | 'Loop' = 'Sequence',
 ) {
-  const mounts = new Set(steps.map((step) => `step-${step}`));
+  const mounts = new Set(kind === 'Sequence' ? steps.map((step) => `step-${step}`) : steps);
   const terminalByMember = new Map<string, TerminalAssessment>();
   const finalByMember = new Map<string, TerminalAssessment>();
   const settlements = new Map<string, MemberSettlement>();
@@ -88,13 +90,16 @@ export function sequenceAssessment(
 
       if (mounts.has(id)) {
         const mount = context.runtimeStageId;
-        const prior = settlements.get(id);
+        // A loop may execute the same logical body at different physical mounts.
+        const key = kind === 'Loop' ? mount : id;
+        const prior = settlements.get(key);
         if (prior) {
           if (prior.mount !== mount) conflictingSettlement = true;
           return;
         }
         const terminal = finalByMember.get(id);
-        settlements.set(id, {
+        settlements.set(key, {
+          member: id,
           mount,
           ...(terminal?.position.drillPath[0] === mount && { terminal }),
         });
@@ -117,7 +122,7 @@ export function sequenceAssessment(
 
   return {
     recorder,
-    summarize() {
+    summarize(expected = kind === 'Conditional' ? 1 : mounts.size) {
       // Verify addresses together in the live native Finalize stage. The default
       // path and runs without a retained terminal take no extra snapshot.
       let snapshot: ReturnType<RunView['snapshot']>;
@@ -128,15 +133,15 @@ export function sequenceAssessment(
           // A failed evidence read does not change delivery.
         }
       }
-      const members = [...settlements.entries()].map(([id, { terminal }]): MemberStanding => {
-        const standing = committedStanding(id, terminal, snapshot);
+      const members = [...settlements.values()].map(({ member, terminal }): MemberStanding => {
+        const standing = committedStanding(member, terminal, snapshot);
         return standing === undefined
           ? { coverage: 'incomplete' }
           : { standing, coverage: 'complete' };
       });
       return reduceGroupStanding(
         members,
-        hasScopeGap || conflictingSettlement || settlements.size < mounts.size,
+        hasScopeGap || conflictingSettlement || settlements.size !== expected,
       );
     },
   };

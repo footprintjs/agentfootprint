@@ -1,3 +1,4 @@
+import { activePass, updatePass } from '../../passMode.js';
 import {
   ownsCatalogLeg,
   bindCatalogLeg,
@@ -125,8 +126,10 @@ export async function resumeLeg(
   // (`consentRequest.ts` · `watchDecisionUse`) — so a resume that fails
   // without reaching it, refused or aborted, used nothing.
   const citationsEnabled = this.configuration.citationOptions !== undefined;
-  checkpoint = resumeCitationCheckpoint(checkpoint, citationsEnabled);
-  const state = resumeStateOf(checkpoint);
+  const mode = this.configuration.reactMode;
+  checkpoint = updatePass(checkpoint, mode, (cp) => resumeCitationCheckpoint(cp, citationsEnabled));
+  const root = resumeStateOf(checkpoint);
+  const state = activePass(checkpoint, mode) ?? root;
   requireVerificationPlan(state, this.configuration.answerValidationConfig);
   const changeInstructions = (state.resumeAppendedInstructions ?? '') !== (instructions ?? '');
   if (changeInstructions && protectsPrompt(state)) {
@@ -146,7 +149,7 @@ export async function resumeLeg(
   const address = catalog && capture?.address;
   const previousLegId = checkpoint.pausedExecution?.runId;
   const sourceDeclarationCorrection = sourceDeclarationCorrectionOf(
-    checkpoint.sharedState,
+    state,
     'sourceDeclarationCorrectionSpent',
   );
   if (
@@ -162,12 +165,9 @@ export async function resumeLeg(
   // re-asked (`true`) is refused on an agent built without `.answerReview()`:
   // that agent cannot account for the review the request carries. An unspent
   // latch leaves nothing to account for — the unarmed chart never reads it.
-  if (
-    checkpoint.sharedState?.answerReviewSpent === true &&
-    this.configuration.answerReview === undefined
-  )
+  if (state.answerReviewSpent === true && this.configuration.answerReview === undefined)
     throw new TypeError('Resume requires the answer review setting used by the paused request.');
-  const sourceEvidence = sourceEvidenceOf(checkpoint.sharedState);
+  const sourceEvidence = sourceEvidenceOf(state);
   const sourceEvidenceConfig = this.configuration.sourceEvidenceConfig;
   if (sourceEvidenceConfig === undefined && sourceEvidence !== undefined)
     throw new TypeError('Resume requires the source evidence setting used by the paused agent.');
@@ -194,12 +194,12 @@ export async function resumeLeg(
   // a checkpoint carries no request, and a resume without one serves none.
   const resumeRequest = requestOf(options, 'Agent.resume');
   if (this.configuration.negativeClaimsConfig !== undefined) {
-    const prior = negativeCheckpointOf(checkpoint.sharedState ?? {});
+    const prior = negativeCheckpointOf(state);
     if (prior === undefined)
       throw new TypeError(
         'Negative-claims pause checkpoint is missing its private evidence carrier.',
       );
-  } else if (negativeCheckpointOf(checkpoint.sharedState ?? {}) !== undefined) {
+  } else if (negativeCheckpointOf(state) !== undefined) {
     throw new TypeError('Resume requires the negative-claims setting used by the paused agent.');
   }
   // The policy the paused run was covered by, carried in its own state
@@ -286,16 +286,14 @@ export async function resumeLeg(
       options?.signal,
       options?.env?.signal,
     );
-  checkpoint = withoutPriorInitialArgumentChecks(withdrawProvenWindow(checkpoint, input, decision));
+  checkpoint = withoutPriorInitialArgumentChecks(
+    updatePass(checkpoint, mode, (cp) => withdrawProvenWindow(cp, input, decision)),
+  );
   // Typed data collection is not consent. Validate before changing any run state.
   const awaitingInput = gate === undefined ? readAwaitingInput(checkpoint.pauseData) : undefined;
   let answeredAsk: AnsweredAsk | undefined;
   if (awaitingInput !== undefined) {
-    const answered = applyInputResponse(
-      awaitingInput,
-      input,
-      this.timeAnswerContextOf(checkpoint.sharedState),
-    );
+    const answered = applyInputResponse(awaitingInput, input, this.timeAnswerContextOf(state));
     if ('cancel' in answered) {
       throw new TypeError(
         '[input request] Cancel a hosted request through its host, or abandonPause() before starting another run.',
@@ -420,6 +418,19 @@ export async function resumeLeg(
               }),
           },
         };
+  const admittedCheckpoint =
+    state === root || legCheckpoint === checkpoint
+      ? legCheckpoint
+      : updatePass(legCheckpoint, mode, (cp) => ({
+          ...cp,
+          sharedState: {
+            ...cp.sharedState,
+            ...(changeInstructions && { resumeAppendedInstructions: instructions ?? '' }),
+            ...(leg.policy && { runRedaction: carriedRunPolicy(leg.policy) }),
+            ...(coverCatalog &&
+              capture && { turnCatalogCapture: coveredCatalog(capture), turnCatalogAttempts: [] }),
+          },
+        }));
   // Bind only the origin that the engine actually admits, including a leg that pauses before its next model call.
   const setup =
     catalog && address && previousLegId
@@ -437,7 +448,7 @@ export async function resumeLeg(
       {
         kind: 'resume',
         mode: 'fresh',
-        checkpoint: admitPauseCatalogHistory(legCheckpoint),
+        checkpoint: admitPauseCatalogHistory(admittedCheckpoint),
         input,
         options: resumeOptions,
       },

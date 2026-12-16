@@ -7,7 +7,7 @@ import {
 import { memberRunArg } from '../../memberRun.js';
 
 /** Whole boundary mappers, owned by the grouped chart facade. */
-export function groupedEngineBoundary(deps: AgentChartDeps) {
+export function groupedEngineBoundary(deps: AgentChartDeps, wholePass = false) {
   return {
     input: (parent: Record<string, unknown>) => ({
       iteration: parent.iteration as number | undefined,
@@ -23,11 +23,12 @@ export function groupedEngineBoundary(deps: AgentChartDeps) {
         | ReadonlyArray<{ toolName: string; result: string; toolCallId: string }>
         | undefined,
       activatedInjectionIds: (parent.activatedInjectionIds as readonly string[] | undefined) ?? [],
-      // Last turn's per-slot active set for the engine's Delta stage. In the
-      // grouped chart the sf-llm-call scope re-seeds each turn, so this is
-      // not yet carried across turns — Delta degrades to "all added" here
-      // (the flat/default chart carries it via the persistent parent scope).
-      priorActiveByslot: (parent.activeByslot as ActiveBySlot | undefined) ?? EMPTY_ACTIVE_BY_SLOT,
+      // Only whole-pass carries the exact preceding buckets into a fresh turn.
+      // Preserve the historical grouped mode's empty prior unchanged.
+      priorActiveByslot:
+        (wholePass
+          ? (parent.priorPassSlots as readonly ActiveBySlot[] | undefined)?.[0]
+          : (parent.activeByslot as ActiveBySlot | undefined)) ?? EMPTY_ACTIVE_BY_SLOT,
       // Skill-graph cursor from the previous iteration (carried into sf-llm-call
       // by its outer boundary below). The `from`-gate for the route triggers.
       currentSkillId: parent.currentSkillId as string | undefined,

@@ -15,7 +15,7 @@ export interface TraceCauseOptions extends WalkLimits {
   readonly backward?: TraversalLimits;
   /** Omit to leave all remaining total work available to impact. */
   readonly impact?: TraversalLimits;
-  /** Maximum served JSON characters. Oversize evidence is withheld with an explicit truncated gap. */
+  /** Maximum served JSON characters. A truncated indexed backward walk can retain a prefix of complete edges. Other oversize evidence is withheld with a truncated gap. */
   readonly maxChars?: number;
 }
 

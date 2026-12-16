@@ -16,6 +16,26 @@ wrapper made a different guess about the same missing facts.
 A `RecordingEnvelope` is the producer-owned answer: one format string, and every
 field either a fact the library can prove or a fact you stated.
 
+## Trace gateway attempts and decisions
+
+Import `decisionRecorder` from `agentfootprint/observe`. This example supplies a
+gateway with a local transport. The recorder observes permission, routing, checker,
+branch and retry decisions. `recordGatewayAttempts` additionally records each
+gateway send until decoding finishes or the exchange stops. A refusal before
+a send has no attempt. A timeout leaves remote execution uncertain.
+
+<CodeFile path="examples/features/150-native-decisions.ts" region="decisions" />
+
+Each `DecisionRecorder` serves one runner. Its `read()` returns a `DecisionTrace`
+with one `NativeDecision` row per retained observation. An HTTP success means the
+adapter returned a decoded answer. It cannot prove which provider events arrived.
+Wait for deferred observers to drain before reading
+and save each leg before starting another. In a saved snapshot, find the recorder
+named `NativeDecisions`. Join rows using the run and runtime stage IDs. Use
+the recorded log ID and drill path with `through` for emitted decisions.
+The limit is 1 to 1,024 rows per leg, default 128. Check `omitted` for rows
+the recorder could not keep. Even zero cannot prove upstream delivery.
+
 ## The narrow waist
 
 The envelope is **the contract**; the other two shapes a finished run leaves in
@@ -325,6 +345,11 @@ return `true` only if the caller can read the entire requested page,
 including any names in its header or read prefix. Check retention and
 grant changes again before delivery.
 
+A producer can ask `inspectInputsOf` about one field. If available,
+`saved.inputs` identifies the latest write and names its read keys with no
+earlier exact write in the root log. The producer keeps these names private.
+An initial value, a default or an absent field can each leave this gap.
+
 When the `OpenIndexedCauseResult` is ready, pass the server's chosen field
 to `latestWriter`. Its `RecordedCauseTarget` supplies an opaque node ID on
 success. An `IndexedCauseGap` at any step means the evidence is unknown.
@@ -342,7 +367,10 @@ this view. Keep names, stage IDs, receipts and storage handles under the
 same access controls as the source record. Delete the index on retention
 with `deleteSqliteCommitIndex(db, ref)` from `foottrace/cause`. An older
 Foottrace without this optional SQLite capability returns `unsupported`.
-Ordinary parts and account readers retain their existing formats.
+With `includeBackward` enabled, a long indexed walk can return the first
+complete edges that fit `maxChars`. The response lists how many fit, groups
+gaps by type and marks the result incomplete and truncated. Smaller budgets
+can leave room only for the gap.
 
 #### Explain a large saved answer
 
@@ -360,10 +388,20 @@ expansion must both fit the host's byte limit. Lost or changed evidence
 makes the account unavailable. The regular history and replay limits remain.
 
 Check `opened.sizes.accountEvidence` for the stored evidence size. If absent,
-the account needs the full recording. This includes older runs, redacted or
-resumed captures, unsupported evidence, and scopes with room only for the
-original parts. The compact input has limits of 32,768 events, 2 MiB stored
-and 8 MiB expanded.
+the host reads the whole recording by default. If the whole recording
+exceeds the limit, a host can opt into a bounded read for older format-2
+archives without an evidence part.
+
+<CodeFile path="examples/features/133-recording-in-parts.ts" region="archive" title="Permit a verified archive read under the host limit" />
+
+The host reads the index and base, verifies every part's ticket and applies
+the current declarations. No recording is rewritten. On a resumed tool call
+the base must retain the history before the pause, the matching proposal,
+its reply and the end event for that exact occurrence. Redacted recordings,
+missing occurrence keys and omissions requiring a subflow log still need
+the whole recording. The compact input has limits of 32,768 events, 2 MiB
+stored and 8 MiB expanded. The base and its expansion must fit the host limit.
+A lost part makes the answer unavailable even when it was cached.
 
 **Gotchas:**
 
@@ -664,20 +702,19 @@ OpenAI streaming still requires its usage option.
 
 ### What the result does not count
 
-`questionUsage` reads the Agent's own model calls, one prepared request each.
-The billed work below is outside it or not guaranteed to be in it, and the
-last two kinds add no gap count, so `incomplete: 0` does not mean "the whole
-bill":
+`questionUsage` counts each direct Agent call once across its snapshot and
+saved recording. This includes model calls inside the Agent's own grouped
+and whole-pass stages.
 
-- **A composition root.** A `Sequence`, `Parallel` or other composition is
-  not an Agent leg. Passed alone, it counts as one unavailable leg however
-  many model calls its members made. Pass each member Agent's own snapshot or
-  recording instead.
-- **Calls a mounted child Agent made.** Not guaranteed to be included. Read
-  the child's own recording.
-- **Helper model calls.** History summarizers, memory fact and beat
-  extractors, and the constrained skill pick call the provider outside the
-  Agent's request receipts.
+A `Sequence`, `Parallel` or other composition root contributes one unavailable
+leg. Its members can share a run ID and restart their epoch numbers, so two
+distinct calls can look identical. To count a member's usage, supply its
+independently captured Agent recording when available.
+
+Mounted child calls and helper calls outside the Agent's request receipts
+add no individual gap count. Helpers include history summarizers, memory fact
+and beat extractors, and the constrained skill pick. An `incomplete` count
+of zero applies only to the observed calls.
 
 The OpenAI adapter reports input that includes its cached share. When the
 reply itemizes that share, fresh input is the remainder and no cache write is

@@ -249,9 +249,9 @@ A window that is still over budget after a fold folds again at the next boundary
 
 ## Where it runs
 
-The compaction stage is the **ReAct loop target** when configured — the first thing each iteration, before the injection engine re-evaluates triggers and before the three context slots compose. So the triggers, the slots and the wire all see one window, and no part of the run reasons over a past the model was not shown.
+When configured, compaction runs before the next model request. If the results layer is enabled, it reads the previous batch of tool results before compaction can fold them away.
 
-Both chart shapes support it (`reactMode: 'dynamic'`, `'classic'` and `'dynamic-grouped'`); in the grouped shape it sits in the outer chart, because the window crosses the `sf-llm-call` boundary as a read-only input.
+In `classic`, `dynamic` and `dynamic-grouped`, look for **Compact** on the root chart. In the experimental `dynamic-whole-pass` mode, open the `sf-react-pass` visit to find it. In both grouped modes, `sf-llm-call` receives the compacted window as a read-only input.
 
 ## What the package exports
 

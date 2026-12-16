@@ -31,6 +31,7 @@
  * back to another source. `readWhole` is all-or-nothing.
  */
 
+import { bindArchive } from './archive.js';
 import { isArtifactRef } from '../../../artifacts/naming.js';
 import { computeArtifactDigest } from '../../../artifacts/payload.js';
 import {
@@ -330,7 +331,9 @@ export async function openSavedRecording(
     };
     const source = storeSource(artifacts, index.runId, binding !== undefined);
     const recording = opened(index, 'parts', source, sizes, caps, signal);
-    return binding ? bindEvidence(recording, binding, source, signal) : recording;
+    if (binding) return bindEvidence(recording, binding, source, signal);
+    bindArchive(recording, index, meta, artifacts);
+    return recording;
   }
   return openWhole(artifacts, meta, caps, signal);
 }

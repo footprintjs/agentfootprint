@@ -86,6 +86,7 @@ export function createTurnRunner({
     lane.activeSessionId = sessionId;
     lane.activeOwner = verified?.userId;
     const bind = (invocation: HostedInvocation) => {
+      approval?.bind?.(invocation);
       if (reply.event !== undefined) {
         stopProtocolEvents = runner.on('*', (event) => {
           const runId = invocation.runId();
@@ -536,7 +537,10 @@ export function createTurnRunner({
       // Persist BEFORE answering: the caller learns the answer only once the
       // conversation that produced it is durable, so a queued next turn can
       // never read state older than the answer already given.
-      if (conversation) await store.persist(sessionId, toEnvelope(conversation));
+      if (conversation) {
+        if (approval?.finalize) await approval.finalize(completed);
+        await store.persist(sessionId, toEnvelope(conversation));
+      }
     }
     // The snapshot just persisted names the run that answered — the same id
     // the run's own recording carries on its `origin` — so stamping a host's

@@ -8,7 +8,8 @@ const fields: Checks<Omit<ArmFacets, 'memory'>> = {
   provider: text,
   window: text,
   scorer: text,
-  reactMode: (value) => ['classic', 'dynamic', 'dynamic-grouped'].includes(value),
+  reactMode: (value) =>
+    ['classic', 'dynamic', 'dynamic-grouped', 'dynamic-whole-pass'].includes(value),
   evidenceGate: posture,
   routing: posture,
   continuity: (value) => value === 'turn' || value === 'conversation',

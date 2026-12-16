@@ -31,6 +31,16 @@ function openDatabase(file: string): SqliteDatabaseLike {
       protected INTEGER NOT NULL DEFAULT 0, generation INTEGER NOT NULL DEFAULT 0,
       phase TEXT NOT NULL, answer INTEGER, effectKey TEXT, effectRevision TEXT, receiptId TEXT
     ) STRICT`);
+    db.exec('BEGIN IMMEDIATE');
+    if (
+      !db
+        .prepare(
+          "SELECT 1 FROM pragma_table_info('durable_approval_sessions_v1') WHERE name='history'",
+        )
+        .get()
+    )
+      db.exec('ALTER TABLE durable_approval_sessions_v1 ADD COLUMN history TEXT');
+    db.exec('COMMIT');
     db.exec('PRAGMA synchronous=FULL');
     return db;
   } catch (error) {
@@ -82,6 +92,7 @@ export function openApprovalDatabase(file: string) {
   }
 
   return {
+    historyRow: read,
     envelope(id: string) {
       const row = read(id);
       return row === undefined ? undefined : checkEnvelope(JSON.parse(row.envelope), id);
@@ -207,6 +218,7 @@ export function openApprovalDatabase(file: string) {
       input: CheckpointEnvelope,
       claim: ApprovalClaim | undefined,
       revision: string,
+      witness?: import('./history.js').ApprovalHistoryWitness,
     ) {
       const checked = checkEnvelope(input, id);
       const next =
@@ -231,7 +243,7 @@ export function openApprovalDatabase(file: string) {
           `INSERT INTO ${TABLE}(sessionId,envelope,owner,gate,protected,phase,effectRevision)
             VALUES(?,?,?,?,?,?,?) ON CONFLICT(sessionId) DO UPDATE SET envelope=excluded.envelope,
             owner=excluded.owner,gate=excluded.gate,protected=excluded.protected,phase=excluded.phase,
-            answer=NULL,
+            answer=NULL,history=? ,
             effectKey=CASE WHEN phase='accepted' THEN effectKey END,
             effectRevision=CASE WHEN phase='accepted' THEN effectRevision ELSE excluded.effectRevision END,
             receiptId=CASE WHEN phase='accepted' THEN receiptId END`,
@@ -243,6 +255,17 @@ export function openApprovalDatabase(file: string) {
           row?.protected === 1 || next ? 1 : 0,
           next ? 'waiting' : 'done',
           next ? revision : null,
+          witness &&
+            claim &&
+            !next &&
+            row?.phase === 'accepted' &&
+            row.receiptId === witness.receiptId &&
+            row.generation === witness.generation &&
+            row.effectRevision === revision &&
+            claim.approved &&
+            !claim.signal?.aborted
+            ? JSON.stringify(witness)
+            : null,
         );
       });
     },

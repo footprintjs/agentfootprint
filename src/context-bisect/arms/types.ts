@@ -107,7 +107,7 @@ export interface ArmFacets {
   /** `LLMProvider.name` of the effective provider. */
   readonly provider?: string;
   readonly model?: string;
-  readonly reactMode?: 'classic' | 'dynamic' | 'dynamic-grouped';
+  readonly reactMode?: 'classic' | 'dynamic' | 'dynamic-grouped' | 'dynamic-whole-pass';
   /** `WindowStrategy.name` — the "sliding-window versus token-budget" axis. */
   readonly window?: string;
   /** `IntentScorer.name` — the "scorer A versus scorer B" axis. */

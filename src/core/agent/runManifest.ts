@@ -55,7 +55,7 @@ export interface RunManifestSources {
   /** The configured cache strategy cannot apply a non-never policy.
    * Fixed metadata only: no prompt, policy predicate, options or credentials. */
   readonly cacheUnsupported?: 'explicit' | 'default';
-  readonly reactMode: 'classic' | 'dynamic' | 'dynamic-grouped';
+  readonly reactMode: 'classic' | 'dynamic' | 'dynamic-grouped' | 'dynamic-whole-pass';
   readonly memories: readonly MemoryDefinition[];
   /** `WindowStrategy.name` from `.window()` / `.compaction()`. */
   readonly windowStrategyName?: string;

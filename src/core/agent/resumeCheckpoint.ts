@@ -1,4 +1,5 @@
 import type { FlowchartCheckpoint } from 'footprintjs';
+import { ownField, plainRecord } from './checkpointDomain.js';
 export { toolDomainStateOf } from './checkpointDomain.js';
 
 /**
@@ -6,13 +7,8 @@ export { toolDomainStateOf } from './checkpointDomain.js';
  * here; footprintjs remains the sole decoder of the native checkpoint protocol.
  */
 export function resumeStateOf(checkpoint: FlowchartCheckpoint): Record<string, unknown> {
-  const state = checkpoint?.sharedState;
-  if (
-    state === null ||
-    typeof state !== 'object' ||
-    Array.isArray(state) ||
-    (Object.getPrototypeOf(state) !== Object.prototype && Object.getPrototypeOf(state) !== null)
-  ) {
+  const state = ownField(checkpoint, 'sharedState');
+  if (!plainRecord(state)) {
     throw new Error('Invalid checkpoint: sharedState must be a plain object.');
   }
   return state;
