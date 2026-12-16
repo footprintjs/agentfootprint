@@ -1,7 +1,10 @@
+import { parseRuntimeStageId } from 'foottrace';
+import { PASS_ID } from '../core/agent/passMode.js';
+import { STAGE_IDS, SUBFLOW_IDS } from '../lib/conventions.js';
 import { stableJson } from '../lib/stableJson.js';
 import { readCallUsage, type ModelUsageAttempt } from '../core/agent/receipt/usage.js';
 import type { PricingTable, TokenKind } from '../provider-contract/types.js';
-import { epochLocations } from './epochs.js';
+import { epochLocations, type EpochLocation } from './epochs.js';
 import { readReceipt, receiptMatchesCall } from './servedView/recordReads.js';
 
 export interface UsageRateCard {
@@ -151,12 +154,23 @@ function add(
   if (!valid || !final) subtotal.incomplete++;
 }
 
+// Only a direct Agent owns (runId, epoch). Mounted siblings can reuse both.
+// A whole pass adds one model mount beneath the pass, with no parent prefix.
+function isDirectCall({ subflowScope, callRuntimeStageId }: EpochLocation): boolean {
+  const owner = subflowScope ?? callRuntimeStageId;
+  if (typeof owner !== 'string') return false;
+  const { stageId, subflowPath } = parseRuntimeStageId(owner);
+  if (subflowScope === undefined)
+    return stageId === STAGE_IDS.CALL_LLM && subflowPath === undefined;
+  return stageId === SUBFLOW_IDS.LLM_CALL && (subflowPath === undefined || subflowPath === PASS_ID);
+}
+
 function collect(sources: readonly unknown[]) {
   const rows = new Map<string, QuestionUsageCall | undefined>();
   let unavailable = 0;
   for (const source of sources) {
     const snapshot = (source as { snapshot?: unknown } | undefined)?.snapshot ?? source;
-    const locations = epochLocations(snapshot);
+    const locations = epochLocations(snapshot).filter(isDirectCall);
     if (locations.length === 0) unavailable++;
     for (const location of locations) {
       const receipt = readReceipt(location).receipt;
@@ -191,12 +205,10 @@ function collect(sources: readonly unknown[]) {
  * attempts. Charges outside those boundaries and provider invoices are
  * unavailable. Missing values stay unknown and cost never affects the run.
  *
- * `incomplete: 0` is not "the whole bill". A composition root counts as one
- * unavailable leg, whatever its members called: pass each member Agent instead.
- * Calls made by a mounted child Agent are not guaranteed to be included, and
- * helper model calls outside the Agent's request receipts (history summarizers,
- * memory extractors, the constrained skill pick) are not. Those two add no gap
- * count.
+ * `incomplete: 0` refers only to observed calls. A composition root counts
+ * as one unavailable leg. Supply a separate Agent recording if captured
+ * independently. Mounted child calls and helper calls outside the owning
+ * Agent's request receipts add no gap count.
  *
  * @example
  * ```ts

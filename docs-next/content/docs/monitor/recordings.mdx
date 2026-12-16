@@ -702,20 +702,19 @@ OpenAI streaming still requires its usage option.
 
 ### What the result does not count
 
-`questionUsage` reads the Agent's own model calls, one prepared request each.
-The billed work below is outside it or not guaranteed to be in it, and the
-last two kinds add no gap count, so `incomplete: 0` does not mean "the whole
-bill":
+`questionUsage` counts each direct Agent call once across its snapshot and
+saved recording. This includes model calls inside the Agent's own grouped
+and whole-pass stages.
 
-- **A composition root.** A `Sequence`, `Parallel` or other composition is
-  not an Agent leg. Passed alone, it counts as one unavailable leg however
-  many model calls its members made. Pass each member Agent's own snapshot or
-  recording instead.
-- **Calls a mounted child Agent made.** Not guaranteed to be included. Read
-  the child's own recording.
-- **Helper model calls.** History summarizers, memory fact and beat
-  extractors, and the constrained skill pick call the provider outside the
-  Agent's request receipts.
+A `Sequence`, `Parallel` or other composition root contributes one unavailable
+leg. Its members can share a run ID and restart their epoch numbers, so two
+distinct calls can look identical. To count a member's usage, supply its
+independently captured Agent recording when available.
+
+Mounted child calls and helper calls outside the Agent's request receipts
+add no individual gap count. Helpers include history summarizers, memory fact
+and beat extractors, and the constrained skill pick. An `incomplete` count
+of zero applies only to the observed calls.
 
 The OpenAI adapter reports input that includes its cached share. When the
 reply itemizes that share, fresh input is the remainder and no cache write is
