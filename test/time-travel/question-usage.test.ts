@@ -291,6 +291,41 @@ describe('question usage receipts', () => {
     expect(result.tokens.inputTotal).toEqual({ known: 100, incomplete: 0 });
     expect(result.tokens.cacheRead).toEqual({ known: 40, incomplete: 0 });
     expect(result.tokens.thinking).toEqual({ known: 3, incomplete: 0 });
+    // 100 prompt tokens with 40 cached: 60 fresh, and this API bills no cache write.
+    expect(result.tokens.freshInput).toEqual({ known: 60, incomplete: 0 });
+    expect(result.tokens.cacheWrite).toEqual({ known: 0, incomplete: 0 });
+    expect(result.usd.known).toBeCloseTo((60 * 1 + 20 * 2 + 40 * 3) / 1e6);
+    expect(result.usd.incomplete).toBe(0);
+    expect(result.calls[0]!.attempts[0]!.estimate?.complete).toBe(true);
+  });
+
+  it('prices no OpenAI input when the reply does not itemize its cached share', async () => {
+    const provider = openai({
+      _client: {
+        chat: {
+          completions: {
+            create: async () => ({
+              id: 'fixture-call',
+              model: MODEL,
+              choices: [
+                {
+                  index: 0,
+                  message: { role: 'assistant', content: 'done' },
+                  finish_reason: 'stop',
+                },
+              ],
+              usage: { prompt_tokens: 100, completion_tokens: 20 },
+            }),
+          },
+        },
+      },
+    });
+    const { saved } = await run({ ...provider, stream: undefined }, true, MODEL, 'dynamic-grouped');
+    const result = questionUsage([saved], { rateCardFor: () => RATE_CARD });
+    expect(result.tokens.inputTotal).toEqual({ known: 100, incomplete: 0 });
+    // Some of the 100 may be cached input at another rate. Unknown, never guessed as fresh.
+    expect(result.tokens.freshInput).toEqual({ known: null, incomplete: 1 });
+    expect(result.tokens.cacheWrite).toEqual({ known: null, incomplete: 1 });
     expect(result.usd.known).toBeCloseTo(40 / 1e6);
     expect(result.usd.incomplete).toBe(1);
   });
