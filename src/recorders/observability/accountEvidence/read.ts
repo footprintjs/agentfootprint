@@ -134,7 +134,10 @@ export function readAccountEvidence(
     const { digest, ...body } = data;
     const { version, runId, sharedState } = body;
     required(
-      version === EVIDENCE_VERSION && typeof runId === 'string' && runId.length > 0 && runId.length <= 1024,
+      version === EVIDENCE_VERSION &&
+        typeof runId === 'string' &&
+        runId.length > 0 &&
+        runId.length <= 1024,
     );
     required(expectedRunId === undefined || expectedRunId === runId);
     required(
