@@ -3,6 +3,7 @@ import type { LLMRequest, LLMToolSchema } from '../../../provider-contract/types
 import { UnsupportedThinkingError } from '../../../thinking/errors.js';
 import type { CacheCommandReason } from '../../../provider-contract/requestObserver.js';
 import { UnsupportedToolChoiceError } from '../../../provider-contract/forcedToolChoice.js';
+import { checkpointMarkers } from '../../../provider-contract/checkpointRoute.js';
 import { anthropicModelFamily, anthropicTakesForcedToolChoice } from '../anthropicModels.js';
 import { applyCacheMarkers, type BedrockMessagePosition } from '../bedrockCacheWire.js';
 import { bedrockModelArn } from '../bedrockModelArn.js';
@@ -20,6 +21,8 @@ export function buildInput(
   defaultMaxTokens: number,
   cacheFacts: BedrockCacheFacts | undefined,
   defaultParallelToolCalls?: boolean,
+  /** This instance's own model resolver, the recipient a named checkpoint was planned for. */
+  checkpointRoute?: (asked: string) => string,
 ): {
   readonly input: BedrockConverseCommand;
   readonly cache: { reason: CacheCommandReason; points: number };
@@ -76,7 +79,10 @@ export function buildInput(
   if (req.temperature !== undefined) inference.temperature = req.temperature;
   if (req.stop && req.stop.length > 0) inference.stopSequences = [...req.stop];
   input.inferenceConfig = inference;
-  const markers = req.cacheMarkers ?? [];
+  // A named checkpoint was planned against the model the caller asked for. The
+  // shorthand 'bedrock' resolves to another ID here, and the wire compares the
+  // marker with the resolved one, so carry the planned resolution across.
+  const markers = checkpointMarkers(req.cacheMarkers ?? [], req.model, checkpointRoute);
   const points = applyCacheMarkers(input, markers, cacheFacts, positions);
   const reason =
     cacheFacts === undefined
