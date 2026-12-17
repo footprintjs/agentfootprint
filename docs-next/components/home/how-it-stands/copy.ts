@@ -182,11 +182,11 @@ export function answerResult(check: AnswerCheck, data: StandData): string {
 
 /** Stop 6: the standing, as the rule decides it, in order. Each rung names the run that landed on it. */
 export const RULE: readonly { readonly standing: string; readonly when: string; readonly run: StandRunId }[] = [
-  { standing: 'not-sure', when: 'The record holds a reason', run: 'gap' },
-  { standing: 'ask', when: 'The reason is a question waiting on a person', run: 'person' },
+  { standing: 'ask', when: 'Any reason is a question waiting on a person', run: 'person' },
+  { standing: 'not-sure', when: 'The record holds any other reason', run: 'gap' },
   { standing: 'known', when: 'No reason, and your app’s enforcing check passed', run: 'known' },
   { standing: 'consistent', when: 'No reason, and a check ran with nothing against it', run: 'fields' },
-  { standing: 'not-assessed', when: 'Nothing could be checked', run: 'none' },
+  { standing: 'not-assessed', when: 'Nothing could be checked, or the record was kept out', run: 'none' },
 ];
 
 /** Who decides at each stop, whether it is on, and the API, quietly. */
@@ -235,11 +235,11 @@ export function captions(data: StandData): Record<StandChapter, { readonly h: st
     },
     standing: {
       h: 'The standing: one word, and its reason.',
-      s: `A reason makes it ${STANDING_WORDS['not-sure']}; ${STANDING_WORDS.ask} when the reason is a question waiting on a person. With no reason, your app’s enforcing check passing makes it ${STANDING_WORDS.known}. A check that ran with nothing against it makes it ${STANDING_WORDS.consistent}, which is not a verification. With nothing to check, it is ${STANDING_WORDS['not-assessed']}. The same saved recording gives the same word later.`,
+      s: `If any reason is a question waiting on a person, it is ${STANDING_WORDS.ask}; any other reason makes it ${STANDING_WORDS['not-sure']}. With no reason, your app’s enforcing check passing makes it ${STANDING_WORDS.known}. A check that ran with nothing against it makes it ${STANDING_WORDS.consistent}, which is not a verification. With nothing to check, or when the record was kept out (redacted), it is ${STANDING_WORDS['not-assessed']}. The same saved recording gives the same word later.`,
     },
     ledger: {
       h: '“No check ran” is a state.',
-      s: `Every run also files a ledger of the library’s own integrity checks: for each one, how often it passed, failed, did not apply, or could not run. In the field-check run, ${met.length} met something and passed; ${idle.length} found nothing in their scope. Zero findings and zero checks are different things, and the ledger keeps them apart. It is its own record: the standing does not read it.`,
+      s: `Every run also files a ledger of the library’s own integrity checks: for each one, how often it passed, failed, did not apply, or could not run. In the field-check run, ${met.length} met something and passed; ${idle.length} found nothing in their scope. Zero findings and zero checks are different things, and the ledger keeps them apart. It is its own record: the standing does not read this ledger, though the findings of those checks can become reasons on it.`,
     },
     limits: {
       h: 'What it cannot show.',
