@@ -1,0 +1,129 @@
+/*
+ * The How we debug page. The film shell and the clay look are How it works' (how-it-works.css, `.hw-film`): the two
+ * pages are one set. Only this page's own pieces are here: each stop's card colour, the read labels, and the reads as text.
+ */
+
+/* Each stop is a clay card, coloured for what it reads: the answer (the model's grey), the record (gold), the tool (teal). */
+.db-film .sf-cap[data-chapter='wrong'] { --card: #e5484d; --on-card: #ffffff; }
+.db-film .sf-cap[data-chapter='who'] { --card: #4f4a6b; --on-card: #ffffff; }
+.db-film .sf-cap[data-chapter='saw'] { --card: #2b5fd6; --on-card: #ffffff; }
+.db-film .sf-cap[data-chapter='born'] { --card: #ffc700; --on-card: #18181b; }
+.db-film .sf-cap[data-chapter='tool'] { --card: #0b7d71; --on-card: #ffffff; }
+.db-film .sf-cap[data-chapter='explain'] { --card: #ffffff; --on-card: #18181b; }
+.db-film .sf-cap[data-chapter='more'] { --card: #ff8a5c; --on-card: #18181b; }
+.db-film .sf-cap[data-chapter='limits'] { --card: #6747cb; --on-card: #ffffff; }
+.db-film.is-live .sf-cap[data-chapter='explain'] .sf-badge {
+  background: var(--yellow);
+}
+
+/* The read a stop made: quietly, under its words. */
+.db-read {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 12px 0 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.db-read i {
+  padding: 1px 8px;
+  border: 1px solid color-mix(in oklab, currentColor 45%, transparent);
+  border-radius: 999px;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.db-read code {
+  font-family: var(--v2-mono);
+  font-size: 12px;
+  opacity: 0.82;
+  overflow-wrap: anywhere;
+}
+.db-gaps-title {
+  margin: 12px 0 0;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.db-gaps {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.db-more {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.db-more li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+}
+.db-more a {
+  color: inherit;
+}
+.db-more code {
+  font-family: var(--v2-mono);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.db-more i {
+  padding: 0 7px;
+  border: 1px solid color-mix(in oklab, currentColor 40%, transparent);
+  border-radius: 999px;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.db-film.is-live .sf-stage.is-portrait :is(.db-read code, .db-gaps-title, .db-gaps) {
+  display: none;
+}
+.db-film.is-live .sf-stage.is-portrait .db-read {
+  margin-top: 6px;
+}
+.db-film.is-live .sf-stage.is-portrait .db-more {
+  gap: 2px;
+  margin-top: 6px;
+}
+.db-film.is-live .sf-stage.is-portrait .db-more i:not(:first-of-type) {
+  display: none;
+}
+
+/* ── the reads, as text ───────────────────────────────────────────────────── */
+.db-code {
+  margin-top: 8px;
+}
+.db-out {
+  margin: 8px 0 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  font-family: var(--v2-mono);
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.db-out:focus-visible,
+.db-code:focus-visible {
+  outline: 3px solid var(--yellow-ink);
+  outline-offset: 2px;
+}
+.db-h3 {
+  margin: 28px 0 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+.db-reads .hw-list a {
+  color: var(--fg);
+}

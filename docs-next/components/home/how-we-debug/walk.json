@@ -1,0 +1,253 @@
+{
+  "recordedWith": "agentfootprint 21.8.0",
+  "question": "Weather in SF?",
+  "answer": "It is sunny and 88F in SF.",
+  "bug": {
+    "city": "SF",
+    "station": "LAX"
+  },
+  "tools": [
+    "weather",
+    "search",
+    "files",
+    "calendar",
+    "notes"
+  ],
+  "board": [
+    {
+      "id": "history[0]",
+      "key": "history",
+      "stage": "seed",
+      "runtimeStageId": "seed#0",
+      "commit": 0,
+      "from": "person",
+      "value": "Weather in SF?"
+    },
+    {
+      "id": "history[1]",
+      "key": "history",
+      "stage": "tool-calls",
+      "runtimeStageId": "tool-calls#22",
+      "commit": 19,
+      "from": "model",
+      "value": "weather({\"city\":\"SF\"})"
+    },
+    {
+      "id": "history[2]",
+      "key": "history",
+      "stage": "tool-calls",
+      "runtimeStageId": "tool-calls#22",
+      "commit": 19,
+      "from": "tool",
+      "value": "SF: sunny, 88F (station LAX)"
+    },
+    {
+      "id": "llmLatestContent",
+      "key": "llmLatestContent",
+      "stage": "call-llm",
+      "runtimeStageId": "call-llm#40",
+      "commit": 34,
+      "from": "model",
+      "value": "It is sunny and 88F in SF."
+    }
+  ],
+  "who": {
+    "tool": "who_wrote",
+    "call": "who_wrote({key: 'llmLatestContent'})",
+    "output": "'llmLatestContent' was last written by call-llm#40 — \"CallLLM\" (verb: set): \"It is sunny and 88F in SF.\"",
+    "key": "llmLatestContent",
+    "runtimeStageId": "call-llm#40",
+    "stage": "CallLLM",
+    "callNumber": 2,
+    "calls": 2
+  },
+  "saw": {
+    "tool": "servedAt",
+    "call": "servedAt(recording.snapshot, 2)",
+    "output": "{\n  \"epoch\": 2,\n  \"callRuntimeStageId\": \"call-llm#40\",\n  \"basis\": {\n    \"model\": \"mock\",\n    \"provider\": \"mock\",\n    \"runId\": \"1797490376822-0000000001\"\n  },\n  \"system\": {\n    \"text\": \"\",\n    \"pieces\": []\n  },\n  \"messages\": {\n    \"asSent\": [\n      {\n        \"role\": \"user\",\n        \"content\": \"Weather in SF?\"\n      },\n      {\n        \"role\": \"assistant\",\n        \"content\": \"\",\n        \"toolCalls\": [\n          {\n            \"id\": \"call-1\",\n            \"name\": \"weather\",\n            \"args\": {\n              \"city\": \"SF\"\n            }\n          }\n        ]\n      },\n      {\n        \"role\": \"tool\",\n        \"content\": \"SF: sunny, 88F (station LAX)\",\n        \"toolCallId\": \"call-1\",\n        \"toolName\": \"weather\"\n      }\n    ],\n    \"requestOnly\": []\n  },\n  \"tools\": {\n    \"names\": [\n      \"weather\",\n      \"search\",\n      \"files\",\n      \"calendar\",\n      \"notes\"\n    ],\n    \"schemas\": [\n      {\n        \"name\": \"weather\",\n        \"description\": \"Current weather for a city\",\n        \"inputSchema\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"city\": {\n              \"type\": \"string\"\n            }\n          }\n        }\n      },\n      {\n        \"name\": \"search\",\n        \"description\": \"Search the web\",\n        \"inputSchema\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"query\": {\n              \"type\": \"string\"\n            }\n          }\n        }\n      },\n      {\n        \"name\": \"files\",\n        \"description\": \"Read a file\",\n        \"inputSchema\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"path\": {\n              \"type\": \"string\"\n            }\n          }\n        }\n      },\n      {\n        \"name\": \"calendar\",\n        \"description\": \"List calendar events for a day\",\n        \"inputSchema\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"day\": {\n              \"type\": \"string\"\n            }\n          }\n        }\n      },\n      {\n        \"name\": \"notes\",\n        \"description\": \"Read saved notes\",\n        \"inputSchema\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"topic\": {\n              \"type\": \"string\"\n            }\n          }\n        }\n      }\n    ]\n  },\n  \"gaps\": [\n    {\n      \"gap\": \"cache-transform\",\n      \"fields\": [\n        \"cache.transform\",\n        \"cache.transformHash\",\n        \"cache.markersApplied\",\n        \"cache.strategy\",\n        \"system.hash\",\n        \"system.chars\",\n        \"system.pieces\",\n        \"messages.count\",\n        \"messages.entries\",\n        \"messages.requestOnly\",\n        \"tools.names\",\n        \"tools.schemaHashes\",\n        \"tools.forced\",\n        \"tools.withheld\"\n      ],\n      \"why\": \"What reached the provider may differ from the fields below, and nothing on this view would show it. Where another gap on this view covers one of them, that gap is the stronger claim.\"\n    },\n    {\n      \"gap\": \"provider-defaults\",\n      \"fields\": [\n        \"params\"\n      ],\n      \"why\": \"A dial absent below was not recorded; that is not the same as the model running without one. A receipt describes the request as this library last saw it. Whatever handled it after that could have changed it; notes about later preparation do not prove what was sent or accepted.\"\n    }\n  ]\n}",
+    "epoch": 2,
+    "callRuntimeStageId": "call-llm#40",
+    "messages": [
+      {
+        "role": "user",
+        "text": "Weather in SF?"
+      },
+      {
+        "role": "assistant",
+        "text": "weather({\"city\":\"SF\"})"
+      },
+      {
+        "role": "tool",
+        "text": "SF: sunny, 88F (station LAX)"
+      }
+    ],
+    "toolsOffered": [
+      "weather",
+      "search",
+      "files",
+      "calendar",
+      "notes"
+    ],
+    "gaps": [
+      {
+        "gap": "cache-transform",
+        "why": "What reached the provider may differ from the fields below, and nothing on this view would show it. Where another gap on this view covers one of them, that gap is the stronger claim."
+      },
+      {
+        "gap": "provider-defaults",
+        "why": "A dial absent below was not recorded; that is not the same as the model running without one. A receipt describes the request as this library last saw it. Whatever handled it after that could have changed it; notes about later preparation do not prove what was sent or accepted."
+      }
+    ]
+  },
+  "born": {
+    "tool": "backtrack",
+    "call": "backtrack({variable: 'history', element: 2})",
+    "output": "'history'[2] = {\"role\":\"tool\",\"content\":\"SF: sunny, 88F (station LAX)\",\"toolCallId\":\"call-1\",\"toolName\":\"weather\",\"callOccurrenceKey\":[1619930262,3081462360,3243848236,6242064… (199 chars total) — born at tool-calls#22 (\"ToolCalls\", verb: append, attribution: append-verb — engine-recorded, exact). Drill the producer with trace_node('tool-calls#22'), or ask why it wrote this with backtrack({variable: 'history', before: 20}).",
+    "line": "SF: sunny, 88F (station LAX)",
+    "runtimeStageId": "tool-calls#22",
+    "verb": "append",
+    "attribution": "append-verb",
+    "how": "engine-recorded, exact"
+  },
+  "find": {
+    "tool": "find_in_trace",
+    "call": "find_in_trace({query: '88F'})",
+    "output": "FOUND 5 match(es) for '88F' in 12 stage(s), 49 state key(s), 40 committed step(s) — each line ends with the call that opens it:\n- tool-calls#22 wrote 'lastToolResult' (set): {\"toolName\":\"weather\",\"result\":\"SF: sunny, 88F (station LAX)\"} → get_value('tool-calls#22', 'lastToolResult')\n- tool-calls#22 wrote 'toolResults' (set): [{\"toolName\":\"weather\",\"result\":\"SF: sunny, 88F (station LAX)\",\"toolCallId\":\"call-1\",\"callOccurrenceKe… → get_value('tool-calls#22', 'toolResults')\n- tool-calls#22 wrote 'history' (append): …6,624206487,0]}]},{\"role\":\"tool\",\"content\":\"SF: sunny, 88F (station LAX)\",\"toolCallId\":\"call-1\",\"toolName\":\"weath… → get_value('tool-calls#22', 'history')\n- sf-messages#31 wrote 'messagesInjections' (append): …\"recencyFromOrder\":true},{\"contentSummary\":\"SF: sunny, 88F (station LAX)\",\"contentHash\":\"8d2d2d0b\",\"slot\":\"messag… → get_value('sf-messages#31', 'messagesInjections')\n- call-llm#40 wrote 'llmLatestContent' (set): \"It is sunny and 88F in SF.\" → get_value('call-llm#40', 'llmLatestContent')",
+    "query": "88F",
+    "matches": [
+      {
+        "runtimeStageId": "tool-calls#22",
+        "key": "lastToolResult",
+        "verb": "set"
+      },
+      {
+        "runtimeStageId": "tool-calls#22",
+        "key": "toolResults",
+        "verb": "set"
+      },
+      {
+        "runtimeStageId": "tool-calls#22",
+        "key": "history",
+        "verb": "append"
+      },
+      {
+        "runtimeStageId": "sf-messages#31",
+        "key": "messagesInjections",
+        "verb": "append"
+      },
+      {
+        "runtimeStageId": "call-llm#40",
+        "key": "llmLatestContent",
+        "verb": "set"
+      }
+    ]
+  },
+  "tool": {
+    "tool": "inspect_tool_call",
+    "call": "inspect_tool_call({toolCallId: 'call-1'})",
+    "output": "TOOL CALL call-1 — weather\nstep: tool-calls#22 — drill with trace_node('tool-calls#22')\nproposed by the model: {\"city\":\"SF\"}\nran with: the proposed arguments — no governance rule filed a row for call 'call-1'.\nresult: \"SF: sunny, 88F (station LAX)\"\noutcome: ok\nduration: 2ms\n⚠ boundary: what happened INSIDE the tool is not traced — this is the envelope (arguments in, result out) plus what the run itself decided about it.",
+    "toolCallId": "call-1",
+    "toolName": "weather",
+    "runtimeStageId": "tool-calls#22",
+    "proposed": "{\"city\":\"SF\"}",
+    "ranWith": "the proposed arguments — no governance rule filed a row for call 'call-1'.",
+    "result": "\"SF: sunny, 88F (station LAX)\"",
+    "outcome": "ok",
+    "boundary": "what happened INSIDE the tool is not traced — this is the envelope (arguments in, result out) plus what the run itself decided about it."
+  },
+  "account": {
+    "tool": "accountForAnswer",
+    "call": "accountForAnswer(recording)",
+    "output": "You asked: “Weather in SF?”\nIt understood: This app does not route questions to skills.\nIt checked: It ran weather. The tool did not say what it checked.\nIt did not check: weather did not say what it left unchecked.\nIt found: weather returned a result.\nHow sure: Not assessed — this record's committed state holds no verdict the standing can rest on. The library was not set to check the answer's names and numbers.\nAnything wrong: No tool call failed or was refused. The 1 check this report could run found nothing.",
+    "trimmed": "Trimmed: each row's heading and its lines' text, one row a line. The whole return (10 KB as JSON) also holds the run, the question, the answer, the facts and a summary, and gives every line its parts, template, source, status and pointers into the record.",
+    "rows": [
+      {
+        "id": "asked",
+        "heading": "You asked",
+        "lines": [
+          {
+            "text": "“Weather in SF?”",
+            "source": "person",
+            "status": "recorded"
+          }
+        ]
+      },
+      {
+        "id": "understood",
+        "heading": "It understood",
+        "lines": [
+          {
+            "text": "This app does not route questions to skills.",
+            "source": "library",
+            "status": "not-applicable"
+          }
+        ]
+      },
+      {
+        "id": "checked",
+        "heading": "It checked",
+        "lines": [
+          {
+            "text": "It ran weather. The tool did not say what it checked.",
+            "source": "library",
+            "status": "recorded"
+          }
+        ]
+      },
+      {
+        "id": "not-checked",
+        "heading": "It did not check",
+        "lines": [
+          {
+            "text": "weather did not say what it left unchecked.",
+            "source": "library",
+            "status": "recorded"
+          }
+        ]
+      },
+      {
+        "id": "found",
+        "heading": "It found",
+        "lines": [
+          {
+            "text": "weather returned a result.",
+            "source": "library",
+            "status": "recorded"
+          }
+        ]
+      },
+      {
+        "id": "how-sure",
+        "heading": "How sure",
+        "lines": [
+          {
+            "text": "Not assessed — this record's committed state holds no verdict the standing can rest on.",
+            "source": "library",
+            "status": "not-applicable"
+          },
+          {
+            "text": "The library was not set to check the answer's names and numbers.",
+            "source": "library",
+            "status": "not-applicable"
+          }
+        ]
+      },
+      {
+        "id": "anything-wrong",
+        "heading": "Anything wrong",
+        "lines": [
+          {
+            "text": "No tool call failed or was refused.",
+            "source": "library",
+            "status": "recorded"
+          },
+          {
+            "text": "The 1 check this report could run found nothing.",
+            "source": "library",
+            "status": "recorded"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,37 +1,22 @@
 import { PageJsonLd } from '@/components/site/PageJsonLd';
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { HowStory } from '@/components/home/how/HowStory';
-import { StandViewProvider } from '@/components/home/stand/StandView';
+import { DebugFilm } from '@/components/home/how-we-debug/DebugFilm';
+import { DebugReads } from '@/components/home/how-we-debug/DebugReads';
+import type { DebugWalk } from '@/components/home/how-we-debug/types';
+import walkData from '@/components/home/how-we-debug/walk.json';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SITE } from '@/lib/site';
 import '../v2.css';
 import '@/components/home/stand/stand.css';
-import '@/components/site/page-shell.css';
-import '@/components/site/reading.css';
+import '@/components/home/how-it-works/how-it-works.css';
+import '@/components/home/how-we-debug/how-we-debug.css';
 
 const TITLE = 'How we debug a wrong answer — AgentFootprint';
 const DESCRIPTION =
-  'Follow one agent run from a wrong answer through context provenance, backward slicing, and controlled replay.';
+  'One saved run, one wrong answer, walked back to its cause with the library’s read tools. Every step only reads the recording; nothing runs again.';
 
-const CODE = `import { localizeContextBug, rerunWithoutSources, embeddingCache } from 'agentfootprint/observe';
-
-// Point it at the step that went wrong. It ranks the suspects.
-const report = await localizeContextBug({
-  artifacts, // { snapshot, events } from the recorded run
-  embedder: embeddingCache(embedder),
-  atStep: answerStep,
-});
-
-// Remove one source and run the case again.
-const again = await rerunWithoutSources({
-  report,
-  ignore: ['refund-policy'],
-  runner,
-  originalAnswer,
-  embedder: embeddingCache(embedder),
-  answerChanged: (a, b) => a.includes('APPROVED') !== b.includes('APPROVED'),
-});`;
+const walk = walkData as unknown as DebugWalk;
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },
@@ -57,49 +42,25 @@ export const metadata: Metadata = {
 
 export default function HowWeDebugPage() {
   return (
-    <div className="v2-home">
+    <div className="v2-home hw-page">
       <PageJsonLd name="How we debug" path="/how-we-debug/" description={DESCRIPTION} />
-      {/* Tells the CSS a script ran, so a scene only takes up room when it can play. */}
-      {/* eslint-disable-next-line react/no-danger */}
-      <script
-        dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('sf-js')" }}
-      />
-      <StandViewProvider>
-        <HowStory />
-      </StandViewProvider>
-
-      <section className="sc" id="how-next" aria-labelledby="how-code-title">
-        <header className="sc-head">
-          <p className="v2-kicker">What you run</p>
-          <h2 id="how-code-title">Rank the suspects. Then test one.</h2>
-          <p>
-            Both ship today and carry a beta marker. Scores from an embedding are proxies, so the
-            rerun is what tests a source, and only for this case.
-          </p>
-        </header>
-        <pre className="sc-code" tabIndex={0}>
-          <code>
-            {CODE.split('\n').map((line, i) => (
-              <span className="sc-line" key={i}>
-                {line || ' '}
-              </span>
-            ))}
-          </code>
-        </pre>
+      {/* Tells the CSS a script ran, so the hero holds its place until the film boots. */}
+      <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('sf-js')" }} />
+      <DebugFilm walk={walk} />
+      <DebugReads walk={walk} />
+      <nav className="hs-next" aria-label="Where to go next">
         <div className="sc-links">
-          <Link
-            className="v2-button v2-button-primary"
-            href="/docs/debug/localize-context-bug"
-            prefetch={false}
-          >
-            Read the debugging guide <span aria-hidden="true">→</span>
+          <Link className="v2-button v2-button-primary" href="/how-it-works" prefetch={false}>
+            How the record is written: how it works <span aria-hidden="true">→</span>
           </Link>
           <Link className="v2-button v2-button-quiet" href="/how-it-stands" prefetch={false}>
-            Before it answers: how it stands <span aria-hidden="true">→</span>
+            Where claims get compared: how it stands <span aria-hidden="true">→</span>
+          </Link>
+          <Link className="v2-button v2-button-quiet" href="/docs/debug/debug" prefetch={false}>
+            Debugging docs <span aria-hidden="true">→</span>
           </Link>
         </div>
-      </section>
-
+      </nav>
       <SiteFooter />
     </div>
   );
