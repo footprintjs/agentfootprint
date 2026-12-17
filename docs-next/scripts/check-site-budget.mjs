@@ -27,6 +27,15 @@ const ROUTES = [
     limits: { js: 225_000, css: 25_000, html: 45_000, requests: 21 },
   },
   {
+    name: 'how it works',
+    file: 'how-it-works/index.html',
+    // ADDED 2026-12-16 with the route (the scroll film over five recorded runs and
+    // its plain-text records). EXPORT=true measured HTML 20.2 KB, modern JS
+    // 210.1 KB, CSS 32.6 KB, 19 critical requests. Each limit is about 2% over;
+    // one spare request. Every other route's limits hold.
+    limits: { js: 214_500, css: 33_300, html: 20_600, requests: 20 },
+  },
+  {
     name: 'context story',
     file: 'context-engineering/index.html',
     // RAISED 2026-10-29 (context story modern JS gzip 225_000 -> 230_000), for the

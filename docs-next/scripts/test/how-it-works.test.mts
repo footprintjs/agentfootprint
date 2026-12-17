@@ -1,0 +1,83 @@
+/**
+ * /how-it-works shows five recorded runs. This runs the same five agents
+ * against the current library and fails when the checked-in data differs, so the
+ * page cannot keep showing a record the code no longer writes.
+ *
+ * Fix a failure with `npm run gen:how-it-works`, then read the diff: a changed
+ * value may also need new words on the page.
+ */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { FIXTURE } from '../how-it-works/gen.mts';
+import { ANSWER, RUN_IDS, recordHowItWorks } from '../how-it-works/record.mts';
+import type { HowItWorksData } from '../../components/home/how-it-works/types.ts';
+
+const saved = JSON.parse(readFileSync(FIXTURE, 'utf8')) as HowItWorksData;
+const fresh = await recordHowItWorks();
+
+/* The version names the release that wrote the file. The data must match today's source. */
+const dataOf = ({ recordedWith: _version, ...data }: HowItWorksData) => data;
+
+test('the page shows what the five agents record today', () => {
+  assert.deepEqual(
+    dataOf(saved),
+    dataOf(fresh),
+    'components/home/how-it-works/runs.json is stale: run `npm run gen:how-it-works`',
+  );
+  assert.match(saved.recordedWith, /^agentfootprint \d+\.\d+\.\d+/);
+});
+
+test('what the page says about every run holds', () => {
+  for (const id of RUN_IDS) {
+    const run = fresh.runs[id];
+    /* "Same saved recording, same standing later" — when the live run gave one. */
+    if (run.liveStanding !== null) assert.equal(run.standing, run.liveStanding, id);
+    /* The person's question is filed by seed, as a person's words. */
+    const asked = run.entries.find((entry) => entry.id === 'history[0]');
+    assert.deepEqual([asked?.stage, asked?.from], ['seed', 'person'], id);
+    /* The model's request is filed as its words, by the tool-calls stage. */
+    const request = run.entries.find((entry) => entry.from === 'model');
+    assert.deepEqual([request?.id, request?.stage], ['history[1]', 'tool-calls'], id);
+    /* By default every registered tool is sent on every call. */
+    assert.ok(run.calls.length === 2 && run.calls.every((call) => call.tools.join() === 'weather'), id);
+    /* Each reason points at a line the page shows. */
+    for (const reason of run.reasons) assert.ok(run.entries.some((entry) => entry.id === reason.entry), id);
+    /* The account names a voucher on every line. */
+    assert.ok(run.account.every((row) => row.lines.every((line) => line.source.length > 0)), id);
+  }
+});
+
+test('runs a–c: same words, three standings', () => {
+  const runs = (['a', 'b', 'c'] as const).map((id) => fresh.runs[id]);
+  for (const run of runs) {
+    assert.equal(run.answer.text, ANSWER);
+    assert.ok(run.delivered.startsWith(ANSWER));
+    assert.equal(run.plan, undefined);
+  }
+  assert.deepEqual(runs.map((run) => run.standing), ['not-assessed', 'not-sure', 'not-sure']);
+  assert.deepEqual(fresh.runs.b.reasons.map((r) => r.reason), ['call-not-completed']);
+  assert.deepEqual(fresh.runs.c.reasons.map((r) => r.reason), ['coverage-gap', 'declared-absent']);
+});
+
+test('runs d and e: the plan is fixed first, one algorithm per field, each decision its own step', () => {
+  for (const id of ['d', 'e'] as const) {
+    const run = fresh.runs[id];
+    const pin = run.entries.find((entry) => entry.id === 'verificationPlanPin');
+    const firstCall = run.entries.find((entry) => entry.stage === 'tool-calls');
+    /* Written by seed, before the model's first request was filed. */
+    assert.equal(pin?.stage, 'seed', id);
+    assert.ok(pin && firstCall && pin.commit < firstCall.commit, id);
+    assert.equal(run.plan?.mode, 'enforce', id);
+    for (const field of run.plan?.fields ?? []) assert.match(field.algorithm, /^tool-[a-z]+@\d+$/, id);
+    const steps = run.entries.filter((entry) => entry.key === 'standVerifierDecision');
+    assert.deepEqual(steps.map((step) => step.id), ['stand-verifier-1', 'stand-verifier-2'], id);
+    assert.ok(steps.every((step) => step.log === 'final' && step.points?.startsWith('answerValidation.checks[')), id);
+    assert.equal(run.answer.heldBack, true, id);
+  }
+  assert.deepEqual([fresh.runs.d.standing, fresh.runs.d.support, fresh.runs.d.withheld], ['known', 'answer-validation', false]);
+  const temp = fresh.runs.e.plan?.fields.find((field) => field.key === 'tempF');
+  assert.deepEqual([temp?.decision, temp?.reason], ['checked-fail', 'differs-from-read']);
+  assert.deepEqual([fresh.runs.e.standing, fresh.runs.e.withheld], ['not-sure', true]);
+  assert.ok(!fresh.runs.e.delivered.includes('75'), 'the withheld answer never reached the caller');
+});
