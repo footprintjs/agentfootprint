@@ -1,17 +1,24 @@
 import { PageJsonLd } from '@/components/site/PageJsonLd';
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { StandRuns } from '@/components/home/how-it-stands/StandRuns';
+import { StandsFilm } from '@/components/home/how-it-stands/StandsFilm';
+import type { StandData } from '@/components/home/how-it-stands/types';
+import standsData from '@/components/home/how-it-stands/stands.json';
 import { StandGrid } from '@/components/home/stand/StandGrid';
 import { StandHonesty } from '@/components/home/stand/StandHonesty';
-import { StandPlaces } from '@/components/home/stand/StandPlaces';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SITE } from '@/lib/site';
 import '../v2.css';
 import '@/components/home/stand/stand.css';
+import '@/components/home/how-it-works/how-it-works.css';
+import '@/components/home/how-it-stands/how-it-stands.css';
 
 const TITLE = 'How an answer stands — AgentFootprint';
 const DESCRIPTION =
   'How AgentFootprint holds an agent’s claims to a record it did not write: what gets checked, who decides, and what the record cannot show.';
+
+const data = standsData as unknown as StandData;
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },
@@ -37,20 +44,12 @@ export const metadata: Metadata = {
 
 export default function HowItStandsPage() {
   return (
-    <div className="v2-home hs">
+    <div className="v2-home hs hw-page">
       <PageJsonLd name="How it stands" path="/how-it-stands/" description={DESCRIPTION} />
-      <header className="hs-hero">
-        <p className="v2-kicker">How it stands</p>
-        <h1>How an answer is held to the record.</h1>
-        <p>
-          The model can say anything. This page shows where its claims get compared, who decides, what happens next, and
-          what we cannot show.
-        </p>
-        <p className="hs-def">
-          Honest, here, means a claim stays within its evidence. It does not mean the claim is true.
-        </p>
-      </header>
-      <StandPlaces />
+      {/* Tells the CSS a script ran, so the hero holds its place until the film boots. */}
+      <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('sf-js')" }} />
+      <StandsFilm data={data} />
+      <StandRuns data={data} />
       <StandGrid />
       <StandHonesty />
       <nav className="hs-next" aria-label="Where to go next">

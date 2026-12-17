@@ -1,0 +1,116 @@
+/*
+ * The How it stands page. The film shell and the clay look are How it works' (how-it-works.css, `.hw-film`): the
+ * three internals pages are one set. Only this page's own pieces are here: each stop's card colour, the quiet
+ * "who decides" labels, the answer checks, the standing's rule, and the reference below the film.
+ */
+
+/* Each stop is a clay card, coloured for where it sits: the gate (rose), the tool (teal), your app (violet), the record (gold). */
+.st-film .sf-cap[data-chapter='shape'] { --card: #e5484d; --on-card: #ffffff; }
+.st-film .sf-cap[data-chapter='rule'] { --card: #4f4a6b; --on-card: #ffffff; }
+.st-film .sf-cap[data-chapter='person'] { --card: #ff8fab; --on-card: #18181b; }
+.st-film .sf-cap[data-chapter='result'] { --card: #0b7d71; --on-card: #ffffff; }
+.st-film .sf-cap[data-chapter='answer'] { --card: #6747cb; --on-card: #ffffff; }
+.st-film .sf-cap[data-chapter='standing'] { --card: #ffc700; --on-card: #18181b; }
+.st-film .sf-cap[data-chapter='ledger'] { --card: #ffffff; --on-card: #18181b; }
+.st-film .sf-cap[data-chapter='limits'] { --card: #ff8a5c; --on-card: #18181b; }
+.st-film.is-live .sf-cap[data-chapter='ledger'] .sf-badge {
+  background: var(--yellow);
+}
+
+.st-def {
+  margin: 10px 0 0;
+  font-size: 14px;
+  font-weight: 650;
+  opacity: 0.85;
+}
+
+/* Who decides, whether it is on, and the API: quietly, under the words. */
+.st-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 12px 0 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.st-who i,
+.st-checks i,
+.st-rule i {
+  padding: 1px 8px;
+  border: 1px solid color-mix(in oklab, currentColor 45%, transparent);
+  border-radius: 999px;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.st-who code,
+.st-checks code {
+  font-family: var(--v2-mono);
+  font-size: 12px;
+  opacity: 0.82;
+  overflow-wrap: anywhere;
+}
+.st-checks,
+.st-rule {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.st-checks li,
+.st-rule li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+}
+.st-checks code {
+  flex-basis: 100%;
+}
+.st-rule i {
+  border: 0;
+  background: rgb(255 255 255 / 78%);
+}
+.st-rule i[data-standing='known'] { color: #0f6b3b; }
+.st-rule i[data-standing='consistent'],
+.st-rule i[data-standing='ask'] { color: #1d4ed8; }
+.st-rule i[data-standing='not-sure'] { color: #9a4a06; }
+.st-rule i[data-standing='not-assessed'] { color: #4b4860; }
+.st-rule small {
+  opacity: 0.75;
+}
+.st-film.is-live .sf-stage.is-portrait :is(.st-who code, .st-checks code, .st-rule small, .st-def) {
+  display: none;
+}
+.st-film.is-live .sf-stage.is-portrait :is(.st-who, .st-checks, .st-rule) {
+  gap: 2px 6px;
+  margin-top: 6px;
+}
+
+/* ── the runs, as text, and the reference below ───────────────────────────── */
+.st-runs .hw-facts code {
+  overflow-wrap: anywhere;
+}
+.st-runs .hw-table-wrap + .hw-run,
+.st-runs .hw-run + .hw-table-wrap {
+  margin-top: 18px;
+}
+.hs-ref {
+  max-width: 1120px;
+  margin: 56px auto 0;
+  padding: 0 clamp(16px, 4vw, 40px);
+}
+.hs-ref h2 {
+  margin: 0;
+  font-size: clamp(24px, 3vw, 34px);
+  letter-spacing: -0.02em;
+}
+.hs-ref p:not(.v2-kicker) {
+  max-width: 70ch;
+  color: var(--fg-muted);
+}
