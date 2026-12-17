@@ -1,5 +1,4 @@
 /** Ported from the vizfootprint site (src/home/film/math.ts): small timing helpers. Everything in the scene is worked out from a cursor with these. */
-export const TAU = Math.PI * 2;
 export const clamp = (x: number, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** How far x is through the window [a, b], held to 0..1. */

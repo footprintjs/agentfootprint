@@ -88,11 +88,15 @@ test('runs d and e: the plan is fixed first, one algorithm per field, each decis
 /* The film's board says every line in plain words. Each sentence is built from its entry's own values: none is
    left as a key, every value it names is in the entry (or the entry it points at), and every reason has words. */
 test('every line of the record has plain words, made from its own values', () => {
+  const KEYS = [...new Set(RUN_IDS.flatMap((id) => fresh.runs[id].entries.flatMap((e) => [e.key, e.stage])))];
   for (const id of RUN_IDS) {
     const run = fresh.runs[id];
     for (const entry of run.entries) {
       const line = plainLine(entry, run);
       assert.ok(!/\[\d+\]|[A-Z][a-z]+[A-Z]|^[a-z]+[A-Z]/.test(line.split(': ')[0] ?? line), `${id} ${entry.id}: "${line}" reads like a key`);
+      /* No record key, stage id or index anywhere in the line, before or after the colon. */
+      for (const key of KEYS) assert.ok(!new RegExp(`\\b${key}\\b`).test(line), `${id} ${entry.id}: "${line}" names the key ${key}`);
+      assert.ok(!/\[\d+\]/.test(line), `${id} ${entry.id}: "${line}" shows an index`);
       const values = entry.fields.filter(([k]) => ['content', 'checked', 'notChecked', 'status'].includes(k)).map(([, v]) => v);
       if (entry.from === 'person' || entry.key === 'coverageDeclared') for (const v of values) assert.ok(line.includes(v), `${id} ${entry.id}: "${line}" lacks ${v}`);
       if (entry.from !== 'model' && entry.from !== 'person') assert.ok(!line.includes('{'), `${id} ${entry.id}: "${line}" shows raw JSON`);

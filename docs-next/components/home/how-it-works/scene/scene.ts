@@ -26,6 +26,7 @@ import {
   TorusGeometry,
   Vector3,
   WebGLRenderer,
+  Texture,
   type Material,
   type Mesh,
   type Object3D,
@@ -523,9 +524,20 @@ export class HowFloor implements FilmEngine<HowLabels> {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Frees everything the scene holds, then gives the WebGL context back: a page left and revisited must not keep one. */
   destroy() {
     if (this.cast) this.clear(this.cast.all);
+    this.scene.traverse((node) => {
+      const mesh = node as Mesh;
+      mesh.geometry?.dispose();
+      const materials: Material[] = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+      for (const material of materials) {
+        for (const value of Object.values(material)) if (value instanceof Texture) value.dispose();
+        material.dispose();
+      }
+    });
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
   }
 
   draw(t: number, clock: number) {

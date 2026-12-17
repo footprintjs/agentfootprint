@@ -10,7 +10,6 @@ export const YELLOW = '#ffc700';
 /** 0 to 1 between two times, with a soft start and end. */
 export const soft = (a: number, b: number, t: number) => ease.inOut(win(a, b, t));
 /** 1 between two times, with soft edges. */
-export const during = (a: number, b: number, t: number, edge = 0.3) => soft(a, a + edge, t) * (1 - soft(b - edge, b, t));
 /** Out of nothing, with a little too much first. */
 export const pop = (a: number, t: number, took = 0.5) => (t <= a ? 0 : ease.back(win(a, a + took, t)));
 /** A knock at a time, dying away. */
@@ -80,4 +79,3 @@ export function show(mesh: Print, much: number) {
   mesh.material.opacity = clamp(much);
 }
 
-export const mixColour = (from: string, to: string, f: number) => new Color(from).lerp(new Color(to), f);

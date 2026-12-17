@@ -6,7 +6,6 @@
 import { CapsuleGeometry, CylinderGeometry, Group, Mesh, SphereGeometry, TorusGeometry, Vector3, type BufferGeometry, type Material } from 'three';
 import { INK, SoftBox, YELLOW, clamp, lerp, paint } from './kit';
 
-export type Side = 0 | 1;
 export interface Pose {
   /** The ground under the hips. */
   readonly at: Vector3;

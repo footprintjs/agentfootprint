@@ -52,7 +52,7 @@ function toolSentence(run: HowRun): string {
     return `The tool failed with “${run.tool.text}”. The run goes on: the error becomes the tool’s result, and the record notes how the call ended: ${how}.`;
   }
   if (run.tool.kind === 'absent') {
-    return `The tool found nothing and said what it checked and what it did not. The framework writes that down as the tool’s own statement.`;
+    return `The tool said it found nothing, and said what it checked and what it did not. The framework writes that down as the tool’s own statement.`;
   }
   return `The framework writes it all down at once: the call started, it ${how}, what the model asked for, and the result: ${plainValues(run.tool.text)}.`;
 }
@@ -195,7 +195,7 @@ export function plainLine(entry: RecordEntry, run: HowRun): string {
       return `Tool started: ${toolNameOf(run)}`;
     case 'settledToolCalls':
       if (v('execution') === 'threw') return 'Tool failed';
-      return `Tool finished: ${v('execution')}${v('empty') === 'declared-absent' ? ', found nothing' : ''}`;
+      return `Tool finished: ${v('execution')}${v('empty') === 'declared-absent' ? ', said it found nothing' : ''}`;
     case 'coverageDeclared':
       return `Tool said: checked ${v('checked')}, did not check ${v('notChecked')}`;
     case 'answerValidation':
@@ -222,7 +222,7 @@ export function plainReason(reason: string, run: HowRun): string {
     case 'coverage-gap':
       return `the tool did not check ${valueOf(run.entries.find((e) => e.key === 'coverageDeclared'), 'notChecked') ?? 'everything'}`;
     case 'declared-absent':
-      return 'the tool found nothing';
+      return 'the tool said it found nothing';
     case 'call-not-completed':
       return 'the tool call did not complete';
     case 'answer-check-failed': {
