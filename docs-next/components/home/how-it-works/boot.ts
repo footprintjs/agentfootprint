@@ -1,5 +1,5 @@
 import { bootFilm, type FilmController } from '../stand/live';
-import { HowFloor } from './scene/scene';
+import { HowFilm } from './scene/scene';
 import type { HowLabels } from './scene/script';
 import { CHAPTERS, STILLS, T } from './timeline';
 
@@ -13,7 +13,7 @@ const webgl = () => {
 };
 
 /**
- * The How it works film: the clay floor (scene/), in the site's film shell. Its own file so the page loads it, and
+ * The How it works film: the cinematic desk scene (scene/), in the site's film shell. Its own file so the page loads it, and
  * three.js with it, late. With no WebGL the page stays as plain text: the steps and the records below.
  */
 export function bootHowFilm(root: HTMLElement, labels: HowLabels): FilmController<HowLabels> | null {
@@ -25,7 +25,7 @@ export function bootHowFilm(root: HTMLElement, labels: HowLabels): FilmControlle
   if (!webgl()) return flat();
   try {
     return bootFilm(root, labels, {
-      make: (canvas, l) => new HowFloor(canvas, l),
+      make: (canvas, l) => new HowFilm(canvas, l),
       end: T.end,
       chapters: CHAPTERS,
       stills: STILLS,

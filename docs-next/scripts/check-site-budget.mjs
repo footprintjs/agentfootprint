@@ -29,6 +29,13 @@ const ROUTES = [
   {
     name: 'how it works',
     file: 'how-it-works/index.html',
+    // RAISED 2026-12-17 (requests 20 -> 22, CSS 34_200 -> 34_900) for the cinematic
+    // desk film: its dark-room caption and stage styles are this page's own small
+    // stylesheet (cinematic.css, about 0.7 KB gzip), one more critical request, as
+    // how-it-works.css is shared with How we debug and How it stands. three.js and
+    // the scene still load late in the film's own chunk. EXPORT=true measured HTML
+    // 20.5 KB, modern JS 212.1 KB, CSS 34.2 KB, 21 critical requests. CSS about 2%
+    // over; one spare request. Every other route's limits hold.
     // RAISED 2026-12-16 (CSS 33_300 -> 34_200, HTML 20_600 -> 20_800) for the clay
     // floor (the 2D canvas film became a three.js scene in the vizfootprint style).
     // three.js loads late, in the film's own chunk, so it is not on this row.
@@ -38,7 +45,7 @@ const ROUTES = [
     // ADDED 2026-12-16 with the route (the scroll film over five recorded runs and
     // its plain-text records). EXPORT=true measured HTML 20.2 KB, modern JS
     // 210.1 KB, CSS 32.6 KB, 19 critical requests.
-    limits: { js: 214_500, css: 34_200, html: 20_800, requests: 20 },
+    limits: { js: 214_500, css: 34_900, html: 20_800, requests: 22 },
   },
   {
     name: 'how we debug',

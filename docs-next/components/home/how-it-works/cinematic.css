@@ -1,0 +1,71 @@
+/*
+ * The How it works film, shot as a film: a dark room in either site theme, captions on dark glass, each with its
+ * chapter's colour as a thin rule. Scoped to `.hw-cine`, so How it stands and How we debug keep the clay look.
+ */
+.hw-cine.is-live .sf-stage {
+  --bg: #0a0a0b;
+  --bg-elev: #141416;
+  --bg-alt: #121214;
+  --fg: #fafafa;
+  --fg-muted: #b9b9bd;
+  --fg-faint: #85858a;
+  --border: #2a2a2e;
+  --border-strong: #3f3f44;
+  background: #05070b;
+  color: var(--fg);
+}
+.hw-cine.is-live .sf-canvas {
+  opacity: 1;
+}
+.hw-cine.is-still .sf-cap-still {
+  background: #05070b;
+}
+
+/* the title sits on a soft dark pool, so it reads over the lit laptop */
+.hw-cine.is-live .sf-hero::before {
+  content: '';
+  position: absolute;
+  inset: -14% -4%;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgb(5 7 11 / 78%), rgb(5 7 11 / 40%) 70%, transparent);
+  pointer-events: none;
+}
+
+.hw-cine .sf-cap[data-chapter='ask'] { --accent: #ff8fa6; }
+.hw-cine .sf-cap[data-chapter='context'] { --accent: #8fb4ff; }
+.hw-cine .sf-cap[data-chapter='model'] { --accent: #b59cff; }
+.hw-cine .sf-cap[data-chapter='tool'] { --accent: #4fd1c5; }
+.hw-cine .sf-cap[data-chapter='answer'] { --accent: #b59cff; }
+.hw-cine .sf-cap[data-chapter='plan'] { --accent: #a58bff; }
+.hw-cine .sf-cap[data-chapter='check'] { --accent: #f3c35b; }
+.hw-cine .sf-cap[data-chapter='account'] { --accent: #f4f1ea; }
+.hw-cine .sf-cap[data-chapter='limits'] { --accent: #ff9b6b; }
+
+.hw-film.hw-cine.is-live .sf-cap {
+  border: 1px solid rgb(255 255 255 / 9%);
+  border-top: 2px solid var(--accent);
+  border-radius: 16px;
+  background: rgb(9 11 17 / 76%);
+  color: #f3f1ec;
+  box-shadow: 0 30px 80px -30px rgb(0 0 0 / 85%);
+  backdrop-filter: blur(16px) saturate(1.15);
+  transform: translateY(16px);
+  transition:
+    opacity 0.3s,
+    visibility 0.3s,
+    transform 0.5s ease-out;
+}
+.hw-film.hw-cine.is-live .sf-cap.on {
+  transform: none;
+}
+.hw-film.hw-cine.is-live .sf-cap > p {
+  color: rgb(243 241 236 / 80%);
+}
+.hw-film.hw-cine.is-live .sf-cap .sf-badge {
+  background: var(--accent);
+  color: #0b0c10;
+}
+.hw-film.hw-cine.is-live .sf-rail {
+  background: rgb(9 11 17 / 72%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 8%);
+}

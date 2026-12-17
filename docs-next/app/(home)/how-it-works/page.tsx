@@ -10,6 +10,7 @@ import { SITE } from '@/lib/site';
 import '../v2.css';
 import '@/components/home/stand/stand.css';
 import '@/components/home/how-it-works/how-it-works.css';
+import '@/components/home/how-it-works/cinematic.css';
 
 const TITLE = 'How it works — AgentFootprint';
 const DESCRIPTION =

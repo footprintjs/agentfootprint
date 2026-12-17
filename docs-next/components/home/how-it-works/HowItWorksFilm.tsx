@@ -86,7 +86,7 @@ export function HowItWorksFilm(props: {
   return (
     <FilmStage
       id="how-film"
-      className="hw-film"
+      className="hw-film hw-cine"
       label="How an answer and its record are made, as a film"
       labels={labels}
       load={load}

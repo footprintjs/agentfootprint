@@ -23,17 +23,18 @@ export const HOW_CHAPTERS: readonly HowChapter[] = [
   'limits',
 ];
 
+/** The opening is long enough for the question to be typed on the laptop under the title. */
 export const T = {
-  askA: 0.9,
-  ctxA: 2.4,
-  modelA: 4.0,
-  toolA: 5.4,
-  answerA: 7.6,
-  planA: 9.1,
-  checkA: 11.1,
-  acctA: 13.2,
-  limA: 15.0,
-  end: 16.8,
+  askA: 1.6,
+  ctxA: 3.5,
+  modelA: 5.0,
+  toolA: 6.5,
+  answerA: 8.9,
+  planA: 10.5,
+  checkA: 12.5,
+  acctA: 14.7,
+  limA: 16.5,
+  end: 18.3,
 } as const;
 
 const START: Record<HowChapter, number> = {
@@ -52,7 +53,7 @@ export const startOf = (chapter: HowChapter) => START[chapter];
 
 /** Which caption is on screen when. `hero` is the opening H1. */
 export const CHAPTERS: readonly (readonly [HowChapter | 'hero', number, number])[] = [
-  ['hero', 0, 0.85],
+  ['hero', 0, T.askA - 0.05],
   ...HOW_CHAPTERS.map((id, i) => {
     const next = HOW_CHAPTERS[i + 1];
     return [id, START[id], next ? START[next] - 0.05 : 1e9] as const;
