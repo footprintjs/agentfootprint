@@ -1,7 +1,7 @@
 /**
  * The room: a dark study at night. A wooden table, a city's lights far behind it (already soft, as a lens with a
  * shallow focus would see them), a desk lamp giving the warm key light and the soft shadows, a cool rim light from
- * behind, and the faint room the metal and glass reflect.
+ * behind, a warm bounce over the cast and the record, and the faint room the metal and glass reflect.
  */
 import {
   BoxGeometry,
@@ -15,7 +15,6 @@ import {
   MeshBasicMaterial,
   PlaneGeometry,
   PMREMGenerator,
-  RepeatWrapping,
   SphereGeometry,
   SpotLight,
   SRGBColorSpace,
@@ -27,35 +26,12 @@ import {
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { hash } from './math';
-import { LAPTOP, STAGE } from './set';
+import { LAPTOP, POOL } from './set';
+import { woodTexture } from './wood';
 import type { Kit } from './kit';
 
 /** The lamp's head: where the warm light comes from. */
 const LAMP_HEAD = new Vector3(-3.55, 2.35, -1.05);
-
-function woodTexture(): CanvasTexture {
-  const [w, h] = [1024, 512];
-  const canvas = document.createElement('canvas');
-  [canvas.width, canvas.height] = [w, h];
-  const pen = canvas.getContext('2d')!;
-  pen.fillStyle = '#4a2d1a';
-  pen.fillRect(0, 0, w, h);
-  for (let i = 0; i < 260; i++) {
-    const y = hash(i) * h;
-    const wobble = 4 + hash(i + 9) * 14;
-    pen.strokeStyle = hash(i + 3) > 0.5 ? `rgba(30, 16, 8, ${0.12 + hash(i + 5) * 0.25})` : `rgba(140, 92, 52, ${0.06 + hash(i + 7) * 0.14})`;
-    pen.lineWidth = 0.6 + hash(i + 11) * 2.6;
-    pen.beginPath();
-    for (let x = 0; x <= w; x += 16) pen.lineTo(x, y + Math.sin(x / (90 + hash(i + 2) * 160) + i) * wobble);
-    pen.stroke();
-  }
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.wrapS = texture.wrapT = RepeatWrapping;
-  texture.repeat.set(2, 1);
-  texture.anisotropy = 8;
-  return texture;
-}
 
 /** Far lights, out of focus: soft discs, warm and a few cool, on the dark. */
 function cityTexture(): CanvasTexture {
@@ -105,7 +81,7 @@ export class Room extends Group {
     /* the table */
     const wood = woodTexture();
     this.owned.push(wood);
-    const top = kit.part(this, new BoxGeometry(10.5, 0.16, 5.2), kit.skin('#ffffff', { map: wood, roughness: 0.5, clearcoat: 0.45, clearcoatRoughness: 0.4, clippingPlanes: [] }), [0, -0.08, -0.35]);
+    const top = kit.part(this, new BoxGeometry(16, 0.16, 6.4), kit.skin('#ffffff', { map: wood, roughness: 0.5, clearcoat: 0.45, clearcoatRoughness: 0.4, clippingPlanes: [] }), [0, -0.08, 0.1]);
     top.castShadow = false;
     /* the city, far behind */
     const city = cityTexture();
@@ -137,7 +113,7 @@ export class Room extends Group {
     head.add(glow);
 
     /* the lights */
-    this.key = new SpotLight('#ffc68a', light ? 52 : 46, 0, 0.82, 0.85, 1.55);
+    this.key = new SpotLight('#ffc68a', light ? 52 : 30, 0, 0.82, 0.85, 1.55);
     this.key.position.copy(LAMP_HEAD).add(new Vector3(0, -0.1, 0));
     this.key.target.position.set(-0.6, 0, -0.15);
     this.key.castShadow = true;
@@ -147,14 +123,22 @@ export class Room extends Group {
     this.key.shadow.normalBias = 0.02;
     this.key.shadow.camera.near = 0.5;
     this.key.shadow.camera.far = 12;
-    const rim = new DirectionalLight('#7f9fff', 1.5);
-    rim.position.set(STAGE.x + 4, 4.5, -6);
-    rim.target.position.set(STAGE.x, 0.5, STAGE.z);
+    const rim = new DirectionalLight('#a9b8e0', 0.75);
+    rim.position.set(POOL.x + 4, 4.5, -6);
+    rim.target.position.set(POOL.x, 0.5, POOL.z);
+    /* a soft warm bounce over the middle and the right of the table, so the record and the cast read */
+    const bounce = new SpotLight('#ffd7a8', 32, 0, 0.8, 0.9, 1.6);
+    bounce.position.set(1.6, 5.2, 3.0);
+    bounce.target.position.set(1.4, 0, -0.4);
+    bounce.castShadow = true;
+    bounce.shadow.mapSize.setScalar(light ? 1024 : 2048);
+    bounce.shadow.radius = 6;
+    bounce.shadow.bias = -0.0004;
     const fill = new HemisphereLight('#3a4870', '#120c08', 0.38);
     const screen = new SpotLight('#bcd2ff', 1.1, 5, 0.9, 1, 1.2);
     screen.position.set(LAPTOP.x, 0.95, LAPTOP.z - 0.45);
     screen.target.position.set(LAPTOP.x + 0.4, 0, LAPTOP.z + 1.6);
-    this.add(this.key, this.key.target, rim, rim.target, fill, screen, screen.target);
+    this.add(this.key, this.key.target, rim, rim.target, bounce, bounce.target, fill, screen, screen.target);
 
     /* what the metal and the glass reflect: a dim room */
     const pmrem = new PMREMGenerator(renderer);

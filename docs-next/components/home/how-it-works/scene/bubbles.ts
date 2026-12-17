@@ -1,22 +1,20 @@
 /**
- * What the cast says, as cards: your question (a solid bubble, a person's words), the model's words (dashed and
- * violet, never solid: words are not evidence), the model's thinking (a cloud that holds only what the run holds),
- * the parcel's label (the real message the framework carries) and the name plates.
+ * What the cast says, as cards: the model's words (dashed and violet), the model's thinking (a cloud that holds only what the run holds),
+ * and the name plates.
  */
 import { Card } from './card';
-import { MONO, cut, panel, say, wide, wrap } from './ink';
-import { GOLD, INK, MODEL, PAPER } from './palette';
+import { panel, say, wide, wrap } from './ink';
+import { MODEL } from './palette';
 
 const SIZE = 0.12;
 const PAD = 0.12;
 const TAIL = 0.1;
 
-/** A speech bubble with its tail at the bottom. A person's is solid paper; the model's is dashed violet. */
-export function speech(text: string, voice: 'person' | 'model', tag: string): Card {
+/** The model's words: a dashed violet bubble with its tail at the bottom, never solid, because words are not evidence. */
+export function speech(text: string, tag: string): Card {
   const lines = wrap(text, SIZE, 650, 2.1);
   const w = Math.max(...lines.map((line) => wide(line, SIZE, 650)), wide(tag, 0.06, 750)) + PAD * 2;
   const h = 0.13 + lines.length * 0.17 + PAD + TAIL;
-  const person = voice === 'person';
   return new Card(w + 0.02, h, (pen) => {
     const body = h - TAIL;
     pen.beginPath();
@@ -24,17 +22,15 @@ export function speech(text: string, voice: 'person' | 'model', tag: string): Ca
     pen.moveTo(w * 0.42, body);
     pen.lineTo(w * 0.5, h - 0.005);
     pen.lineTo(w * 0.56, body);
-    pen.fillStyle = person ? PAPER : 'rgba(44, 30, 92, 0.82)';
+    pen.fillStyle = 'rgba(44, 30, 92, 0.86)';
     pen.fill();
-    if (!person) {
-      pen.setLineDash([0.035, 0.025]);
-      pen.strokeStyle = MODEL;
-      pen.lineWidth = 0.014;
-      pen.stroke();
-      pen.setLineDash([]);
-    }
-    say(pen, tag, PAD, 0.1, 0.06, person ? '#9d3a52' : MODEL, 750);
-    lines.forEach((line, i) => say(pen, line, PAD, 0.22 + i * 0.17, SIZE, person ? INK : '#efe9ff', 650, { italic: !person }));
+    pen.setLineDash([0.035, 0.025]);
+    pen.strokeStyle = MODEL;
+    pen.lineWidth = 0.014;
+    pen.stroke();
+    pen.setLineDash([]);
+    say(pen, tag, PAD, 0.1, 0.06, MODEL, 750);
+    lines.forEach((line, i) => say(pen, line, PAD, 0.22 + i * 0.17, SIZE, '#efe9ff', 650, { italic: true }));
   });
 }
 
@@ -70,18 +66,6 @@ export function thought(text: string): Card {
     pen.stroke();
     pen.setLineDash([]);
     say(pen, text, w / 2, 0.26, SIZE * 1.2, '#efe9ff', 800, { align: 'center' });
-  });
-}
-
-/** The parcel's label: what kind of message it is, and the message itself, as the record holds it. */
-export function parcelLabel(kind: string, message: string, tone = GOLD): Card {
-  const body = cut(message, 40);
-  const w = Math.max(wide(body, 0.085, 600, MONO), wide(kind, 0.065, 800)) + 0.26;
-  const h = 0.36;
-  return new Card(w, h, (pen) => {
-    panel(pen, 0.01, 0.01, w - 0.02, h - 0.02, 0.07, 'rgba(12, 14, 22, 0.88)', tone, 0.014);
-    say(pen, kind, 0.13, 0.11, 0.065, tone, 800);
-    say(pen, body, 0.13, 0.245, 0.085, '#f5f2ea', 600, { face: MONO });
   });
 }
 

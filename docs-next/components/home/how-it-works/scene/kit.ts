@@ -1,19 +1,15 @@
 /**
  * What the cast is made of: lit materials that remember everything they make (so the scene frees it all), the plane
- * the set rises through when the light makes it, eyes that open and close, and a soft glow.
+ * the set rises through when the light makes it, and a soft glow.
  */
 import {
   AdditiveBlending,
   CanvasTexture,
-  CapsuleGeometry,
-  Group,
   Mesh,
   MeshPhysicalMaterial,
   Plane,
-  SphereGeometry,
   Sprite,
   SpriteMaterial,
-  TorusGeometry,
   Vector3,
   type BufferGeometry,
   type Material,
@@ -60,43 +56,11 @@ export class Kit {
     return sprite;
   }
 
-  /** Two eyes on a face, open or shut. `at` is the middle between them; `gap` how far apart. */
-  eyes(parent: Object3D, at: Spot, gap: number, r: number): Eyes {
-    const open = new Group();
-    const shut = new Group();
-    const black = this.skin('#0b0b10', { roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05 });
-    const shine = this.skin('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.8 });
-    const lid = this.skin('#1a1a22', { roughness: 0.5 });
-    for (const side of [-1, 1]) {
-      const x = at[0] + side * gap;
-      this.part(open, new SphereGeometry(r, 16, 12), black, [x, at[1], at[2]]);
-      this.part(open, new SphereGeometry(r * 0.32, 8, 6), shine, [x + r * 0.35, at[1] + r * 0.38, at[2] + r * 0.82]);
-      const arc = this.part(shut, new TorusGeometry(r * 0.85, r * 0.2, 6, 14, Math.PI), lid, [x, at[1] + r * 0.2, at[2] + r * 0.3]);
-      arc.rotation.z = Math.PI;
-    }
-    parent.add(open, shut);
-    return {
-      set(awake: number) {
-        open.visible = awake >= 0.5;
-        shut.visible = awake < 0.5;
-      },
-    };
-  }
-
-  /** A capsule between two heights: an arm, a leg, a handle. */
-  capsule(parent: Object3D, r: number, length: number, material: Material, at: Spot): Mesh {
-    return this.part(parent, new CapsuleGeometry(r, length, 4, 10), material, at);
-  }
-
   dispose() {
     for (const thing of this.made) thing.dispose();
     this.made.length = 0;
     this.glowMap = null;
   }
-}
-
-export interface Eyes {
-  set(awake: number): void;
 }
 
 function glowTexture(): CanvasTexture {

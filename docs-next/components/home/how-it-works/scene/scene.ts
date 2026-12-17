@@ -1,9 +1,9 @@
 /**
  * The How it works film in three.js, as a scene shot like a film: a dark study, a lamp, a laptop on a wooden table.
  * The question types itself on the laptop and is sent; a bar of light leaves the screen and the story rises out of
- * the table beside it: the model in the middle, the tools asleep round it, the framework with its wand, and the glass
- * record behind them. The check reads only the glass. Then the film goes back to the laptop, where the answer arrives
- * with its standing.
+ * the table beside it: the model (a brain on its plinth) in the middle with the tools round it, the framework (the
+ * walking footprint) that carries every message, and the glass record on the right that only the footprint writes.
+ * The check reads only the glass. Then the film goes back to the laptop, where the answer arrives with its standing.
  *
  * `draw` puts everything where it is for a point of the story, so the film can go backwards and a still is just a
  * moment. What is on the set comes from the run it is handed (runs.json): nothing about a run is typed here.
@@ -11,24 +11,28 @@
 import { ACESFilmicToneMapping, Box3, Color, Fog, Light, Mesh, PCFShadowMap, PerspectiveCamera, Scene, Texture, Vector3, WebGLRenderer, type Material } from 'three';
 import type { FilmEngine } from '../../stand/live';
 import type { ResizeOpts } from '../../stand/stage';
-import { AgentFigure } from './agent';
+import { Brain } from './brain';
 import { axesOf, corners, fit, type View } from './camera';
-import { ARRIVES, Cast, SPEAKS } from './cast';
+import type { Card } from './card';
+import { Cast } from './cast';
+import { Footprint } from './footprint';
 import { Grade } from './grade';
 import { Kit } from './kit';
 import { Laptop } from './laptop';
 import { Projection } from './light';
 import { clamp, ease, lerp, span, win } from './math';
-import { ModelFigure } from './model';
-import { GOLD, NIGHT } from './palette';
+import { NIGHT } from './palette';
 import { GLASS, Glass } from './record';
 import { Room } from './room';
 import { B, deliveredAt, shotAt, stopAt, type HowLabels } from './script';
-import { GLASS_FOOT, MODEL_AT, STAGE, framesOf } from './set';
+import { BRAIN, POOL, framesOf } from './set';
 import { Sparks } from './sparks';
-import { bar, comet, motes, reading, sparkle } from './trails';
+import { bar, comet, head, motes, reading } from './trails';
 
 const FOV = 30;
+
+/** How much the footprint (and what it carries) off the shot still pulls the camera: fully near the shot, not at all far from it. */
+const pull = (box: Box3, at: Vector3) => 1 - clamp((box.distanceToPoint(at) - 0.5) / 0.5);
 
 export class HowFilm implements FilmEngine<HowLabels> {
   private readonly renderer: WebGLRenderer;
@@ -38,13 +42,13 @@ export class HowFilm implements FilmEngine<HowLabels> {
   private readonly room: Room;
   private readonly laptop: Laptop;
   private readonly light = new Projection();
-  private readonly glass = new Glass(GLASS_FOOT);
-  private readonly model: ModelFigure;
-  private readonly agent: AgentFigure;
+  private readonly glass: Glass;
+  private readonly brain: Brain;
+  private readonly foot: Footprint;
   private readonly sparks: Sparks;
   private readonly grade = new Grade();
   private readonly fog = new Fog(NIGHT, 10, 26);
-  /** A phone: smaller shadows, fewer sparks, fewer pixels. */
+  /** A phone: smaller shadows, fewer sparks, fewer pixels, a lighter brain. */
   private readonly lite: boolean;
   private cast: Cast | null = null;
   private view: View = { W: 800, H: 500, o: {} };
@@ -57,16 +61,19 @@ export class HowFilm implements FilmEngine<HowLabels> {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.localClippingEnabled = true;
-    const { scene } = this;
+    const { scene, kit } = this;
     scene.background = new Color(NIGHT);
     scene.fog = this.fog;
-    this.room = new Room(this.kit, scene, this.renderer, this.lite);
-    this.laptop = new Laptop(this.kit);
-    this.model = new ModelFigure(this.kit);
-    this.model.position.set(MODEL_AT[0], 0, MODEL_AT[1]);
-    this.agent = new AgentFigure(this.kit);
+    this.room = new Room(kit, scene, this.renderer, this.lite);
+    this.laptop = new Laptop(kit);
+    this.glass = new Glass(kit);
+    this.brain = new Brain(kit, this.lite ? 0.65 : 1);
+    this.brain.position.set(BRAIN.x, 0, BRAIN.z);
+    this.brain.rotation.y = BRAIN.turn;
+    this.brain.scale.setScalar(BRAIN.size);
+    this.foot = new Footprint(kit);
     this.sparks = new Sparks(this.lite ? 420 : 900);
-    scene.add(this.room, this.laptop, this.light, this.glass, this.model, this.agent, this.sparks);
+    scene.add(this.room, this.laptop, this.light, this.glass, this.brain, this.foot, this.sparks);
     scene.updateMatrixWorld(true);
     this.play(labels.data);
   }
@@ -75,7 +82,6 @@ export class HowFilm implements FilmEngine<HowLabels> {
   private play(run: HowLabels['data']) {
     this.cast?.dispose();
     const cast = new Cast(run, this.kit.rise, this.glass);
-    cast.plateFor(this.agent);
     this.scene.add(cast.set, cast.labels);
     this.cast = cast;
   }
@@ -102,40 +108,47 @@ export class HowFilm implements FilmEngine<HowLabels> {
     if (!cast) return;
     const p = stopAt(t);
     const still = !!this.view.o.still;
+    const tall = !!this.view.o.portrait;
 
     /* the light: a pool opens where the bar lands, a ring climbs out of it, and the set shows below the ring */
     const rising = win(...B.rise, p);
     const glass = this.glass;
-    glass.grow(p);
-    const frames = framesOf(glass.bounds);
     const height = lerp(-0.02, glass.top + 0.25, ease.inOut(rising));
     this.kit.rise.constant = rising >= 1 ? 100 : height;
     const away = win(...B.away, p);
     const climbing = span(B.rise[0], B.rise[0] + 0.02, B.rise[1] - 0.05, B.rise[1] + 0.01, p);
     this.light.draw(ease.out(win(...B.pool, p)), height, climbing, rising * (1 - 0.75 * away));
-    const glassShown = clamp((height - GLASS_FOOT.y) / glass.h) * (1 - away);
 
-    /* the camera: between two shots, holding what they hold, and every card that shows */
-    const { from, to, k } = shotAt(p);
+    /* the camera: between two shots, holding what they hold, every card that shows, and the footprint near them */
+    const frames = framesOf(glass.bounds, glass.head);
+    const { from, to, k } = shotAt(p, tall);
     const kk = ease.inOut(k);
     const angle = { yaw: lerp(from.yaw, to.yaw, kk), pitch: lerp(from.pitch, to.pitch, kk) };
     const boxes = [0, 1].map((i) => {
-      const [a, b] = [frames[from.frame][i]!, frames[to.frame][i]!];
-      return new Box3(a.min.clone().lerp(b.min, kk), a.max.clone().lerp(b.max, kk));
+      const [a, b] = [frames[from.frame], frames[to.frame]];
+      return i ? b : a;
     });
-    const box = boxes[0]!.clone().union(boxes[1]!);
+    const box = new Box3(boxes[0]!.min.clone().lerp(boxes[1]!.min, kk), boxes[0]!.max.clone().lerp(boxes[1]!.max, kk));
     const { right, up } = axesOf(angle);
-    cast.draw({ p, clock, tall: !!this.view.o.portrait, right, up, risen: rising }, this.agent, this.model);
-    const points = boxes.flatMap(corners);
-    for (const card of cast.framed) {
-      if (!card.visible) continue;
-      const much = clamp(card.material.opacity);
+    cast.draw({ p, clock, tall, right, up }, this.foot, this.brain);
+    const points = corners(box);
+    const keep = (at: Vector3, weight: number) => {
+      if (weight > 0.001) points.push(box.clampPoint(at, new Vector3()).lerp(at, weight));
+    };
+    const cornersOf = (card: Card) => {
       const [w, h] = [(card.w * card.scale.x) / 2, (card.h * card.scale.y) / 2];
-      for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
-        const corner = card.position.clone().addScaledVector(right, sx * w).addScaledVector(up, sy * h);
-        points.push(box.clampPoint(corner, new Vector3()).lerp(corner, much));
-      }
+      return ([[-1, -1], [1, -1], [-1, 1], [1, 1]] as const).map(([sx, sy]) => card.position.clone().addScaledVector(right, sx * w).addScaledVector(up, sy * h));
+    };
+    for (const card of cast.framed) if (card.visible) for (const corner of cornersOf(card)) keep(corner, clamp(card.material.opacity));
+    /* a tag far from the shot fades out rather than being cut by the screen's edge */
+    for (const tag of cast.tags) {
+      if (!tag.visible) continue;
+      const around = cornersOf(tag);
+      tag.material.opacity *= Math.min(...around.map((corner) => pull(box, corner)));
+      tag.visible = tag.material.opacity > 0.01;
+      if (tag.visible) for (const corner of around) keep(corner, clamp(tag.material.opacity));
     }
+    if (this.foot.visible) for (const corner of corners(new Box3().setFromObject(this.foot))) keep(corner, pull(box, corner));
     const far = fit(this.camera, this.view, angle, box, points, 0.9, Math.sin(clock * 0.21) * 0.004);
     /* the haze starts just past what the shot holds, however far back a narrow screen puts the camera */
     this.fog.near = far + 2;
@@ -143,7 +156,7 @@ export class HowFilm implements FilmEngine<HowLabels> {
     for (const card of cast.faces) card.face(this.camera.quaternion);
 
     /* the record: each line written at its moment, lit where the check's reasons point */
-    const tip = glass.draw(p, glassShown, (id) => cast.litFor(id, p));
+    const tip = glass.draw(p, (id) => cast.litFor(id, p));
 
     /* the laptop: the chat, Enter going down, the screen flaring as the light leaves it */
     const flare = span(B.beam[0] - 0.03, B.beam[0] + 0.01, B.beam[0] + 0.05, B.beam[0] + 0.12, p);
@@ -157,24 +170,27 @@ export class HowFilm implements FilmEngine<HowLabels> {
   /** Every spark of this frame. */
   private spark(p: number, clock: number, height: number, climbing: number, tip: Vector3 | null) {
     const sparks = this.sparks;
+    const cast = this.cast!;
     sparks.begin();
     const screen = this.laptop.screenMiddle();
     const across = new Vector3(Math.cos(this.laptop.rotation.y), 0, -Math.sin(this.laptop.rotation.y));
-    const pool = new Vector3(STAGE.x, 0.03, STAGE.z);
+    const pool = new Vector3(POOL.x, 0.03, POOL.z);
     bar(sparks, screen, pool, across, 1.4, win(B.beam[0], B.beam[1], p) * 1.2);
-    motes(sparks, pool, STAGE.r * 0.9, height, climbing, clock);
-    comet(sparks, screen, ARRIVES, win(B.askIn[0] - 0.07, B.askIn[0] + 0.02, p), '#ffd1dc', 0.6);
-    if (tip) sparkle(sparks, this.agent.tip(), tip, clock, GOLD);
-    const cast = this.cast!;
+    motes(sparks, pool, POOL.rz * 0.9, height, climbing, clock);
+    /* your question leaves the screen for the footprint's toes */
+    const [left, home] = cast.asked();
+    comet(sparks, left, home, win(...B.askIn, p), '#ffd1dc', 0.5);
+    for (const at of cast.heads) head(sparks, at, clock);
+    if (tip) sparks.light(tip, 0.12, 1, '#ffffff');
     if (cast.fate !== 'withheld') {
-      const leave = cast.fate === 'out' ? B.outNow : B.outAfterCheck;
-      comet(sparks, SPEAKS, screen, win(leave[0] + 0.04, deliveredAt(cast.fate), p), '#cdbfff', 0.8);
+      const at = deliveredAt(cast.fate);
+      comet(sparks, this.foot.carry(), screen, win(at - 0.05, at, p), '#cdbfff', 0.4);
     }
     const [first, last] = this.glass.span;
     const y = lerp(first, last, win(...B.scan, p));
-    const left = this.glass.localToWorld(new Vector3(-GLASS.w / 2 + 0.05, y, 0.03));
-    const right = this.glass.localToWorld(new Vector3(GLASS.w / 2 - 0.05, y, 0.03));
-    reading(sparks, left, right, span(B.scan[0], B.scan[0] + 0.02, B.scan[1] - 0.02, B.scan[1] + 0.01, p));
+    const from = this.glass.localToWorld(new Vector3(-GLASS.w / 2 + 0.05, y, 0.03));
+    const to = this.glass.localToWorld(new Vector3(GLASS.w / 2 - 0.05, y, 0.03));
+    reading(sparks, from, to, span(B.scan[0], B.scan[0] + 0.02, B.scan[1] - 0.02, B.scan[1] + 0.01, p));
     sparks.end();
   }
 

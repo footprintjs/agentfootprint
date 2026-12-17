@@ -23,7 +23,7 @@ export function packet(call: ModelCall): Card {
       const y = 0.3 + i * 0.155;
       panel(pen, 0.09, y, w - 0.18, 0.13, 0.05, optIn ? null : 'rgba(143, 180, 255, 0.1)', optIn ? '#8a93ad' : undefined, 0.008, optIn ? 0.03 : undefined);
       const named = say(pen, name, 0.15, y + 0.066, 0.068, optIn ? '#a2aac0' : '#f2f4fa', 750);
-      say(pen, value, w - 0.15, y + 0.066, 0.064, '#c6cde0', 600, { align: 'right', max: w - 0.42 - named, face: name === 'Tools' ? undefined : MONO });
+      say(pen, value, w - 0.15, y + 0.066, 0.064, '#c6cde0', 600, { align: 'right', max: w - 0.42 - named, face: name === 'Tools offered' ? undefined : MONO });
     });
     say(pen, FILM_WORDS.notEvidence, 0.12, h - 0.1, 0.056, '#9aa3bb', 600, { italic: true, max: w - 0.24 });
   });
@@ -77,15 +77,23 @@ export function planBoard(run: HowRun): PlanBoard {
   return { board, stamps };
 }
 
-/** The standing the check gives: the word, its plain reasons, the code it is stored as. */
+/**
+ * The standing the check gives: the word, its plain reasons, which of its checks could run on this record (only
+ * those the run counts as run), and the code it is stored as.
+ */
 export function standingCard(run: HowRun): Card {
   const word = STANDING_WORDS[run.standing] ?? run.standing;
   const tint = STANDING_TINT[run.standing] ?? '#b4b4c0';
   const reasons = run.reasons.length ? run.reasons.map((r) => plainReason(r.reason, run)) : [plainStanding(run)];
   const w = 2.15;
   const lines = reasons.map((reason) => wrap(reason, 0.072, 650, w - 0.42));
+  const ran = run.checks.filter((c) => c.ran > 0);
+  const ranLine = ran.length
+    ? `${FILM_WORDS.ran}: ${ran.map((c) => `${c.check} ${c.ran} of ${c.of}`).join(' · ')}`
+    : `${FILM_WORDS.noneRan} (0 of ${run.checks.reduce((n, c) => n + c.of, 0)})`;
+  const ranLines = wrap(ranLine, 0.052, 600, w - 0.3);
   const saved = run.withheld && run.liveStanding === null;
-  const h = 0.62 + lines.reduce((n, l) => n + l.length * 0.095 + 0.04, 0) + 0.14 + (saved ? 0.08 : 0);
+  const h = 0.62 + lines.reduce((n, l) => n + l.length * 0.095 + 0.04, 0) + ranLines.length * 0.07 + 0.16 + (saved ? 0.08 : 0);
   return new Card(w, h, (pen) => {
     panel(pen, 0.01, 0.01, w - 0.02, h - 0.02, 0.09, BOARD, tint, 0.018);
     say(pen, FILM_WORDS.check, 0.15, 0.14, 0.064, GOLD, 750, { max: w - 0.3 });
@@ -99,8 +107,10 @@ export function standingCard(run: HowRun): Card {
       reason.forEach((line, k) => say(pen, line, 0.29, y + k * 0.095, 0.072, '#eef0f6', 650));
       y += reason.length * 0.095 + 0.04;
     }
-    say(pen, `standing: ${run.standing}`, 0.15, y + 0.04, 0.05, '#8f96aa', 500, { face: MONO });
-    if (saved) say(pen, FILM_WORDS.savedRecording, 0.15, y + 0.12, 0.05, '#8f96aa', 600, { italic: true });
+    ranLines.forEach((line, k) => say(pen, line, 0.15, y + 0.02 + k * 0.07, 0.052, '#b8bfd2', 600));
+    y += ranLines.length * 0.07;
+    say(pen, `standing: ${run.standing}`, 0.15, y + 0.06, 0.05, '#8f96aa', 500, { face: MONO });
+    if (saved) say(pen, FILM_WORDS.savedRecording, 0.15, y + 0.14, 0.05, '#8f96aa', 600, { italic: true });
   });
 }
 

@@ -7,10 +7,10 @@ import { REASON_PLAIN } from '../copy';
 import type { HowRun, ModelCall } from '../types';
 
 export const FILM_WORDS = {
-  you: 'you',
-  yourWords: 'your question',
+  yourQuestion: 'your question',
   model: 'the model',
   modelWords: 'model’s words',
+  /* the thought cloud holds only thinking the run recorded; none of these runs has any */
   thinking: '…',
   framework: 'the framework',
   frameworkJob: 'carries every message · writes the record',
@@ -19,28 +19,29 @@ export const FILM_WORDS = {
   failed: 'the tool failed',
   absent: 'the tool found nothing',
   answer: 'the model’s answer',
-  toYou: 'to you',
-  heldBack: 'held back until the checks pass',
-  withheld: 'withheld',
+  held: 'the model’s answer · held back until the checks pass',
+  withheld: 'withheld · what reaches you instead',
   sees: (iteration: number) => `What the model sees · call ${iteration}`,
   notEvidence: 'Not evidence: none of this is written on the record',
   check: 'The check read only the record',
-  checkReads: 'the check reads the record',
+  checkReads: 'the check reads only the glass',
   plan: 'Your app’s plan',
   noPlan: 'No plan in this run',
   noPlanWhy: 'This app named no fields to check.',
   appOwn: 'Your app’s own check',
   appWrote: 'written by your app',
+  ran: 'Checks that could run',
+  noneRan: 'No check could run on this record',
   savedRecording: 'read from the saved recording',
 } as const;
 
-/** What the model sees on one call, as rows: a name, its value, and whether it is opt-in. */
+/** What the model sees on one call, as rows: a name, its value, and whether it is opt-in. The tools' row is the third. */
 export function packetRows(call: ModelCall): readonly (readonly [string, string, boolean])[] {
   return [
     ['Instructions', call.instructionsChars ? `${call.instructionsChars} characters` : 'none set by this app', false],
-    ['Messages', `${call.messages.length}`, false],
-    ['Tools', call.tools.join(', '), false],
-    ['Rules that fire this turn', `opt-in · ${call.activated} here`, true],
+    ['Rules and skills turned on', `opt-in · ${call.activated} here`, true],
+    ['Tools offered', call.tools.join(', '), false],
+    ['Conversation so far', `${call.messages.length} ${call.messages.length === 1 ? 'message' : 'messages'}`, false],
   ];
 }
 

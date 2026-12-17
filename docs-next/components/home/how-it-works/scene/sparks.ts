@@ -1,5 +1,5 @@
 /**
- * Points of light: the wand's sparkle trail, the bar of light leaving the screen, the motes the set rises from. Each
+ * Points of light: the bar of light leaving the screen, the motes the set rises from. Each
  * frame says where every spark is; nothing is carried from one frame to the next, so the film can run backwards.
  */
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Points, ShaderMaterial, type Vector3 } from 'three';

@@ -1,22 +1,30 @@
 /**
- * The record: a pane of glass behind the cast. Only the framework writes on it: each line appears when its stage
- * commits, written left to right with a spark at the pen's tip. Every line keeps who it came from on its badge; the
- * model's words are dashed and dimmer. A line that holds an outcome carries its mark (marks.ts).
+ * The record: an upright pane of smoked glass in a walnut foot, on the right of the table. Only the framework writes
+ * on it: each line appears, in light, when its stage commits, written left to right. Every line keeps who it came from
+ * on its badge; the model's words are dashed and dimmer. A line that holds an outcome carries its mark (marks.ts).
+ * The pane is as tall as the run's lines need, and stays that size while they are written.
  */
 import { AdditiveBlending, Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3, type Material } from 'three';
+import type { EntryFrom } from '../types';
 import { Card } from './card';
-import { panel, say, wide } from './ink';
+import { glass, walnut } from './finishes';
+import { panel, say, wide, wrap } from './ink';
+import type { Kit } from './kit';
 import { ease, span, win } from './math';
 import { GLYPH } from './marks';
 import { GOLD, MARK, MODEL, VOICE, type Mark } from './palette';
-import type { EntryFrom } from '../types';
+import { GLASS_AT } from './set';
 
-/** The pane's width, and how much room the heading and each line take; it grows a line taller as each is written. */
-export const GLASS = { w: 3.1, head: 0.32, row: 0.15, fewest: 3 } as const;
-/** How tall the pane stands with `rows` lines written (a fraction while one is being made room for). */
-const glassHeight = (rows: number) => GLASS.head + Math.max(rows, GLASS.fewest) * GLASS.row + 0.08;
+/** The pane's width, its heading, its foot, and the room above and below the lines. */
+export const GLASS = { w: 2.6, head: 0.36, foot: 0.1, pad: 0.1 } as const;
 /** How long one line takes to write, on the cursor. */
 export const WRITE = 0.055;
+
+const TEXT = 0.092;
+const LINE = 0.112;
+const ROW_PAD = 0.056;
+const ROW_W = GLASS.w - 0.2;
+const LEFT = -GLASS.w / 2 + 0.1;
 
 export interface Row {
   readonly id: string;
@@ -28,156 +36,200 @@ export interface Row {
   readonly when: number;
 }
 
-const ROW_W = GLASS.w - 0.2;
-const LEFT = -GLASS.w / 2 + 0.1;
-const TEXT = 0.092;
-
 function rowCard(row: Row): Card {
   const model = row.from === 'model';
   const tone = VOICE[row.from];
   const bw = wide(row.badge, 0.06, 800) + 0.1;
-  return new Card(ROW_W, GLASS.row, (pen) => {
-    if (model) panel(pen, 0.005, 0.012, ROW_W - 0.01, GLASS.row - 0.024, 0.04, 'rgba(60, 40, 120, 0.28)', MODEL, 0.008, 0.03);
-    panel(pen, 0.03, 0.025, bw, 0.1, 0.05, model ? null : tone, model ? MODEL : undefined, 0.008, model ? 0.02 : undefined);
-    say(pen, row.badge, 0.03 + bw / 2, 0.076, 0.06, model ? MODEL : '#101218', 800, { align: 'center' });
-    const room = ROW_W - bw - 0.12 - (row.mark ? 0.16 : 0.04);
-    say(pen, row.text, bw + 0.1, 0.077, TEXT, model ? '#cdbfff' : '#f6f3ec', model ? 560 : 640, { max: room, italic: model });
-    if (row.mark) {
-      const x = ROW_W - 0.08;
-      pen.beginPath();
-      pen.arc(x, 0.075, 0.048, 0, Math.PI * 2);
-      pen.fillStyle = MARK[row.mark];
-      pen.fill();
-      say(pen, GLYPH[row.mark], x, 0.078, 0.066, '#0d0f14', 900, { align: 'center' });
-    }
-  }, false);
+  const room = ROW_W - bw - 0.14 - (row.mark ? 0.16 : 0.04);
+  const lines = wrap(row.text, TEXT, model ? 560 : 640, room).slice(0, 2);
+  const h = ROW_PAD + lines.length * LINE;
+  return new Card(
+    ROW_W,
+    h,
+    (pen) => {
+      if (model) panel(pen, 0.005, 0.01, ROW_W - 0.01, h - 0.02, 0.04, 'rgba(60, 40, 120, 0.3)', MODEL, 0.008, 0.03);
+      const first = ROW_PAD / 2 + LINE / 2;
+      panel(pen, 0.03, first - 0.05, bw, 0.1, 0.05, model ? null : tone, model ? MODEL : undefined, 0.008, model ? 0.02 : undefined);
+      say(pen, row.badge, 0.03 + bw / 2, first + 0.001, 0.06, model ? MODEL : '#101218', 800, { align: 'center' });
+      pen.shadowColor = model ? 'rgba(0,0,0,0)' : 'rgba(255, 236, 190, 0.55)';
+      pen.shadowBlur = model ? 0 : 6;
+      lines.forEach((line, i) => say(pen, line, bw + 0.1, first + 0.002 + i * LINE, TEXT, model ? '#cdbfff' : '#fbf8f1', model ? 560 : 640, { max: room, italic: model }));
+      pen.shadowBlur = 0;
+      if (row.mark) {
+        const x = ROW_W - 0.08;
+        pen.beginPath();
+        pen.arc(x, first, 0.048, 0, Math.PI * 2);
+        pen.fillStyle = MARK[row.mark];
+        pen.fill();
+        say(pen, GLYPH[row.mark], x, first + 0.003, 0.066, '#0d0f14', 900, { align: 'center' });
+      }
+    },
+    false,
+  );
+}
+
+/**
+ * The glass itself, `w` wide, in a walnut foot `foot` high: a pane, a smoked backing that keeps the light written on it
+ * readable, and polished edges that catch the light. The pane is one unit tall; `size` stretches it.
+ */
+function pane(kit: Kit, parent: Group, w: number, foot: number) {
+  kit.part(parent, new BoxGeometry(w + 0.2, foot, 0.26), walnut(kit, '#6e4a33', 0.8, 0.2), [0, foot / 2, 0]);
+  kit.part(parent, new BoxGeometry(w + 0.08, 0.012, 0.05), kit.skin('#b8935a', { metalness: 1, roughness: 0.3, envMapIntensity: 4 }), [0, foot + 0.004, 0]);
+  const clear = kit.part(parent, new BoxGeometry(w, 1, 0.025), glass(kit, '#a9c2d6', 0.14));
+  clear.castShadow = false;
+  const smoke = new Mesh(kit.keep(new PlaneGeometry(w - 0.01, 1)), kit.keep(new MeshBasicMaterial({ color: '#050b14', transparent: true, opacity: 0.55, depthWrite: false, clippingPlanes: [kit.rise] })));
+  smoke.position.z = -0.014;
+  const shine = kit.keep(new MeshBasicMaterial({ color: '#cfeaff', transparent: true, opacity: 0.55, toneMapped: false, clippingPlanes: [kit.rise] }));
+  const edges = [[w, 0.008, 0], [0.008, 1, -w / 2], [0.008, 1, w / 2]].map(([sx, sy, x]) => {
+    const edge = new Mesh(kit.keep(new BoxGeometry(sx!, sy!, 0.027)), shine);
+    edge.position.x = x!;
+    return edge;
+  });
+  parent.add(smoke, ...edges);
+  return { pane: clear, smoke, edges };
 }
 
 interface Line {
   readonly row: Row;
   readonly card: Card;
   readonly glow: Mesh<PlaneGeometry, MeshBasicMaterial>;
-  readonly i: number;
+  /** The line's middle, and its first line's middle, in the pane's own space. */
+  readonly y: number;
+  readonly first: number;
 }
 
 export class Glass extends Group {
   private lines: Line[] = [];
-  private readonly pane: MeshBasicMaterial;
-  private readonly edge: MeshBasicMaterial;
   private readonly heading: Card;
-  /** The pane and its four edges, sized to the run in `write`. */
-  private readonly frame: Mesh[];
-  /** How tall the pane stands for the run on it. */
-  h = glassHeight(0);
+  private readonly sized: { readonly pane: Mesh; readonly smoke: Mesh; readonly edges: readonly Mesh[] };
+  /** How tall the pane stands. */
+  private h = 1;
 
-  /** `foot`: where the middle of the pane's foot stands. */
-  constructor(private readonly foot: Vector3) {
+  constructor(kit: Kit) {
     super();
-    this.pane = new MeshBasicMaterial({ color: '#0a1626', transparent: true, opacity: 0.66, depthWrite: false });
-    this.edge = new MeshBasicMaterial({ color: '#bfe6ff', transparent: true });
-    const t = 0.014;
-    this.frame = [
-      new Mesh(new PlaneGeometry(GLASS.w, 1), this.pane),
-      ...[[GLASS.w + t, t], [GLASS.w + t, t], [t, 1], [t, 1]].map(([sx, sy]) => new Mesh(new BoxGeometry(sx, sy, t), this.edge)),
-    ];
-    this.add(...this.frame);
-    this.heading = new Card(GLASS.w - 0.2, GLASS.head - 0.06, (pen) => {
-      say(pen, 'The record', 0.02, 0.13, 0.13, '#ffffff', 800);
-      const label = 'written by the framework';
-      const lw = wide(label, 0.062, 800) + 0.14;
-      const x = wide('The record', 0.13, 800) + 0.14;
-      panel(pen, x, 0.07, lw, 0.12, 0.06, GOLD);
-      say(pen, label, x + lw / 2, 0.132, 0.062, '#16120a', 800, { align: 'center' });
-    }, false);
+    this.position.set(GLASS_AT.x, 0, GLASS_AT.z);
+    this.rotation.y = GLASS_AT.turn;
+    this.sized = pane(kit, this, GLASS.w, GLASS.foot);
+    this.heading = new Card(
+      GLASS.w - 0.2,
+      GLASS.head - 0.06,
+      (pen) => {
+        pen.shadowColor = 'rgba(160, 210, 255, 0.6)';
+        pen.shadowBlur = 8;
+        say(pen, 'The record', 0.02, 0.15, 0.135, '#ffffff', 800);
+        pen.shadowBlur = 0;
+        const label = 'written by the framework';
+        const lw = wide(label, 0.062, 800) + 0.14;
+        const x = wide('The record', 0.135, 800) + 0.14;
+        panel(pen, x, 0.09, lw, 0.12, 0.06, GOLD);
+        say(pen, label, x + lw / 2, 0.152, 0.062, '#16120a', 800, { align: 'center' });
+      },
+      false,
+    );
+    this.heading.material.clippingPlanes = [kit.rise];
     this.add(this.heading);
-    this.size(this.h);
+    this.size(1);
   }
 
-  /** Stands the pane `h` tall on its foot. */
+  /** Stands the pane `h` tall in its foot. */
   private size(h: number) {
     this.h = h;
-    this.position.copy(this.foot).setY(this.foot.y + h / 2);
-    const [pane, top, bottom, left, right] = this.frame as [Mesh, Mesh, Mesh, Mesh, Mesh];
-    pane.scale.y = h;
-    top.position.set(0, h / 2, 0);
-    bottom.position.set(0, -h / 2, 0);
-    left.position.set(-GLASS.w / 2, 0, 0);
-    right.position.set(GLASS.w / 2, 0, 0);
+    const { pane, smoke, edges } = this.sized;
+    const mid = GLASS.foot + h / 2 - 0.02;
+    pane.scale.y = smoke.scale.y = h;
+    pane.position.y = smoke.position.y = mid;
+    const [top, left, right] = edges as [Mesh, Mesh, Mesh];
+    top.position.y = mid + h / 2;
     left.scale.y = right.scale.y = h;
-    this.heading.position.set(0, h / 2 - GLASS.head / 2 - 0.02, 0.004);
+    left.position.y = right.position.y = mid;
+    this.heading.position.set(0, this.paneTop - GLASS.head / 2 - 0.01, 0.016);
     this.updateMatrixWorld(true);
   }
 
-  /** The world's height of the pane's top. */
+  /** The pane's top, in its own space and (it stands on the table) in the world. */
+  get paneTop() {
+    return GLASS.foot - 0.02 + this.h;
+  }
   get top() {
-    return this.foot.y + this.h;
+    return this.paneTop;
   }
 
-  /** What the pane takes up in the world, a little proud of it in front. */
+  /** What the glass takes up in the world, and the clear gap in front of it where the threads rise. */
   get bounds(): Box3 {
-    const { x, y, z } = this.foot;
-    return new Box3(new Vector3(x - GLASS.w / 2, y - 0.1, z), new Vector3(x + GLASS.w / 2, y + this.h + 0.06, z + 0.2));
+    const box = new Box3();
+    for (const x of [-GLASS.w / 2 - 0.2, GLASS.w / 2 + 0.1]) for (const y of [0, this.paneTop + 0.04]) for (const z of [-0.14, 0.3]) box.expandByPoint(this.localToWorld(new Vector3(x, y, z)));
+    return box;
   }
 
-  /** Puts a run's lines on the pane, unwritten. */
+  /** The pane's top part, where the first lines are written, near the left where their words are: a phone's close shot. */
+  get head(): Box3 {
+    const box = new Box3();
+    for (const x of [-GLASS.w / 2 - 0.12, 0.4]) for (const y of [this.paneTop - 0.95, this.paneTop + 0.04]) for (const z of [-0.1, 0.25]) box.expandByPoint(this.localToWorld(new Vector3(x, y, z)));
+    return box;
+  }
+
+  /** Puts a run's lines on the pane, unwritten, and stands the pane as tall as they need. */
   write(rows: readonly Row[]) {
     this.clearLines();
+    const cards = rows.map(rowCard);
+    const tall = cards.reduce((n, card) => n + card.h, 0);
+    this.size(GLASS.head + tall + GLASS.pad);
+    let y = this.paneTop - GLASS.head;
     this.lines = rows.map((row, i) => {
-      const card = rowCard(row);
-      const glow = new Mesh(new PlaneGeometry(ROW_W + 0.06, GLASS.row), new MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false }));
+      const card = cards[i]!;
+      const middle = y - card.h / 2;
+      const glow = new Mesh(new PlaneGeometry(ROW_W + 0.06, card.h), new MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false }));
+      glow.position.set(0, middle, 0.016);
+      card.position.set(LEFT + ROW_W / 2, middle, 0.02);
       this.add(glow, card);
-      return { row, card, glow, i };
+      const line = { row, card, glow, y: middle, first: y - ROW_PAD / 2 - LINE / 2 };
+      y -= card.h;
+      return line;
     });
-    this.grow(0);
-  }
-
-  /** Stands the pane as tall as the lines written by `p` need, making room for each just before it is written. */
-  grow(p: number) {
-    const written = this.lines.reduce((n, { row }) => n + ease.inOut(win(row.when - 0.05, row.when - 0.005, p)), 0);
-    this.size(glassHeight(written));
-    for (const { card, glow, i } of this.lines) {
-      card.position.y = glow.position.y = this.yOf(i);
-      card.position.z = 0.006;
-      glow.position.z = 0.003;
-    }
-  }
-
-  /** The height of line `i` in the pane's own space. */
-  private yOf(i: number) {
-    return this.h / 2 - GLASS.head - GLASS.row * (i + 0.5);
   }
 
   /**
-   * Draws the pane at `p`: `shown` fades the whole pane (it rises with the set, and dims when the film is back at the
-   * laptop); `lit` says how much each line is lit by the check. Hands back the pen's tip while a line is being written.
+   * Draws the lines at `p`: each written left to right at its moment; `lit` says how much each is lit by the check.
+   * Hands back the pen's tip while a line is being written.
    */
-  draw(p: number, shown: number, lit: (id: string) => number): Vector3 | null {
-    this.visible = shown > 0.01;
-    this.pane.opacity = 0.66 * shown;
-    this.edge.opacity = shown;
-    this.heading.show(shown, false);
+  draw(p: number, lit: (id: string) => number): Vector3 | null {
     let tip: Vector3 | null = null;
-    for (const { row, card, glow, i } of this.lines) {
-      const y = this.yOf(i);
+    for (const { row, card, glow, y } of this.lines) {
       const k = win(row.when, row.when + WRITE, p);
-      card.visible = k > 0.001 && shown > 0.01;
-      card.material.opacity = shown * (row.from === 'model' ? 0.86 : 1);
+      card.visible = k > 0.001;
+      card.material.opacity = row.from === 'model' ? 0.82 : 1;
       card.scale.x = Math.max(0.001, k);
       card.position.x = LEFT + (ROW_W * k) / 2;
       card.material.map!.repeat.x = Math.max(0.001, k);
-      if (k > 0 && k < 1) tip = new Vector3(LEFT + ROW_W * k, y, 0.02).applyMatrix4(this.matrixWorld);
+      if (k > 0 && k < 1) tip = this.localToWorld(new Vector3(LEFT + ROW_W * k, y, 0.03));
       const flash = row.mark ? span(row.when + WRITE, row.when + WRITE + 0.01, row.when + WRITE + 0.04, row.when + WRITE + 0.12, p) : 0;
       const check = lit(row.id);
       glow.material.color.set(check > flash ? GOLD : row.mark ? MARK[row.mark] : GOLD);
-      glow.material.opacity = Math.max(check * 0.42, ease.out(flash) * 0.34) * shown;
+      glow.material.opacity = Math.max(check * 0.4, ease.out(flash) * 0.32);
       glow.visible = glow.material.opacity > 0.005;
     }
     return tip;
   }
 
+  /** Where line `i` starts, in the world: the thread from its print ends there. */
+  anchor(i: number): Vector3 {
+    const line = this.lines[i];
+    return this.localToWorld(new Vector3(LEFT - 0.02, line ? line.first : this.paneTop, 0.03));
+  }
+
+  /** Where thread lane `lane` rises: on the table, in front of the pane's left end. */
+  gate(lane: number): Vector3 {
+    return this.localToWorld(new Vector3(-GLASS.w / 2 - 0.07 - lane * 0.022, 0, 0.24 + lane * 0.012));
+  }
+
+  /** Out of the glass, towards the viewer, in the world. */
+  out(): Vector3 {
+    return new Vector3(0, 0, 1).transformDirection(this.matrixWorld);
+  }
+
   /** The heights of the first and the last line, in the pane's own space: what the check reads. */
   get span(): [number, number] {
-    return [this.yOf(0), this.yOf(Math.max(0, this.lines.length - 1))];
+    return [this.lines[0]?.y ?? this.paneTop, this.lines.at(-1)?.y ?? this.paneTop];
   }
 
   private clearLines() {
@@ -193,10 +245,6 @@ export class Glass extends Group {
   dispose() {
     this.clearLines();
     this.heading.dispose();
-    this.traverse((node) => {
-      const mesh = node as Mesh;
-      mesh.geometry?.dispose();
-      (mesh.material as Material | undefined)?.dispose();
-    });
   }
 }
+

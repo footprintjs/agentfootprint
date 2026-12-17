@@ -1,6 +1,6 @@
 /**
- * The shapes the sparks take: the bar of light peeling off the screen, a comet from one place to another, the wand's
- * sparkle trail to the pen's tip, the motes the set rises through, the check's reading line. Each is a pure function
+ * The shapes the sparks take: the bar of light peeling off the screen, a comet from one place to another, a thread's
+ * running head, the motes the set rises through, the check's reading line. Each is a pure function
  * of where it is going and how far along it is.
  */
 import { QuadraticBezierCurve3, Vector3 } from 'three';
@@ -41,21 +41,15 @@ export function comet(sparks: Sparks, from: Vector3, to: Vector3, u: number, col
   }
 }
 
-/** The wand's sparkle trail: from the star to the pen's tip on the glass, glittering, and a burst at the tip. */
-export function sparkle(sparks: Sparks, star: Vector3, tip: Vector3, clock: number, color: string) {
-  const path = arc(star, tip, 0.5);
+/** A thread's running head: a bright point with a few sparks round it. */
+export function head(sparks: Sparks, at: Vector3, clock: number) {
   const tick = Math.floor(clock * 30);
-  for (let i = 0; i < 26; i++) {
-    const k = i / 25;
-    const jitter = new Vector3(hash(i + tick) - 0.5, hash(i * 3 + tick) - 0.5, hash(i * 7 + tick) - 0.5).multiplyScalar(0.06 * Math.sin(k * Math.PI));
-    sparks.light(path.getPoint(k).add(jitter), 0.035 + hash(i * 5 + tick) * 0.05, 0.35 + 0.65 * k, hash(i * 11) > 0.6 ? '#ffffff' : color);
-  }
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 6; i++) {
     const a = hash(i + tick * 1.7) * Math.PI * 2;
-    const r = 0.04 + hash(i * 13 + tick) * 0.08;
-    sparks.light(tip.clone().add(new Vector3(Math.cos(a) * r, Math.sin(a) * r, 0.02)), 0.05, 0.9 - r * 5, '#fff6d8');
+    const r = 0.02 + hash(i * 13 + tick) * 0.05;
+    sparks.light(at.clone().add(new Vector3(Math.cos(a) * r, Math.sin(a) * r, 0)), 0.04, 0.8 - r * 6, '#fff6d8');
   }
-  sparks.light(tip, 0.2, 1, '#ffffff');
+  sparks.light(at, 0.14, 1, '#ffffff');
 }
 
 /** Motes climbing inside the curtain of light, below its ring. */

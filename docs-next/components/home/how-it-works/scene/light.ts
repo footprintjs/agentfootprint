@@ -3,7 +3,7 @@
  * light climbs out of it and the set appears below the ring, as a projection rising from the desk.
  */
 import { AdditiveBlending, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, PointLight, TorusGeometry } from 'three';
-import { STAGE } from './set';
+import { POOL } from './set';
 
 const CYAN = '#8fd8ff';
 
@@ -48,14 +48,16 @@ export class Projection extends Group {
 
   constructor() {
     super();
-    this.position.set(STAGE.x, 0, STAGE.z);
+    this.position.set(POOL.x, 0, POOL.z);
+    /* the pool is an ellipse: a unit circle, stretched along the table */
+    this.scale.set(POOL.rx, 1, POOL.rz);
     const glow = { color: CYAN, transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false } as const;
-    this.pool = new Mesh(new PlaneGeometry(STAGE.r * 2.2, STAGE.r * 2.2), new MeshBasicMaterial({ ...glow, map: poolTexture() }));
+    this.pool = new Mesh(new PlaneGeometry(2.2, 2.2), new MeshBasicMaterial({ ...glow, map: poolTexture() }));
     this.pool.rotation.x = -Math.PI / 2;
     this.pool.position.y = 0.004;
-    this.ring = new Mesh(new TorusGeometry(STAGE.r * 0.98, 0.012, 8, 96), new MeshBasicMaterial({ ...glow }));
+    this.ring = new Mesh(new TorusGeometry(0.98, 0.006, 8, 128), new MeshBasicMaterial({ ...glow }));
     this.ring.rotation.x = Math.PI / 2;
-    this.curtain = new Mesh(new CylinderGeometry(STAGE.r * 0.98, STAGE.r * 0.98, 1, 64, 1, true), new MeshBasicMaterial({ ...glow, map: curtainTexture(), side: DoubleSide }));
+    this.curtain = new Mesh(new CylinderGeometry(0.98, 0.98, 1, 96, 1, true), new MeshBasicMaterial({ ...glow, map: curtainTexture(), side: DoubleSide }));
     this.lamp.position.set(0, 1.1, 0.4);
     this.add(this.pool, this.ring, this.curtain, this.lamp);
   }

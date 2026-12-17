@@ -93,7 +93,7 @@ export function captions(run: HowRun): Record<HowChapter, { readonly h: string; 
     },
     model: {
       h: 'The model asks for a tool. That is only words.',
-      s: 'The framework writes the request down as the model’s words. A request is not proof that anything happened.',
+      s: 'The framework carries the request to the tool. It writes it down later, with what the tool did, as the model’s words. A request is not proof that anything happened.',
     },
     tool: {
       h: 'The tool runs. The framework records what happened.',

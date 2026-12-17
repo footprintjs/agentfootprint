@@ -1,68 +1,76 @@
 /**
  * Where everything stands on the table. The table's top is at height 0; one unit is about a hand's width. The laptop
- * is on the left, the lamp behind it; the story plays on the right half of the table, where the light lands.
+ * is on the left, the lamp behind it; the brain stands in the middle with the tools resting round it; the glass record
+ * stands on the right, turned a little towards the laptop.
  */
 import { Box3, Vector3 } from 'three';
-import { GLASS } from './record';
 
 export type Spot = readonly [x: number, z: number];
+/** A place to rest: where, and which way it turns. */
+export type Seat = readonly [x: number, z: number, turn: number];
 
-export const LAPTOP = { x: -2.9, z: 0.55, turn: 0.32 } as const;
-/** The middle of the set, on the table. */
-export const STAGE = { x: 1.3, z: -0.2, r: 1.75 } as const;
-export const MODEL_AT: Spot = [STAGE.x, STAGE.z - 0.15];
-/** The record floats upright behind the cast: the middle of its foot, just over the model's halo. */
-export const GLASS_FOOT = new Vector3(STAGE.x, 1.02, STAGE.z - 1.5);
+export const LAPTOP = { x: -3.0, z: 0.35, turn: 0.45 } as const;
+export const BRAIN = { x: -0.1, z: -0.5, turn: -0.85, size: 1.2 } as const;
+export const GLASS_AT = { x: 2.85, z: -0.45, turn: -0.42 } as const;
+
+/** The pool of light the set rises out of: an ellipse under the cast and the record. */
+export const POOL = { x: 0.9, z: -0.35, rx: 3.1, rz: 1.75 } as const;
+
+/** Where the footprint stands: by the laptop, at the brain's side, beside the tool at work, in front of the record. */
+export const HOME: Spot = [-1.72, 0.66];
+export const AT_BRAIN: Spot = [0.42, 0.55];
+export const AT_TOOL: Spot = [-0.5, 0.78];
+export const AT_CHECK: Spot = [0.85, 0.72];
+
+/** Where the tool whose turn it is comes, up beside the brain, and how it turns there. */
+export const TOOL_SPOT: Seat = [-1.28, 0.06, 0.4];
 
 /**
- * The seats round the model, in turn: the first goes to the tool the model calls. Front and back seats stand at
- * different widths, so from the camera no tool (nor its name plate) is hidden behind another.
+ * Where the tools rest the whole film: the ones that stand up at the back, the ones that lie flat at the front
+ * corners, where the camera sees them from above. A tool past the seats takes the next ring out.
  */
-const SEATS: readonly Spot[] = [
-  [0.95, 0.7],
-  [-0.95, 0.7],
-  [-1.55, -0.35],
-  [1.55, -0.35],
-  [-0.75, -1.0],
-  [0.75, -1.0],
-  [-1.6, 0.45],
+const UPRIGHT: readonly Seat[] = [
+  [-1.95, -1.3, 0.45],
+  [1.05, -1.6, -0.3],
+  [-0.85, -1.95, 0.1],
 ];
-export function seatOf(i: number): Spot {
-  const [x, z] = SEATS[i % SEATS.length]!;
-  const ring = Math.floor(i / SEATS.length) * 0.25;
-  return [STAGE.x + x * (1 + ring), STAGE.z + z * (1 + ring)];
+const LYING: readonly Seat[] = [
+  [-1.4, 1.5, 0.55],
+  [1.05, 1.5, -0.35],
+  [-0.1, 1.7, 0.12],
+];
+export function seatOf(lies: boolean, i: number): Seat {
+  const seats = lies ? LYING : UPRIGHT;
+  const [x, z, turn] = seats[i % seats.length]!;
+  const ring = 1 + Math.floor(i / seats.length) * 0.3;
+  return [x * ring, z * ring, turn];
 }
 
-/** Where the framework stands: at home, at the model's right hand, beside the tool it brings a call to. */
-export const HOME: Spot = [STAGE.x - 0.4, STAGE.z + 0.82];
-export const AT_MODEL: Spot = [STAGE.x + 0.44, STAGE.z + 0.3];
-export const besideTool = ([x, z]: Spot): Spot => [x - 0.4, z + 0.06];
-
-/**
- * Where the side boards go: beside the record (its top at `top`) on a wide screen; on a tall one in front of the cast,
- * under the record's foot, so a board never covers a line.
- */
-export function boardAt(side: 'left' | 'right', w: number, h: number, tall: boolean, top: number): Vector3 {
-  if (tall) return new Vector3(STAGE.x, GLASS_FOOT.y - 0.06 - h / 2, STAGE.z + 0.55);
-  const x = GLASS_FOOT.x + (side === 'left' ? -1 : 1) * (GLASS.w / 2 + 0.3 + w / 2);
-  return new Vector3(x, top - h / 2, GLASS_FOOT.z + 0.15);
-}
+/** The lane in front of the cast where the threads of light run, side by side, to the record. */
+export const LANE_Z = 0.74;
+export const LANE_GAP = 0.022;
 
 const box = (min: readonly number[], max: readonly number[]) => new Box3(new Vector3(...min), new Vector3(...max));
-const desk = box([LAPTOP.x - 1.0, 0, LAPTOP.z - 0.8], [LAPTOP.x + 1.05, 1.25, LAPTOP.z + 0.75]);
-const room = box([LAPTOP.x - 1.1, 0, STAGE.z - 1.0], [STAGE.x + 1.55, 1.3, LAPTOP.z + 0.8]);
-const cast = box([STAGE.x - 1.85, 0, STAGE.z - 1.3], [STAGE.x + 1.85, 1.05, STAGE.z + 1.0]);
 
 /**
- * The parts of the room a shot can hold, each as two boxes (the same one twice when it is one), so a shot of the cast
- * and the record behind it holds the two and not the empty air in front of the record. `glass`: what the record takes up.
+ * The parts of the room a shot can hold. `glass` is what the record takes up, so a shot of the cast and the record
+ * holds the two and nothing more. `lines` is the pane's top part, where a phone watches the first lines written.
  */
-export const framesOf = (glass: Box3) =>
-  ({
-    desk: [desk, desk],
-    room: [room, room],
-    stage: [cast, glass],
-    record: [glass, glass],
-  }) as const satisfies Record<string, readonly [Box3, Box3]>;
-type Frames = ReturnType<typeof framesOf>;
-export type FrameName = keyof Frames;
+export const framesOf = (glass: Box3, lines: Box3) => {
+  const withGlass = (b: Box3) => b.clone().union(glass);
+  return {
+    desk: box([-4.05, 0, -0.95], [-1.35, 1.2, 1.05]),
+    table: withGlass(box([-4.0, 0, -1.1], [1.0, 1.35, 1.0])),
+    pick: box([-3.9, 0, -1.0], [0.85, 1.3, 0.95]),
+    write: withGlass(box([-2.0, 0, -1.0], [1.0, 1.3, 0.95])),
+    cast: box([-2.05, 0, -1.35], [1.05, 1.38, 1.0]),
+    tool: box([-1.95, 0, -0.75], [0.9, 1.3, 0.95]),
+    record: glass.clone(),
+    /* a phone's closer shots */
+    home: box([-3.1, 0, -0.6], [-1.35, 1.2, 0.95]),
+    brain: box([-0.95, 0, -1.0], [0.85, 1.42, 0.85]),
+    spot: box([-1.85, 0, -0.35], [0.1, 1.0, 1.0]),
+    lines: lines.clone(),
+  } as const;
+};
+export type FrameName = keyof ReturnType<typeof framesOf>;
