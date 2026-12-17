@@ -39,7 +39,7 @@ import { INK, clamp, ease, lerp, paint, win } from './kit';
 import { world } from './land';
 import { ball, box, clay, put, solid, words, type V } from './models';
 import { BOARD, EDGE, Lines, PAPER, board } from './record';
-import { DAY, FLY, RING, S, SKY, SPARES, SPARE_TOOLS, STANDING_INK, TOOL, X, agentAt, agentZ, fateOf, isDay, landings, lookAt, onRing, personAt, stopAt, type HowLabels } from './script';
+import { DAY, FLY, RING, S, SKY, STANDING_INK, TOOL, X, agentAt, agentZ, fateOf, isDay, landings, lookAt, lookOf, onRing, personAt, ringSpots, stopAt, type HowLabels, type StationLook } from './script';
 import { MONO, box as fill, dot, say, sheet, wide, type Pen, type Sheet } from './sheet';
 
 const RIGHT = Math.PI / 2;
@@ -51,6 +51,18 @@ type Act = (p: number, clock: number) => void;
 /** 1 between two moments of the story, with a soft way in and out. */
 const between = (a: number, b: number, p: number, edge = 0.04) => win(a, a + edge, p) * (1 - win(b - edge, b, p));
 const ruler = () => document.createElement('canvas').getContext('2d')!;
+/** How wide a reason tag's words may run before they wrap. */
+const TAG_MOST = 3.9;
+/** Words in lines no wider than `most`, on the floor's scale. */
+function wrap(pen: Pen, text: string, size: number, weight: number, most: number) {
+  const out: string[] = [];
+  for (const word of text.split(' ')) {
+    const last = out.at(-1);
+    if (last !== undefined && wide(pen, `${last} ${word}`, size, weight) <= most) out[out.length - 1] = `${last} ${word}`;
+    else out.push(word);
+  }
+  return out;
+}
 const field = (run: HowRun, id: string, key: string) => run.entries.find((e) => e.id === id)?.fields.find(([k]) => k === key)?.[1];
 
 export class HowFloor implements FilmEngine<HowLabels> {
@@ -100,7 +112,6 @@ export class HowFloor implements FilmEngine<HowLabels> {
     put(scene, this.tool, [TOOL.x, 0, TOOL.z]);
     this.tool.rotation.y = 0.25;
     this.station();
-    if (SPARE_TOOLS) for (const one of SPARES) this.spare(one.deg, one.look);
     this.lens();
     this.play(labels.data);
   }
@@ -154,13 +165,14 @@ export class HowFloor implements FilmEngine<HowLabels> {
     });
   }
 
-  /** Another station on the ring: dim, unnamed, and never used in these runs. */
-  private spare(deg: number, look: (typeof SPARES)[number]['look']) {
+  /** Another registered tool's station on the ring, named by the run. Offered to the model on every call, never used here. */
+  private spare(to: Object3D, deg: number, name: string, look: StationLook) {
     const { x, z } = onRing(deg);
-    const room = put(this.scene, new Group(), [x, 0, z]);
+    const room = put(to, new Group(), [x, 0, z]);
     room.rotation.y = Math.atan2(X.model - x, RING.z - z) * 0.35;
     const [base, light, dark] = [clay('#bdb7cc'), clay('#ddd9e6'), clay('#9d97b0')];
     box(room, [2.1, 1.35, 1.15], base, [0, 0.68, 0], 0.24);
+    words(room, name, 0.3, [0, 0.95, 0.59], '#4b4560');
     solid(room, new CylinderGeometry(0.08, 0.1, 1.2, 12), light, [0, 1.95, 0]);
     const top = put(room, new Group(), [0, 3.0, 0]);
     if (look === 'search') {
@@ -177,6 +189,10 @@ export class HowFloor implements FilmEngine<HowLabels> {
       box(top, [1.2, 0.26, 0.2], dark, [0, 0.38, 0], 0.08);
       for (const ring of [-0.3, 0.3]) solid(top, new CylinderGeometry(0.05, 0.05, 0.3, 8), base, [ring, 0.56, 0]);
       for (let i = 0; i < 6; i++) box(top, [0.22, 0.16, 0.04], base, [-0.35 + (i % 3) * 0.35, 0.02 - Math.floor(i / 3) * 0.28, 0.09], 0.03);
+    } else if (look === 'notes') {
+      box(top, [0.95, 1.15, 0.1], light, [0, 0, 0], 0.05).rotation.z = 0.12;
+      for (let i = 0; i < 4; i++) box(top, [0.62, 0.06, 0.04], dark, [0.02 - i * 0.03, 0.3 - i * 0.2, 0.06], 0.02).rotation.z = 0.12;
+      solid(top, new CylinderGeometry(0.05, 0.05, 0.9, 10), clay(GOLD), [0.55, -0.05, 0.12]).rotation.z = -0.5;
     } else {
       solid(top, new CylinderGeometry(0.55, 0.55, 0.16, 28), light, [0, 0, 0]).rotation.x = RIGHT;
       solid(top, new TorusGeometry(0.55, 0.07, 10, 28), dark, [0, 0, 0]);
@@ -296,13 +312,15 @@ export class HowFloor implements FilmEngine<HowLabels> {
         ['Tools', call.tools.join(', '), false],
         ['Rules that fire this turn', `opt-in · ${call.activated} here`, true],
       ];
-      return this.card(all, [4.2, 2.45], (pen) => {
-        say(pen, `What the model sees · call ${call.iteration}`, 0.25, 0.3, 0.22, '#34508f', 800, 3.8);
+      const [w, label] = [5.6, 2.3];
+      return this.card(all, [w, 2.45], (pen) => {
+        say(pen, `What the model sees · call ${call.iteration}`, 0.25, 0.3, 0.22, '#34508f', 800, w - 0.5);
         rows.forEach(([k, v, opt], i) => {
           const y = 0.64 + i * 0.44;
-          fill(pen, 0.2, y, 3.8, 0.38, opt ? null : '#eef2ff', 0.12, opt ? DASH : undefined);
-          say(pen, k, 0.34, y + 0.2, 0.19, opt ? DASH : INK, 750, 1.9);
-          say(pen, v, 3.88, y + 0.2, 0.19, '#5a5378', 600, 1.9, { align: 'right', face: MONO });
+          fill(pen, 0.2, y, w - 0.4, 0.38, opt ? null : '#eef2ff', 0.12, opt ? DASH : undefined);
+          const named = say(pen, k, 0.34, y + 0.2, 0.19, opt ? DASH : INK, 750, label);
+          /* the value takes the rest of the row, so all the tools the call offered fit */
+          say(pen, v, w - 0.32, y + 0.2, 0.18, '#5a5378', 600, w - 0.32 - (0.34 + named + 0.3), { align: 'right', face: k === 'Tools' ? undefined : MONO });
         });
       }, { slab: '#dfe9ff' });
     });
@@ -339,6 +357,10 @@ export class HowFloor implements FilmEngine<HowLabels> {
     const front = put(all, new Group(), [TOOL.x, 0, TOOL.z]);
     front.rotation.y = this.tool.rotation.y;
     words(front, name, 0.36, [0, 1.42, 0.71], '#ffffff');
+    /* Every other tool the run registered stands on the ring too: offered to the model on each call, not used. */
+    const others = [...new Set(run.calls.flatMap((call) => call.tools))].filter((tool) => tool !== name);
+    const spots = ringSpots(others.length);
+    others.forEach((tool, i) => this.spare(all, spots[i]!, tool, lookOf(tool)));
     const coverage = run.entries.find((e) => e.key === 'coverageDeclared');
     const lampsAt: [string, boolean][] = coverage
       ? [[coverage.fields.find(([k]) => k === 'checked')?.[1] ?? '', true], [coverage.fields.find(([k]) => k === 'notChecked')?.[1] ?? '', false]]
@@ -426,32 +448,37 @@ export class HowFloor implements FilmEngine<HowLabels> {
       say(pen, plain, stampW / 2, 1.06, 0.24, '#3b3752', 700, undefined, { align: 'center' });
       say(pen, code, stampW / 2, 1.42, 0.15, '#8a8799', 500, undefined, { align: 'center', face: MONO });
     }, { slab: '#fffaf0' });
+    /* Each reason is a tag beside the line it points at: its plain words, wrapped short so it stays clear of the
+       weather station and inside a phone's view, and its code below, quietly. Two on one line stack downwards. */
+    const below = new Map<string, number>();
     const tags = run.reasons.map((reason, i) => {
-      const y = lines.heightOf(reason.entry) ?? 4;
-      const twice = run.reasons.slice(0, i).filter((r) => r.entry === reason.entry).length;
-      const said = plainReason(reason.reason, run);
-      const head = wide(this.ruler, said, 0.24, 800);
-      const w = head + wide(this.ruler, reason.reason, 0.14, 500, MONO) + 1.1;
-      const one = this.card(all, [w, 0.5], (pen) => {
-        dot(pen, 0.27, 0.25, 0.09, INK);
-        say(pen, said, 0.48, 0.26, 0.24, INK, 800);
-        say(pen, reason.reason, 0.48 + head + 0.2, 0.27, 0.14, '#6b5a12', 500, undefined, { face: MONO });
+      const said = wrap(this.ruler, plainReason(reason.reason, run), 0.24, 800, TAG_MOST);
+      const w = Math.max(...said.map((line) => wide(this.ruler, line, 0.24, 800)), wide(this.ruler, reason.reason, 0.14, 500, MONO)) + 0.78;
+      const h = 0.2 + said.length * 0.32 + 0.24;
+      const one = this.card(all, [w, h], (pen) => {
+        dot(pen, 0.27, 0.27, 0.09, INK);
+        said.forEach((line, k) => say(pen, line, 0.48, 0.27 + k * 0.32, 0.24, INK, 800));
+        say(pen, reason.reason, 0.48, h - 0.2, 0.14, '#6b5a12', 500, undefined, { face: MONO });
       }, { slab: GOLD });
       const arrow = solid(all, new CylinderGeometry(0.0, 0.12, 0.34, 12), clay(GOLD), [0, 0, 0]);
       arrow.rotation.z = RIGHT;
-      return { one, arrow, y: y - twice * 0.56, w, i };
+      const line = lines.heightOf(reason.entry) ?? 4;
+      const drop = below.get(reason.entry) ?? 0;
+      below.set(reason.entry, drop + h + 0.08);
+      /* the tag's first line sits level with its line on the board */
+      return { one, arrow, y: line - drop - (h / 2 - 0.27), at: line - drop, w, i };
     });
     acts.push((p) => {
       const landed = ease.bounce(win(S.check + 0.31, S.check + 0.4, p));
       stamp.visible = landed > 0.01;
       stamp.position.set(X.record + BOARD.w / 2 - stampW / 2 - 0.2, lerp(EDGE.top + 5, EDGE.top + 0.95, landed), BOARD.z + 0.5);
       stamp.rotation.z = -0.05 * landed;
-      for (const { one, arrow, y, w, i } of tags) {
+      for (const { one, arrow, y, at, w, i } of tags) {
         const out = ease.back(win(S.check + 0.3 + i * 0.02, S.check + 0.35 + i * 0.02, p));
         one.visible = arrow.visible = out > 0.01;
         one.scale.setScalar(Math.max(0.001, out));
         one.position.set(EDGE.right + 0.55 + w / 2, y, BOARD.z + 0.55);
-        arrow.position.set(EDGE.right + 0.32, y, BOARD.z + 0.55);
+        arrow.position.set(EDGE.right + 0.32, at, BOARD.z + 0.55);
         arrow.scale.setScalar(Math.max(0.001, out));
       }
     });

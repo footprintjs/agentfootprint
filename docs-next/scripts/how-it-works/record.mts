@@ -256,6 +256,28 @@ function resolveWitness(
 
 const SEPARATOR = '\n\n---\n\n';
 
+/**
+ * Four more tools every agent registers beside weather. The scripted model never calls them; they are here so the
+ * record shows what "by default every registered tool is sent" means: each call offers the model all five.
+ */
+export const OTHER_TOOLS = [
+  { name: 'search', description: 'Search the web', key: 'query' },
+  { name: 'files', description: 'Read a file', key: 'path' },
+  { name: 'calendar', description: 'List calendar events for a day', key: 'day' },
+  { name: 'notes', description: 'Read saved notes', key: 'topic' },
+] as const;
+const otherTools = () =>
+  OTHER_TOOLS.map(({ name, description, key }) =>
+    defineTool({
+      name,
+      description,
+      inputSchema: { type: 'object', properties: { [key]: { type: 'string' } } },
+      execute: () => {
+        throw new Error(`${name} is never called in these runs`);
+      },
+    }),
+  );
+
 function build(run: RunId) {
   let issued: string | undefined;
   const tool = defineTool({
@@ -278,7 +300,7 @@ function build(run: RunId) {
       { content: fieldRun(run) ? FIELD_ANSWER[run] : ANSWER },
     ],
   });
-  const builder = Agent.create({ provider, model: 'mock' }).tool(tool);
+  const builder = otherTools().reduce((agent, other) => agent.tool(other), Agent.create({ provider, model: 'mock' }).tool(tool));
   if (!fieldRun(run)) return builder.answerLayer({ standingLine: true }).build();
 
   /* Declared before the model answers: which fields, what kind, and where the evidence is. */

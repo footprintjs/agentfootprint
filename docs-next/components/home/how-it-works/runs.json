@@ -19,7 +19,11 @@
             }
           ],
           "tools": [
-            "weather"
+            "weather",
+            "search",
+            "files",
+            "calendar",
+            "notes"
           ],
           "activated": 0
         },
@@ -41,7 +45,11 @@
             }
           ],
           "tools": [
-            "weather"
+            "weather",
+            "search",
+            "files",
+            "calendar",
+            "notes"
           ],
           "activated": 0
         }
@@ -309,7 +317,11 @@
             }
           ],
           "tools": [
-            "weather"
+            "weather",
+            "search",
+            "files",
+            "calendar",
+            "notes"
           ],
           "activated": 0
         },
@@ -331,7 +343,11 @@
             }
           ],
           "tools": [
-            "weather"
+            "weather",
+            "search",
+            "files",
+            "calendar",
+            "notes"
           ],
           "activated": 0
         }
@@ -623,7 +639,11 @@
             }
           ],
           "tools": [
-            "weather"
+            "weather",
+            "search",
+            "files",
+            "calendar",
+            "notes"
           ],
           "activated": 0
         },
@@ -645,7 +665,11 @@
             }
           ],
           "tools": [
-            "weather"
+            "weather",
+            "search",
+            "files",
+            "calendar",
+            "notes"
           ],
           "activated": 0
         }
@@ -1000,7 +1024,11 @@
             }
           ],
           "tools": [
-            "weather"
+            "weather",
+            "search",
+            "files",
+            "calendar",
+            "notes"
           ],
           "activated": 1
         },
@@ -1022,7 +1050,11 @@
             }
           ],
           "tools": [
-            "weather"
+            "weather",
+            "search",
+            "files",
+            "calendar",
+            "notes"
           ],
           "activated": 1
         }
@@ -1492,7 +1524,11 @@
             }
           ],
           "tools": [
-            "weather"
+            "weather",
+            "search",
+            "files",
+            "calendar",
+            "notes"
           ],
           "activated": 1
         },
@@ -1514,7 +1550,11 @@
             }
           ],
           "tools": [
-            "weather"
+            "weather",
+            "search",
+            "files",
+            "calendar",
+            "notes"
           ],
           "activated": 1
         }

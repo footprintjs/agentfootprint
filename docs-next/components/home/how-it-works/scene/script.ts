@@ -38,16 +38,15 @@ export const onRing = (deg: number) => ({ x: X.model + RING.r * Math.cos((deg * 
 /** The weather station's place on the ring. */
 export const TOOL = { x: X.tool, z: onRing(200).z } as const;
 /**
- * The other stations on the ring: set apart, dim and unnamed. Each run here offered the model one tool, weather
- * (runs.json · calls[].tools), so these stand for nothing in the record: set SPARE_TOOLS to false to take them away.
+ * Where the other tools stand on the ring, however many the run registered (runs.json · calls[].tools): first the
+ * places the camera sees past the model (back left, right, front right), then the ones behind its head. The front
+ * stays open, and the weather station keeps its place.
  */
-export const SPARE_TOOLS = true;
-export const SPARES: readonly { readonly deg: number; readonly look: 'search' | 'files' | 'calendar' | 'dial' }[] = [
-  { deg: 122, look: 'search' },
-  { deg: 62, look: 'files' },
-  { deg: 18, look: 'calendar' },
-  { deg: 336, look: 'dial' },
-];
+const SPOTS = [135, 40, 6, 334, 100, 70] as const;
+export const ringSpots = (n: number) => Array.from({ length: n }, (_, i) => SPOTS[i] ?? 100 - (i - SPOTS.length + 1) * 12);
+/** How a station looks, by its tool's name; any other name gets a dial. */
+export type StationLook = 'search' | 'files' | 'calendar' | 'notes' | 'dial';
+export const lookOf = (name: string): StationLook => (['search', 'files', 'calendar', 'notes'].includes(name) ? (name as StationLook) : 'dial');
 /** The land takes the colour of what stands on it. */
 export const LAND = [[X.app, '#8a70f5'], [X.you, '#ff8fab'], [X.record, '#ffc933'], [X.tool, '#2bb3a0'], [X.model, '#a996f2']] as const;
 /** The night sky, and the day sky the floor wears when the page is light. Same two as the vizfootprint floor. */

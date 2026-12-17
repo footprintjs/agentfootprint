@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { FIXTURE } from '../how-it-works/gen.mts';
-import { ANSWER, RUN_IDS, recordHowItWorks } from '../how-it-works/record.mts';
+import { ANSWER, OTHER_TOOLS, RUN_IDS, recordHowItWorks } from '../how-it-works/record.mts';
 import { STEP_WORDS, plainLine, plainReason, plainStanding } from '../../components/home/how-it-works/copy.ts';
 import type { HowItWorksData } from '../../components/home/how-it-works/types.ts';
 
@@ -40,8 +40,10 @@ test('what the page says about every run holds', () => {
     /* The model's request is filed as its words, by the tool-calls stage. */
     const request = run.entries.find((entry) => entry.from === 'model');
     assert.deepEqual([request?.id, request?.stage], ['history[1]', 'tool-calls'], id);
-    /* By default every registered tool is sent on every call. */
-    assert.ok(run.calls.length === 2 && run.calls.every((call) => call.tools.join() === 'weather'), id);
+    /* By default every registered tool is sent on every call: weather and the four the model never calls. */
+    const registered = ['weather', ...OTHER_TOOLS.map((tool) => tool.name)];
+    assert.ok(run.calls.length === 2 && run.calls.every((call) => call.tools.join() === registered.join()), id);
+    assert.ok(run.entries.every((entry) => entry.from !== 'model' || entry.fields.some(([k, v]) => k === 'toolCalls' && v.startsWith('weather('))), id);
     /* Each reason points at a line the page shows. */
     for (const reason of run.reasons) assert.ok(run.entries.some((entry) => entry.id === reason.entry), id);
     /* The account names a voucher on every line. */
