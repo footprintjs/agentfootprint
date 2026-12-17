@@ -247,7 +247,7 @@ export class HowFilm extends Stage<HowLabels> {
     const head = this.P ? 24 : 30;
     this.box(R.x, R.y, R.w, R.h, { r: 14, fill: th.card, stroke: th.lineStrong, alpha: 1, shadow: true });
     this.text('THE RECORD', R.x + 14, R.y + (this.P ? 8 : 11), { size: this.P ? 9 : 10.5, weight: 800, mono: true, color: th.ink, base: 'top' });
-    const sub = this.P ? 'written by the framework' : 'written by the framework, read by the check';
+    const sub = 'written by the framework';
     this.text(sub, R.x + R.w - 14, R.y + (this.P ? 8.5 : 11.5), { size: this.P ? 8.5 : 9.5, weight: 600, color: th.muted, align: 'right', base: 'top' });
     const top = R.y + head;
     const room = R.h - head - 8;
@@ -624,7 +624,7 @@ export class HowFilm extends Stage<HowLabels> {
       this.para(`checks that ran: ${checks}`, R.x + 20, y, R.w - 40, { size: 9.5, weight: 600, mono: true, color: th.faint, alpha: fa });
       y += 44;
     }
-    const later = run.withheld ? 'saved recording, read later → the same standing' : 'saved recording, read later → same standing';
+    const later = run.withheld ? 'live run: no standing · saved recording: this one' : 'saved recording, read later → same standing';
     this.tag(R.x + 20, y + 8, later, th.muted, fa, { size: P ? 8.5 : 9.5 });
   }
 

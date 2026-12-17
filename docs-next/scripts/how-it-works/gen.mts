@@ -1,5 +1,5 @@
 /**
- * Writes the data behind /how-it-works from three real runs.
+ * Writes the data behind /how-it-works from five real runs.
  *
  *   npm run gen:how-it-works            (from docs-next/, after the library is built and installed)
  *

@@ -37,7 +37,7 @@ export const LIMITS: readonly string[] = [
   'It trusts what a tool declares about what it checked.',
   'It catches claims the record does not support, not claims that are false.',
   '“Known” is only as good as your app’s own check.',
-  'A model that says nothing checkable can reach “consistent”, never “known”.',
+  'Without a passed check from your app, the best an answer can reach is “consistent”, never “known”.',
 ];
 
 const list = (items: readonly string[]) =>
@@ -85,7 +85,7 @@ export function captions(run: HowRun): Record<HowChapter, { readonly h: string; 
     },
     context: {
       h: 'Before each call, it rebuilds what the model sees.',
-      s: 'Instructions, messages and tools are put together fresh for every call. By default every registered tool is sent. Rules that fire this turn, and a skill’s instructions once the model opens it, are opt-in. The check does not read any of this.',
+      s: 'Instructions, messages and tools are put together fresh for every call. By default every registered tool is sent. Rules that fire this turn, and a skill’s instructions once the model opens it, are opt-in. None of this is evidence. The check reads the record, not this request.',
     },
     model: {
       h: 'The model asks for a tool. That is only words.',
@@ -113,7 +113,7 @@ export function captions(run: HowRun): Record<HowChapter, { readonly h: string; 
     },
     account: {
       h: 'Explain this answer. Every line names who vouches.',
-      s: 'accountForAnswer reads the saved recording back as fixed sentences, row by row. Each line names its voucher: the person, the library, your app, or a tool by name.',
+      s: 'accountForAnswer reads the saved recording back as fixed sentences, row by row. Each line names its voucher: the person, the library, your app, a tool by name, or the model. A line the model vouches for is the model’s word, not evidence.',
     },
     limits: {
       h: 'What it cannot do.',

@@ -15,9 +15,10 @@ function RunSwitch(props: {
   readonly onPick: (run: RunId) => void;
   readonly className?: string;
   readonly long?: boolean;
+  readonly label: string;
 }) {
   return (
-    <div className={props.className} role="group" aria-label="Choose a run">
+    <div className={props.className} role="group" aria-label={props.label}>
       {props.long ? null : <span className="sf-views-label">Run</span>}
       {RUN_IDS.map((id) => {
         const data = props.runs[id];
@@ -71,7 +72,7 @@ export function HowItWorksFilm(props: {
       labels={labels}
       load={load}
       rev={run}
-      switcher={<RunSwitch className="sf-views sf-views-stage hw-runs" run={run} runs={runs} onPick={setRun} />}
+      switcher={<RunSwitch className="sf-views sf-views-stage hw-runs" run={run} runs={runs} onPick={setRun} label="Choose a run for the film" />}
       stops={RAIL}
       end={T.end}
       skip={{ href: '#hw-records', label: 'Skip', more: 'to the records' }}
@@ -88,7 +89,7 @@ export function HowItWorksFilm(props: {
             five times with a scripted model. Pick a run, then scroll: the record fills line by line,
             and the standing follows it.
           </p>
-          <RunSwitch className="hw-picks" run={run} runs={runs} onPick={setRun} long />
+          <RunSwitch className="hw-picks" run={run} runs={runs} onPick={setRun} long label="Choose a run" />
           <div className="sf-actions">
             <button
               type="button"
