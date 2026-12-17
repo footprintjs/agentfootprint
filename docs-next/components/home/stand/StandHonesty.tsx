@@ -33,9 +33,10 @@ export function StandHonesty() {
           </tbody>
         </table>
         <p className="hs-note">
-          After an answer exists, the model is asked again in four cases: an invented value under guard or rails, a bad
-          shape with retries on, unfinished steps, and a bad citation on a &ldquo;not found&rdquo; claim. A run that hits
-          its limit gets one separate wrap-up call.
+          After an answer exists, the model is asked again in five cases: an invented value under guard or rails, a bad
+          shape with retries on, unfinished steps, a bad citation on a &ldquo;not found&rdquo; claim, and{' '}
+          <code>.answerReview()</code> when the record holds reasons for doubt. A run that hits its limit gets one separate wrap-up
+          call.
         </p>
       </section>
 

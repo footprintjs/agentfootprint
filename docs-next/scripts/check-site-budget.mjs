@@ -54,6 +54,17 @@ const ROUTES = [
     limits: { js: 214_700, css: 35_000, html: 16_700, requests: 21 },
   },
   {
+    name: 'how it stands',
+    file: 'how-it-stands/index.html',
+    // ADDED 2026-12-17 when the page became the clay floor film (the third of the
+    // internals set beside How it works and How we debug; three.js in the film's own
+    // late chunk, so not on this row). The HTML carries nine recorded runs twice:
+    // as text below the film, and as the film's data. EXPORT=true measured HTML
+    // 32.8 KB, modern JS 215.6 KB, CSS 34.4 KB, 21 critical requests. Each limit is
+    // about 2% over; one spare request. Every other route's limits hold.
+    limits: { js: 220_000, css: 35_100, html: 33_500, requests: 22 },
+  },
+  {
     name: 'context story',
     file: 'context-engineering/index.html',
     // RAISED 2026-10-29 (context story modern JS gzip 225_000 -> 230_000), for the

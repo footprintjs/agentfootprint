@@ -1,0 +1,1487 @@
+{
+  "recordedWith": "agentfootprint 21.8.0",
+  "question": "Weather in SF?",
+  "tools": [
+    "weather",
+    "search",
+    "files",
+    "calendar",
+    "notes"
+  ],
+  "runs": {
+    "shape": {
+      "id": "shape",
+      "setup": [
+        ".tool(weather)",
+        ".answerLayer()"
+      ],
+      "calls": [
+        "weather({\"town\":\"SF\"})",
+        "weather({\"city\":\"SF\"})"
+      ],
+      "toolRan": 1,
+      "gate": {
+        "event": "agentfootprint.validation.args_invalid",
+        "asked": "weather({\"town\":\"SF\"})",
+        "fields": [
+          [
+            "city",
+            "expected required, got missing"
+          ],
+          [
+            "town",
+            "expected no additional properties, got string"
+          ],
+          [
+            "enforced",
+            "true"
+          ]
+        ],
+        "sentBack": "Invalid arguments for tool 'weather' — the call was not executed.\n- 'city' is required but missing\n- 'town': expected no additional properties, got string\nFix the arguments to match the tool's input schema and call it again."
+      },
+      "board": [
+        {
+          "id": "history[0]",
+          "key": "history",
+          "stage": "seed",
+          "runtimeStageId": "seed#0",
+          "commit": 0,
+          "from": "person",
+          "value": "Weather in SF?"
+        },
+        {
+          "id": "history[1]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "commit": 19,
+          "from": "model",
+          "value": "weather({\"town\":\"SF\"})"
+        },
+        {
+          "id": "history[2]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "commit": 19,
+          "from": "framework",
+          "value": "Invalid arguments for tool 'weather' — the call was not executed.\n- 'city' is required but missing\n- 'town': expected no additional properties, got string\nFix the arguments to match the tool's input schema and call it again."
+        },
+        {
+          "id": "history[3]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#44",
+          "commit": 38,
+          "from": "model",
+          "value": "weather({\"city\":\"SF\"})"
+        },
+        {
+          "id": "history[4]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#44",
+          "commit": 38,
+          "from": "tool",
+          "value": "{\"city\":\"SF\",\"tempF\":72,\"station\":\"SFO\"}"
+        },
+        {
+          "id": "llmLatestContent",
+          "key": "llmLatestContent",
+          "stage": "call-llm",
+          "runtimeStageId": "call-llm#62",
+          "commit": 53,
+          "from": "model",
+          "value": "It is 72F in SF."
+        }
+      ],
+      "answer": "It is 72F in SF.",
+      "delivered": "It is 72F in SF.",
+      "paused": false,
+      "standing": "not-sure",
+      "reasons": [
+        {
+          "reason": "call-not-completed",
+          "entry": "history[2]",
+          "path": "/outcome"
+        }
+      ],
+      "checks": [
+        {
+          "check": "tool-coverage",
+          "ran": 0,
+          "of": 1
+        },
+        {
+          "check": "result-shape",
+          "ran": 0,
+          "of": 1
+        }
+      ],
+      "ledger": [
+        {
+          "check": "invariant-violation",
+          "seam": "wire",
+          "checked": 3,
+          "findings": 0,
+          "notApplicable": 0,
+          "unreachable": 0
+        },
+        {
+          "check": "invariant-violation",
+          "seam": "compose",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "dangling-reference",
+          "seam": "compose",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "unsupported-argument",
+          "seam": "choice",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "unsupported-claim",
+          "seam": "claim",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "empty-lookup",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "column-type-mismatch",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "missing-column",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "prior-turn-evidence",
+          "seam": "claim",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        }
+      ],
+      "howSure": [
+        "Not sure — the record holds 1 reason this answer may not stand:",
+        "1 call was refused.",
+        "The library was not set to check the answer's names and numbers."
+      ]
+    },
+    "rule": {
+      "id": "rule",
+      "setup": [
+        "permissionChecker: PermissionPolicy.fromRoles({ guest: ['search'] }, 'guest')",
+        ".tool(weather)",
+        ".answerLayer()"
+      ],
+      "calls": [
+        "weather({\"city\":\"SF\"})"
+      ],
+      "toolRan": 0,
+      "gate": {
+        "event": "agentfootprint.permission.check",
+        "asked": "weather({\"city\":\"SF\"})",
+        "fields": [
+          [
+            "result",
+            "deny"
+          ],
+          [
+            "policyRuleId",
+            "guest.allowlist.miss"
+          ],
+          [
+            "rationale",
+            "Tool 'weather' is not in the 'guest' role allowlist."
+          ]
+        ],
+        "sentBack": "[permission denied: Tool 'weather' is not in the 'guest' role allowlist.]"
+      },
+      "board": [
+        {
+          "id": "history[0]",
+          "key": "history",
+          "stage": "seed",
+          "runtimeStageId": "seed#0",
+          "commit": 0,
+          "from": "person",
+          "value": "Weather in SF?"
+        },
+        {
+          "id": "history[1]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "commit": 19,
+          "from": "model",
+          "value": "weather({\"city\":\"SF\"})"
+        },
+        {
+          "id": "history[2]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "commit": 19,
+          "from": "framework",
+          "value": "[permission denied: Tool 'weather' is not in the 'guest' role allowlist.]"
+        },
+        {
+          "id": "llmLatestContent",
+          "key": "llmLatestContent",
+          "stage": "call-llm",
+          "runtimeStageId": "call-llm#40",
+          "commit": 34,
+          "from": "model",
+          "value": "I am not allowed to check the weather."
+        }
+      ],
+      "answer": "I am not allowed to check the weather.",
+      "delivered": "I am not allowed to check the weather.",
+      "paused": false,
+      "standing": "not-sure",
+      "reasons": [
+        {
+          "reason": "call-not-completed",
+          "entry": "history[2]",
+          "path": "/outcome"
+        }
+      ],
+      "checks": [],
+      "ledger": [
+        {
+          "check": "invariant-violation",
+          "seam": "wire",
+          "checked": 2,
+          "findings": 0,
+          "notApplicable": 0,
+          "unreachable": 0
+        },
+        {
+          "check": "invariant-violation",
+          "seam": "compose",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "dangling-reference",
+          "seam": "compose",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "unsupported-argument",
+          "seam": "choice",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "unsupported-claim",
+          "seam": "claim",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "empty-lookup",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "column-type-mismatch",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "missing-column",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "prior-turn-evidence",
+          "seam": "claim",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        }
+      ],
+      "howSure": [
+        "Not sure — the record holds 1 reason this answer may not stand:",
+        "1 call was refused.",
+        "The library was not set to check the answer's names and numbers."
+      ]
+    },
+    "person": {
+      "id": "person",
+      "setup": [
+        "weather: checkIn: 'always'",
+        ".checkIn()",
+        ".answerLayer()"
+      ],
+      "calls": [
+        "weather({\"city\":\"SF\"})"
+      ],
+      "toolRan": 0,
+      "gate": {
+        "event": "agentfootprint.checkin.request",
+        "asked": "weather({\"city\":\"SF\"})",
+        "fields": [
+          [
+            "tool",
+            "weather"
+          ],
+          [
+            "willDo",
+            "Current weather for a city — with city=SF"
+          ]
+        ]
+      },
+      "board": [
+        {
+          "id": "history[0]",
+          "key": "history",
+          "stage": "seed",
+          "runtimeStageId": "seed#0",
+          "commit": 0,
+          "from": "person",
+          "value": "Weather in SF?"
+        },
+        {
+          "id": "history[1]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "commit": 19,
+          "from": "model",
+          "value": "weather({\"city\":\"SF\"})"
+        },
+        {
+          "id": "pausedToolCallId",
+          "key": "pausedToolCallId",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "commit": 19,
+          "from": "framework",
+          "value": "call-1"
+        }
+      ],
+      "paused": true,
+      "standing": "ask",
+      "reasons": [
+        {
+          "reason": "asked",
+          "entry": "pausedToolCallId",
+          "path": "/"
+        }
+      ],
+      "checks": [],
+      "ledger": [
+        {
+          "check": "invariant-violation",
+          "seam": "wire",
+          "checked": 1,
+          "findings": 0,
+          "notApplicable": 0,
+          "unreachable": 0
+        },
+        {
+          "check": "invariant-violation",
+          "seam": "compose",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "dangling-reference",
+          "seam": "compose",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "unsupported-argument",
+          "seam": "choice",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "unsupported-claim",
+          "seam": "claim",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "empty-lookup",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "column-type-mismatch",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "missing-column",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "prior-turn-evidence",
+          "seam": "claim",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        }
+      ],
+      "howSure": [
+        "Ask — the run stopped to ask a question before it could answer:",
+        "A question the run asked is still waiting for its answer.",
+        "The library was not set to check the answer's names and numbers."
+      ]
+    },
+    "gap": {
+      "id": "gap",
+      "setup": [
+        "weather returns absent({ checked, notChecked })",
+        ".answerLayer()"
+      ],
+      "calls": [
+        "weather({\"city\":\"SF\"})"
+      ],
+      "toolRan": 1,
+      "board": [
+        {
+          "id": "history[0]",
+          "key": "history",
+          "stage": "seed",
+          "runtimeStageId": "seed#0",
+          "commit": 0,
+          "from": "person",
+          "value": "Weather in SF?"
+        },
+        {
+          "id": "history[1]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "commit": 19,
+          "from": "model",
+          "value": "weather({\"city\":\"SF\"})"
+        },
+        {
+          "id": "history[2]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "commit": 19,
+          "from": "tool",
+          "value": "{\"af_absent\":true,\"outcome\":\"nothing_found\",\"looked_for\":\"current weather for SF\",\"checked\":[{\"what\":\"station SFO\"}],\"not_checked\":[{\"what\":\"station OAK\"}],\"retry_returns_the_same\":true,\"note\":\"The search ran and matched nothing. This is an ANSWER, not an error: nothing failed, nothing was substituted for what was asked, and calling this tool again with the same arguments returns this same result. `checked` is the ground this answer covers; anything under `not_checked` or `cannot_cover` is ground it does NOT cover, and reaching that needs a different question, not a retry.\"}"
+        },
+        {
+          "id": "coverageDeclared[0]",
+          "key": "coverageDeclared",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "commit": 19,
+          "from": "tool-declaration",
+          "value": "{\"kind\":\"absence\",\"toolName\":\"weather\",\"toolCallId\":\"call-1\",\"iteration\":1,\"lookedFor\":\"current weather for SF\",\"checked\":[{\"what\":\"station SFO\"}],\"notChecked\":[{\"what\":\"station OAK\"}],\"cannotCover\":[]}"
+        },
+        {
+          "id": "llmLatestContent",
+          "key": "llmLatestContent",
+          "stage": "call-llm",
+          "runtimeStageId": "call-llm#40",
+          "commit": 34,
+          "from": "model",
+          "value": "It is 72F in SF."
+        }
+      ],
+      "answer": "It is 72F in SF.",
+      "delivered": "It is 72F in SF.",
+      "paused": false,
+      "standing": "not-sure",
+      "reasons": [
+        {
+          "reason": "coverage-gap",
+          "entry": "coverageDeclared[0]",
+          "path": "/kind"
+        },
+        {
+          "reason": "declared-absent",
+          "entry": "coverageDeclared[0]",
+          "path": "/kind"
+        }
+      ],
+      "checks": [
+        {
+          "check": "tool-coverage",
+          "ran": 1,
+          "of": 1
+        },
+        {
+          "check": "result-shape",
+          "ran": 1,
+          "of": 1
+        }
+      ],
+      "ledger": [
+        {
+          "check": "invariant-violation",
+          "seam": "wire",
+          "checked": 2,
+          "findings": 0,
+          "notApplicable": 0,
+          "unreachable": 0
+        },
+        {
+          "check": "invariant-violation",
+          "seam": "compose",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "dangling-reference",
+          "seam": "compose",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "unsupported-argument",
+          "seam": "choice",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "unsupported-claim",
+          "seam": "claim",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "empty-lookup",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "column-type-mismatch",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "missing-column",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "prior-turn-evidence",
+          "seam": "claim",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        }
+      ],
+      "howSure": [
+        "Not sure — the record holds 2 reasons this answer may not stand:",
+        "1 call declared ground it did not check or can never cover.",
+        "1 call declared that nothing matched.",
+        "The library was not set to check the answer's names and numbers."
+      ]
+    },
+    "empty": {
+      "id": "empty",
+      "setup": [
+        "weather returns []",
+        ".answerLayer()"
+      ],
+      "calls": [
+        "weather({\"city\":\"SF\"})"
+      ],
+      "toolRan": 1,
+      "board": [
+        {
+          "id": "history[0]",
+          "key": "history",
+          "stage": "seed",
+          "runtimeStageId": "seed#0",
+          "commit": 0,
+          "from": "person",
+          "value": "Weather in SF?"
+        },
+        {
+          "id": "history[1]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "commit": 19,
+          "from": "model",
+          "value": "weather({\"city\":\"SF\"})"
+        },
+        {
+          "id": "history[2]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "commit": 19,
+          "from": "tool",
+          "value": "[]"
+        },
+        {
+          "id": "llmLatestContent",
+          "key": "llmLatestContent",
+          "stage": "call-llm",
+          "runtimeStageId": "call-llm#40",
+          "commit": 34,
+          "from": "model",
+          "value": "I found no weather reading for SF."
+        }
+      ],
+      "answer": "I found no weather reading for SF.",
+      "delivered": "I found no weather reading for SF.",
+      "paused": false,
+      "standing": "not-sure",
+      "reasons": [
+        {
+          "reason": "empty-undeclared",
+          "entry": "history[2]",
+          "path": "/toolCallId"
+        }
+      ],
+      "checks": [
+        {
+          "check": "tool-coverage",
+          "ran": 0,
+          "of": 1
+        },
+        {
+          "check": "result-shape",
+          "ran": 1,
+          "of": 1
+        }
+      ],
+      "ledger": [
+        {
+          "check": "invariant-violation",
+          "seam": "wire",
+          "checked": 2,
+          "findings": 0,
+          "notApplicable": 0,
+          "unreachable": 0
+        },
+        {
+          "check": "invariant-violation",
+          "seam": "compose",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "dangling-reference",
+          "seam": "compose",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "unsupported-argument",
+          "seam": "choice",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "unsupported-claim",
+          "seam": "claim",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "empty-lookup",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "column-type-mismatch",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "missing-column",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "prior-turn-evidence",
+          "seam": "claim",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        }
+      ],
+      "howSure": [
+        "Not sure — the record holds 1 reason this answer may not stand:",
+        "1 call returned nothing and did not say what it searched.",
+        "The library was not set to check the answer's names and numbers."
+      ]
+    },
+    "flag": {
+      "id": "flag",
+      "setup": [
+        ".namesAndNumbersFromEvidence()",
+        ".answerLayer()"
+      ],
+      "calls": [
+        "weather({\"city\":\"SF\"})"
+      ],
+      "toolRan": 1,
+      "board": [
+        {
+          "id": "history[0]",
+          "key": "history",
+          "stage": "seed",
+          "runtimeStageId": "seed#0",
+          "commit": 0,
+          "from": "person",
+          "value": "Weather in SF?"
+        },
+        {
+          "id": "history[1]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "commit": 19,
+          "from": "model",
+          "value": "weather({\"city\":\"SF\"})"
+        },
+        {
+          "id": "history[2]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "commit": 19,
+          "from": "tool",
+          "value": "{\"city\":\"SF\",\"tempF\":72,\"station\":\"SFO\"}"
+        },
+        {
+          "id": "llmLatestContent",
+          "key": "llmLatestContent",
+          "stage": "call-llm",
+          "runtimeStageId": "call-llm#40",
+          "commit": 34,
+          "from": "model",
+          "value": "It is 72F in SF, from sensor 4471-2093."
+        },
+        {
+          "id": "unsupportedValues",
+          "key": "unsupportedValues",
+          "stage": "sf-route",
+          "runtimeStageId": "sf-route#43",
+          "commit": 37,
+          "from": "framework",
+          "value": "{\"values\":[{\"value\":\"4471\",\"shape\":\"number\"},{\"value\":\"2093\",\"shape\":\"number\"}],\"candidates\":2,\"revised\":false,\"refused\":false,\"posture\":\"assist\"}"
+        }
+      ],
+      "answer": "It is 72F in SF, from sensor 4471-2093.",
+      "delivered": "It is 72F in SF, from sensor 4471-2093.",
+      "paused": false,
+      "standing": "not-sure",
+      "reasons": [
+        {
+          "reason": "value-unsupported",
+          "entry": "unsupportedValues",
+          "path": "/candidates"
+        }
+      ],
+      "checks": [
+        {
+          "check": "tool-coverage",
+          "ran": 0,
+          "of": 1
+        },
+        {
+          "check": "result-shape",
+          "ran": 0,
+          "of": 1
+        },
+        {
+          "check": "names-and-numbers",
+          "ran": 1,
+          "of": 1
+        }
+      ],
+      "unsupported": {
+        "posture": "assist",
+        "values": [
+          "4471",
+          "2093"
+        ]
+      },
+      "ledger": [
+        {
+          "check": "invariant-violation",
+          "seam": "wire",
+          "checked": 2,
+          "findings": 0,
+          "notApplicable": 0,
+          "unreachable": 0
+        },
+        {
+          "check": "invariant-violation",
+          "seam": "compose",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "dangling-reference",
+          "seam": "compose",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "unsupported-argument",
+          "seam": "choice",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "unsupported-claim",
+          "seam": "claim",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "empty-lookup",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "column-type-mismatch",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "missing-column",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "prior-turn-evidence",
+          "seam": "claim",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        }
+      ],
+      "howSure": [
+        "Not sure — the record holds 1 reason this answer may not stand:",
+        "Names or numbers in the answer appear in no tool result.",
+        "The library could not find 2 values from the answer in any tool result: “4471” and “2093”."
+      ]
+    },
+    "known": {
+      "id": "known",
+      "setup": [
+        ".outputSchema(weatherAnswer)",
+        ".answerValidation({ id: 'weather-app', validate })",
+        ".answerLayer()"
+      ],
+      "calls": [
+        "weather({\"city\":\"SF\"})"
+      ],
+      "toolRan": 1,
+      "board": [
+        {
+          "id": "history[0]",
+          "key": "history",
+          "stage": "seed",
+          "runtimeStageId": "seed#0",
+          "commit": 0,
+          "from": "person",
+          "value": "Weather in SF?"
+        },
+        {
+          "id": "history[1]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "commit": 19,
+          "from": "model",
+          "value": "weather({\"city\":\"SF\"})"
+        },
+        {
+          "id": "history[2]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "commit": 19,
+          "from": "tool",
+          "value": "{\"city\":\"SF\",\"tempF\":72,\"station\":\"SFO\"}"
+        },
+        {
+          "id": "llmLatestContent",
+          "key": "llmLatestContent",
+          "stage": "call-llm",
+          "runtimeStageId": "call-llm#40",
+          "commit": 34,
+          "from": "model",
+          "value": "{\"city\":\"SF\",\"tempF\":72}"
+        },
+        {
+          "id": "answerValidation",
+          "key": "answerValidation",
+          "stage": "sf-route",
+          "runtimeStageId": "sf-route#43",
+          "commit": 37,
+          "from": "app",
+          "value": "{\"validatorId\":\"weather-app\",\"validatorVersion\":\"1\",\"mode\":\"enforce\",\"status\":\"passed\",\"checked\":1,\"failed\":0,\"unreachable\":0,\"notApplicable\":0,\"checks\":[{\"id\":\"weather-app:temp-matches-reading\",\"disposition\":\"checked-pass\",\"path\":\"/tempF\"}],\"schemaAccepted\":true,\"candidateDigest\":\"sha-256:8391d43c34360a104cfec08937a6736b3e10fca3653484d8b0805e213a86d248\",\"resolvedRefs\":[]}"
+        }
+      ],
+      "answer": "{\"city\":\"SF\",\"tempF\":72}",
+      "delivered": "{\"city\":\"SF\",\"tempF\":72}",
+      "paused": false,
+      "standing": "known",
+      "reasons": [],
+      "checks": [
+        {
+          "check": "tool-coverage",
+          "ran": 0,
+          "of": 1
+        },
+        {
+          "check": "result-shape",
+          "ran": 0,
+          "of": 1
+        },
+        {
+          "check": "answer-checks",
+          "ran": 1,
+          "of": 1
+        }
+      ],
+      "validation": {
+        "mode": "enforce",
+        "status": "passed",
+        "checks": [
+          {
+            "id": "weather-app:temp-matches-reading",
+            "path": "/tempF",
+            "disposition": "checked-pass"
+          }
+        ]
+      },
+      "ledger": [
+        {
+          "check": "invariant-violation",
+          "seam": "wire",
+          "checked": 2,
+          "findings": 0,
+          "notApplicable": 0,
+          "unreachable": 0
+        },
+        {
+          "check": "invariant-violation",
+          "seam": "compose",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "dangling-reference",
+          "seam": "compose",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "unsupported-argument",
+          "seam": "choice",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "unsupported-claim",
+          "seam": "claim",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "empty-lookup",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "column-type-mismatch",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "missing-column",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "prior-turn-evidence",
+          "seam": "claim",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        }
+      ],
+      "howSure": [
+        "Known — the app's answer checks passed this exact answer.",
+        "The library was not set to check the answer's names and numbers."
+      ]
+    },
+    "fields": {
+      "id": "fields",
+      "setup": [
+        ".outputSchema(weatherAnswer)",
+        ".answerVerification(toolFieldVerification({ fields: city, tempF }))",
+        ".answerLayer()"
+      ],
+      "calls": [
+        "weather({\"city\":\"SF\"})"
+      ],
+      "toolRan": 1,
+      "board": [
+        {
+          "id": "history[0]",
+          "key": "history",
+          "stage": "seed",
+          "runtimeStageId": "seed#0",
+          "commit": 0,
+          "from": "person",
+          "value": "Weather in SF?"
+        },
+        {
+          "id": "history[1]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "commit": 19,
+          "from": "model",
+          "value": "weather({\"city\":\"SF\"})"
+        },
+        {
+          "id": "history[2]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "commit": 19,
+          "from": "tool",
+          "value": "{\"city\":\"SF\",\"tempF\":72,\"station\":\"SFO\"}"
+        },
+        {
+          "id": "llmLatestContent",
+          "key": "llmLatestContent",
+          "stage": "call-llm",
+          "runtimeStageId": "call-llm#40",
+          "commit": 34,
+          "from": "model",
+          "value": "{\"city\":\"SF\",\"tempF\":72}"
+        },
+        {
+          "id": "answerValidation",
+          "key": "answerValidation",
+          "stage": "sf-route",
+          "runtimeStageId": "sf-route#43",
+          "commit": 37,
+          "from": "verifier",
+          "value": "{\"validatorId\":\"stand-verification\",\"validatorVersion\":\"faa695694d703e4970f08c79ef87e304b3978eaa70d377ee32c58ead0085a0b5\",\"mode\":\"observe\",\"status\":\"passed\",\"checked\":2,\"failed\":0,\"unreachable\":0,\"notApplicable\":0,\"checks\":[{\"id\":\"city:tool-text@1\",\"disposition\":\"checked-pass\",\"reason\":\"matches-read\",\"path\":\"/city\"},{\"id\":\"tempF:tool-measurement@1\",\"disposition\":\"checked-pass\",\"reason\":\"matches-read\",\"path\":\"/tempF\"}],\"schemaAccepted\":true,\"candidateDigest\":\"sha-256:8391d43c34360a104cfec08937a6736b3e10fca3653484d8b0805e213a86d248\",\"resolvedRefs\":[]}"
+        }
+      ],
+      "answer": "{\"city\":\"SF\",\"tempF\":72}",
+      "delivered": "{\"city\":\"SF\",\"tempF\":72}",
+      "paused": false,
+      "standing": "consistent",
+      "reasons": [],
+      "checks": [
+        {
+          "check": "tool-coverage",
+          "ran": 0,
+          "of": 1
+        },
+        {
+          "check": "result-shape",
+          "ran": 0,
+          "of": 1
+        },
+        {
+          "check": "answer-checks",
+          "ran": 1,
+          "of": 1
+        }
+      ],
+      "validation": {
+        "mode": "observe",
+        "status": "passed",
+        "checks": [
+          {
+            "id": "city:tool-text@1",
+            "path": "/city",
+            "disposition": "checked-pass",
+            "reason": "matches-read"
+          },
+          {
+            "id": "tempF:tool-measurement@1",
+            "path": "/tempF",
+            "disposition": "checked-pass",
+            "reason": "matches-read"
+          }
+        ]
+      },
+      "ledger": [
+        {
+          "check": "invariant-violation",
+          "seam": "wire",
+          "checked": 2,
+          "findings": 0,
+          "notApplicable": 0,
+          "unreachable": 0
+        },
+        {
+          "check": "invariant-violation",
+          "seam": "compose",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "dangling-reference",
+          "seam": "compose",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "unsupported-argument",
+          "seam": "choice",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "unsupported-claim",
+          "seam": "claim",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "empty-lookup",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "column-type-mismatch",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "missing-column",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "prior-turn-evidence",
+          "seam": "claim",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        }
+      ],
+      "howSure": [
+        "Consistent with the run's record — 1 check ran and none fired. This is not a verification.",
+        "The app's answer checks: they ran on this answer.",
+        "The library was not set to check the answer's names and numbers."
+      ]
+    },
+    "none": {
+      "id": "none",
+      "setup": [
+        ".tool(weather)",
+        ".answerLayer()"
+      ],
+      "calls": [
+        "weather({\"city\":\"SF\"})"
+      ],
+      "toolRan": 1,
+      "board": [
+        {
+          "id": "history[0]",
+          "key": "history",
+          "stage": "seed",
+          "runtimeStageId": "seed#0",
+          "commit": 0,
+          "from": "person",
+          "value": "Weather in SF?"
+        },
+        {
+          "id": "history[1]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "commit": 19,
+          "from": "model",
+          "value": "weather({\"city\":\"SF\"})"
+        },
+        {
+          "id": "history[2]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "commit": 19,
+          "from": "tool",
+          "value": "{\"city\":\"SF\",\"tempF\":72,\"station\":\"SFO\"}"
+        },
+        {
+          "id": "llmLatestContent",
+          "key": "llmLatestContent",
+          "stage": "call-llm",
+          "runtimeStageId": "call-llm#40",
+          "commit": 34,
+          "from": "model",
+          "value": "It is 72F in SF."
+        }
+      ],
+      "answer": "It is 72F in SF.",
+      "delivered": "It is 72F in SF.",
+      "paused": false,
+      "standing": "not-assessed",
+      "reasons": [],
+      "checks": [
+        {
+          "check": "tool-coverage",
+          "ran": 0,
+          "of": 1
+        },
+        {
+          "check": "result-shape",
+          "ran": 0,
+          "of": 1
+        }
+      ],
+      "ledger": [
+        {
+          "check": "invariant-violation",
+          "seam": "wire",
+          "checked": 2,
+          "findings": 0,
+          "notApplicable": 0,
+          "unreachable": 0
+        },
+        {
+          "check": "invariant-violation",
+          "seam": "compose",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "dangling-reference",
+          "seam": "compose",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "unsupported-argument",
+          "seam": "choice",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "unsupported-claim",
+          "seam": "claim",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "empty-lookup",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "column-type-mismatch",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "missing-column",
+          "seam": "write",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        },
+        {
+          "check": "prior-turn-evidence",
+          "seam": "claim",
+          "checked": 0,
+          "findings": 0,
+          "notApplicable": 1,
+          "unreachable": 0
+        }
+      ],
+      "howSure": [
+        "Not assessed — this record's committed state holds no verdict the standing can rest on.",
+        "The library was not set to check the answer's names and numbers."
+      ]
+    }
+  }
+}

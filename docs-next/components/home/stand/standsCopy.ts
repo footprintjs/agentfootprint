@@ -169,7 +169,7 @@ export const LETTERS: readonly Letter[] = [
         api: "posture: 'assist'",
         effect: 'act',
         product: 'The answer goes out, and the problem is recorded.',
-        technical: 'The default posture. You learn the rate before you act on it.',
+        technical: 'The check is opt-in. Once .namesAndNumbersFromEvidence() is on, this is its default posture: you learn the rate before you act on it.',
         href: GATE,
       },
       {
@@ -250,14 +250,14 @@ export const PLACES: readonly Place[] = [
     what: 'What the model sends.',
     intro: 'The model picks a tool and fills in its inputs.',
     rows: [
-      { check: 'Argument schema', api: 'inputSchema', compares: 'The arguments against the tool’s schema', decides: 'Code', then: 'Rejected, with the reason.' },
-      { check: 'Permission policy', api: 'PermissionPolicy', compares: 'The call against your policy', decides: 'Code', then: 'Denied or halted.' },
-      { check: 'Check in', api: 'checkIn', compares: 'The call against your rule, then a person', decides: 'Code, then a person', then: 'Pauses for approval.' },
+      { check: 'Permission policy', api: 'PermissionPolicy', compares: 'The call against your policy', decides: 'Code', then: 'Opt-in. Denied (the model is told) or halted.' },
+      { check: 'Argument schema', api: "inputSchema · toolArgValidation", compares: 'The arguments against the tool’s schema', decides: 'Code', then: 'On by default (enforce). The tool does not run; the model gets the reason and can call again.' },
+      { check: 'Check in', api: 'checkIn', compares: 'The call against your rule, then a person', decides: 'Code, then a person', then: 'Opt-in. The run pauses before the tool runs; the standing reads ask.' },
       { check: 'Ask or assume', api: 'askOrAssume', compares: 'A missing value against the tool’s rule', decides: 'Code', then: 'Asks once before anything runs, or fills it in and says so.' },
       { check: 'Where a value came from', api: 'argumentSources', compares: 'The source the model cites against the person’s words or a result', decides: 'Code, when the model declares', then: 'Runs, asks or flags.' },
       { check: 'Made-up tool inputs', api: 'argumentsFrom', compares: 'An ID the model passes against what it was shown', decides: 'Code', then: 'The tool still runs. With the answer layer, the standing reads not sure.' },
     ],
-    note: 'Which tool to call stays the model’s choice, and this is the thinnest part. An unknown tool is refused. The rest is recorded.',
+    note: 'In the code these run in this order: permission, the inputs layer’s rules, your middleware, the argument schema, then the check-in, before any credential is fetched or the tool runs. A refused call stays on the record, so the standing reads not sure. Which tool to call stays the model’s choice, and this is the thinnest part. An unknown tool is refused.',
   },
   {
     id: 'place-read',
@@ -282,13 +282,15 @@ export const PLACES: readonly Place[] = [
     intro: 'The model says what it found.',
     rows: [
       { check: 'Answer shape', api: '.outputSchema()', compares: 'The answer against your parser', decides: 'Code', then: 'No retry by default. { retries: N } gives N corrective turns.' },
-      { check: 'Invented values', api: '.namesAndNumbersFromEvidence()', compares: 'Long numbers and IDs against tool results. Small numbers are skipped', decides: 'Code', then: 'Flags it, gives one more turn, or refuses, by posture.' },
+      { check: 'Invented values', api: '.namesAndNumbersFromEvidence()', compares: 'Long numbers and IDs against tool results. Small numbers are skipped', decides: 'Code', then: 'Opt-in. Once on, it flags by default (assist); guard gives one more turn, rails refuses.' },
       { check: 'Contradiction', api: '.claims()', compares: 'A structured field against a fact the tool marked', decides: 'Code', then: 'Delivered, and with the answer layer the standing reads not sure. Withheld when an enforcing check lists it.' },
       { check: 'Did it run at all', api: 'context.toolCalls', compares: 'The answer against the tools that ran', decides: 'Your code', then: 'Through your check.' },
       { check: 'Code shown', api: 'Tool.script', compares: 'Code in the answer against the program submitted', decides: 'Code', then: 'Marked unmatched.' },
       { check: 'Steps left undone', api: 'skill steps', compares: 'The answer against a skill’s declared steps', decides: 'Code', then: 'A reason on the standing.' },
       { check: '“Not found” stretched too far', api: '.negativeClaims()', compares: '“None” against what the search covered', decides: 'Code', then: 'Opt-in and unmeasured. Not recommended yet.' },
-      { check: 'Your own rule', api: '.answerValidation()', compares: 'Anything you write', decides: 'Your code', then: 'Enforce withholds. Observe records. The only path to known.' },
+      { check: 'Field checks', api: '.answerVerification()', compares: 'Each typed answer field against the tool’s reading', decides: 'Code', then: 'Observes by default: a pass reads consistent. With your enforcing check beside it, it can reach known.' },
+      { check: 'Your own rule', api: '.answerValidation()', compares: 'Anything you write', decides: 'Your code', then: 'Enforce (the default) withholds. Observe records. Only an enforcing pass reads known.' },
+      { check: 'Review against the record', api: '.answerReview()', compares: 'The draft, beside the record’s reasons for doubt and the calls behind them', decides: 'The model', then: 'Asked once more, only when the record holds such reasons. The model judges what to change; the library never checks whether the revision used them. Refused beside .outputSchema().' },
     ],
   },
 ];
@@ -300,6 +302,7 @@ export const TOLD: readonly { readonly setting: string; readonly adds: string; r
   { setting: '`.namesAndNumbersFromEvidence()`', adds: 'Nothing, until guard or rails fires', back: 'Under guard and rails, one repair turn with a recovery instruction.' },
   { setting: '`.outputSchema()`', adds: 'One fixed JSON-format sentence', back: 'Only with `{ retries: N }`.' },
   { setting: '`.claims()`, `.answerValidation()`', adds: 'Nothing beyond that sentence', back: 'Never. Re-asking would invite the model to change the claim, not the facts.' },
+  { setting: '`.answerReview()`', adds: 'Nothing to the first call', back: 'One revision call showing the record’s reasons for doubt and their calls, only when there are some.' },
   { setting: '`.findings()`', adds: 'A fixed instruction on how to declare, and `_findings` on every tool', back: 'No.' },
 ];
 
