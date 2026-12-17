@@ -4,18 +4,21 @@
  */
 import type { Group } from 'three';
 import type { Materials } from '../../look/materials';
-import { barometer } from './barometer';
 import { engravedBox } from './box';
 import { magnifier } from './magnifier';
+import { weatherStation } from './weatherStation';
 
-/** A tool on the table: its body, whether it lies flat, and how it moves while it works (0 at rest, 1 at work). */
+/**
+ * A tool on the table: its body, whether it lies flat, and how it moves while it works: `much` 0 at rest to 1 at work,
+ * `worked` how far through its work it is (0 before, 1 after), so a part that turns stops where the work left it.
+ */
 export interface DeskObject {
   readonly body: Group;
   readonly lies: boolean;
-  work(much: number, clock: number): void;
+  work(much: number, clock: number, worked: number): void;
 }
 
-const OBJECTS: Readonly<Record<string, (kit: Materials) => DeskObject>> = { weather: barometer, search: magnifier };
+const OBJECTS: Readonly<Record<string, (kit: Materials) => DeskObject>> = { weather: weatherStation, search: magnifier };
 
 /** The object for a tool: its own when the kit has one, else an engraved box with its name. */
 export const objectFor = (kit: Materials, name: string): DeskObject => OBJECTS[name]?.(kit) ?? engravedBox(kit, name);

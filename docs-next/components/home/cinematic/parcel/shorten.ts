@@ -29,3 +29,9 @@ export function linesOf(message: string): string[] {
   if (rest) lines[LINES - 1] = cut(`${lines[LINES - 1] ?? ''}${lines[LINES - 1] ? ' ' : ''}${rest}`, PER_LINE);
   return lines;
 }
+
+/**
+ * Whether what a tag shows of `message` is less than the message: the tag's lines left something out, or the text it
+ * was handed had been cut already (it ends in "…"). A tag says so with its mark.
+ */
+export const shortened = (message: string) => linesOf(message).at(-1)?.endsWith('…') ?? false;

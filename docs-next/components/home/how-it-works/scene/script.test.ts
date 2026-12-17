@@ -1,31 +1,30 @@
 /**
  * When the record's lines move, for every recorded run: a line rises over the postman when the run shows it was
  * written, and every line of a step lands on the glass at that step's commit, never before. In the tool's step the
- * line written before the tool ran rises at the drop-off, and the lines written after it on the walk back.
+ * line written before the tool ran rises at the drop-off, and the lines written after it from the pick-up on: the
+ * first of them rises as he takes the tool's answer.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import data from '../runs.json' with { type: 'json' };
 import { FLIGHT } from '../../cinematic/record/timing';
 import type { HowItWorksData } from '../types';
-import { B, commitsOf, routeOf, fateOf, schedule } from './script';
+import { B, commitsOf, schedule } from './script';
 
 const runs = Object.values((data as unknown as HowItWorksData).runs);
 
-test('before-tool lines float up at the drop-off, after-tool lines on the walk back', () => {
+test('before-tool lines float up at the drop-off, after-tool lines from the pick-up on', () => {
   for (const run of runs) {
     const moments = schedule(run.entries);
-    const route = routeOf(fateOf(run));
-    /* he stands at the tool from the drop-off until he turns back; then he walks to the model */
-    const leaves = route.find(([p]) => p > B.handTool[0] && p < B.handResult[0])?.[0] ?? B.takeResult[0];
+    const after = run.entries.map((e, i) => (e.order === 'after-tool' ? moments[i]!.up : Infinity));
+    if (after.some(Number.isFinite)) assert.ok(Math.min(...after) <= B.takeResult[1] + 0.03, `${run.id}: the first after-tool line rises at ${Math.min(...after)}, not at the pick-up`);
     run.entries.forEach((entry, i) => {
       const m = moments[i]!;
       if (entry.order === 'before-tool') {
         assert.ok(m.up >= B.handTool[0] && m.up <= B.toolWork[0], `${run.id} ${entry.id} rises at ${m.up}, not at the drop-off`);
       }
       if (entry.order === 'after-tool') {
-        assert.ok(m.up >= B.takeResult[0] && m.up <= B.handResult[0], `${run.id} ${entry.id} rises at ${m.up}, not on the walk back`);
-        assert.ok(m.up >= leaves - 0.08, `${run.id} ${entry.id} rises at ${m.up}, before he picks the answer up`);
+        assert.ok(m.up >= B.takeResult[0] && m.up <= B.handResult[0], `${run.id} ${entry.id} rises at ${m.up}, before he picks the answer up or after he hands it on`);
       }
     });
   }

@@ -12,10 +12,14 @@ import type { Seat, Spot } from '../../set/place';
 import { namePlate } from '../bubbles';
 import { objectFor, type DeskObject } from './registry';
 
-/** Where the tools stand: a seat for each by name, how big they stand, where they jump in from, their plates' tone. */
+/**
+ * Where the tools stand: a seat for each by name, how big they stand (`sizes` for one that differs), where they jump in
+ * from, their plates' tone.
+ */
 export interface RackLayout {
   readonly seats: Readonly<Record<string, Seat>>;
   readonly size: number;
+  readonly sizes?: Readonly<Record<string, number>>;
   readonly from: Spot;
   readonly tone: string;
 }
@@ -26,6 +30,7 @@ interface Tool {
   readonly seat: Seat;
   readonly holder: Group;
   readonly glint: Sprite;
+  readonly size: number;
   /** How high its top stands. */
   readonly top: number;
 }
@@ -36,8 +41,9 @@ export interface ToolMoment {
   readonly jump: (i: number) => number;
   /** How much each tool shines while it is offered to the model (0 none, 1 full). */
   readonly offered: number;
-  /** How hard the called tool is at work, and whether its call failed: its glint turns red. */
+  /** How hard the called tool is at work, how far through its work it is, and whether its call failed (its glint turns red). */
   readonly work: number;
+  readonly worked: number;
   readonly failed: boolean;
 }
 
@@ -58,16 +64,17 @@ export class ToolRack extends Group {
       const seat = layout.seats[name];
       if (!seat) return [];
       const desk = objectFor(kit, name);
+      const size = layout.sizes?.[name] ?? layout.size;
       const holder = new Group();
       holder.add(desk.body);
-      holder.scale.setScalar(layout.size);
+      holder.scale.setScalar(size);
       this.add(holder);
-      const top = new Box3().setFromObject(desk.body).max.y * layout.size;
+      const top = new Box3().setFromObject(desk.body).max.y * size;
       const glint = kit.glow('#fff1c8', 0.55, 0);
-      glint.position.y = top / layout.size * 0.6 + 0.05;
+      glint.position.y = (top / size) * 0.6 + 0.05;
       holder.add(glint);
       this.plates.push({ card: namePlate(name, layout.tone), at: () => holder.position.clone().add(new Vector3(0, 0.02, desk.lies ? 0.36 : 0.26)) });
-      return [{ name, desk, seat, holder, glint, top }];
+      return [{ name, desk, seat, holder, glint, size, top }];
     });
   }
 
@@ -82,9 +89,9 @@ export class ToolRack extends Group {
       tool.holder.visible = k > 0.001;
       tool.holder.position.set(hop.x, hop.y, hop.z);
       tool.holder.rotation.y = turn + (1 - fly) * 2.2;
-      const [s, squash] = [this.layout.size, hop.squash];
+      const [s, squash] = [tool.size, hop.squash];
       tool.holder.scale.set(s * (1 + squash * 0.5), s * (1 - squash), s * (1 + squash * 0.5));
-      tool.desk.work(called ? m.work : 0, m.clock);
+      tool.desk.work(called ? m.work : 0, m.clock, called ? m.worked : 0);
       const shine = m.offered * (0.75 + 0.25 * Math.sin(m.clock * 3 + i * 1.3));
       tool.glint.material.color.set(called && m.failed && m.work > 0.01 ? MARK.fail : '#fff1c8');
       tool.glint.material.opacity = Math.max(0.5 * shine, called ? 0.8 * m.work : 0);
@@ -95,6 +102,17 @@ export class ToolRack extends Group {
   /** How many tools stand on the stage. */
   get count() {
     return this.tools.length;
+  }
+
+  /** Each tool on the stage as a ball in the room (where its middle is, how big): what a tag must not cover. */
+  bodies(): { readonly at: Vector3; readonly r: number }[] {
+    return this.tools
+      .filter((t) => t.holder.visible)
+      .map((t) => {
+        const box = new Box3().setFromObject(t.desk.body);
+        const size = box.getSize(new Vector3());
+        return { at: box.getCenter(new Vector3()), r: Math.max(0.18, 0.5 * Math.max(size.x, size.y, size.z)) };
+      });
   }
 
   /** Just over the called tool, in the world: where a call goes in and its answer comes out. */

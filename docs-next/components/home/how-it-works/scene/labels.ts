@@ -9,7 +9,8 @@ export const FILM_WORDS = {
   record: 'The record',
   recordBy: 'written by the framework',
   yourQuestion: 'your question · to the model',
-  model: 'the model',
+  /* the name that glows across the model on the set; the captions call it the model */
+  modelName: 'LLM',
   modelWords: 'model’s words',
   /* the thought cloud holds only thinking the run recorded; none of these runs has any */
   thinking: '…',
@@ -24,6 +25,12 @@ export const FILM_WORDS = {
   withheld: 'withheld · what reaches you instead',
   sees: (iteration: number) => `What the model sees · call ${iteration}`,
   notEvidence: 'not evidence: the check reads the record, not this request',
+  /* stamped on a tag that shows only part of its message */
+  shortened: 'shortened',
+  /* the note the agentfootprint helper clips to a found-nothing answer, inside the tool */
+  noteBy: 'added by the agentfootprint helper, inside the tool',
+  /* a found-nothing answer in plain words, from the record's own fields */
+  coverage: (lookedFor: string, checked: string, notChecked: string) => [`looked for: ${lookedFor}`, `checked: ${checked} · did not check: ${notChecked}`],
   check: 'The check read only the record',
   checkReads: 'the check reads only the glass',
   fields: 'Fields checked',

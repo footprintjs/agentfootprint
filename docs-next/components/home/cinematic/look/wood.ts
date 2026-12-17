@@ -1,4 +1,4 @@
-/** Wood grain, drawn once on canvas: the table, the brain's plinth, the barometer's stand and the record's foot. */
+/** Wood grain, drawn once on canvas: the table, a tool's box and the record's foot. */
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three';
 import { hash } from '../motion/math';
 

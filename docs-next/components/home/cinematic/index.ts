@@ -30,7 +30,7 @@ export { Follow, Projection } from './set/light';
 /* cast: the postman, the fairy, the model, the tools, what they say */
 export { Postman, POSTMAN_SIZE, type PostmanPose } from './cast/postman';
 export { Fairy } from './cast/fairy';
-export { Brain } from './cast/brain';
+export { Hologram } from './cast/hologram';
 export { namePlate, speech, thought } from './cast/bubbles';
 export { objectFor, type DeskObject } from './cast/tools/registry';
 export { ToolRack, type RackLayout, type ToolMoment } from './cast/tools/rack';
@@ -41,10 +41,12 @@ export { Staged, type Air } from './record/staged';
 export { FLIGHT, type Moment } from './record/timing';
 export { pill } from './record/badge';
 
-/* parcel: the parcel, its tag, the shortening rules */
+/* parcel: the parcel, its tag and the side it hangs on, a note clipped to it, the shortening rules */
 export { Parcel, ParcelParts } from './parcel/parcel';
 export { tagCard, type Label } from './parcel/tag';
-export { LINES, PER_LINE, cut, linesOf } from './parcel/shorten';
+export { hangAt, hangOf, type Hang, type KeepOut } from './parcel/hang';
+export { POINTER, TIP, noteCard, noteLabel } from './parcel/note';
+export { LINES, PER_LINE, cut, linesOf, shortened } from './parcel/shorten';
 
 /* camera: fit points in the free frame, shot keys, framing a moving subject */
 export { axesOf, corners, fit, freeRoom, type Angle, type View } from './camera/fit';

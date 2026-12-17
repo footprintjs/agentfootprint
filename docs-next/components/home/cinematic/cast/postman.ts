@@ -1,8 +1,10 @@
 /**
  * The framework, as a postman: a painted-resin figurine, sculpted smooth and finished in lacquer. A peaked cap with
  * red piping and a brass badge, a postal-blue tunic with brass buttons and a leather belt, piped trousers, polished
- * shoes, a tan satchel on a cross strap, and a small red notebook in his left hand. He carries each message as a parcel
- * in his right hand (parcel.ts places it at `carry()`).
+ * shoes with a heel, braided shoulder boards, a tan satchel on a cross strap, and a small red notebook in his left hand.
+ * A painted face that reads from across the room: eyes with whites, brows, a moustache, a little colour in the cheeks.
+ * He carries each message as a parcel in his right hand (parcel.ts places it at `carry()`). Standing, his weight rests
+ * on one leg and he breathes.
  *
  * He is a jointed figure: every limb hangs from its joint and turns there, so one pose (`PostmanPose`) puts him
  * anywhere between standing, walking, handing over, saluting and jumping. He faces +z at turn 0.
@@ -41,6 +43,8 @@ export interface PostmanPose {
   readonly tuck: number;
   /** A glance down at his notebook, as a line is written. */
   readonly note: number;
+  /** Where his breath is (radians): a slow rise of the chest while he stands. */
+  readonly breath?: number;
 }
 
 export const REST: PostmanPose = { x: 0, z: 0, turn: 0, lift: 0, phase: 0, moving: 0, carry: 0, reach: 0, salute: 0, tuck: 0, note: 0 };
@@ -159,6 +163,7 @@ export class Postman extends Group {
     const shin = kit.keep(limbGeometry(SHIN, 0.042, 0.032));
     const piping = kit.keep(new CylinderGeometry(0.004, 0.004, THIGH + SHIN - 0.02, 6));
     const shoeShape = kit.keep(new SphereGeometry(0.05, 24, 16));
+    const heel = kit.keep(new RoundedBoxGeometry(0.046, 0.016, 0.034, 2, 0.005));
     this.legs = ([-1, 1] as const).map((side) => {
       const hip = new Group();
       hip.position.set(side * 0.058, 0, 0);
@@ -175,6 +180,7 @@ export class Postman extends Group {
       knee.add(ankle);
       kit.part(ankle, shoeShape, shoe, [0, -0.028, 0.032], [0.85, 0.55, 1.6]);
       kit.part(ankle, shoeShape, shoe, [0, -0.045, 0.03], [0.9, 0.18, 1.62]);
+      kit.part(ankle, heel, shoe, [0, -0.05, -0.022]);
       return { hip, knee, ankle };
     }) as [Leg, Leg];
 
@@ -217,8 +223,16 @@ export class Postman extends Group {
     const cuff = kit.keep(new TorusGeometry(0.027, 0.007, 8, 20));
     const palm = kit.keep(new SphereGeometry(0.027, 18, 12));
     const thumb = kit.keep(new SphereGeometry(0.011, 10, 8));
+    const board = kit.keep(new RoundedBoxGeometry(0.07, 0.009, 0.05, 2, 0.004));
+    const braid = kit.keep(new CylinderGeometry(0.0035, 0.0035, 0.05, 6));
     this.arms = ([-1, 1] as const).map((side) => {
       kit.part(this.torso, cap, blue, [side * 0.118, SHOULDER - 0.016, 0], [1, 0.8, 0.85]);
+      /* a shoulder board, its outer edge braided in brass, a button at its inner end */
+      const shoulderBoard = kit.part(this.torso, board, blueDeep, [side * 0.1, SHOULDER + 0.014, 0]);
+      shoulderBoard.rotation.z = side * -0.32;
+      const edge = kit.part(this.torso, braid, brass, [side * 0.133, SHOULDER + 0.004, 0]);
+      edge.rotation.set(Math.PI / 2, 0, side * -0.32);
+      kit.part(this.torso, button, brass, [side * 0.075, SHOULDER + 0.025, 0], [0.7, 0.5, 0.7]);
       const shoulder = new Group();
       shoulder.position.set(side * 0.135, SHOULDER - 0.02, 0);
       this.torso.add(shoulder);
@@ -237,6 +251,8 @@ export class Postman extends Group {
     }) as [Arm, Arm];
 
     /* the head: a calm face painted on, a neat moustache, hair under the cap */
+    const white = kit.keep(new SphereGeometry(0.011, 16, 12));
+    const whiteOfEye = paint('#f6f1e8', { roughness: 0.3, clearcoat: 0.8 });
     kit.part(this.torso, kit.keep(new CylinderGeometry(0.03, 0.034, 0.04, 16)), skin, [0, 0.33, 0.004]);
     this.head.position.set(0, 0.4, 0.01);
     this.torso.add(this.head);
@@ -244,8 +260,12 @@ export class Postman extends Group {
     kit.part(this.head, kit.keep(new SphereGeometry(0.05, 24, 16)), skin, [0, -0.038, 0.012], [1.0, 0.7, 0.95]);
     for (const side of [-1, 1]) {
       kit.part(this.head, kit.keep(new SphereGeometry(0.016, 12, 10)), skin, [side * 0.069, -0.004, -0.004], [0.45, 1, 0.75]);
-      kit.part(this.head, kit.keep(new SphereGeometry(0.0085, 14, 10)), eye, [side * 0.026, 0.006, 0.066], [1, 1.15, 0.6]);
+      kit.part(this.head, white, whiteOfEye, [side * 0.026, 0.006, 0.063], [1.35, 1.05, 0.55]).castShadow = false;
+      kit.part(this.head, kit.keep(new SphereGeometry(0.0085, 14, 10)), eye, [side * 0.025, 0.005, 0.067], [0.95, 1.1, 0.6]);
       kit.part(this.head, kit.keep(new SphereGeometry(0.0026, 8, 6)), kit.skin('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.5, roughness: 0.1 }), [side * 0.026 + 0.003, 0.009, 0.072]);
+      /* an upper lid, a line of paint over each eye */
+      const lid = kit.part(this.head, kit.keep(new TorusGeometry(0.0105, 0.0016, 6, 16, Math.PI * 0.8)), hair, [side * 0.026, 0.007, 0.066]);
+      lid.rotation.set(-0.25, 0, Math.PI * 0.1);
       const brow = kit.part(this.head, kit.keep(new CylinderGeometry(0.0035, 0.0035, 0.022, 6)), hair, [side * 0.027, 0.024, 0.066]);
       brow.rotation.z = Math.PI / 2 - side * 0.16;
       const tash = kit.part(this.head, kit.keep(new SphereGeometry(0.012, 12, 8)), hair, [side * 0.012, -0.026, 0.068], [1.4, 0.55, 0.6]);
@@ -297,16 +317,21 @@ export class Postman extends Group {
     const stride = Math.sin(o.phase);
     this.position.set(o.x, o.lift, o.z);
     this.rotation.y = o.turn;
-    this.hips.position.y = HIP - 0.012 * walk * Math.cos(2 * o.phase) - 0.03 * o.tuck;
-    this.hips.rotation.y = 0.08 * walk * stride;
-    this.torso.rotation.set(0.05 * walk + 0.12 * o.reach + 0.06 * o.note - 0.05 * o.tuck, -0.14 * walk * stride, 0);
-    this.head.rotation.set(0.32 * o.note - 0.05 * o.salute, 0.1 * walk * stride - 0.2 * o.note, 0);
+    /* standing, his weight rests on his left leg: the hips tip a little, the shoulders answer, the head tilts back */
+    const rest = (1 - walk) * (1 - o.tuck) * (1 - o.salute);
+    const breath = Math.sin(o.breath ?? 0) * rest;
+    this.hips.position.y = HIP - 0.012 * walk * Math.cos(2 * o.phase) - 0.03 * o.tuck - 0.004 * rest;
+    this.hips.rotation.set(0, 0.08 * walk * stride, 0.035 * rest);
+    this.torso.rotation.set(0.05 * walk + 0.12 * o.reach + 0.06 * o.note - 0.05 * o.tuck - 0.01 * breath, -0.14 * walk * stride, -0.055 * rest);
+    this.torso.scale.set(1 + 0.006 * breath, 1 + 0.006 * breath, 1 + 0.012 * breath);
+    this.head.rotation.set(0.32 * o.note - 0.05 * o.salute, 0.1 * walk * stride - 0.2 * o.note, 0.04 * rest);
 
     /* the legs: each swings from the hip, its knee bending as it comes through; drawn up in a jump */
     this.legs.forEach((leg, i) => {
       const phase = o.phase + (i ? Math.PI : 0);
       const swing = 0.42 * Math.sin(phase) * walk;
-      const bend = (0.06 + 0.8 * Math.max(0, Math.cos(phase)) ** 1.6) * walk + 0.04 * (1 - walk);
+      /* standing, the free (right) knee is a little bent */
+      const bend = (0.06 + 0.8 * Math.max(0, Math.cos(phase)) ** 1.6) * walk + 0.04 * (1 - walk) + (i === 0 ? 0.14 * rest : 0);
       leg.hip.rotation.x = -swing - 0.9 * o.tuck;
       leg.knee.rotation.x = bend + 1.3 * o.tuck;
       leg.ankle.rotation.x = swing - bend * 0.55 - 0.35 * o.tuck;

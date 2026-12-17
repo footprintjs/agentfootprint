@@ -31,5 +31,5 @@ export function paperGrain(pen: Pen2D, w: number, h: number, base: string, amoun
   }
 }
 
-/** The serif the barometer’s dial is printed in. */
+/** The serif engraved letters are cut in: the weather station's compass points, a box's name plate. */
 export const SERIF = '"Baskerville", "Times New Roman", serif';

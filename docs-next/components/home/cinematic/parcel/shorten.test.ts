@@ -1,7 +1,7 @@
 /** The tag's shortening rule: a message is never cut silently; whatever is left out, the shown text ends in "…". */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LINES, PER_LINE, cut, linesOf } from './shorten';
+import { LINES, PER_LINE, cut, linesOf, shortened } from './shorten';
 
 const flat = (text: string) => text.replace(/\s+/g, ' ').trim();
 
@@ -53,4 +53,17 @@ test('cut: short text stays, long text keeps its start and ends in "…"', () =>
   assert.equal(cut('abc', 5), 'abc');
   assert.equal(cut('abcdefgh', 5), 'abcd…');
   assert.equal(cut('abcdefgh', 5).length, 5);
+});
+
+test('shortened: true exactly when the tag shows less than the message, or the message came cut already', () => {
+  for (const message of MESSAGES) {
+    const lines = linesOf(message);
+    const all = lines.join('').replace(/ /g, '') === message.replace(/\s/g, '');
+    assert.equal(shortened(message), !all || message.endsWith('…'), message);
+  }
+  assert.equal(shortened('SF: sunny, 72F'), false);
+  /* fits on the tag, but it was cut before it got here: the tag still says so */
+  assert.equal(shortened('{"af_absent":true,…'), true);
+  /* two whole lines, broken mid-word, are not shortened */
+  assert.equal(shortened('x'.repeat(PER_LINE + 5)), false);
 });

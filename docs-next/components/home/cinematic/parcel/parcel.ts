@@ -2,11 +2,12 @@
  * How a message is carried: a small parcel in kraft paper and twine, with its luggage tag (tag.ts). The tag turns to
  * the camera so it can be read.
  */
-import { BoxGeometry, Group, Mesh, TorusGeometry, type Material, type Vector3 } from 'three';
+import { BoxGeometry, Group, Mesh, TorusGeometry, Vector3, type Material, type Object3D } from 'three';
 import type { Card } from '../look/card';
 import type { Materials } from '../look/materials';
 import { drawn, paperGrain } from '../look/paper';
 import { hash } from '../motion/math';
+import { hangAt, hangOf, type Hang } from './hang';
 import { tagCard, type Label } from './tag';
 
 const [W, H, D] = [0.2, 0.13, 0.16];
@@ -31,18 +32,34 @@ export class Parcel extends Group {
     this.visible = false;
   }
 
+  /** Packs something with the parcel (a note clipped to it): it travels and shows with the box. */
+  clip(thing: Object3D) {
+    this.box.add(thing);
+  }
+
   /**
-   * Puts the parcel at `at`, as much shown as `much`. `side` hangs the tag right of the parcel (1), left of it (-1), or
-   * under it (0, on a phone, where the lines being written stand over his cap); `label` is how much the tag shows.
+   * Which side the tag can hang on at `at` without covering any of `keepOut` (things in the room, each a ball:
+   * where, and how big), as the camera sees them, trying the sides in `prefer` in turn.
    */
-  place(at: Vector3, much: number, right: Vector3, up: Vector3, zoom: number, side: 1 | 0 | -1 = 1, label = much) {
+  clearSide(at: Vector3, right: Vector3, up: Vector3, zoom: number, keepOut: readonly { readonly at: Vector3; readonly r: number }[], prefer?: readonly Hang[]): Hang {
+    if (!this.tag) return 'right';
+    const d = new Vector3();
+    const discs = keepOut.map((k) => (d.subVectors(k.at, at), { x: d.dot(right), y: d.dot(up), r: k.r }));
+    return hangOf(this.tag.w * zoom, this.tag.h * zoom, discs, prefer);
+  }
+
+  /**
+   * Puts the parcel at `at`, as much shown as `much`. `hang` is the tag's side of it (under, on a phone, where the lines
+   * being written stand over his cap); `label` is how much the tag shows.
+   */
+  place(at: Vector3, much: number, right: Vector3, up: Vector3, zoom: number, hang: Hang = 'right', label = much) {
     this.visible = much > 0.01;
     this.position.copy(at);
     this.box.scale.setScalar(Math.max(0.001, much));
     const tag = this.tag;
     if (!tag) return;
-    if (side) tag.position.copy(at).addScaledVector(right, side * (0.12 + (tag.w * zoom) / 2)).addScaledVector(up, -0.03);
-    else tag.position.copy(at).addScaledVector(up, -0.1 - (tag.h * zoom) / 2);
+    const [x, y] = hangAt(hang, tag.w * zoom, tag.h * zoom);
+    tag.position.copy(at).addScaledVector(right, x).addScaledVector(up, y);
     tag.show(label);
     if (tag.visible) tag.scale.multiplyScalar(zoom);
   }

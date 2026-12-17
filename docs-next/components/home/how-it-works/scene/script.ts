@@ -11,7 +11,7 @@ import type { Mark } from '../../cinematic/look/palette';
 import { stopClock } from '../../cinematic/motion/math';
 import { FLIGHT, type Moment } from '../../cinematic/record/timing';
 import type { Seat } from '../../cinematic/set/place';
-import { AT_BRAIN, AT_CHECK, AT_LAPTOP, AT_TOOL, HOME, type FrameName } from './places';
+import { AT_CHECK, AT_LAPTOP, AT_MODEL, AT_TOOL, HOME, PAST_MODEL, type FrameName } from './places';
 
 export interface HowLabels {
   readonly run: RunId;
@@ -39,12 +39,12 @@ export const B = {
   pool: [1.16, 1.3],
   curtain: [1.22, 1.27, 1.4, 1.52],
   /* the cast jumps in and settles on the ring */
-  jumpBrain: [1.3, 1.46],
+  jumpModel: [1.3, 1.46],
   jumpTools: [1.36, 1.56],
   jumpPostman: [1.5, 1.66],
   plates: [1.6, 1.68, 1.94, 2.0],
   salute: [1.68, 1.74, 1.9, 1.98],
-  /* your question: from the screen into the postman's hand; to the brain with what the model sees on its tag */
+  /* your question: from the screen into the postman's hand; to the model with what it sees on its tag */
   askIn: [2.03, 2.1],
   pickAsk: [2.08, 2.13],
   handAsk: [2.8, 2.88],
@@ -55,7 +55,7 @@ export const B = {
   handTool: [3.56, 3.62],
   toolWork: [3.66, 3.7, 3.86, 3.9],
   result: [3.88, 3.94],
-  /* the tool's answer: taken back to the brain */
+  /* the tool's answer: taken back to the model */
   takeResult: [4.02, 4.07],
   handResult: [4.42, 4.47],
   work2: [4.6, 4.66, 4.92, 4.98],
@@ -72,10 +72,11 @@ export const B = {
 /**
  * When the steps run their lines: a window in which each line rises over the postman as it is written, and the commit,
  * when they fly to the glass. The tool's step has two windows when the run shows which lines came before the tool ran
- * (at the drop-off) and which after (on the way back); without that, all its lines rise across the whole step.
+ * (at the drop-off) and which after (from the pick-up, on the way back); without that, all its lines rise across the
+ * whole step.
  */
 const SEED = { from: 2.15, to: 2.25, commit: 2.29 } as const;
-const TOOL = { before: [3.6, 3.65], after: [4.1, 4.34], commit: B.handResult[1] } as const;
+const TOOL = { before: [3.6, 3.65], after: [B.takeResult[0] + 0.01, 4.3], commit: B.handResult[1] } as const;
 /** Steps after the model answered (the answer checks and each field decision), in turn. */
 const LATER = { from: 6.03, to: 6.58 } as const;
 /** How far apart the lines of one commit leave for the glass (each flies for the kit's FLIGHT). */
@@ -139,17 +140,19 @@ export const fateOf = (run: HowRun): Fate => (!run.answer.heldBack ? 'out' : run
 /** When what the caller gets back reaches the laptop. */
 export const deliveredAt = (fate: Fate) => (fate === 'out' ? 5.78 : 7.26);
 
-/** The postman's way through the film, `[p, x, z, turn]`: home, the brain, the tool, back, and to you. */
+/** The postman's way through the film, `[p, x, z, turn]`: home, the model, the tool (passing in front of the model both ways), back, and to you. */
 export function routeOf(fate: Fate): readonly (readonly [number, ...Seat])[] {
   const keys: [number, ...Seat][] = [
     [0, ...HOME],
     [2.5, ...HOME],
-    [2.8, ...AT_BRAIN],
-    [3.34, ...AT_BRAIN],
+    [2.8, ...AT_MODEL],
+    [3.32, ...AT_MODEL],
+    [3.43, ...PAST_MODEL],
     [3.56, ...AT_TOOL],
     [4.1, ...AT_TOOL],
-    [4.42, ...AT_BRAIN],
-    [5.36, ...AT_BRAIN],
+    [4.25, ...PAST_MODEL],
+    [4.42, ...AT_MODEL],
+    [5.36, ...AT_MODEL],
   ];
   /* once he has delivered, he waits by your app: off the record's shot, never half in it */
   if (fate === 'out') keys.push([5.74, ...AT_LAPTOP]);
@@ -159,12 +162,22 @@ export function routeOf(fate: Fate): readonly (readonly [number, ...Seat])[] {
 
 const key = (at: number, frame: FrameName, yaw: number, pitch: number) => shot(at, frame, yaw, pitch);
 
+/** From the front right: he stands left of the model and of the tool, facing them, so this angle sees his face. */
+const FACE = 0.85;
+
+/** When the last line of a commit lands on the glass. */
+const landedBy = (moments: readonly Moment[], commit: number) => Math.max(commit + FLIGHT, ...moments.filter((m) => m.commit === commit).map((m) => m.land));
+
+/** Whether a step's lines are flying to the glass at `p` (a shot follows them in): from the commit until they land. */
+export const flying = (moments: readonly Moment[], p: number) => commitsOf(moments).some((c) => c < LATER.from && p >= c && p <= landedBy(moments, c) + 0.03);
+
 /**
  * The shots: the laptop under the title, the whole stage as the light opens it and the cast jumps in, then the
- * postman in a medium shot on every trip (a phone goes closer), the whole table each time a step's lines fly to the
- * glass, the record for the check, and the laptop again.
+ * postman, his face to the camera, on every trip (a phone goes closer); when a step commits, the camera follows its
+ * lines in to the glass, holds while they land, and goes back to him. The record for the check, and the record again
+ * at the end, readable.
  */
-export function shotsOf(fate: Fate, tall: boolean, commits: readonly number[]): readonly ShotKey<FrameName>[] {
+export function shotsOf(fate: Fate, tall: boolean, moments: readonly Moment[]): readonly ShotKey<FrameName>[] {
   const him: FrameName = tall ? 'near' : 'him';
   const record: FrameName = tall ? 'lines' : 'record';
   const shots: ShotKey<FrameName>[] = [
@@ -174,19 +187,21 @@ export function shotsOf(fate: Fate, tall: boolean, commits: readonly number[]): 
     key(1.22, 'stage', 0.04, 0.3),
     key(1.62, 'stage', 0.0, 0.28),
     key(1.86, him, 0.16, 0.22),
-    key(2.2, him, 0.14, 0.22),
+    key(2.2, him, 0.2, 0.22),
   ];
-  /* each commit: on him while the lines are written, out to him and the glass while they fly, and back to him */
-  const flights = commits.filter((c) => c < LATER.from);
-  for (const c of flights) shots.push(key(c, him, 0.12, 0.22), key(c + 0.06, 'flight', 0.02, 0.24), key(c + FLIGHT + 0.06, 'flight', 0.02, 0.24), key(c + FLIGHT + 0.2, him, 0.12, 0.22));
-  shots.push(key(3.3, him, 0.1, 0.22), key(4.36, him, -0.08, 0.22));
-  shots.push(key(5.0, him, 0.06, 0.22), key(5.34, him, 0.1, 0.22));
+  /* each commit: on him while the lines are written, in with them to the glass, held while they land, back to him */
+  for (const c of commitsOf(moments).filter((c) => c < LATER.from)) {
+    const landed = landedBy(moments, c);
+    shots.push(key(c, him, c < 3 ? 0.2 : FACE, 0.22), key(c + FLIGHT, record, -0.22, 0.17), key(landed + 0.03, record, -0.22, 0.17), key(landed + 0.2, him, FACE, 0.2));
+  }
+  shots.push(key(2.86, him, FACE, 0.2), key(3.3, him, FACE - 0.1, 0.2), key(3.62, him, FACE + 0.1, 0.2), key(4.2, him, FACE, 0.2));
+  shots.push(key(5.0, him, FACE - 0.1, 0.2), key(5.34, him, FACE - 0.15, 0.2));
   if (fate === 'out') {
     shots.push(key(5.7, him, 0.24, 0.24), key(5.86, 'desk', 0.3, 0.26), key(6.02, 'desk', 0.3, 0.26), key(6.16, record, -0.26, 0.15), key(6.95, record, -0.2, 0.14));
   } else {
     shots.push(key(5.7, him, -0.1, 0.22), key(5.96, record, -0.28, 0.16), key(6.9, record, -0.2, 0.14), key(7.1, him, 0.1, 0.22), key(7.24, 'desk', 0.3, 0.26));
   }
-  /* the end: the whole table; a phone holds the whole record and its standing instead */
-  shots.push(tall ? key(7.4, 'record', -0.2, 0.14) : key(7.4, 'desk', 0.34, 0.24), tall ? key(10, 'record', -0.16, 0.14) : key(10, 'desk', 0.42, 0.27));
+  /* the end: the record and its standing, close enough to read */
+  shots.push(key(7.4, 'record', -0.2, 0.14), key(10, 'record', -0.14, 0.13));
   return shots.sort((a, b) => a.at - b.at);
 }

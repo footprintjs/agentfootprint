@@ -3,12 +3,15 @@
  * where each of them is at every moment. Built again when another run is picked; freed with `dispose`.
  *
  * The roles hold in every frame. The postman (the framework) carries every message and is the only one who writes the
- * record: a step's lines rise over him as the step writes them and fly to the glass when it commits. The brain only
- * reads and answers, and its words stay violet and dashed. A tool moves only when its turn comes. The fairy (the check)
- * comes only when the app turned checking on, and only reads the glass.
+ * record: a step's lines rise over him as the step writes them and fly to the glass when it commits. The model only
+ * reads and answers, and its words stay violet and dashed. A tool moves only when its turn comes; a note its own code
+ * (the agentfootprint helper) clips to its answer is on the parcel when it leaves the tool, never added by him. The
+ * fairy (the check) comes only when the app turned checking on, and only reads the glass. A tag never covers the
+ * model or a tool when it has a clear side.
  */
 import { Group, Quaternion, Vector3 } from 'three';
 import {
+  FLIGHT,
   Fairy,
   GLASS,
   GOLD,
@@ -20,16 +23,20 @@ import {
   Walk,
   clamp,
   ease,
+  TIP,
   jump,
   lerp,
   namePlate,
+  noteCard,
+  noteLabel,
   pill,
   span,
   speech,
   thought,
   win,
-  type Brain,
   type Card,
+  type Hang,
+  type Hologram,
   type Chat,
   type Glass,
   type Label,
@@ -41,9 +48,9 @@ import type { HowRun } from '../types';
 import { standingCard } from './boards';
 import { FILM_WORDS, packetRows } from './labels';
 import { markOf } from './marks';
-import { BRAIN, HOME, LAPTOP, POOL, TOOL_SEATS, TOOL_SIZE } from './places';
-import { B, checking, commitsOf, deliveredAt, fateOf, routeOf, schedule, ticksOf, type Fate } from './script';
-import { MODEL, STANDING_TINT, VOICE } from './tones';
+import { HOME, LAPTOP, MODEL_AT, POOL, TOOL_SEATS, TOOL_SIZE, TOOL_SIZES } from './places';
+import { B, checking, commitsOf, deliveredAt, fateOf, flying, routeOf, schedule, ticksOf, type Fate } from './script';
+import { STANDING_TINT, VOICE } from './tones';
 
 /** What a frame knows besides the run: the cursor, the clock, the screen's shape and the camera. */
 export interface Moment3 {
@@ -58,10 +65,19 @@ export interface Moment3 {
 const field = (run: HowRun, id: string, key: string) => run.entries.find((e) => e.id === id)?.fields.find(([k]) => k === key)?.[1] ?? '';
 const v3 = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
-/** The brain's head, where what it is given goes in; where its words and its thinking show. */
-const HEAD = v3(BRAIN.x, 0.48, BRAIN.z + 0.12);
-const THOUGHT_AT = v3(BRAIN.x - 0.1, 1.12, BRAIN.z + 0.2);
-const SAY_AT = v3(BRAIN.x + 0.35, 1.22, BRAIN.z + 0.45);
+/** The tool's own answer as the run holds it. */
+const answerOf = (run: HowRun) => field(run, 'history[2]', 'content') || run.tool.text;
+/** The note the agentfootprint absent() helper writes into a tool's answer: its marker opens the answer. */
+const ABSENT = /^\s*\{\s*"af_absent"\s*:\s*true/;
+/** The note's own words: the answer's first two members (its marker and its outcome), as the record holds them. */
+const noteWords = (answer: string) => (answer.match(/[^,{]+/g) ?? []).slice(0, 2).map((part) => part.trim());
+/** A found-nothing answer in plain words, from the tool's declaration on the record; none without one. */
+function coverageOf(run: HowRun): string[] | undefined {
+  const declared = run.entries.find((e) => e.key === 'coverageDeclared');
+  const v = (key: string) => declared?.fields.find(([k]) => k === key)?.[1];
+  const [looked, checked, not] = [v('lookedFor'), v('checked'), v('notChecked')];
+  return run.tool.kind === 'absent' && looked && checked && not ? FILM_WORDS.coverage(looked, checked, not) : undefined;
+}
 /** Where the laptop's screen takes what reaches you. */
 const SCREEN_IN = v3(LAPTOP.x + 0.2, 0.6, LAPTOP.z - 0.2);
 
@@ -79,7 +95,8 @@ export class Cast {
   readonly fate: Fate;
   /** When each of the run's steps commits, on the cursor. */
   readonly commits: readonly number[];
-  private readonly moments: readonly Moment[];
+  /** When each of the record's lines rises and lands. */
+  readonly moments: readonly Moment[];
   private readonly staged: Staged;
   private readonly rack: ToolRack;
   private readonly walk: Walk;
@@ -89,6 +106,8 @@ export class Cast {
   private readonly request: Card;
   private readonly answer: Card;
   private readonly parcels: { readonly ask: Parcel; readonly call: Parcel; readonly result: Parcel; readonly answer: Parcel; readonly notice: Parcel | null };
+  /** Who wrote the note clipped to the tool's answer, when the tool's own code clipped one. */
+  private readonly noteTag: Card | null;
   private readonly standing: Card;
   readonly fairy: Fairy | null;
   private readonly checkTag: Card | null;
@@ -124,13 +143,13 @@ export class Cast {
 
     /* the tools: every registered one the film has an object for */
     const called = toolNameOf(run);
-    this.rack = new ToolRack(this.kit, run.calls[0]?.tools ?? [], called, { seats: TOOL_SEATS, size: TOOL_SIZE, from: RING, tone: VOICE.tool });
+    this.rack = new ToolRack(this.kit, run.calls[0]?.tools ?? [], called, { seats: TOOL_SEATS, size: TOOL_SIZE, sizes: TOOL_SIZES, from: RING, tone: VOICE.tool });
     this.set.add(this.rack);
     for (const plate of this.rack.plates) this.plates.push({ card: card(plate.card), at: plate.at });
-    this.plates.push({ card: card(namePlate(FILM_WORDS.model, MODEL)), at: () => v3(BRAIN.x + 0.1, 0.03, BRAIN.z + 0.5) });
+    /* the model's name glows across it (the hologram's own): no plate */
     this.footPlate = card(namePlate(FILM_WORDS.framework, GOLD, FILM_WORDS.frameworkJob));
 
-    /* what the brain says, and what it thinks */
+    /* what the model says, and what it thinks */
     this.think = card(thought(FILM_WORDS.thinking));
     const asked = run.entries.find((e) => e.from === 'model')?.fields.find(([k]) => k === 'toolCalls')?.[1] ?? '';
     this.request = card(speech(plainCall(asked), FILM_WORDS.modelWords));
@@ -154,12 +173,16 @@ export class Cast {
     };
     const kind = run.tool.kind === 'threw' ? FILM_WORDS.failed : run.tool.kind === 'absent' ? FILM_WORDS.absent : FILM_WORDS.result;
     this.parcels = {
-      ask: parcel({ kind: FILM_WORDS.yourQuestion, message: field(run, 'history[0]', 'content'), ink: '#9d3a52', sees: sees(0) }),
-      call: parcel({ kind: FILM_WORDS.call, message: asked, ink: '#5b3fb0' }),
-      result: parcel({ kind, message: field(run, 'history[2]', 'content') || run.tool.text, ink: run.tool.kind === 'threw' ? '#b3261e' : run.tool.kind === 'absent' ? '#8a5a00' : '#0f6e66', sees: sees(1) }),
-      answer: parcel({ kind: run.answer.heldBack ? FILM_WORDS.held : FILM_WORDS.answer, message: run.answer.text, ink: '#5b3fb0' }),
-      notice: run.withheld ? parcel({ kind: FILM_WORDS.withheld, message: run.delivered, ink: '#b3261e' }) : null,
+      ask: parcel({ kind: FILM_WORDS.yourQuestion, message: field(run, 'history[0]', 'content'), ink: '#9d3a52', sees: sees(0), mark: FILM_WORDS.shortened }),
+      call: parcel({ kind: FILM_WORDS.call, message: asked, ink: '#5b3fb0', mark: FILM_WORDS.shortened }),
+      result: parcel({ kind, message: answerOf(run), ink: run.tool.kind === 'threw' ? '#b3261e' : run.tool.kind === 'absent' ? '#8a5a00' : '#0f6e66', sees: sees(1), mark: FILM_WORDS.shortened, plain: coverageOf(run) }),
+      answer: parcel({ kind: run.answer.heldBack ? FILM_WORDS.held : FILM_WORDS.answer, message: run.answer.text, ink: '#5b3fb0', mark: FILM_WORDS.shortened }),
+      notice: run.withheld ? parcel({ kind: FILM_WORDS.withheld, message: run.delivered, ink: '#b3261e', mark: FILM_WORDS.shortened }) : null,
     };
+    /* the absent() helper's note: clipped to the answer inside the tool, so it is on the parcel when it leaves */
+    const noted = ABSENT.test(answerOf(run));
+    if (noted) this.parcels.result.clip(noteCard(this.kit, noteWords(answerOf(run))));
+    this.noteTag = noted ? card(noteLabel(FILM_WORDS.noteBy, 'left')) : null;
 
     /* the standing beside the record; the fairy only when the app turned checking on */
     this.standing = card(standingCard(run));
@@ -179,7 +202,17 @@ export class Cast {
     return span(B.jumpPostman[1] - 0.05, B.jumpPostman[1] + 0.05, deliveredAt(this.fate) + 0.3, deliveredAt(this.fate) + 0.5, p);
   }
 
-  draw(m: Moment3, postman: Postman, brain: Brain) {
+  /** Whether a step's lines are flying to the glass: the camera follows them in. */
+  flying(p: number): boolean {
+    return flying(this.moments, p);
+  }
+
+  /** The record's lines coming in to the glass at `p`: past half their flight, or landed. The camera waits for them there. */
+  arriving(p: number): readonly Card[] {
+    return this.staged.cards.filter((card, i) => card.visible && p >= this.moments[i]!.land - FLIGHT / 2);
+  }
+
+  draw(m: Moment3, postman: Postman, model: Hologram) {
     const { p, clock } = m;
     const zoom = m.tall ? 1.22 : 1;
     const show = (c: Card, much: number, at: Vector3, pop = true) => {
@@ -190,18 +223,27 @@ export class Cast {
     const parcels = this.parcels;
     const delivered = deliveredAt(this.fate);
 
-    /* the brain: drops onto its plinth's place; it lights from inside only while it works */
-    const jb = jump(win(...B.jumpBrain, p), RING, BRAIN.x, BRAIN.z, 0.7);
-    brain.visible = p > B.jumpBrain[0];
-    brain.position.set(jb.x, jb.y, jb.z);
-    brain.scale.set(BRAIN.size * (1 + jb.squash * 0.5), BRAIN.size * (1 - jb.squash), BRAIN.size * (1 + jb.squash * 0.5));
+    /* the model: drops onto its place; while it works, signals run through it; while it waits, it breathes */
+    const jm = jump(win(...B.jumpModel, p), RING, MODEL_AT.x, MODEL_AT.z, 0.7);
+    model.visible = p > B.jumpModel[0];
+    model.position.set(jm.x, jm.y, jm.z);
+    model.rotation.y = MODEL_AT.turn;
+    model.scale.set(MODEL_AT.size * (1 + jm.squash * 0.5), MODEL_AT.size * (1 - jm.squash), MODEL_AT.size * (1 + jm.squash * 0.5));
     const working = Math.max(span(...B.work1, p), span(...B.work2, p));
-    brain.draw(working, 0.18 * span(B.fairy[0], B.fairy[1], B.fairy[2], B.fairy[3], p));
+    model.draw(working, span(B.fairy[0], B.fairy[1], B.fairy[2], B.fairy[3], p), clock);
+    const head = model.middle();
 
     /* the tools jump in one after another and settle; the called one works when it has the call */
     const n = Math.max(1, this.rack.count);
     const offered = Math.max(span(B.handAsk[0] - 0.02, B.handAsk[0], B.handAsk[1], B.handAsk[1] + 0.06, p), span(B.handResult[0] - 0.02, B.handResult[0], B.handResult[1], B.handResult[1] + 0.06, p));
-    this.rack.draw({ clock, jump: (i) => win(lerp(B.jumpTools[0], B.jumpTools[1] - 0.12, i / n), lerp(B.jumpTools[0] + 0.12, B.jumpTools[1], i / n), p), offered, work: span(...B.toolWork, p), failed: this.run.tool.kind === 'threw' });
+    this.rack.draw({
+      clock,
+      jump: (i) => win(lerp(B.jumpTools[0], B.jumpTools[1] - 0.12, i / n), lerp(B.jumpTools[0] + 0.12, B.jumpTools[1], i / n), p),
+      offered,
+      work: span(...B.toolWork, p),
+      worked: win(B.toolWork[0], B.toolWork[3], p),
+      failed: this.run.tool.kind === 'threw',
+    });
 
     /* the postman: jumps in last, salutes, then walks his round; he holds a parcel whenever he has one */
     const gait = this.walk.at(p);
@@ -233,6 +275,7 @@ export class Cast {
       salute: span(...B.salute, p),
       tuck: landed ? 0 : jp.arc,
       note,
+      breath: clock * 1.7,
     });
     const carry = postman.carry();
 
@@ -248,22 +291,39 @@ export class Cast {
     /* the parcels: each with its real message, carried in his hand from where it starts to where it goes */
     /* on a phone the check's shot is the glass alone: the answer he holds keeps its tag folded while the check reads */
     const folded = m.tall ? 1 - span(B.answer[3], B.answer[3] + 0.06, B.standing[1], B.standing[1] + 0.06, p) : 1;
-    const place = (one: Parcel, at: Vector3, much: number, side: 1 | -1 = 1, label = much) => one.place(at, much, m.right, m.up, zoom, m.tall ? 0 : side, label);
+    /* a tag hangs on whichever side keeps the model, the tools and his face clear (under, on a phone) */
+    const keepOut = [{ at: head, r: 0.3 }, { at: head.clone().setY(0.05), r: 0.18 }, ...this.rack.bodies(), { at: crown.clone().addScaledVector(m.up, -0.12), r: 0.13 }];
+    const place = (one: Parcel, at: Vector3, much: number, prefer: readonly Hang[] = ['right', 'left', 'over', 'under'], label = much) =>
+      one.place(at, much, m.right, m.up, zoom, m.tall ? 'under' : one.clearSide(at, m.right, m.up, zoom, keepOut, prefer), label);
     const into = (from: Vector3, to: Vector3, beat: readonly number[]) => from.clone().lerp(to, ease.inOut(win(beat[0]!, beat[1]!, p)));
-    /* your question leaves the screen as light and lands in his hand */
-    place(parcels.ask, into(carry, HEAD, B.handAsk), holds[0]!);
-    place(parcels.call, into(carry, this.rack.over(), B.handTool), holds[1]!);
+    /* your question leaves the screen as light and lands in his hand; a tag folds away as its parcel is handed in */
+    const handed = (beat: readonly number[]) => 1 - win(beat[0]!, beat[0]! + 0.04, p);
+    place(parcels.ask, into(carry, head, B.handAsk), holds[0]!, undefined, holds[0]! * handed(B.handAsk));
+    place(parcels.call, into(carry, this.rack.over(), B.handTool), holds[1]!, undefined, holds[1]! * handed(B.handTool));
     const result = win(...B.result, p) * (1 - win(B.handResult[1] - 0.02, B.handResult[1], p));
-    place(parcels.result, into(this.rack.over(), carry, B.takeResult).lerp(HEAD, ease.inOut(win(B.handResult[0], B.handResult[1], p))), result, -1);
+    const resultAt = into(this.rack.over(), carry, B.takeResult).lerp(head, ease.inOut(win(B.handResult[0], B.handResult[1], p)));
+    /* with a note clipped on, the note's label speaks at the tool; the tag shows once he has the parcel */
+    const tagged = this.noteTag ? win(B.takeResult[1], B.takeResult[1] + 0.04, p) : 1;
+    place(parcels.result, resultAt, result, ['left', 'right', 'over', 'under'], result * tagged * handed(B.handResult));
+    if (this.noteTag) {
+      const at = resultAt.clone().addScaledVector(m.up, 0.06);
+      const [w, h] = [this.noteTag.w * zoom, this.noteTag.h * zoom];
+      show(this.noteTag, result * (1 - win(B.takeResult[0], B.takeResult[1], p)), at.addScaledVector(m.right, w / 2 - TIP * zoom).addScaledVector(m.up, h / 2), false);
+    }
     const swap = this.fate === 'withheld' ? win(B.standing[0], B.standing[1], p) : 0;
     const out = into(carry, SCREEN_IN, [delivered - 0.03, delivered]);
-    place(parcels.answer, out, holds[3]! * (1 - swap), this.fate === 'out' ? 1 : -1, holds[3]! * (1 - swap) * folded);
-    if (parcels.notice) place(parcels.notice, out, holds[3]! * swap, -1, holds[3]! * swap * folded);
+    const toYou: readonly Hang[] = this.fate === 'out' ? ['right', 'left', 'over', 'under'] : ['left', 'right', 'over', 'under'];
+    place(parcels.answer, out, holds[3]! * (1 - swap), toYou, holds[3]! * (1 - swap) * folded);
+    if (parcels.notice) place(parcels.notice, out, holds[3]! * swap, ['left', 'right', 'over', 'under'], holds[3]! * swap * folded);
 
-    /* the brain's thinking and its words: violet and dashed, never on the record as they are said */
-    show(this.think, working, THOUGHT_AT.clone().setY(THOUGHT_AT.y + Math.sin(clock * 1.6) * 0.02));
-    show(this.request, span(...B.request, p), SAY_AT);
-    show(this.answer, span(...B.answer, p), SAY_AT);
+    /* the model's thinking and its words: violet and dashed, never on the record as they are said; over the model,
+       leaning away from the postman so they never sit on his cap */
+    const top = model.top();
+    const away = Math.sign(top.clone().sub(crown).dot(m.right)) || 1;
+    const over = (c: Card, lean: number) => top.clone().addScaledVector(m.up, (c.h * zoom) / 2).addScaledVector(m.right, away * lean * c.w * zoom);
+    show(this.think, working, over(this.think, 0.2).addScaledVector(m.up, Math.sin(clock * 1.6) * 0.02));
+    show(this.request, span(...B.request, p), over(this.request, 0.28));
+    show(this.answer, span(...B.answer, p), over(this.answer, 0.28));
 
     /* the check: with checking on, the fairy reads the glass and ticks each line the run checked */
     const standingFrom = this.fairy ? B.standing : B.standingOut;
