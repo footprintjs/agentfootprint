@@ -8,27 +8,42 @@
  * comes only when the app turned checking on, and only reads the glass.
  */
 import { Group, Quaternion, Vector3 } from 'three';
+import {
+  Fairy,
+  GLASS,
+  GOLD,
+  Materials,
+  Parcel,
+  ParcelParts,
+  Staged,
+  ToolRack,
+  Walk,
+  clamp,
+  ease,
+  jump,
+  lerp,
+  namePlate,
+  pill,
+  span,
+  speech,
+  thought,
+  win,
+  type Brain,
+  type Card,
+  type Chat,
+  type Glass,
+  type Label,
+  type Moment,
+  type Postman,
+} from '../../cinematic';
 import { BADGE, STANDING_WORDS, plainCall, plainLine, plainStanding, plainValues, toolNameOf } from '../copy';
 import type { HowRun } from '../types';
-import { standingCard, tag } from './boards';
-import type { Brain } from './brain';
-import { namePlate, speech, thought } from './bubbles';
-import type { Card } from './card';
-import type { Chat } from './chat';
-import { Fairy } from './fairy';
-import { Kit } from './kit';
+import { standingCard } from './boards';
 import { FILM_WORDS, packetRows } from './labels';
 import { markOf } from './marks';
-import { clamp, ease, lerp, span, win } from './math';
-import { GOLD, MODEL, STANDING_TINT } from './palette';
-import { Parcel, ParcelParts } from './parcel';
-import type { Postman } from './postman';
-import { GLASS, type Glass } from './record';
-import { B, checking, commitsOf, deliveredAt, fateOf, routeOf, schedule, ticksOf, type Fate, type Moment } from './script';
-import { BRAIN, HOME, LAPTOP, POOL } from './set';
-import { Staged } from './staged';
-import { ToolRack } from './tools';
-import { Walk } from './walk';
+import { BRAIN, HOME, LAPTOP, POOL, TOOL_SEATS, TOOL_SIZE } from './places';
+import { B, checking, commitsOf, deliveredAt, fateOf, routeOf, schedule, ticksOf, type Fate } from './script';
+import { MODEL, STANDING_TINT, VOICE } from './tones';
 
 /** What a frame knows besides the run: the cursor, the clock, the screen's shape and the camera. */
 export interface Moment3 {
@@ -50,15 +65,11 @@ const SAY_AT = v3(BRAIN.x + 0.35, 1.22, BRAIN.z + 0.45);
 /** Where the laptop's screen takes what reaches you. */
 const SCREEN_IN = v3(LAPTOP.x + 0.2, 0.6, LAPTOP.z - 0.2);
 
-/** A jump onto the stage: out of the ring's middle, over in an arc, a bounce as it lands. `k` 0 to 1. */
-function jump(k: number, x: number, z: number, high: number) {
-  const fly = ease.out(Math.min(1, k / 0.8));
-  const arc = Math.sin(Math.PI * Math.min(1, k / 0.8));
-  return { x: lerp(POOL.x, x, fly), y: high * arc + 0.04 * Math.sin(Math.PI * Math.max(0, (k - 0.8) / 0.2)), z: lerp(POOL.z, z, fly), squash: 0.12 * Math.sin(Math.PI * Math.max(0, (k - 0.75) / 0.25)), arc };
-}
+/** Where the cast jumps in from: the ring's middle. */
+const RING = [POOL.x, POOL.z] as const;
 
 export class Cast {
-  readonly kit = new Kit();
+  readonly kit = new Materials();
   readonly set = new Group();
   readonly labels = new Group();
   /** Every card that turns to the camera. */
@@ -102,7 +113,7 @@ export class Cast {
     this.moments = schedule(run.entries);
     this.commits = commitsOf(this.moments);
     this.ticks = ticksOf(run);
-    const rows = run.entries.map((entry) => ({ id: entry.id, from: entry.from, text: plainLine(entry, run), badge: BADGE[entry.from], mark: markOf(entry, run) }));
+    const rows = run.entries.map((entry) => ({ id: entry.id, tone: VOICE[entry.from], quoted: entry.from === 'model', text: plainLine(entry, run), badge: BADGE[entry.from], mark: markOf(entry, run) }));
     glass.write(rows.map((row, i) => ({ ...row, when: this.moments[i]!.land, ...(this.ticks[i] ? { tick: this.ticks[i] } : {}) })));
     this.staged = new Staged(rows, this.moments);
     for (const c of this.staged.cards) {
@@ -113,7 +124,7 @@ export class Cast {
 
     /* the tools: every registered one the film has an object for */
     const called = toolNameOf(run);
-    this.rack = new ToolRack(this.kit, run.calls[0]?.tools ?? [], called);
+    this.rack = new ToolRack(this.kit, run.calls[0]?.tools ?? [], called, { seats: TOOL_SEATS, size: TOOL_SIZE, from: RING, tone: VOICE.tool });
     this.set.add(this.rack);
     for (const plate of this.rack.plates) this.plates.push({ card: card(plate.card), at: plate.at });
     this.plates.push({ card: card(namePlate(FILM_WORDS.model, MODEL)), at: () => v3(BRAIN.x + 0.1, 0.03, BRAIN.z + 0.5) });
@@ -127,7 +138,7 @@ export class Cast {
 
     /* what the postman carries, each with its real message on its tag; a parcel for the model says what it sees */
     const parts = new ParcelParts(this.kit);
-    const parcel = (label: ConstructorParameters<typeof Parcel>[1]) => {
+    const parcel = (label: Label) => {
       const one = new Parcel(parts, label);
       this.set.add(one);
       if (one.tag) {
@@ -154,7 +165,7 @@ export class Cast {
     this.standing = card(standingCard(run));
     this.fairy = checking(run) ? new Fairy(this.kit) : null;
     if (this.fairy) this.set.add(this.fairy);
-    this.checkTag = this.fairy ? card(tag(FILM_WORDS.checkReads, GOLD)) : null;
+    this.checkTag = this.fairy ? card(pill(FILM_WORDS.checkReads, GOLD)) : null;
   }
 
   /** Right of the glass on a wide screen (the caption has the left), above it on a tall one. */
@@ -180,7 +191,7 @@ export class Cast {
     const delivered = deliveredAt(this.fate);
 
     /* the brain: drops onto its plinth's place; it lights from inside only while it works */
-    const jb = jump(win(...B.jumpBrain, p), BRAIN.x, BRAIN.z, 0.7);
+    const jb = jump(win(...B.jumpBrain, p), RING, BRAIN.x, BRAIN.z, 0.7);
     brain.visible = p > B.jumpBrain[0];
     brain.position.set(jb.x, jb.y, jb.z);
     brain.scale.set(BRAIN.size * (1 + jb.squash * 0.5), BRAIN.size * (1 - jb.squash), BRAIN.size * (1 + jb.squash * 0.5));
@@ -194,7 +205,7 @@ export class Cast {
 
     /* the postman: jumps in last, salutes, then walks his round; he holds a parcel whenever he has one */
     const gait = this.walk.at(p);
-    const jp = jump(win(...B.jumpPostman, p), HOME[0], HOME[1], 0.9);
+    const jp = jump(win(...B.jumpPostman, p), RING, HOME[0], HOME[1], 0.9);
     const landed = p >= B.jumpPostman[1];
     const reach = Math.max(
       span(B.handAsk[0] - 0.04, B.handAsk[0], B.handAsk[1], B.handAsk[1] + 0.03, p),

@@ -6,6 +6,8 @@
 import type { ModelCall } from '../types';
 
 export const FILM_WORDS = {
+  record: 'The record',
+  recordBy: 'written by the framework',
   yourQuestion: 'your question · to the model',
   model: 'the model',
   modelWords: 'model’s words',

@@ -5,9 +5,13 @@
  */
 import { HOW_CHAPTERS, T, startOf } from '../timeline';
 import type { HowRun, RecordEntry, RunId } from '../types';
-import { stopClock } from './math';
-import type { Mark } from './palette';
-import { AT_BRAIN, AT_CHECK, AT_LAPTOP, AT_TOOL, HOME, type FrameName, type Seat } from './set';
+/* deep kit paths, not the facade: How it stands reads STANDING_INK from here and must not pull the whole kit */
+import { shot, type ShotKey } from '../../cinematic/camera/shots';
+import type { Mark } from '../../cinematic/look/palette';
+import { stopClock } from '../../cinematic/motion/math';
+import { FLIGHT, type Moment } from '../../cinematic/record/timing';
+import type { Seat } from '../../cinematic/set/place';
+import { AT_BRAIN, AT_CHECK, AT_LAPTOP, AT_TOOL, HOME, type FrameName } from './places';
 
 export interface HowLabels {
   readonly run: RunId;
@@ -74,18 +78,8 @@ const SEED = { from: 2.15, to: 2.25, commit: 2.29 } as const;
 const TOOL = { before: [3.6, 3.65], after: [4.1, 4.34], commit: B.handResult[1] } as const;
 /** Steps after the model answered (the answer checks and each field decision), in turn. */
 const LATER = { from: 6.03, to: 6.58 } as const;
-/** How long a line flies, and how far apart the lines of one commit leave. */
-export const FLIGHT = 0.12;
+/** How far apart the lines of one commit leave for the glass (each flies for the kit's FLIGHT). */
 const APART = 0.035;
-
-export interface Moment {
-  /** When it rises over the postman, when its step commits, and when it lands on the glass. */
-  readonly up: number;
-  readonly commit: number;
-  readonly land: number;
-  /** Its step: lines of one step stand together in the air. */
-  readonly step: string;
-}
 
 /** Lines `n` at evenly spaced moments across `[a, b]`. */
 const across = (a: number, b: number, n: number, i: number) => a + ((b - a) * (i + 0.5)) / Math.max(1, n);
@@ -163,24 +157,17 @@ export function routeOf(fate: Fate): readonly (readonly [number, ...Seat])[] {
   return keys;
 }
 
-/** A shot: what it holds, and from which angle. */
-export interface ShotKey {
-  readonly at: number;
-  readonly frame: FrameName;
-  readonly yaw: number;
-  readonly pitch: number;
-}
-const key = (at: number, frame: FrameName, yaw: number, pitch: number): ShotKey => ({ at, frame, yaw, pitch });
+const key = (at: number, frame: FrameName, yaw: number, pitch: number) => shot(at, frame, yaw, pitch);
 
 /**
  * The shots: the laptop under the title, the whole stage as the light opens it and the cast jumps in, then the
  * postman in a medium shot on every trip (a phone goes closer), the whole table each time a step's lines fly to the
  * glass, the record for the check, and the laptop again.
  */
-export function shotsOf(fate: Fate, tall: boolean, commits: readonly number[]): readonly ShotKey[] {
+export function shotsOf(fate: Fate, tall: boolean, commits: readonly number[]): readonly ShotKey<FrameName>[] {
   const him: FrameName = tall ? 'near' : 'him';
   const record: FrameName = tall ? 'lines' : 'record';
-  const shots: ShotKey[] = [
+  const shots: ShotKey<FrameName>[] = [
     key(0, 'desk', 0.5, 0.34),
     key(0.95, 'desk', 0.36, 0.28),
     key(1.07, 'desk', 0.32, 0.27),
@@ -202,13 +189,4 @@ export function shotsOf(fate: Fate, tall: boolean, commits: readonly number[]): 
   /* the end: the whole table; a phone holds the whole record and its standing instead */
   shots.push(tall ? key(7.4, 'record', -0.2, 0.14) : key(7.4, 'desk', 0.34, 0.24), tall ? key(10, 'record', -0.16, 0.14) : key(10, 'desk', 0.42, 0.27));
   return shots.sort((a, b) => a.at - b.at);
-}
-
-/** The two keys `p` is between, and how far along. */
-export function shotAt(shots: readonly ShotKey[], p: number): { from: ShotKey; to: ShotKey; k: number } {
-  let i = shots.findIndex((s) => s.at > p);
-  if (i < 0) i = shots.length - 1;
-  const from = shots[Math.max(0, i - 1)]!;
-  const to = shots[i]!;
-  return { from, to, k: from === to ? 1 : Math.min(1, Math.max(0, (p - from.at) / (to.at - from.at))) };
 }

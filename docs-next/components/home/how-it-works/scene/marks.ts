@@ -3,7 +3,7 @@
  * a check that passed or failed. Read from the entry's own values only; a line that holds no outcome has no mark.
  */
 import type { HowRun, RecordEntry } from '../types';
-import type { Mark } from './palette';
+import type { Mark } from '../../cinematic';
 
 const valueOf = (entry: RecordEntry | undefined, key: string) => entry?.fields.find(([k]) => k === key)?.[1];
 const disposition = (value: string | undefined): Mark | null => (value === 'checked-pass' ? 'pass' : value === 'checked-fail' ? 'fail' : null);
@@ -27,5 +27,3 @@ export function markOf(entry: RecordEntry, run: HowRun): Mark | null {
       return null;
   }
 }
-
-export const GLYPH: Record<Mark, string> = { pass: '✓', fail: '✕', gap: '!' };

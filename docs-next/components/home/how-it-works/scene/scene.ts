@@ -12,37 +12,51 @@
 import { ACESFilmicToneMapping, Box3, Color, Fog, Light, Matrix4, Mesh, PCFShadowMap, PerspectiveCamera, Quaternion, Scene, Texture, Vector3, WebGLRenderer, type Material } from 'three';
 import type { FilmEngine } from '../../stand/live';
 import type { ResizeOpts } from '../../stand/stage';
-import { Brain } from './brain';
-import { axesOf, corners, fit, type View } from './camera';
-import type { Card } from './card';
+import {
+  Brain,
+  Follow,
+  Framing,
+  Glass,
+  Grade,
+  Laptop,
+  Materials,
+  NIGHT,
+  Postman,
+  Projection,
+  Room,
+  Sparks,
+  axesOf,
+  bar,
+  clamp,
+  comet,
+  corners,
+  ease,
+  fit,
+  lerp,
+  motes,
+  pull,
+  shotAt,
+  span,
+  win,
+  type Card,
+  type ShotKey,
+  type View,
+} from '../../cinematic';
 import { Cast } from './cast';
-import { Grade } from './grade';
-import { Kit } from './kit';
-import { Laptop } from './laptop';
-import { Follow, Projection } from './light';
-import { clamp, ease, lerp, span, win } from './math';
-import { NIGHT } from './palette';
-import { Glass } from './record';
-import { Room } from './room';
-import { B, deliveredAt, shotAt, shotsOf, stopAt, type HowLabels, type ShotKey } from './script';
-import { BRAIN, POOL, framesOf } from './set';
-import { Postman } from './postman';
-import { Sparks } from './sparks';
-import { bar, comet, motes } from './trails';
+import { FILM_WORDS } from './labels';
+import { BRAIN, GLASS_AT, LAPTOP, POOL, framesOf, type FrameName } from './places';
+import { B, deliveredAt, shotsOf, stopAt, type HowLabels } from './script';
 
 const FOV = 30;
-
-/** How much something off the shot still pulls the camera: fully near the shot, not at all far from it. */
-const pull = (box: Box3, at: Vector3) => 1 - clamp((box.distanceToPoint(at) - 0.15) / 0.25);
 
 export class HowFilm implements FilmEngine<HowLabels> {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(FOV, 1, 0.1, 80);
-  private readonly kit = new Kit();
+  private readonly kit = new Materials();
   private readonly room: Room;
   private readonly laptop: Laptop;
-  private readonly light = new Projection();
+  private readonly light = new Projection(POOL);
   private readonly follow = new Follow();
   private readonly glass: Glass;
   private readonly brain: Brain;
@@ -53,7 +67,7 @@ export class HowFilm implements FilmEngine<HowLabels> {
   /** A phone: smaller shadows, fewer sparks, fewer pixels, a lighter brain. */
   private readonly lite: boolean;
   private cast: Cast | null = null;
-  private shots = new Map<boolean, readonly ShotKey[]>();
+  private shots = new Map<boolean, readonly ShotKey<FrameName>[]>();
   private view: View = { W: 800, H: 500, o: {} };
 
   constructor(canvas: HTMLCanvasElement, labels: HowLabels) {
@@ -66,9 +80,9 @@ export class HowFilm implements FilmEngine<HowLabels> {
     const { scene, kit } = this;
     scene.background = new Color(NIGHT);
     scene.fog = this.fog;
-    this.room = new Room(kit, scene, this.renderer, this.lite);
-    this.laptop = new Laptop(kit);
-    this.glass = new Glass(kit);
+    this.room = new Room(kit, scene, this.renderer, this.lite, [LAPTOP.x, LAPTOP.z], [POOL.x, POOL.z]);
+    this.laptop = new Laptop(kit, LAPTOP);
+    this.glass = new Glass(kit, GLASS_AT, FILM_WORDS.record, FILM_WORDS.recordBy);
     this.brain = new Brain(kit, this.lite ? 0.65 : 1);
     this.brain.position.set(BRAIN.x, 0, BRAIN.z);
     this.brain.rotation.y = BRAIN.turn;
@@ -128,11 +142,9 @@ export class HowFilm implements FilmEngine<HowLabels> {
     cast.draw({ p, clock, tall, right, up, view }, this.postman, this.brain);
     const frames = framesOf(this.glass.bounds, this.glass.head, this.postman.position);
     const [a, b] = [frames[from.frame], frames[to.frame]];
-    const box = new Box3(a.min.clone().lerp(b.min, kk), a.max.clone().lerp(b.max, kk));
-    const points = corners(box);
-    const keep = (at: Vector3, weight: number) => {
-      if (weight > 0.001) points.push(box.clampPoint(at, new Vector3()).lerp(at, weight));
-    };
+    const shot = new Framing(new Box3(a.min.clone().lerp(b.min, kk), a.max.clone().lerp(b.max, kk)));
+    const { box } = shot;
+    const keep = (at: Vector3, weight: number) => shot.keep(at, weight);
     const cornersOf = (card: Card) => {
       const [w, h] = [(card.w * card.scale.x) / 2, (card.h * card.scale.y) / 2];
       return ([[-1, -1], [1, -1], [-1, 1], [1, 1]] as const).map(([sx, sy]) => card.position.clone().addScaledVector(right, sx * w).addScaledVector(up, sy * h));
@@ -141,7 +153,7 @@ export class HowFilm implements FilmEngine<HowLabels> {
     for (const card of cast.framed) if (card.visible) for (const corner of cornersOf(card)) keep(corner, clamp(card.material.opacity * 4));
     if (this.postman.visible) for (const corner of corners(new Box3().setFromObject(this.postman))) keep(corner, pull(box, corner));
     if (cast.fairy?.visible) for (const corner of corners(new Box3().setFromObject(cast.fairy))) keep(corner, 1);
-    const far = fit(this.camera, this.view, angle, box, points, 0.9, Math.sin(clock * 0.21) * 0.004);
+    const far = fit(this.camera, this.view, angle, box, shot.points, 0.9, Math.sin(clock * 0.21) * 0.004);
     /* the haze starts just past what the shot holds, however far back a narrow screen puts the camera */
     this.fog.near = far + 2;
     this.fog.far = far + 18;
