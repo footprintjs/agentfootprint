@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { FIXTURE } from '../how-it-works/gen.mts';
 import { ANSWER, RUN_IDS, recordHowItWorks } from '../how-it-works/record.mts';
+import { STEP_WORDS, plainLine, plainReason, plainStanding } from '../../components/home/how-it-works/copy.ts';
 import type { HowItWorksData } from '../../components/home/how-it-works/types.ts';
 
 const saved = JSON.parse(readFileSync(FIXTURE, 'utf8')) as HowItWorksData;
@@ -80,4 +81,22 @@ test('runs d and e: the plan is fixed first, one algorithm per field, each decis
   assert.deepEqual([temp?.decision, temp?.reason], ['checked-fail', 'differs-from-read']);
   assert.deepEqual([fresh.runs.e.standing, fresh.runs.e.withheld], ['not-sure', true]);
   assert.ok(!fresh.runs.e.delivered.includes('75'), 'the withheld answer never reached the caller');
+});
+
+/* The film's board says every line in plain words. Each sentence is built from its entry's own values: none is
+   left as a key, every value it names is in the entry (or the entry it points at), and every reason has words. */
+test('every line of the record has plain words, made from its own values', () => {
+  for (const id of RUN_IDS) {
+    const run = fresh.runs[id];
+    for (const entry of run.entries) {
+      const line = plainLine(entry, run);
+      assert.ok(!/\[\d+\]|[A-Z][a-z]+[A-Z]|^[a-z]+[A-Z]/.test(line.split(': ')[0] ?? line), `${id} ${entry.id}: "${line}" reads like a key`);
+      const values = entry.fields.filter(([k]) => ['content', 'checked', 'notChecked', 'status'].includes(k)).map(([, v]) => v);
+      if (entry.from === 'person' || entry.key === 'coverageDeclared') for (const v of values) assert.ok(line.includes(v), `${id} ${entry.id}: "${line}" lacks ${v}`);
+      if (entry.from !== 'model' && entry.from !== 'person') assert.ok(!line.includes('{'), `${id} ${entry.id}: "${line}" shows raw JSON`);
+    }
+    for (const reason of run.reasons) assert.notEqual(plainReason(reason.reason, run), reason.reason, `${id} ${reason.reason}`);
+    assert.ok(plainStanding(run).length > 0, id);
+    for (const entry of run.entries) if (entry.log !== 'final') assert.ok(STEP_WORDS[entry.stage], `${id}: no plain name for the ${entry.stage} step`);
+  }
 });

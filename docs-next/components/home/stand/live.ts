@@ -20,6 +20,8 @@ export interface FilmEngine<L> {
   resize(W: number, H: number, dpr: number, o?: ResizeOpts): void;
   readPalette(el: Element): void;
   setLabels(labels: L): void;
+  /** Frees what the engine holds (a WebGL context, say), when it has anything to free. */
+  destroy?(): void;
 }
 
 /** One film: how to make its engine, how long it runs, and when each caption shows. */
@@ -88,6 +90,7 @@ export class LiveFilm<L> implements FilmController<L> {
   destroy() {
     this.running = false;
     this.cleanups.forEach((fn) => fn());
+    this.film.destroy?.();
     this.root.classList.remove('is-live', 'is-playing');
   }
 
@@ -335,6 +338,7 @@ export class StillFilm<L> implements FilmController<L> {
 
   destroy() {
     this.cleanups.forEach((fn) => fn());
+    this.film.destroy?.();
     this.frames.forEach(({ canvas }) => canvas.remove());
     this.root.classList.remove('is-still');
   }

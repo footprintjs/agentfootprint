@@ -54,6 +54,25 @@ function RunSwitch(props: {
   );
 }
 
+/** Stop 8 beside the scene: the account's rows, each naming who vouches for its lines. The full rows are in the records below. */
+function Account({ run }: { readonly run: HowRun }) {
+  return (
+    <ul className="hw-acct">
+      {run.account.map((row) => (
+        <li key={row.id}>
+          <b>{row.heading}</b>
+          {[...new Set(row.lines.map((line) => line.source))].map((source) => (
+            <i className="hw-voucher" key={source}>
+              {source}
+            </i>
+          ))}
+          <span>{row.lines[0]?.text}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** One question, five recorded runs, and the record filling as you scroll. */
 export function HowItWorksFilm(props: {
   readonly runs: Readonly<Record<RunId, HowRun>>;
@@ -125,7 +144,9 @@ export function HowItWorksFilm(props: {
         h: caps[id].h,
         s: caps[id].s,
         extra:
-          id === 'limits' ? (
+          id === 'account' ? (
+            <Account run={data} />
+          ) : id === 'limits' ? (
             <div className="sf-actions">
               <Link className="v2-button v2-button-primary" href="/how-it-stands" prefetch={false}>
                 How it stands <span aria-hidden="true">→</span>
