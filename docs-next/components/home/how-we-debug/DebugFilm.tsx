@@ -91,7 +91,7 @@ export function DebugFilm({ walk }: { readonly walk: DebugWalk }) {
           </h1>
           <p className="sf-lede">
             One agent run, saved. The tool has a planted bug and the model is scripted. Scroll: each stop asks the
-            saved recording one question with one of the library’s read tools, and shows what it really answered.
+            saved recording one question with one of the library’s read tools, and shows its answer in plain words.
           </p>
           <div className="sf-actions">
             <button type="button" className="v2-button v2-button-primary" data-film-play data-play-idle="Play the walk back">

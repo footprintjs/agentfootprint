@@ -274,3 +274,38 @@ a.pf-none {
   font-style: normal;
   background: linear-gradient(transparent 62%, color-mix(in oklab, var(--yellow) 70%, transparent) 62%);
 }
+.hw-jump {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 8px;
+  margin: 18px auto 0;
+  padding: 0 var(--v2-pad);
+  list-style: none;
+}
+.hw-jump a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 13px 5px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-elev);
+  font-size: 14px;
+  font-weight: 620;
+  text-decoration: none;
+}
+.hw-jump a:hover {
+  border-color: var(--border-strong);
+}
+.hw-jump span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--yellow);
+  color: #18181b;
+  font-size: 12px;
+  font-weight: 800;
+}

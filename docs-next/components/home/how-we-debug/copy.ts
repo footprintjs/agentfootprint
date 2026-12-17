@@ -66,7 +66,7 @@ export function captions(walk: DebugWalk): Record<DebugChapter, { readonly h: st
     },
     saw: {
       h: 'What did the model see?',
-      s: `The recording rebuilds that call’s messages, exactly as sent. The last one is the tool’s result: “${last?.text ?? ''}”. The model repeated what it was given.`,
+      s: `The recording rebuilds that call’s messages, as the library sent them. The last one is the tool’s result: “${last?.text ?? ''}”. The model repeated what it was given.`,
     },
     born: {
       h: 'Where did that line come from?',
@@ -74,7 +74,7 @@ export function captions(walk: DebugWalk): Record<DebugChapter, { readonly h: st
     },
     tool: {
       h: 'What did the tool do?',
-      s: `The model asked for ${plainValues(tool.proposed)}. The tool answered from station ${walk.bug.station}. So the cause is the tool, not the model or the prompt. Here the record stops: what happened inside the tool is not traced. The lookup that sends ${walk.bug.city} to ${walk.bug.station} is in your code, and you read it there.`,
+      s: `The model asked for ${plainValues(tool.proposed)}. The tool’s result named station ${walk.bug.station}. So the record points at the tool, not the model or the prompt. Here the record stops: what happened inside the tool is not traced. In this demo the planted bug is the tool’s station lookup, which sends ${walk.bug.city} to ${walk.bug.station}.`,
     },
     explain: {
       h: 'Explain this answer.',
@@ -82,7 +82,7 @@ export function captions(walk: DebugWalk): Record<DebugChapter, { readonly h: st
     },
     more: {
       h: 'When you need more.',
-      s: 'Two tools go further, and neither is a pure read. Ranking the context behind an answer needs an embedder, and its scores are a guide, not proof. Running again without a source runs your agent again: new model calls, so with a real model it needs your key. Neither replays the recording.',
+      s: 'Two tools go further; neither is a pure read. One ranks the context behind an answer: it needs an embedder, its scores are a guide, not proof, and its causal mode runs your agent again. The other takes a source out and runs your agent at least twice (three times by default), so with a real model it needs your key. Neither replays the recording.',
     },
     limits: {
       h: 'What it cannot do.',
@@ -102,6 +102,6 @@ export const READ_OF: Readonly<Partial<Record<DebugChapter, keyof Pick<DebugWalk
 
 /** The two tools that do more than read, as the code says they work. */
 export const MORE: readonly { readonly name: string; readonly plain: string; readonly marks: readonly string[]; readonly href: string }[] = [
-  { name: 'localizeContextBug', plain: 'Ranks the context behind an answer', marks: ['beta', 'needs an embedder', 'a guide, not proof'], href: '/docs/debug/localize-context-bug' },
-  { name: 'rerunWithoutSources', plain: 'Takes a source out, runs the agent again', marks: ['beta', 'runs your agent again', 'new model calls'], href: '/docs/debug/rerun-without-sources' },
+  { name: 'localizeContextBug', plain: 'Ranks the context behind an answer', marks: ['beta', 'needs an embedder', 'scores: a guide, not proof', 'causal mode runs your agent again'], href: '/docs/debug/localize-context-bug' },
+  { name: 'rerunWithoutSources', plain: 'Takes a source out, runs the agent again', marks: ['beta', 'needs an embedder', 'needs a localizeContextBug report', 'runs your agent 2+ times (3 by default)'], href: '/docs/debug/rerun-without-sources' },
 ];

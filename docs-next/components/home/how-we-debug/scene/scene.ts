@@ -228,7 +228,7 @@ export class DebugFloor implements FilmEngine<DebugLabels> {
       bornThread(win(S.born + 0.44, S.born + 0.74, p));
     });
 
-    /* 5. What did the tool do? What went in, what came out; the cause; and the inside of the tool, dark. */
+    /* 5. What did the tool do? What went in, what came out; where the record points; and the inside of the tool, dark. */
     const asked = speech(all, `asked for: ${plainValues(walk.tool.proposed)}`, false);
     asked.position.set(TOOL.x - 3.6, 4.4, TOOL.z + 1.2);
     const said = plainValues(JSON.parse(walk.tool.result) as string);
@@ -241,13 +241,13 @@ export class DebugFloor implements FilmEngine<DebugLabels> {
       const first = say(pen, lead, 0.35, 0.76, 0.28, INK, 700, outW - 0.6);
       if (cut >= 0) say(pen, said.slice(cut), 0.35 + first, 0.76, 0.28, RED, 850);
     }, { slab: '#dff5f0', at: [TOOL.x + outW / 2 - 0.4, 6.45, TOOL.z + 1.0] });
-    const cause = card(all, [3.2, 0.62], (pen) => say(pen, 'the cause: the tool', 1.6, 0.32, 0.28, '#ffffff', 850, undefined, { align: 'center' }), { slab: RED, at: [TOOL.x - 1.4, 7.75, TOOL.z + 1.0] });
+    const cause = card(all, [4.6, 0.62], (pen) => say(pen, 'the record points at the tool', 2.3, 0.32, 0.28, '#ffffff', 850, undefined, { align: 'center' }), { slab: RED, at: [TOOL.x - 1.4, 7.75, TOOL.z + 1.0] });
     const cover = put(all, new Group(), [TOOL.x, 0, TOOL.z]);
     cover.rotation.y = this.tool.rotation.y;
     box(cover, [3.06, 2.12, 1.66], paint('#241f3a', { roughness: 0.9 }), [0, 1.06, 0], 0.28);
     words(cover, 'inside: not traced', 0.27, [0, 1.15, 0.85], '#d9d3ee');
     acts.push((p) => {
-      /* the in and out cards and the cause stand down when the next stop needs the room */
+      /* the in and out cards and the pointer stand down when the next stop needs the room */
       pop(asked, p, S.tool + 0.12, S.more + 0.08);
       pop(out, p, S.tool + 0.24, S.more + 0.08);
       const dark = ease.inOut(win(S.tool + 0.48, S.tool + 0.58, p));
@@ -275,7 +275,7 @@ export class DebugFloor implements FilmEngine<DebugLabels> {
       const one = this.moreCard(all, more);
       acts.push((p) => {
         pop(one, p, S.more + 0.12 + i * 0.08);
-        one.position.set(X.model - 1.6, 8.1 - i * 2.45, RING.z + 2.4);
+        one.position.set(X.model - 1.6, 8.6 - i * 2.95, RING.z + 2.4);
       });
     });
 
@@ -350,19 +350,23 @@ export class DebugFloor implements FilmEngine<DebugLabels> {
   /** One of the two tools that do more than read: what it does, its name, and what it needs. */
   private moreCard(to: Object3D, more: (typeof MORE)[number]) {
     const w = 6.6;
-    const h = 2.05;
+    const rows = Math.ceil(more.marks.length / 2);
+    const h = 1.6 + rows * 0.42;
     return card(to, [w, h], (pen) => {
       fill(pen, 0.22, 0.2, wide(pen, 'not a pure read', 0.17, 800) + 0.36, 0.34, ORANGE, 0.17);
       say(pen, 'not a pure read', 0.4, 0.37, 0.17, INK, 800);
       say(pen, more.plain, 0.25, 0.86, 0.27, INK, 800, w - 0.5);
       say(pen, more.name, 0.25, 1.22, 0.17, '#6b6585', 500, undefined, { face: MONO });
+      /* what it needs, two to a row */
       let x = 0.22;
-      for (const mark of more.marks) {
+      more.marks.forEach((mark, i) => {
+        if (i % 2 === 0) x = 0.22;
+        const y = 1.52 + Math.floor(i / 2) * 0.42;
         const mw = wide(pen, mark, 0.16, 750) + 0.3;
-        fill(pen, x, 1.52, mw, 0.32, null, 0.16, '#8a6a3a');
-        say(pen, mark, x + 0.15, 1.68, 0.16, '#5a4520', 750);
+        fill(pen, x, y, mw, 0.32, null, 0.16, '#8a6a3a');
+        say(pen, mark, x + 0.15, y + 0.16, 0.16, '#5a4520', 750);
         x += mw + 0.1;
-      }
+      });
     }, { slab: '#fff1e6' });
   }
 

@@ -20,12 +20,15 @@ const saved = JSON.parse(readFileSync(FIXTURE, 'utf8')) as DebugWalk;
 const fresh = await recordHowWeDebug();
 
 /**
- * What changes from one run to the next: a tool call's occurrence hash (and so the length of a value that holds one,
- * and where a cut window of it starts) and how long a call took. Everything else must match exactly.
+ * What changes from one run to the next, field by field: the run's id, a tool call's occurrence key (and so where a
+ * cut window that starts inside one begins, and the total length the tool reports), and how long a call took.
+ * Nothing else is masked: every other number and word must match exactly.
  */
 const stable = (text: string) =>
   text
-    .replace(/[\d,]*\d{5,}[\d,]*/g, 'N')
+    .replace(/("runId": ?")\d+-\d+"/g, '$1N"')
+    .replace(/("callOccurrenceKey":\[)[\d,]+/g, '$1N')
+    .replace(/(wrote 'history' \(append\): )…[\d,]+/g, '$1…N')
     .replace(/\(\d+ chars total\)/g, '(N chars total)')
     .replace(/duration: \d+ms/g, 'duration: Nms');
 const steady = (value: unknown): unknown => {
@@ -36,6 +39,24 @@ const steady = (value: unknown): unknown => {
 };
 /* The version names the release that wrote the file. The data must match today's source. */
 const dataOf = ({ recordedWith: _version, ...data }: DebugWalk) => steady(data);
+
+/* The mask hides only what changes by itself: a changed number or word still fails the check above. */
+test('the stale check still sees a changed value', () => {
+  const changed = (edit: (walk: { -readonly [K in keyof DebugWalk]: any }) => void) => {
+    const copy = structuredClone(saved) as { -readonly [K in keyof DebugWalk]: any };
+    edit(copy);
+    return dataOf(copy);
+  };
+  const today = dataOf(saved);
+  assert.notDeepEqual(changed((w) => (w.saw.output = w.saw.output.replace('88F', '87F'))), today);
+  assert.notDeepEqual(changed((w) => (w.saw.output = w.saw.output.replace('"epoch": 2', '"epoch": 3'))), today);
+  assert.notDeepEqual(changed((w) => (w.find.output = w.find.output.replace('5 match(es)', '6 match(es)'))), today);
+  assert.notDeepEqual(changed((w) => (w.born.output = w.born.output.replace('tool-calls#22', 'tool-calls#23'))), today);
+  assert.notDeepEqual(changed((w) => (w.board[2].commit += 1)), today);
+  assert.notDeepEqual(changed((w) => (w.tool.output = w.tool.output.replace('outcome: ok', 'outcome: error'))), today);
+  /* and what it hides really is only what changes from run to run */
+  assert.deepEqual(changed((w) => (w.tool.output = w.tool.output.replace(/duration: \d+ms/, 'duration: 99ms'))), today);
+});
 
 test('the page shows what the read tools answer today', () => {
   assert.deepEqual(dataOf(saved), dataOf(fresh), 'components/home/how-we-debug/walk.json is stale: run `npm run gen:how-we-debug`');
@@ -94,10 +115,21 @@ test('every line and every gap has plain words, and no step id is the main text'
 /* Stop 7 says what the two tools that do more than read need. Hold those words to the source. */
 test('"when you need more" matches the code', () => {
   const src = (file: string) => readFileSync(new URL(`../../../src/context-bisect/${file}`, import.meta.url), 'utf8');
-  assert.match(src('index.ts'), /@beta/, 'the context-bisect module is marked beta');
-  assert.match(src('localize.ts'), /@beta/);
+  /* Beta: the module-level mark on src/context-bisect/index.ts covers both tools. */
+  assert.match(src('index.ts'), /^ \* @beta Beta feature \(RFC-003 Part B\)/m, 'the context-bisect module is marked beta');
+  /* localizeContextBug: an embedder; its scores are proxies; with a rerun it runs the agent again (the causal tier). */
   assert.match(src('localize.ts'), /readonly embedder: Embedder;/);
+  assert.match(src('index.ts'), /weights\/scores are\s+\* embedding-geometry PROXIES; ablation verdicts are the ONLY causal/);
+  assert.match(src('localize.ts'), /readonly rerun\?: AblationRerun;/);
+  assert.match(src('localize.ts'), /ABLATE\s+— optional: the consumer's `AblationRunner` re-runs the/);
+  /* rerunWithoutSources: a localizer report, an embedder, and the caller's runner, at least twice (three by default). */
+  assert.match(src('rerun.ts'), /readonly report: ContextBugReport;/);
+  assert.match(src('rerun.ts'), /readonly embedder: Embedder;/);
   assert.match(src('rerun.ts'), /readonly runner: AblationRunner;/, 'rerunWithoutSources runs the caller’s runner again');
+  assert.match(src('rerun.ts'), /Reruns\. Default 3; clamped to ≥ 2/);
+  const marks = Object.fromEntries(MORE.map((more) => [more.name, more.marks]));
+  assert.deepEqual(marks.localizeContextBug, ['beta', 'needs an embedder', 'scores: a guide, not proof', 'causal mode runs your agent again']);
+  assert.deepEqual(marks.rerunWithoutSources, ['beta', 'needs an embedder', 'needs a localizeContextBug report', 'runs your agent 2+ times (3 by default)']);
   assert.deepEqual(MORE.map((more) => more.name), ['localizeContextBug', 'rerunWithoutSources']);
   assert.ok(MORE.every((more) => more.marks.includes('beta')));
   assert.ok(!JSON.stringify(captions(fresh)).toLowerCase().includes('replay the') && !MORE.some((more) => /replay/i.test(more.plain)));

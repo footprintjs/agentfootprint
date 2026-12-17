@@ -4,7 +4,8 @@
  * run with `recordRun`, reads the saving back as plain JSON, and then walks back from
  * the wrong answer with the library's own read tools, through their public doors:
  * `traceToolpack` + `callTraceTool`, `servedAt` and `accountForAnswer`. It keeps what
- * each one gave back, word for word.
+ * each one gave back: the read tools' text as it is, servedAt's return whole as JSON,
+ * and accountForAnswer's rows as text, labelled as trimmed (the whole return is ~10 KB).
  *
  * Every one of those reads is pure: no model is called and nothing runs again. Nothing
  * on the page is typed by hand. `npm run gen:how-we-debug` writes the fixture, and
@@ -126,7 +127,8 @@ function boardOf(log: readonly Bundle[], state: Record<string, unknown>): BoardL
 const callOf = (tool: string, args: Record<string, unknown>) =>
   `${tool}(${JSON.stringify(args).replace(/"(\w+)":/g, '$1: ').replace(/"/g, "'").replace(/,/g, ', ')})`;
 
-export async function recordHowWeDebug(): Promise<DebugWalk> {
+/** Runs the agent once and gives back its recording as a saved file holds it: plain JSON, read with no agent around. */
+export async function recordTheRun() {
   const agent = build();
   const recorder = recordRun(agent);
   const said = await agent.run({ message: QUESTION });
@@ -135,6 +137,11 @@ export async function recordHowWeDebug(): Promise<DebugWalk> {
   const recording = JSON.parse(JSON.stringify(recorder.toRecording()));
   recorder.stop();
   await agent.shutdown?.();
+  return recording;
+}
+
+export async function recordHowWeDebug(): Promise<DebugWalk> {
+  const recording = await recordTheRun();
   const snapshot = recording.snapshot as { commitLog: Bundle[]; sharedState: Record<string, unknown> };
   const board = boardOf(snapshot.commitLog, snapshot.sharedState);
 
@@ -195,7 +202,7 @@ export async function recordHowWeDebug(): Promise<DebugWalk> {
     saw: {
       tool: 'servedAt',
       call: `servedAt(recording.snapshot, ${callNumber})`,
-      output: JSON.stringify({ callRuntimeStageId: view.callRuntimeStageId, messages: { asSent: messages }, tools: { names: view.tools.names }, gaps: view.gaps.map((g) => g.gap) }, null, 2),
+      output: JSON.stringify(view, null, 2),
       epoch: view.epoch,
       callRuntimeStageId: view.callRuntimeStageId,
       messages,
@@ -219,6 +226,7 @@ export async function recordHowWeDebug(): Promise<DebugWalk> {
       tool: 'accountForAnswer',
       call: 'accountForAnswer(recording)',
       output: rows.map((row) => `${row.heading}: ${row.lines.map((l) => l.text).join(' ')}`).join('\n'),
+      trimmed: `Trimmed: each row's heading and its lines' text, one row a line. The whole return (${Math.round(JSON.stringify(account).length / 1000)} KB as JSON) also holds the run, the question, the answer, the facts and a summary, and gives every line its parts, template, source, status and pointers into the record.`,
       rows,
     },
   };

@@ -19,14 +19,16 @@ export interface BoardLine {
   readonly value: string;
 }
 
-/** One read of the saved recording: the exact call, and the exact text it gave back. */
+/** One read of the saved recording: the exact call, and what it gave back. */
 export interface Read {
   /** The read tool's own name: `who_wrote`, `servedAt` … */
   readonly tool: string;
   /** The call as code. */
   readonly call: string;
-  /** What it gave back, word for word (a structured answer as JSON). */
+  /** What it gave back: a read tool's text as it is, a structured return as JSON. */
   readonly output: string;
+  /** Present when `output` is not the whole return: what was kept and what was left out, said plainly. */
+  readonly trimmed?: string;
 }
 
 export interface DebugWalk {

@@ -29,6 +29,7 @@ function Step({ n, title, read }: { readonly n: string; readonly title: string; 
       <p className="hw-small">
         <code>{read.call}</code>
       </p>
+      {read.trimmed ? <p className="hw-small">{read.trimmed}</p> : null}
       <pre className="db-out" tabIndex={0}>
         <code>{read.output}</code>
       </pre>
@@ -36,7 +37,7 @@ function Step({ n, title, read }: { readonly n: string; readonly title: string; 
   );
 }
 
-/** Below the film: every read, word for word, and the record it read. For developers, and for anyone without WebGL. */
+/** Below the film: every read and what it gave back, and the record it read. For developers, and for anyone without WebGL. */
 export function DebugReads({ walk }: { readonly walk: DebugWalk }) {
   const caps = captions(walk);
   /* Numbered as the film's stops; the search for the words beside stop 4 shares its number. */
@@ -52,11 +53,12 @@ export function DebugReads({ walk }: { readonly walk: DebugWalk }) {
     <section className="hw-records db-reads" id="db-reads" aria-labelledby="db-reads-title">
       <header>
         <p className="v2-kicker">Every read, as text</p>
-        <h2 id="db-reads-title">The calls, and what they gave back, word for word.</h2>
+        <h2 id="db-reads-title">The calls, and what they gave back.</h2>
         <p>
           The run was recorded with {walk.recordedWith}, saved, and read back from JSON before any read. Every call
-          below only reads that saving: no model is called and nothing runs again. Numbers that change from run to run
-          (a call’s hash, how long it took) are as this run left them.
+          below only reads that saving: no model is called and nothing runs again. Each output is shown whole unless it
+          says it is trimmed. Values that change from run to run (the run’s id, a call’s hash, how long it took) are as
+          this run left them.
         </p>
       </header>
       <pre className="sc-code db-code" tabIndex={0}>

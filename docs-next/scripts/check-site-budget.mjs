@@ -49,7 +49,9 @@ const ROUTES = [
     // JS 210.5 KB, CSS 34.3 KB, 20 critical requests (the page it replaced: HTML
     // 9.6 KB, JS 216.5 KB, CSS 34.2 KB, 21 requests). Each limit is about 2% over;
     // one spare request. Every other route's limits hold.
-    limits: { js: 214_700, css: 35_000, html: 14_800, requests: 21 },
+    // RAISED 2026-12-17 (HTML only): the reads section now shows servedAt's whole
+    // return instead of a trimmed copy; measured HTML 16.3 KB, the rest unchanged.
+    limits: { js: 214_700, css: 35_000, html: 16_700, requests: 21 },
   },
   {
     name: 'context story',
