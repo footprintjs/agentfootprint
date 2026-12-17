@@ -21,7 +21,7 @@ export const FILM_WORDS = {
   held: 'the model’s answer · held back until the checks pass',
   withheld: 'withheld · what reaches you instead',
   sees: (iteration: number) => `What the model sees · call ${iteration}`,
-  notEvidence: 'not evidence: none of this is written on the record',
+  notEvidence: 'not evidence: the check reads the record, not this request',
   check: 'The check read only the record',
   checkReads: 'the check reads only the glass',
   fields: 'Fields checked',
