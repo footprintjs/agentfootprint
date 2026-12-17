@@ -73,6 +73,8 @@ function rod(kit: Kit, parent: Group, from: Vector3, to: Vector3, r: number, mat
 
 export class Room extends Group {
   readonly key: SpotLight;
+  /** The warm bounce over the middle and the right of the table. */
+  readonly bounce: SpotLight;
   private readonly env: Texture;
   private readonly owned: { dispose(): void }[] = [];
 
@@ -81,7 +83,7 @@ export class Room extends Group {
     /* the table */
     const wood = woodTexture();
     this.owned.push(wood);
-    const top = kit.part(this, new BoxGeometry(16, 0.16, 6.4), kit.skin('#ffffff', { map: wood, roughness: 0.5, clearcoat: 0.45, clearcoatRoughness: 0.4, clippingPlanes: [] }), [0, -0.08, 0.1]);
+    const top = kit.part(this, new BoxGeometry(16, 0.16, 6.4), kit.skin('#ffffff', { map: wood, roughness: 0.5, clearcoat: 0.45, clearcoatRoughness: 0.4 }), [0, -0.08, 0.1]);
     top.castShadow = false;
     /* the city, far behind */
     const city = cityTexture();
@@ -92,7 +94,7 @@ export class Room extends Group {
     this.owned.push(back.geometry, back.material);
 
     /* the lamp: a weighted base, two arms, a shade, a warm bulb */
-    const metal = kit.skin('#1d1e22', { metalness: 0.8, roughness: 0.35, clippingPlanes: [] });
+    const metal = kit.skin('#1d1e22', { metalness: 0.8, roughness: 0.35 });
     const base = new Vector3(-4.35, 0, -1.75);
     const elbow = new Vector3(-4.05, 1.75, -1.6);
     kit.part(this, new CylinderGeometry(0.34, 0.38, 0.07, 32), metal, [base.x, 0.035, base.z]);
@@ -104,7 +106,7 @@ export class Room extends Group {
     head.lookAt(new Vector3(-1.2, 0, 0.1));
     head.rotateX(-Math.PI / 2);
     this.add(head);
-    const lampShade = kit.part(head, new LatheGeometry(shade, 32), kit.skin('#2a2b30', { metalness: 0.7, roughness: 0.4, side: 2, clippingPlanes: [] }));
+    const lampShade = kit.part(head, new LatheGeometry(shade, 32), kit.skin('#2a2b30', { metalness: 0.7, roughness: 0.4, side: 2 }));
     lampShade.castShadow = false;
     const bulb = kit.part(head, new SphereGeometry(0.07, 16, 12), new MeshBasicMaterial({ color: '#fff1d6' }), [0, -0.06, 0]);
     bulb.castShadow = false;
@@ -127,7 +129,7 @@ export class Room extends Group {
     rim.position.set(POOL.x + 4, 4.5, -6);
     rim.target.position.set(POOL.x, 0.5, POOL.z);
     /* a soft warm bounce over the middle and the right of the table, so the record and the cast read */
-    const bounce = new SpotLight('#ffd7a8', 32, 0, 0.8, 0.9, 1.6);
+    const bounce = (this.bounce = new SpotLight('#ffd7a8', 32, 0, 0.8, 0.9, 1.6));
     bounce.position.set(1.6, 5.2, 3.0);
     bounce.target.position.set(1.4, 0, -0.4);
     bounce.castShadow = true;

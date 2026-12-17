@@ -24,13 +24,13 @@ export class Laptop extends Group {
     super();
     this.position.set(LAPTOP.x, 0, LAPTOP.z);
     this.rotation.y = LAPTOP.turn;
-    const shell = kit.skin('#a7a9b0', { metalness: 1, roughness: 0.3, clearcoat: 0, clippingPlanes: [] });
-    const dark = kit.skin('#101115', { roughness: 0.7, clearcoat: 0, clippingPlanes: [] });
+    const shell = kit.skin('#a7a9b0', { metalness: 1, roughness: 0.3, clearcoat: 0 });
+    const dark = kit.skin('#101115', { roughness: 0.7, clearcoat: 0 });
     kit.part(this, new BoxGeometry(BASE.w, BASE.t, BASE.d), shell, [0, BASE.t / 2, 0]);
     kit.part(this, new BoxGeometry(1.52, 0.004, 0.56), dark, [0, BASE.t + 0.001, -0.14]);
-    kit.part(this, new BoxGeometry(0.62, 0.003, 0.34), kit.skin('#8d9097', { metalness: 0.9, roughness: 0.22, clearcoat: 0, clippingPlanes: [] }), [0, BASE.t + 0.001, 0.33]);
+    kit.part(this, new BoxGeometry(0.62, 0.003, 0.34), kit.skin('#8d9097', { metalness: 0.9, roughness: 0.22, clearcoat: 0 }), [0, BASE.t + 0.001, 0.33]);
     /* the keys: four rows; the long key at the end of the second row is Enter */
-    const keys = new InstancedMesh(kit.keep(new BoxGeometry(0.092, 0.014, 0.085)), kit.skin('#1b1c21', { roughness: 0.55, clearcoat: 0.2, clippingPlanes: [] }), 52);
+    const keys = new InstancedMesh(kit.keep(new BoxGeometry(0.092, 0.014, 0.085)), kit.skin('#1b1c21', { roughness: 0.55, clearcoat: 0.2 }), 52);
     const place = new Matrix4();
     let n = 0;
     for (let row = 0; row < 4; row++) {
@@ -43,7 +43,7 @@ export class Laptop extends Group {
     keys.count = n;
     keys.castShadow = keys.receiveShadow = true;
     this.add(keys);
-    this.enterSkin = kit.skin('#1b1c21', { roughness: 0.55, emissive: '#5aa0ff', emissiveIntensity: 0, clippingPlanes: [] });
+    this.enterSkin = kit.skin('#1b1c21', { roughness: 0.55, emissive: '#5aa0ff', emissiveIntensity: 0 });
     this.enter = kit.part(this, new BoxGeometry(0.2, 0.014, 0.085), this.enterSkin, [ENTER.x, ENTER.y, ENTER.z]);
     /* the lid, hinged at the back edge */
     this.lid.position.set(0, BASE.t, -BASE.d / 2);

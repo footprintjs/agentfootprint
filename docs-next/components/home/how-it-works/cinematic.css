@@ -31,12 +31,11 @@
   pointer-events: none;
 }
 
+.hw-cine .sf-cap[data-chapter='stage'] { --accent: #8fd8ff; }
 .hw-cine .sf-cap[data-chapter='ask'] { --accent: #ff8fa6; }
-.hw-cine .sf-cap[data-chapter='context'] { --accent: #8fb4ff; }
-.hw-cine .sf-cap[data-chapter='model'] { --accent: #b59cff; }
 .hw-cine .sf-cap[data-chapter='tool'] { --accent: #4fd1c5; }
+.hw-cine .sf-cap[data-chapter='back'] { --accent: #8fb4ff; }
 .hw-cine .sf-cap[data-chapter='answer'] { --accent: #b59cff; }
-.hw-cine .sf-cap[data-chapter='plan'] { --accent: #a58bff; }
 .hw-cine .sf-cap[data-chapter='check'] { --accent: #f3c35b; }
 .hw-cine .sf-cap[data-chapter='account'] { --accent: #f4f1ea; }
 .hw-cine .sf-cap[data-chapter='limits'] { --accent: #ff9b6b; }

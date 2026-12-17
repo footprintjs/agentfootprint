@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { FIXTURE } from '../how-it-works/gen.mts';
-import { ANSWER, OTHER_TOOLS, RUN_IDS, recordHowItWorks } from '../how-it-works/record.mts';
+import { ANSWER, RUN_IDS, TOOLS, recordHowItWorks } from '../how-it-works/record.mts';
 import { STEP_WORDS, plainLine, plainReason, plainStanding } from '../../components/home/how-it-works/copy.ts';
 import type { HowItWorksData } from '../../components/home/how-it-works/types.ts';
 
@@ -40,10 +40,15 @@ test('what the page says about every run holds', () => {
     /* The model's request is filed as its words, by the tool-calls stage. */
     const request = run.entries.find((entry) => entry.from === 'model');
     assert.deepEqual([request?.id, request?.stage], ['history[1]', 'tool-calls'], id);
-    /* By default every registered tool is sent on every call: weather and the four the model never calls. */
-    const registered = ['weather', ...OTHER_TOOLS.map((tool) => tool.name)];
-    assert.ok(run.calls.length === 2 && run.calls.every((call) => call.tools.join() === registered.join()), id);
+    /* By default every registered tool is sent on every call: weather and search, which the model never calls. */
+    assert.ok(run.calls.length === 2 && run.calls.every((call) => call.tools.join() === TOOLS.join()), id);
     assert.ok(run.entries.every((entry) => entry.from !== 'model' || entry.fields.some(([k, v]) => k === 'toolCalls' && v.startsWith('weather('))), id);
+    /* Only the tool's step has an order, read from the live writes: the call is entered before the tool starts, and
+       how it ended, the model's request and the result are written after it. */
+    const ordered = run.entries.filter((entry) => entry.order);
+    assert.ok(ordered.length > 0 && ordered.every((entry) => entry.stage === 'tool-calls'), id);
+    assert.ok(run.entries.every((entry) => entry.stage !== 'tool-calls' || entry.order), id);
+    assert.deepEqual(ordered.filter((entry) => entry.order === 'before-tool').map((entry) => entry.id), ['enteredToolCalls[0]'], id);
     /* Each reason points at a line the page shows. */
     for (const reason of run.reasons) assert.ok(run.entries.some((entry) => entry.id === reason.entry), id);
     /* The account names a voucher on every line. */

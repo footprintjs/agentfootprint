@@ -1,6 +1,6 @@
 /**
  * The desk's finishes, shared by every object made of them: polished brass, oiled walnut, clear glass, blued steel.
- * Each is made through the kit, so the scene frees it, and each rises out of the light with the set.
+ * Each is made through the kit, so the scene frees it.
  */
 import type { MeshPhysicalMaterial } from 'three';
 import type { Kit } from './kit';

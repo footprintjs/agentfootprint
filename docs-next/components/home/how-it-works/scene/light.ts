@@ -1,25 +1,28 @@
 /**
- * The light that becomes the set: a pool of light opens on the table where the bar from the screen lands, a ring of
- * light climbs out of it and the set appears below the ring, as a projection rising from the desk.
+ * The stage's light. Where the bar from the screen lands a pool of light opens on the table with a glowing ring round
+ * it, a curtain of light shimmers up from the ring, and the cast jumps in and settles inside it; the ring stays, faint,
+ * as the stage's marking. A soft warm pool of light follows the postman, so the eye follows him, while everything else
+ * stays lit, a little dimmer.
  */
-import { AdditiveBlending, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, PointLight, TorusGeometry } from 'three';
+import { AdditiveBlending, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, PointLight, SpotLight, TorusGeometry, type Vector3 } from 'three';
 import { POOL } from './set';
 
 const CYAN = '#8fd8ff';
 
-function poolTexture(): CanvasTexture {
+/** A pool of light: brightest in the middle, with the stage's marked rings when `rings`. */
+function poolTexture(rings = true): CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 512;
   const pen = canvas.getContext('2d')!;
   const fall = pen.createRadialGradient(256, 256, 0, 256, 256, 256);
   fall.addColorStop(0, 'rgba(255,255,255,0.55)');
   fall.addColorStop(0.6, 'rgba(255,255,255,0.16)');
-  fall.addColorStop(0.93, 'rgba(255,255,255,0.3)');
+  fall.addColorStop(0.93, `rgba(255,255,255,${rings ? 0.3 : 0.03})`);
   fall.addColorStop(1, 'rgba(255,255,255,0)');
   pen.fillStyle = fall;
   pen.fillRect(0, 0, 512, 512);
   pen.strokeStyle = 'rgba(255,255,255,0.35)';
-  for (const r of [120, 180, 236]) {
+  for (const r of rings ? [120, 180, 236] : []) {
     pen.lineWidth = r === 236 ? 3 : 1.2;
     pen.beginPath();
     pen.arc(256, 256, r, 0, Math.PI * 2);
@@ -55,7 +58,7 @@ export class Projection extends Group {
     this.pool = new Mesh(new PlaneGeometry(2.2, 2.2), new MeshBasicMaterial({ ...glow, map: poolTexture() }));
     this.pool.rotation.x = -Math.PI / 2;
     this.pool.position.y = 0.004;
-    this.ring = new Mesh(new TorusGeometry(0.98, 0.006, 8, 128), new MeshBasicMaterial({ ...glow }));
+    this.ring = new Mesh(new TorusGeometry(0.98, 0.008, 8, 160), new MeshBasicMaterial({ ...glow }));
     this.ring.rotation.x = Math.PI / 2;
     this.curtain = new Mesh(new CylinderGeometry(0.98, 0.98, 1, 96, 1, true), new MeshBasicMaterial({ ...glow, map: curtainTexture(), side: DoubleSide }));
     this.lamp.position.set(0, 1.1, 0.4);
@@ -63,20 +66,23 @@ export class Projection extends Group {
   }
 
   /**
-   * `open` is how far the pool of light has opened; `height` where the climbing ring is (the set shows below it);
-   * `climbing` how bright the ring and its curtain are; `lit` how much light the set gives off once it stands.
+   * `open` is how far the pool of light has opened; `ring` how bright its ring is (full as it opens, faint once it is
+   * the stage's marking); `curtain` how high the curtain of light has shimmered up (0 none); `lit` how much light the
+   * stage gives off.
    */
-  draw(open: number, height: number, climbing: number, lit: number) {
-    this.pool.visible = open > 0.001;
+  draw(open: number, ring: number, curtain: number, lit: number) {
+    this.pool.visible = this.ring.visible = open > 0.001;
     this.pool.scale.setScalar(Math.max(0.001, open));
-    this.pool.material.opacity = 0.2 + 0.5 * climbing + 0.1 * lit;
-    this.ring.visible = this.curtain.visible = climbing > 0.01;
-    this.ring.position.y = height;
-    this.ring.material.opacity = climbing;
+    this.ring.scale.setScalar(Math.max(0.001, open));
+    this.pool.material.opacity = 0.06 + 0.4 * ring * (1 - 0.6 * lit);
+    this.ring.position.y = 0.006;
+    this.ring.material.opacity = 0.25 + 0.75 * ring;
+    const height = 1.1 * Math.sin(Math.PI * Math.min(1, curtain));
+    this.curtain.visible = height > 0.01;
     this.curtain.scale.y = Math.max(0.001, height);
     this.curtain.position.y = height / 2;
-    this.curtain.material.opacity = 0.35 * climbing;
-    this.lamp.intensity = 2.4 * Math.max(lit, climbing);
+    this.curtain.material.opacity = 0.3 * (1 - curtain * 0.6);
+    this.lamp.intensity = 2.4 * Math.max(ring, 0.15 * lit);
   }
 
   dispose() {
@@ -86,5 +92,37 @@ export class Projection extends Group {
       mesh.geometry.dispose();
     }
     this.lamp.dispose();
+  }
+}
+
+/** A soft warm pool of light that follows the postman: a broad spot with a soft edge, and a faint glow on the table. */
+export class Follow extends Group {
+  private readonly spot = new SpotLight('#ffcf98', 0, 0, 0.34, 1, 1.4);
+  private readonly floor: Mesh<PlaneGeometry, MeshBasicMaterial>;
+
+  constructor() {
+    super();
+    this.floor = new Mesh(new PlaneGeometry(2.2, 2.2), new MeshBasicMaterial({ color: '#ffc27a', map: poolTexture(false), transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false }));
+    this.floor.rotation.x = -Math.PI / 2;
+    this.floor.position.y = 0.005;
+    this.add(this.spot, this.spot.target, this.floor);
+  }
+
+  /** Over `at`, as strong as `much` (0 off). */
+  draw(at: Vector3, much: number) {
+    this.spot.position.set(at.x + 0.6, 4.6, at.z + 2.2);
+    this.spot.target.position.set(at.x, 0.45, at.z);
+    this.spot.intensity = 26 * much;
+    this.floor.position.set(at.x, 0.005, at.z + 0.05);
+    this.floor.scale.set(0.75, 0.55, 1);
+    this.floor.material.opacity = 0.16 * much;
+    this.floor.visible = much > 0.01;
+  }
+
+  dispose() {
+    this.floor.material.map?.dispose();
+    this.floor.material.dispose();
+    this.floor.geometry.dispose();
+    this.spot.dispose();
   }
 }

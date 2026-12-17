@@ -1,90 +1,95 @@
 /**
- * One run on the set: what the run's data puts there (its tools, its record's lines, its messages, its plan and its
- * standing) and where each of them is at every moment. Built again when another run is picked; freed with `dispose`.
+ * One run on the set: what the run's data puts there (its tools, its record's lines, its messages, its standing) and
+ * where each of them is at every moment. Built again when another run is picked; freed with `dispose`.
  *
- * The roles hold in every frame: the footprint (the framework) carries every message and is the only one that writes
- * the record; each line is written at the step where its stage commits, and a thread of light runs from that step's
- * print to the line. The brain only reads and answers, and its words stay violet and dashed. A tool moves only when
- * its turn comes. The check reads only the glass.
+ * The roles hold in every frame. The postman (the framework) carries every message and is the only one who writes the
+ * record: a step's lines rise over him as the step writes them and fly to the glass when it commits. The brain only
+ * reads and answers, and its words stay violet and dashed. A tool moves only when its turn comes. The fairy (the check)
+ * comes only when the app turned checking on, and only reads the glass.
  */
-import { Group, Vector3, type Plane } from 'three';
+import { Group, Quaternion, Vector3 } from 'three';
 import { BADGE, STANDING_WORDS, plainCall, plainLine, plainStanding, plainValues, toolNameOf } from '../copy';
 import type { HowRun } from '../types';
-import { packet, planBoard, standingCard, tag, type PlanBoard } from './boards';
+import { standingCard, tag } from './boards';
 import type { Brain } from './brain';
 import { namePlate, speech, thought } from './bubbles';
 import type { Card } from './card';
 import type { Chat } from './chat';
-import type { Footprint } from './footprint';
+import { Fairy } from './fairy';
 import { Kit } from './kit';
-import { FILM_WORDS } from './labels';
+import { FILM_WORDS, packetRows } from './labels';
 import { markOf } from './marks';
-import { ease, span, win } from './math';
+import { clamp, ease, lerp, span, win } from './math';
 import { GOLD, MODEL, STANDING_TINT } from './palette';
 import { Parcel, ParcelParts } from './parcel';
-import { Prints } from './prints';
-import type { Glass } from './record';
-import { B, deliveredAt, fateOf, landings, routeOf, stampsOf, threadRun, type Fate } from './script';
-import { BRAIN, HOME, LAPTOP } from './set';
-import { Threads } from './threads';
+import type { Postman } from './postman';
+import { GLASS, type Glass } from './record';
+import { B, checking, commitsOf, deliveredAt, fateOf, routeOf, schedule, ticksOf, type Fate, type Moment } from './script';
+import { BRAIN, HOME, LAPTOP, POOL } from './set';
+import { Staged } from './staged';
 import { ToolRack } from './tools';
 import { Walk } from './walk';
 
-/** What a frame knows besides the run: the cursor, the clock, the screen's shape and the camera's axes. */
-export interface Moment {
+/** What a frame knows besides the run: the cursor, the clock, the screen's shape and the camera. */
+export interface Moment3 {
   readonly p: number;
   readonly clock: number;
   readonly tall: boolean;
   readonly right: Vector3;
   readonly up: Vector3;
+  readonly view: Quaternion;
 }
 
 const field = (run: HowRun, id: string, key: string) => run.entries.find((e) => e.id === id)?.fields.find(([k]) => k === key)?.[1] ?? '';
 const v3 = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
-/** The brain's head, where what it is given goes in and where its words come from. */
-const HEAD = v3(BRAIN.x, 0.75, BRAIN.z + 0.15);
-const BOARD_AT = v3(BRAIN.x + 0.15, 1.92, BRAIN.z + 0.55);
-const THOUGHT_AT = v3(BRAIN.x + 0.15, 1.62, BRAIN.z + 0.3);
-const SAY_AT = v3(BRAIN.x + 0.95, 1.36, BRAIN.z + 0.5);
+/** The brain's head, where what it is given goes in; where its words and its thinking show. */
+const HEAD = v3(BRAIN.x, 0.48, BRAIN.z + 0.12);
+const THOUGHT_AT = v3(BRAIN.x - 0.1, 1.12, BRAIN.z + 0.2);
+const SAY_AT = v3(BRAIN.x + 0.35, 1.22, BRAIN.z + 0.45);
 /** Where the laptop's screen takes what reaches you. */
 const SCREEN_IN = v3(LAPTOP.x + 0.2, 0.6, LAPTOP.z - 0.2);
 
+/** A jump onto the stage: out of the ring's middle, over in an arc, a bounce as it lands. `k` 0 to 1. */
+function jump(k: number, x: number, z: number, high: number) {
+  const fly = ease.out(Math.min(1, k / 0.8));
+  const arc = Math.sin(Math.PI * Math.min(1, k / 0.8));
+  return { x: lerp(POOL.x, x, fly), y: high * arc + 0.04 * Math.sin(Math.PI * Math.max(0, (k - 0.8) / 0.2)), z: lerp(POOL.z, z, fly), squash: 0.12 * Math.sin(Math.PI * Math.max(0, (k - 0.75) / 0.25)), arc };
+}
+
 export class Cast {
-  readonly kit: Kit;
+  readonly kit = new Kit();
   readonly set = new Group();
   readonly labels = new Group();
   /** Every card that turns to the camera. */
   readonly faces: Card[] = [];
   /** The cards the camera keeps on screen while they show. */
   readonly framed: Card[] = [];
-  /** The parcels' tags: they go where the footprint goes, so the camera keeps them only when they are near the shot. */
-  readonly tags: Card[] = [];
   readonly fate: Fate;
+  /** When each of the run's steps commits, on the cursor. */
+  readonly commits: readonly number[];
+  private readonly moments: readonly Moment[];
+  private readonly staged: Staged;
   private readonly rack: ToolRack;
-  private readonly plates: { readonly card: Card; readonly at: () => Vector3 }[] = [];
   private readonly walk: Walk;
-  private readonly prints: Prints;
-  private readonly threads: Threads;
-  private readonly whens: number[];
-  private readonly packets: Card[];
+  private readonly plates: { readonly card: Card; readonly at: () => Vector3 }[] = [];
+  private readonly footPlate: Card;
   private readonly think: Card;
   private readonly request: Card;
   private readonly answer: Card;
-  private readonly parcels: { readonly ask: Parcel; readonly bundle: Parcel; readonly call: Parcel; readonly result: Parcel; readonly answer: Parcel; readonly notice: Parcel | null };
-  private readonly plan: PlanBoard;
+  private readonly parcels: { readonly ask: Parcel; readonly call: Parcel; readonly result: Parcel; readonly answer: Parcel; readonly notice: Parcel | null };
   private readonly standing: Card;
-  private readonly checkTag: Card;
-  private readonly footPlates: [Card, Card];
-  /** Where each thread's head is this frame, for the sparks. */
-  heads: Vector3[] = [];
+  readonly fairy: Fairy | null;
+  private readonly checkTag: Card | null;
+  private readonly ticks: ReturnType<typeof ticksOf>;
+  /** Where lines are being written or landing this frame, and the fairy's wand: for the sparks. */
+  writing: Vector3[] = [];
+  wand: Vector3 | null = null;
 
   constructor(
     readonly run: HowRun,
-    rise: Plane,
     private readonly glass: Glass,
   ) {
-    this.kit = new Kit(rise);
     this.fate = fateOf(run);
     const card = <C extends Card>(c: C): C => {
       this.faces.push(c);
@@ -93,80 +98,77 @@ export class Cast {
       return c;
     };
 
-    /* the record's lines, each at its stage's commit, and the step that writes each stage */
-    this.whens = landings(run.entries);
-    glass.write(run.entries.map((entry, i) => ({ id: entry.id, from: entry.from, text: plainLine(entry, run), badge: BADGE[entry.from], mark: markOf(entry, run), when: this.whens[i]! })));
-    const stamps = stampsOf(run.entries, this.whens);
-    this.walk = new Walk(routeOf(this.fate), stamps.map((s) => s.p), 10);
-    this.prints = new Prints(this.kit, this.walk.steps);
-    const printOf = (line: number) => {
-      const stamp = stamps.find((s) => s.lines.includes(line))!;
-      const step = this.walk.steps.find((s) => s.writes && s.p === stamp.p)!;
-      return v3(step.x, 0, step.z);
-    };
-    this.threads = new Threads(
-      this.kit,
-      run.entries.map((_, i) => ({ from: printOf(i), to: glass.anchor(i), out: glass.out(), gate: glass.gate(i), lane: i })),
-    );
-    this.set.add(this.prints, this.threads);
+    /* the record's lines: staged over the postman as their step writes them, landing on the glass at its commit */
+    this.moments = schedule(run.entries);
+    this.commits = commitsOf(this.moments);
+    this.ticks = ticksOf(run);
+    const rows = run.entries.map((entry) => ({ id: entry.id, from: entry.from, text: plainLine(entry, run), badge: BADGE[entry.from], mark: markOf(entry, run) }));
+    glass.write(rows.map((row, i) => ({ ...row, when: this.moments[i]!.land, ...(this.ticks[i] ? { tick: this.ticks[i] } : {}) })));
+    this.staged = new Staged(rows, this.moments);
+    for (const c of this.staged.cards) {
+      this.framed.push(c);
+      this.labels.add(c);
+    }
+    this.walk = new Walk(routeOf(this.fate), 10);
 
-    /* the tools: every registered one; the one the model calls first */
+    /* the tools: every registered one the film has an object for */
     const called = toolNameOf(run);
-    const names = [...new Set(run.calls.flatMap((call) => call.tools))].sort((a, b) => Number(b === called) - Number(a === called));
-    this.rack = new ToolRack(this.kit, names);
+    this.rack = new ToolRack(this.kit, run.calls[0]?.tools ?? [], called);
     this.set.add(this.rack);
     for (const plate of this.rack.plates) this.plates.push({ card: card(plate.card), at: plate.at });
-    this.plates.push({ card: card(namePlate(FILM_WORDS.model, MODEL)), at: () => v3(BRAIN.x + 0.15, 0.05, BRAIN.z + 0.62) });
-    this.footPlates = [card(namePlate(FILM_WORDS.framework, GOLD, FILM_WORDS.frameworkJob)), card(namePlate(FILM_WORDS.framework, GOLD))];
+    this.plates.push({ card: card(namePlate(FILM_WORDS.model, MODEL)), at: () => v3(BRAIN.x + 0.1, 0.03, BRAIN.z + 0.5) });
+    this.footPlate = card(namePlate(FILM_WORDS.framework, GOLD, FILM_WORDS.frameworkJob));
 
-    /* what the brain gets, what it says, and what it thinks */
-    this.packets = run.calls.slice(0, 2).map((call) => card(packet(call)));
+    /* what the brain says, and what it thinks */
     this.think = card(thought(FILM_WORDS.thinking));
     const asked = run.entries.find((e) => e.from === 'model')?.fields.find(([k]) => k === 'toolCalls')?.[1] ?? '';
     this.request = card(speech(plainCall(asked), FILM_WORDS.modelWords));
     this.answer = card(speech(plainValues(run.answer.text), FILM_WORDS.modelWords));
 
-    /* what the footprint carries, each with its real message on its tag */
+    /* what the postman carries, each with its real message on its tag; a parcel for the model says what it sees */
     const parts = new ParcelParts(this.kit);
-    const parcel = (kind: string, message: string, ink: string) => {
-      const one = new Parcel(parts, { kind, message, ink });
+    const parcel = (label: ConstructorParameters<typeof Parcel>[1]) => {
+      const one = new Parcel(parts, label);
       this.set.add(one);
       if (one.tag) {
         this.faces.push(one.tag);
-        this.tags.push(one.tag);
+        this.framed.push(one.tag);
         this.labels.add(one.tag);
       }
       return one;
     };
+    const sees = (i: number) => {
+      const call = run.calls[i];
+      return call ? { title: FILM_WORDS.sees(call.iteration), rows: packetRows(call), foot: FILM_WORDS.notEvidence } : undefined;
+    };
     const kind = run.tool.kind === 'threw' ? FILM_WORDS.failed : run.tool.kind === 'absent' ? FILM_WORDS.absent : FILM_WORDS.result;
     this.parcels = {
-      ask: parcel(FILM_WORDS.yourQuestion, field(run, 'history[0]', 'content'), '#9d3a52'),
-      bundle: new Parcel(parts, null),
-      call: parcel(FILM_WORDS.call, asked, '#5b3fb0'),
-      result: parcel(kind, field(run, 'history[2]', 'content') || run.tool.text, run.tool.kind === 'threw' ? '#b3261e' : run.tool.kind === 'absent' ? '#8a5a00' : '#0f6e66'),
-      answer: parcel(run.answer.heldBack ? FILM_WORDS.held : FILM_WORDS.answer, run.answer.text, '#5b3fb0'),
-      notice: run.withheld ? parcel(FILM_WORDS.withheld, run.delivered, '#b3261e') : null,
+      ask: parcel({ kind: FILM_WORDS.yourQuestion, message: field(run, 'history[0]', 'content'), ink: '#9d3a52', sees: sees(0) }),
+      call: parcel({ kind: FILM_WORDS.call, message: asked, ink: '#5b3fb0' }),
+      result: parcel({ kind, message: field(run, 'history[2]', 'content') || run.tool.text, ink: run.tool.kind === 'threw' ? '#b3261e' : run.tool.kind === 'absent' ? '#8a5a00' : '#0f6e66', sees: sees(1) }),
+      answer: parcel({ kind: run.answer.heldBack ? FILM_WORDS.held : FILM_WORDS.answer, message: run.answer.text, ink: '#5b3fb0' }),
+      notice: run.withheld ? parcel({ kind: FILM_WORDS.withheld, message: run.delivered, ink: '#b3261e' }) : null,
     };
-    this.set.add(this.parcels.bundle);
 
-    /* the boards beside the record */
-    this.plan = planBoard(run);
-    card(this.plan.board);
-    for (const stamp of this.plan.stamps) card(stamp.card);
+    /* the standing beside the record; the fairy only when the app turned checking on */
     this.standing = card(standingCard(run));
-    this.checkTag = card(tag(FILM_WORDS.checkReads, GOLD));
+    this.fairy = checking(run) ? new Fairy(this.kit) : null;
+    if (this.fairy) this.set.add(this.fairy);
+    this.checkTag = this.fairy ? card(tag(FILM_WORDS.checkReads, GOLD)) : null;
   }
 
-  /**
-   * Where a board beside the record goes: right of the glass on a wide screen (the caption has the left, and nothing
-   * stands in front of it there), above it on a tall one.
-   */
+  /** Right of the glass on a wide screen (the caption has the left), above it on a tall one. */
   private boardAt(w: number, h: number, tall: boolean): Vector3 {
     const top = this.glass.top;
     return tall ? this.glass.localToWorld(v3(0, top + 0.14 + h / 2, 0.2)) : this.glass.localToWorld(v3(1.3 + 0.24 + w / 2, top - h / 2, 0.3));
   }
 
-  draw(m: Moment, foot: Footprint, brain: Brain) {
+  /** How much the postman is walking under the following light: from his landing until the film goes back to the laptop. */
+  follow(p: number): number {
+    return span(B.jumpPostman[1] - 0.05, B.jumpPostman[1] + 0.05, deliveredAt(this.fate) + 0.3, deliveredAt(this.fate) + 0.5, p);
+  }
+
+  draw(m: Moment3, postman: Postman, brain: Brain) {
     const { p, clock } = m;
     const zoom = m.tall ? 1.22 : 1;
     const show = (c: Card, much: number, at: Vector3, pop = true) => {
@@ -174,104 +176,131 @@ export class Cast {
       c.show(much, pop);
       if (c.visible) c.scale.multiplyScalar(zoom);
     };
+    const parcels = this.parcels;
+    const delivered = deliveredAt(this.fate);
 
-    /* the footprint walks, rocking heel to toe; every step leaves a print */
-    const pose = this.walk.at(p);
-    foot.pose(pose);
-    foot.visible = p > B.rise[0];
-    const carry = foot.carry();
-    this.prints.draw(p, win(B.rise[1] - 0.04, B.rise[1], p));
-
-    /* the threads: one per line, run out from the print that wrote it */
-    this.heads = [];
-    this.run.entries.forEach((entry, i) => {
-      const when = this.whens[i]!;
-      const run = threadRun(when, p);
-      const head = this.threads.draw(i, run, run < 1 ? 0.95 : Math.max(0.3 + 0.6 * (1 - win(when, when + 0.25, p)), this.litFor(entry.id, p) * 0.9));
-      if (head) this.heads.push(head);
-    });
-
-    /* the brain: it lights from inside only while it works, and dims while the check reads the record */
+    /* the brain: drops onto its plinth's place; it lights from inside only while it works */
+    const jb = jump(win(...B.jumpBrain, p), BRAIN.x, BRAIN.z, 0.7);
+    brain.visible = p > B.jumpBrain[0];
+    brain.position.set(jb.x, jb.y, jb.z);
+    brain.scale.set(BRAIN.size * (1 + jb.squash * 0.5), BRAIN.size * (1 - jb.squash), BRAIN.size * (1 + jb.squash * 0.5));
     const working = Math.max(span(...B.work1, p), span(...B.work2, p));
-    brain.draw(working, win(...B.dim, p) * (1 - win(...B.away, p)));
+    brain.draw(working, 0.18 * span(B.fairy[0], B.fairy[1], B.fairy[2], B.fairy[3], p));
 
-    /* the tools: all offered on each call, the called one comes up, works, and goes back */
-    const offered = Math.max(span(B.rows1[0] + 0.12, B.rows1[0] + 0.18, B.hand1[1] - 0.04, B.hand1[1], p), span(B.rows2[0] + 0.05, B.rows2[0] + 0.1, B.hand2[1] - 0.03, B.hand2[1], p));
-    this.rack.draw({ clock, offered, go: win(...B.toolGo, p) * (1 - win(...B.toolBack, p)), work: span(...B.toolWork, p), failed: this.run.tool.kind === 'threw' });
+    /* the tools jump in one after another and settle; the called one works when it has the call */
+    const n = Math.max(1, this.rack.count);
+    const offered = Math.max(span(B.handAsk[0] - 0.02, B.handAsk[0], B.handAsk[1], B.handAsk[1] + 0.06, p), span(B.handResult[0] - 0.02, B.handResult[0], B.handResult[1], B.handResult[1] + 0.06, p));
+    this.rack.draw({ clock, jump: (i) => win(lerp(B.jumpTools[0], B.jumpTools[1] - 0.12, i / n), lerp(B.jumpTools[0] + 0.12, B.jumpTools[1], i / n), p), offered, work: span(...B.toolWork, p), failed: this.run.tool.kind === 'threw' });
 
-    /* name plates while the cast is introduced; the footprint's walks with it */
+    /* the postman: jumps in last, salutes, then walks his round; he holds a parcel whenever he has one */
+    const gait = this.walk.at(p);
+    const jp = jump(win(...B.jumpPostman, p), HOME[0], HOME[1], 0.9);
+    const landed = p >= B.jumpPostman[1];
+    const reach = Math.max(
+      span(B.handAsk[0] - 0.04, B.handAsk[0], B.handAsk[1], B.handAsk[1] + 0.03, p),
+      span(B.handTool[0] - 0.04, B.handTool[0], B.handTool[1], B.handTool[1] + 0.03, p),
+      span(B.handResult[0] - 0.04, B.handResult[0], B.handResult[1], B.handResult[1] + 0.03, p),
+      span(delivered - 0.06, delivered - 0.02, delivered, delivered + 0.04, p),
+    );
+    const holds = [
+      win(...B.pickAsk, p) * (1 - win(B.handAsk[1] - 0.02, B.handAsk[1], p)),
+      win(...B.pickRequest, p) * (1 - win(B.handTool[1] - 0.02, B.handTool[1], p)),
+      win(...B.takeResult, p) * (1 - win(B.handResult[1] - 0.02, B.handResult[1], p)),
+      win(...B.pickAnswer, p) * (1 - win(delivered - 0.01, delivered, p)),
+    ];
+    const note = Math.max(0, ...this.moments.map((mo) => span(mo.up - 0.03, mo.up - 0.01, mo.up + 0.02, mo.up + 0.05, p)));
+    postman.visible = p > B.jumpPostman[0];
+    postman.pose({
+      x: landed ? gait.x : jp.x,
+      z: landed ? gait.z : jp.z,
+      turn: landed ? gait.turn : HOME[2] + (1 - win(...B.jumpPostman, p)) * 3,
+      lift: landed ? 0 : jp.y,
+      phase: gait.phase,
+      moving: landed ? gait.moving : 0,
+      carry: clamp(Math.max(...holds) * 1.5),
+      reach,
+      salute: span(...B.salute, p),
+      tuck: landed ? 0 : jp.arc,
+      note,
+    });
+    const carry = postman.carry();
+
+    /* the lines: staged over his cap as they are written, then flown to the glass at the commit */
+    const crown = postman.crown();
+    this.writing = this.staged.draw({ p, right: m.right, up: m.up, view: m.view, zoom }, crown, (i) => this.glass.slot(i));
+
+    /* name plates while the cast is introduced; his says what he does */
     const plated = span(...B.plates, p);
     for (const plate of this.plates) show(plate.card, plated, plate.at(), false);
-    const [job, name] = this.footPlates;
-    const walking = win(1.7, 1.76, p);
-    const under = v3(foot.position.x, 0.04, foot.position.z + 0.3);
-    show(job, plated * (1 - walking), under, false);
-    show(name, plated * walking, under, false);
+    show(this.footPlate, plated, v3(postman.position.x, 0.02, postman.position.z + 0.32), false);
 
-    /* your question: from the screen to the footprint's toes, carried to the brain, put in with call 1 */
-    const parcels = this.parcels;
-    const place = (one: Parcel, at: Vector3, much: number, side: 1 | -1 = 1) => one.place(at, much, m.right, m.up, zoom, m.tall ? 0 : side);
-    place(parcels.ask, carry, win(...B.pickAsk, p) * (1 - win(B.gather1[0], B.gather1[1], p)));
+    /* the parcels: each with its real message, carried in his hand from where it starts to where it goes */
+    /* on a phone the check's shot is the glass alone: the answer he holds keeps its tag folded while the check reads */
+    const folded = m.tall ? 1 - span(B.answer[3], B.answer[3] + 0.06, B.standing[1], B.standing[1] + 0.06, p) : 1;
+    const place = (one: Parcel, at: Vector3, much: number, side: 1 | -1 = 1, label = much) => one.place(at, much, m.right, m.up, zoom, m.tall ? 0 : side, label);
+    const into = (from: Vector3, to: Vector3, beat: readonly number[]) => from.clone().lerp(to, ease.inOut(win(beat[0]!, beat[1]!, p)));
+    /* your question leaves the screen as light and lands in his hand */
+    place(parcels.ask, into(carry, HEAD, B.handAsk), holds[0]!);
+    place(parcels.call, into(carry, this.rack.over(), B.handTool), holds[1]!);
+    const result = win(...B.result, p) * (1 - win(B.handResult[1] - 0.02, B.handResult[1], p));
+    place(parcels.result, into(this.rack.over(), carry, B.takeResult).lerp(HEAD, ease.inOut(win(B.handResult[0], B.handResult[1], p))), result, -1);
+    const swap = this.fate === 'withheld' ? win(B.standing[0], B.standing[1], p) : 0;
+    const out = into(carry, SCREEN_IN, [delivered - 0.03, delivered]);
+    place(parcels.answer, out, holds[3]! * (1 - swap), this.fate === 'out' ? 1 : -1, holds[3]! * (1 - swap) * folded);
+    if (parcels.notice) place(parcels.notice, out, holds[3]! * swap, -1, holds[3]! * swap * folded);
 
-    /* call 1 and call 2: what the model gets, gathered round the footprint's parcel and handed to the brain */
-    this.packets.forEach((board, i) => {
-      const [a, b, c, d] = i ? B.gather2 : B.gather1;
-      const [h0, h1] = i ? B.hand2 : B.hand1;
-      const into = ease.in(win(h0, h1, p));
-      show(board, span(a, b, c, d, p), BOARD_AT.clone().lerp(HEAD, into));
-      /* it folds small as it goes in */
-      if (board.visible) board.scale.multiplyScalar(1 - 0.8 * into);
-    });
-    const bundled = (g: readonly number[], h: readonly number[]) => win(g[0]!, g[1]!, p) * (1 - win(h[1]! - 0.02, h[1]!, p));
-    const bundleAt = (h: readonly number[]) => carry.clone().lerp(HEAD, ease.inOut(win(h[0]!, h[1]!, p)));
-    const second = p > (B.gather1[3] + B.gather2[0]) / 2;
-    place(parcels.bundle, bundleAt(second ? B.hand2 : B.hand1), second ? bundled(B.gather2, B.hand2) : bundled(B.gather1, B.hand1));
+    /* the brain's thinking and its words: violet and dashed, never on the record as they are said */
     show(this.think, working, THOUGHT_AT.clone().setY(THOUGHT_AT.y + Math.sin(clock * 1.6) * 0.02));
-
-    /* the model's request: words first, which the footprint takes as a parcel to the tool and hands in */
     show(this.request, span(...B.request, p), SAY_AT);
-    const toTool = ease.inOut(win(...B.handTool, p));
-    place(parcels.call, carry.clone().lerp(this.rack.over(), toTool), win(...B.pickRequest, p) * (1 - win(B.handTool[1] - 0.03, B.handTool[1], p)));
+    show(this.answer, span(...B.answer, p), SAY_AT);
 
-    /* the tool's answer: out of the tool, onto the footprint's toes, and in with call 2 */
-    const taken = ease.inOut(win(...B.takeResult, p));
-    place(parcels.result, this.rack.over().lerp(carry, taken), win(...B.result, p) * (1 - win(B.gather2[0], B.gather2[1], p)));
-
-    /* the model's answer: to you as written (a–c), held back until the checks pass (d), or withheld (e) */
-    show(this.answer, span(B.answer[0], B.answer[1], B.pickAnswer[0], B.pickAnswer[1], p), SAY_AT);
-    const delivered = deliveredAt(this.fate);
-    const inScreen = ease.in(win(delivered - 0.03, delivered, p));
-    const noticeFrom = B.withheldTag[0];
-    const swap = this.fate === 'withheld' ? win(noticeFrom, B.withheldTag[1], p) : 0;
-    /* by the record, the tag hangs on the side away from the glass */
-    const side = this.fate !== 'out' && p > B.pickAnswer[1] + 0.2 ? -1 : 1;
-    place(parcels.answer, carry.clone().lerp(SCREEN_IN, inScreen), win(...B.pickAnswer, p) * (1 - swap) * (1 - win(delivered - 0.01, delivered, p)), side);
-    if (parcels.notice) place(parcels.notice, carry.clone().lerp(SCREEN_IN, inScreen), swap * (1 - win(delivered - 0.01, delivered, p)), side);
-
-    /* your app's plan, and each decision's stamp as its line is written */
-    const planAt = this.boardAt(this.plan.board.w * zoom, this.plan.board.h * zoom, m.tall);
-    const planShown = span(...B.plan, p);
-    show(this.plan.board, planShown, planAt, false);
-    for (const stamp of this.plan.stamps) {
-      const at = this.whens[this.run.entries.findIndex((e) => e.id === stamp.line)] ?? B.plan[1];
-      const [ax, ay] = stamp.card.userData.at as [number, number];
-      show(stamp.card, win(at + 0.04, at + 0.08, p) * planShown, planAt.clone().addScaledVector(m.right, ax * zoom).addScaledVector(m.up, ay * zoom));
+    /* the check: with checking on, the fairy reads the glass and ticks each line the run checked */
+    const standingFrom = this.fairy ? B.standing : B.standingOut;
+    this.wand = null;
+    if (this.fairy && this.checkTag) {
+      const much = span(...B.fairy, p);
+      this.fairy.draw(clock, much, m.tall ? 0.6 : 1);
+      this.fairy.position.copy(this.fairyAt(p, clock, m.tall ? 0.6 : 1));
+      this.fairy.rotation.set(0, this.glass.rotation.y - 0.25, 0.3);
+      /* mirrored: she reads from the glass's right, her wand reaching back to the ticks */
+      this.fairy.scale.x *= -1;
+      this.fairy.updateMatrixWorld(true);
+      if (much > 0.05) this.wand = this.fairy.tip();
+      show(this.checkTag, much, this.glass.localToWorld(v3(-0.4, this.glass.top + 0.16, 0.1)));
     }
-
-    /* the check: it reads the glass, line by line, then gives the standing */
-    const standingShown = win(...B.standing, p) * (1 - win(...B.away, p));
-    show(this.standing, standingShown, this.boardAt(this.standing.w * zoom, this.standing.h * zoom, m.tall));
-    show(this.checkTag, span(B.scan[0] - 0.04, B.scan[0], B.lit[1], B.lit[1] + 0.06, p), this.glass.localToWorld(v3(0, this.glass.top + 0.16, 0.1)));
+    const shown = win(standingFrom[0], standingFrom[1], p);
+    show(this.standing, shown, this.boardAt(this.standing.w * zoom, this.standing.h * zoom, m.tall));
   }
 
-  /** How much line `id` is lit by the check. */
+  /** Where the fairy hovers: over the glass's top right, then just right of each line she ticks, its tick under her wand. */
+  private fairyAt(p: number, clock: number, size: number): Vector3 {
+    const glass = this.glass;
+    const across = new Vector3(1, 0, 0).transformDirection(glass.matrixWorld);
+    const beside = (at: Vector3) => at.clone().addScaledVector(across, 0.62 * size).addScaledVector(glass.out(), 0.12).add(new Vector3(0, -0.2, 0));
+    const stops = [glass.localToWorld(v3(GLASS.w / 2 + 0.55 * size, glass.top + 0.25, 0.4))];
+    const times: number[] = [B.fairy[1]];
+    this.ticks.forEach((tick, i) => {
+      if (!tick) return;
+      stops.push(beside(glass.tickAt(i)));
+      times.push(tick.at);
+    });
+    stops.push(stops[0]!.clone().add(v3(0, -0.1, 0)));
+    times.push(B.standing[0]);
+    let k = times.findIndex((t) => t > p);
+    if (k < 0) k = times.length;
+    const at = k === 0 ? stops[0]! : k >= times.length ? stops.at(-1)! : stops[k - 1]!.clone().lerp(stops[k]!, ease.inOut(win(times[k - 1]! + 0.01, times[k]!, p)));
+    return at.clone().add(v3(0, Math.sin(clock * 2.2) * 0.02, 0));
+  }
+
+  /** How much line `id` is lit by the standing's reasons. */
   litFor(id: string, p: number): number {
-    return this.run.reasons.some((r) => r.entry === id) ? win(...B.lit, p) * (1 - win(...B.away, p)) : 0;
+    const from = this.fairy ? B.standing : B.standingOut;
+    return this.run.reasons.some((r) => r.entry === id) ? win(from[0], from[1] + 0.05, p) * (1 - win(7.0, 7.2, p)) : 0;
   }
 
-  /** Where your question leaves the screen, and where it lands. */
+  /** Where your question leaves the screen, and where it lands: his hand at home. */
   asked(): [Vector3, Vector3] {
-    return [SCREEN_IN.clone().setY(0.9), v3(HOME[0], 0.85, HOME[1])];
+    return [SCREEN_IN.clone().setY(0.9), v3(HOME[0], 0.55, HOME[1] + 0.1)];
   }
 
   /** The chat on the laptop at `p`. */
@@ -281,18 +310,17 @@ export class Cast {
     const typed = sent ? '' : asked.slice(0, Math.round(asked.length * win(B.type[0], B.type[1], p)));
     const delivered = p >= deliveredAt(this.fate);
     const answer = delivered ? { text: this.run.delivered.split('\n\n---\n\n')[0] ?? '', withheld: this.run.withheld } : null;
-    const badge =
-      p >= B.standing[1]
-        ? { word: STANDING_WORDS[this.run.standing] ?? this.run.standing, line: plainStanding(this.run), tint: STANDING_TINT[this.run.standing] ?? '#b4b4c0', note: this.run.liveStanding === null ? FILM_WORDS.savedRecording : '' }
-        : null;
+    const badge = delivered
+      ? { word: STANDING_WORDS[this.run.standing] ?? this.run.standing, line: plainStanding(this.run), tint: STANDING_TINT[this.run.standing] ?? '#b4b4c0', note: this.run.liveStanding === null ? FILM_WORDS.savedRecording : '' }
+      : null;
     return { typed, caret: !sent && (still || clock % 1 < 0.6), sent: sent ? asked : null, waiting: sent && !delivered, send: span(...B.enter, p) > 0.3, answer, badge };
   }
 
   dispose() {
     for (const c of this.faces) c.dispose();
+    this.staged.dispose();
     this.kit.dispose();
     this.set.removeFromParent();
     this.labels.removeFromParent();
   }
 }
-

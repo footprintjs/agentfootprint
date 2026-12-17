@@ -26,7 +26,7 @@ import {
   type StandRun,
   type StandRunId,
 } from '../../components/home/how-it-stands/types.ts';
-import { OTHER_TOOLS } from '../how-it-works/record.mts';
+import { OTHER_TOOLS } from '../site-tools.mts';
 
 export { STAND_RUN_IDS };
 export const QUESTION = 'Weather in SF?';
@@ -189,7 +189,7 @@ function build(id: StandRunId, ran: { n: number }) {
       return READING;
     },
   });
-  /* The same four other tools the How it works agents register: the ring around the model is the same ring. */
+  /* The four other tools How we debug registers too: the ring around the model is the same ring. */
   const others = OTHER_TOOLS.map(({ name, description, key }) =>
     defineTool({
       name,

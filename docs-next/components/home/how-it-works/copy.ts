@@ -58,7 +58,7 @@ function toolSentence(run: HowRun): string {
   if (run.tool.kind === 'absent') {
     return `The tool said it found nothing, and said what it checked and what it did not. The framework writes that down as the tool’s own statement.`;
   }
-  return `The framework writes it all down at once: the call started, it ${how}, what the model asked for, and the result: ${plainValues(run.tool.text)}.`;
+  return `After it runs, the framework writes down how the call ended (${how}), what the model asked for and the result: ${plainValues(run.tool.text)}.`;
 }
 
 function checkSentence(run: HowRun): string {
@@ -80,40 +80,37 @@ function checkSentence(run: HowRun): string {
 }
 
 export function captions(run: HowRun): Record<HowChapter, { readonly h: string; readonly s: string }> {
-  const planned = run.plan !== undefined;
+  const checking = run.plan !== undefined;
   const second = run.calls[1];
+  const tool = toolNameOf(run);
   return {
+    stage: {
+      h: 'Light from your app opens a stage.',
+      s: `On it stand the model, two tools (${list(run.calls[0]?.tools ?? [])}) and the framework, drawn as a postman. He carries every message, and he writes down what happens in the record on the right.`,
+    },
     ask: {
-      h: 'You ask. The framework writes it down.',
-      s: `The framework writes down your question first, marked as from a person. The model has not run yet.${planned ? ' In this run it also saves a fingerprint of your app’s check plan.' : ''}`,
-    },
-    context: {
-      h: 'Before each call, it rebuilds what the model sees.',
-      s: 'Instructions, messages and tools are put together fresh for every call. By default every registered tool is sent. Rules that fire this turn, and a skill’s instructions once the model opens it, are opt-in. None of this is evidence. The check reads the record, not this request.',
-    },
-    model: {
-      h: 'The model asks for a tool. That is only words.',
-      s: 'The framework carries the request to the tool. It writes it down later, with what the tool did, as the model’s words. A request is not proof that anything happened.',
+      h: 'You ask. The postman writes it down and takes it to the model.',
+      s: `The first line of the record is your question, marked as from a person. Its tag shows what the model sees: the instructions, the tools offered and the conversation so far.${checking ? ' In this run your app also saved a fingerprint of the checks it will run.' : ''}`,
     },
     tool: {
-      h: 'The tool runs. The framework records what happened.',
-      s: toolSentence(run),
+      h: 'The model asks for a tool. That is only words.',
+      s: `The postman carries the request to the ${tool} tool. He notes that the call started before the tool runs. ${toolSentence(run)}`,
+    },
+    back: {
+      h: 'The result goes back to the model.',
+      s: `When the postman hands the result over, the step ends and its lines land in the record together. The model’s request lands as the model’s words, dimmer: a request is not proof that anything happened.`,
     },
     answer: {
       h: 'The model writes its answer. It is checked, never cited.',
       s: run.answer.heldBack
         ? `The model wrote “${plainValues(run.answer.text)}”. With answer checks on, these words are held back until the checks finish.`
-        : `Before call ${second?.iteration ?? 2}, what the model sees was put together again, now with ${second?.messages.length ?? 0} messages. The model wrote “${run.answer.text}”. Its words are what a check looks at, never evidence for themselves.`,
-    },
-    plan: {
-      h: 'Your app said in advance what must be checked.',
-      s: planned
-        ? `Before the model answered, your app named ${list(run.plan!.fields.map((f) => `${f.key} as ${f.kind}`))}, checked against the weather result. One fixed, versioned check per field; the model cannot drop one or pick another. Each decision is its own recorded step. Missing evidence would leave a field unverified.`
-        : 'Not in this run: the app named no fields, so nothing compares the answer’s values. Runs d and e have a plan.',
+        : `Before call ${second?.iteration ?? 2}, what the model sees was put together again, now with ${second?.messages.length ?? 0} messages. The model wrote “${run.answer.text}”, and the postman takes it to your app.`,
     },
     check: {
-      h: 'The check reads only the record.',
-      s: `${checkSentence(run)}${run.withheld ? '' : ' Read the saved recording again later: same result.'}`,
+      h: checking ? 'Your app turned checking on. The check reads only the record.' : 'This app did not turn checking on.',
+      s: checking
+        ? `Your app named ${list(run.plan!.fields.map((f) => f.key))} to check against the weather result. The check ticks each field it really compared. ${checkSentence(run)}`
+        : `No field checks ran, so no one ticks the lines. ${checkSentence(run)} Read the saved recording again later: same result.`,
     },
     account: {
       h: 'Explain this answer. Every line names who vouches.',
@@ -204,8 +201,3 @@ export function plainStanding(run: HowRun): string {
   if (run.standing === 'not-assessed') return 'no check applied to this answer';
   return '';
 }
-
-/** How the app's plan is run, in plain words. */
-export const MODE_WORDS: Record<string, string> = {
-  enforce: 'Your app enforces these checks',
-};

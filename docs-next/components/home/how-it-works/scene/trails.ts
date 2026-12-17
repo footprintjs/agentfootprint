@@ -1,10 +1,9 @@
 /**
- * The shapes the sparks take: the bar of light peeling off the screen, a comet from one place to another, a thread's
- * running head, the motes the set rises through, the check's reading line. Each is a pure function
- * of where it is going and how far along it is.
+ * The shapes the sparks take: the bar of light peeling off the screen, a comet from one place to another, and the
+ * motes the cast rises through. Each is a pure function of where it is going and how far along it is.
  */
 import { QuadraticBezierCurve3, Vector3 } from 'three';
-import { hash, lerp } from './math';
+import { hash } from './math';
 import type { Sparks } from './sparks';
 
 const arc = (from: Vector3, to: Vector3, lift: number) =>
@@ -41,17 +40,6 @@ export function comet(sparks: Sparks, from: Vector3, to: Vector3, u: number, col
   }
 }
 
-/** A thread's running head: a bright point with a few sparks round it. */
-export function head(sparks: Sparks, at: Vector3, clock: number) {
-  const tick = Math.floor(clock * 30);
-  for (let i = 0; i < 6; i++) {
-    const a = hash(i + tick * 1.7) * Math.PI * 2;
-    const r = 0.02 + hash(i * 13 + tick) * 0.05;
-    sparks.light(at.clone().add(new Vector3(Math.cos(a) * r, Math.sin(a) * r, 0)), 0.04, 0.8 - r * 6, '#fff6d8');
-  }
-  sparks.light(at, 0.14, 1, '#ffffff');
-}
-
 /** Motes climbing inside the curtain of light, below its ring. */
 export function motes(sparks: Sparks, middle: Vector3, radius: number, height: number, much: number, clock: number) {
   if (much <= 0.01) return;
@@ -61,10 +49,4 @@ export function motes(sparks: Sparks, middle: Vector3, radius: number, height: n
     const y = ((hash(i + 90) + clock * 0.25) % 1) * height;
     sparks.light(middle.clone().add(new Vector3(Math.cos(a) * r, y, Math.sin(a) * r)), 0.04, much * (1 - y / Math.max(0.01, height)) * 0.8, '#bfeaff');
   }
-}
-
-/** The check's reading line across the glass, from `left` to `right`. */
-export function reading(sparks: Sparks, left: Vector3, right: Vector3, much: number) {
-  if (much <= 0.01) return;
-  for (let i = 0; i <= 30; i++) sparks.light(new Vector3().lerpVectors(left, right, i / 30), lerp(0.05, 0.08, hash(i)), much * 0.8, i % 3 ? '#ffe6a6' : '#ffffff');
 }

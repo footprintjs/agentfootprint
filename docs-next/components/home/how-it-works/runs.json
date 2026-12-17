@@ -20,10 +20,7 @@
           ],
           "tools": [
             "weather",
-            "search",
-            "files",
-            "calendar",
-            "notes"
+            "search"
           ],
           "activated": 0
         },
@@ -46,10 +43,7 @@
           ],
           "tools": [
             "weather",
-            "search",
-            "files",
-            "calendar",
-            "notes"
+            "search"
           ],
           "activated": 0
         }
@@ -89,7 +83,8 @@
               "entered",
               "true"
             ]
-          ]
+          ],
+          "order": "before-tool"
         },
         {
           "id": "settledToolCalls[0]",
@@ -109,7 +104,8 @@
               "delivery",
               "native"
             ]
-          ]
+          ],
+          "order": "after-tool"
         },
         {
           "id": "history[1]",
@@ -129,7 +125,8 @@
               "toolCalls",
               "weather({\"city\":\"SF\"})"
             ]
-          ]
+          ],
+          "order": "after-tool"
         },
         {
           "id": "history[2]",
@@ -157,7 +154,8 @@
               "toolResultExecution",
               "returned"
             ]
-          ]
+          ],
+          "order": "after-tool"
         }
       ],
       "flags": [
@@ -318,10 +316,7 @@
           ],
           "tools": [
             "weather",
-            "search",
-            "files",
-            "calendar",
-            "notes"
+            "search"
           ],
           "activated": 0
         },
@@ -344,10 +339,7 @@
           ],
           "tools": [
             "weather",
-            "search",
-            "files",
-            "calendar",
-            "notes"
+            "search"
           ],
           "activated": 0
         }
@@ -387,7 +379,8 @@
               "entered",
               "true"
             ]
-          ]
+          ],
+          "order": "before-tool"
         },
         {
           "id": "settledToolCalls[0]",
@@ -411,7 +404,8 @@
               "failureCategory",
               "unknown"
             ]
-          ]
+          ],
+          "order": "after-tool"
         },
         {
           "id": "history[1]",
@@ -431,7 +425,8 @@
               "toolCalls",
               "weather({\"city\":\"SF\"})"
             ]
-          ]
+          ],
+          "order": "after-tool"
         },
         {
           "id": "history[2]",
@@ -467,7 +462,8 @@
               "outcome",
               "failed"
             ]
-          ]
+          ],
+          "order": "after-tool"
         }
       ],
       "flags": [
@@ -640,10 +636,7 @@
           ],
           "tools": [
             "weather",
-            "search",
-            "files",
-            "calendar",
-            "notes"
+            "search"
           ],
           "activated": 0
         },
@@ -666,10 +659,7 @@
           ],
           "tools": [
             "weather",
-            "search",
-            "files",
-            "calendar",
-            "notes"
+            "search"
           ],
           "activated": 0
         }
@@ -709,7 +699,8 @@
               "entered",
               "true"
             ]
-          ]
+          ],
+          "order": "before-tool"
         },
         {
           "id": "coverageDeclared[0]",
@@ -741,7 +732,8 @@
               "notChecked",
               "station OAK"
             ]
-          ]
+          ],
+          "order": "after-tool"
         },
         {
           "id": "settledToolCalls[0]",
@@ -769,7 +761,8 @@
               "gap",
               "true"
             ]
-          ]
+          ],
+          "order": "after-tool"
         },
         {
           "id": "history[1]",
@@ -789,7 +782,8 @@
               "toolCalls",
               "weather({\"city\":\"SF\"})"
             ]
-          ]
+          ],
+          "order": "after-tool"
         },
         {
           "id": "history[2]",
@@ -817,7 +811,8 @@
               "toolResultExecution",
               "returned"
             ]
-          ]
+          ],
+          "order": "after-tool"
         }
       ],
       "flags": [
@@ -1025,10 +1020,7 @@
           ],
           "tools": [
             "weather",
-            "search",
-            "files",
-            "calendar",
-            "notes"
+            "search"
           ],
           "activated": 1
         },
@@ -1051,10 +1043,7 @@
           ],
           "tools": [
             "weather",
-            "search",
-            "files",
-            "calendar",
-            "notes"
+            "search"
           ],
           "activated": 1
         }
@@ -1110,7 +1099,8 @@
               "entered",
               "true"
             ]
-          ]
+          ],
+          "order": "before-tool"
         },
         {
           "id": "settledToolCalls[0]",
@@ -1130,7 +1120,8 @@
               "delivery",
               "native"
             ]
-          ]
+          ],
+          "order": "after-tool"
         },
         {
           "id": "history[1]",
@@ -1150,7 +1141,8 @@
               "toolCalls",
               "weather({\"city\":\"SF\"})"
             ]
-          ]
+          ],
+          "order": "after-tool"
         },
         {
           "id": "history[2]",
@@ -1178,7 +1170,8 @@
               "toolResultExecution",
               "returned"
             ]
-          ]
+          ],
+          "order": "after-tool"
         },
         {
           "id": "answerValidation",
@@ -1525,10 +1518,7 @@
           ],
           "tools": [
             "weather",
-            "search",
-            "files",
-            "calendar",
-            "notes"
+            "search"
           ],
           "activated": 1
         },
@@ -1551,10 +1541,7 @@
           ],
           "tools": [
             "weather",
-            "search",
-            "files",
-            "calendar",
-            "notes"
+            "search"
           ],
           "activated": 1
         }
@@ -1610,7 +1597,8 @@
               "entered",
               "true"
             ]
-          ]
+          ],
+          "order": "before-tool"
         },
         {
           "id": "settledToolCalls[0]",
@@ -1630,7 +1618,8 @@
               "delivery",
               "native"
             ]
-          ]
+          ],
+          "order": "after-tool"
         },
         {
           "id": "history[1]",
@@ -1650,7 +1639,8 @@
               "toolCalls",
               "weather({\"city\":\"SF\"})"
             ]
-          ]
+          ],
+          "order": "after-tool"
         },
         {
           "id": "history[2]",
@@ -1678,7 +1668,8 @@
               "toolResultExecution",
               "returned"
             ]
-          ]
+          ],
+          "order": "after-tool"
         },
         {
           "id": "answerValidation",

@@ -31,5 +31,5 @@ export function paperGrain(pen: Pen2D, w: number, h: number, base: string, amoun
   }
 }
 
-/** The serif the dials and the calendar are printed in. */
+/** The serif the barometer’s dial is printed in. */
 export const SERIF = '"Baskerville", "Times New Roman", serif';

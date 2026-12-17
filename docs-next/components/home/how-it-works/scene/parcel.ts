@@ -1,7 +1,8 @@
 /**
  * How the framework carries a message: a small parcel in kraft paper and twine, with a luggage tag that shows the
  * message itself as the run holds it (your question, the tool call, the tool's answer, the model's answer), cut short
- * with "…" when it is long. The tag turns to the camera so it can be read.
+ * with "…" when it is long. A parcel for the model also lists, under the message, what the model sees on that call.
+ * The tag turns to the camera so it can be read.
  */
 import { BoxGeometry, Group, Mesh, TorusGeometry, type Material, type Vector3 } from 'three';
 import { Card } from './card';
@@ -34,11 +35,23 @@ function linesOf(message: string): string[] {
   return lines;
 }
 
-/** The tag: a manila card with a reinforced hole, the kind of message, and the message typed. */
-function tagCard(kind: string, message: string, ink: string): Card {
+/** What is on a tag: the kind of message, the message, and what else the model sees with it (name, value, opt-in). */
+export interface Label {
+  readonly kind: string;
+  readonly message: string;
+  readonly ink: string;
+  readonly sees?: { readonly title: string; readonly rows: readonly (readonly [string, string, boolean])[]; readonly foot: string };
+}
+
+const ROW = 0.072;
+
+/** The tag: a manila card with a reinforced hole, the kind of message, the message typed, and what the model sees. */
+function tagCard({ kind, message, ink, sees }: Label): Card {
   const lines = linesOf(message);
-  const w = Math.max(...lines.map((line) => wide(line, TEXT, 600, MONO)), wide(kind, 0.05, 800)) + 0.3;
-  const h = 0.14 + lines.length * 0.095;
+  const rowsW = sees ? Math.max(wide(sees.title, 0.048, 800), wide(sees.foot, 0.042, 600), ...sees.rows.map(([n, v]) => wide(`${n}  ${v}`, 0.05, 650))) : 0;
+  const w = Math.max(...lines.map((line) => wide(line, TEXT, 600, MONO)), wide(kind, 0.05, 800), rowsW) + 0.3;
+  const extra = sees ? 0.1 + sees.rows.length * ROW + 0.07 : 0;
+  const h = 0.14 + lines.length * 0.095 + extra;
   return new Card(w, h, (pen) => {
     pen.beginPath();
     pen.moveTo(0.1, 0.01);
@@ -63,16 +76,27 @@ function tagCard(kind: string, message: string, ink: string): Card {
     pen.fill();
     say(pen, kind, 0.15, 0.07, 0.05, ink, 800);
     lines.forEach((line, i) => say(pen, line, 0.15, 0.155 + i * 0.095, TEXT, '#2b2620', 600, { face: MONO }));
-    panel(pen, 0.15, h - 0.035, Math.min(0.5, w - 0.25), 0.004, 0.002, 'rgba(120, 90, 40, 0.25)');
+    if (sees) {
+      let y = 0.14 + lines.length * 0.095 + 0.03;
+      panel(pen, 0.15, y - 0.03, w - 0.2, 0.003, 0.001, 'rgba(120, 90, 40, 0.35)');
+      say(pen, sees.title, 0.15, y + 0.02, 0.048, '#5b4a2a', 800);
+      y += 0.075;
+      for (const [name, value, optIn] of sees.rows) {
+        const named = say(pen, name, 0.15, y, 0.05, optIn ? '#8a7a5a' : '#2b2620', 700, { italic: optIn });
+        say(pen, value, 0.15 + named + 0.05, y, 0.05, optIn ? '#8a7a5a' : '#3d3426', 600, { italic: optIn, max: w - named - 0.3 });
+        y += ROW;
+      }
+      say(pen, sees.foot, 0.15, y + 0.005, 0.042, '#7a6a4a', 600, { italic: true });
+    } else panel(pen, 0.15, h - 0.035, Math.min(0.5, w - 0.25), 0.004, 0.002, 'rgba(120, 90, 40, 0.25)');
   });
 }
 
 export class Parcel extends Group {
-  /** The tag with the message; a parcel of what the model gets has none: its board says what is in it. */
+  /** The tag with the message. */
   readonly tag: Card | null;
   private readonly box = new Group();
 
-  constructor(parts: ParcelParts, label: { readonly kind: string; readonly message: string; readonly ink: string } | null) {
+  constructor(parts: ParcelParts, label: Label | null) {
     super();
     this.add(this.box);
     for (const [geometry, material, rx, rz, x] of parts.pieces) {
@@ -83,21 +107,23 @@ export class Parcel extends Group {
       mesh.castShadow = true;
       this.box.add(mesh);
     }
-    this.tag = label && tagCard(label.kind, label.message, label.ink);
+    this.tag = label && tagCard(label);
     this.visible = false;
   }
 
-  /** Puts the parcel at `at`, as much shown as `much`, its tag hanging to its right as the camera sees it. */
-  /** `side` hangs the tag right of the parcel (1), left of it (-1), or above it (0, on a phone), whichever is clear. */
-  place(at: Vector3, much: number, right: Vector3, up: Vector3, zoom: number, side: 1 | 0 | -1 = 1) {
+  /**
+   * Puts the parcel at `at`, as much shown as `much`. `side` hangs the tag right of the parcel (1), left of it (-1), or
+   * under it (0, on a phone, where the lines being written stand over his cap); `label` is how much the tag shows.
+   */
+  place(at: Vector3, much: number, right: Vector3, up: Vector3, zoom: number, side: 1 | 0 | -1 = 1, label = much) {
     this.visible = much > 0.01;
     this.position.copy(at);
     this.box.scale.setScalar(Math.max(0.001, much));
     const tag = this.tag;
     if (!tag) return;
     if (side) tag.position.copy(at).addScaledVector(right, side * (0.12 + (tag.w * zoom) / 2)).addScaledVector(up, -0.03);
-    else tag.position.copy(at).addScaledVector(up, 0.14 + (tag.h * zoom) / 2);
-    tag.show(much);
+    else tag.position.copy(at).addScaledVector(up, -0.1 - (tag.h * zoom) / 2);
+    tag.show(label);
     if (tag.visible) tag.scale.multiplyScalar(zoom);
   }
 }

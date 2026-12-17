@@ -37,6 +37,11 @@ export interface RecordEntry {
   readonly fields: readonly (readonly [string, string])[];
   /** Another entry this one points at. */
   readonly points?: string;
+  /**
+   * In the step the tool ran in: whether the framework wrote this line before the tool started or after it, as the
+   * run's live write events and the tool's own start ordered them. Absent in every other step.
+   */
+  readonly order?: 'before-tool' | 'after-tool';
 }
 
 export interface ModelCall {

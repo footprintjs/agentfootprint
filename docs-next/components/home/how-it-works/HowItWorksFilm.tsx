@@ -133,8 +133,8 @@ export function HowItWorksFilm(props: {
       }
       line={
         <p className="sf-line hw-line" aria-hidden="true">
-          <span data-lit="model answer">The model writes.</span>{' '}
-          <span data-lit="ask context tool plan">The framework records.</span>{' '}
+          <span data-lit="tool answer">The model writes.</span>{' '}
+          <span data-lit="stage ask back">The framework records.</span>{' '}
           <span data-lit="check account">The check reads.</span>
         </p>
       }

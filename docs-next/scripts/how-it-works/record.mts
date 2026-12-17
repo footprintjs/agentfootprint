@@ -1,7 +1,8 @@
 /**
  * The data behind /how-it-works. It runs five small agents with a scripted mock
  * model against the library in this repository and keeps what the page shows:
- * the record entries in write order, the stage that wrote each one, what the
+ * the record entries in write order, the stage that wrote each one, whether a
+ * line of the tool's step was written before the tool ran or after it, what the
  * model saw before each call, the app's field plan and its decisions, the
  * standing with its reasons, what the caller got back and the answer account.
  *
@@ -13,6 +14,7 @@ import { createRequire } from 'node:module';
 import { Agent, absent, defineTool, toolFieldVerification } from 'agentfootprint';
 import { accountForAnswer, assessAnswer, recordRun } from 'agentfootprint/observe';
 import { mock } from 'agentfootprint/providers';
+import type { WriteEvent } from 'footprintjs';
 import { answerFoldReads } from '../../../src/core/agent/honesty/answerFoldReads.js';
 import {
   RUN_IDS,
@@ -24,6 +26,7 @@ import {
   type RecordEntry,
   type RunId,
 } from '../../components/home/how-it-works/types.ts';
+import { SEARCH } from '../site-tools.mts';
 
 export { RUN_IDS };
 export const QUESTION = 'Weather in SF?';
@@ -78,7 +81,7 @@ const HIDDEN = new Set(['callOccurrenceKey', 'toolCallId', 'iteration', 'id', 'v
 function fieldsOf(value: unknown, keep?: readonly string[]): readonly (readonly [string, string])[] {
   if (!value || typeof value !== 'object') return [['value', show(value)]];
   return Object.entries(value as Record<string, unknown>)
-    .filter(([k, v]) => (keep ? keep.includes(k) : !HIDDEN.has(k)))
+    .filter(([k]) => (keep ? keep.includes(k) : !HIDDEN.has(k)))
     .filter(([, v]) => v !== '' && !(Array.isArray(v) && v.length === 0))
     .map(([k, v]) => [k, show(v)] as const);
 }
@@ -117,6 +120,7 @@ function entriesOf(
   log: readonly Bundle[],
   state: Record<string, unknown>,
   readList: readonly string[],
+  order: WriteOrder,
 ): RecordEntry[] {
   const lengths = new Map<string, number>();
   const out: RecordEntry[] = [];
@@ -166,7 +170,8 @@ function entriesOf(
         if (JSON.stringify(value) !== JSON.stringify(written[index - start])) {
           fail(`${path}[${index}] in the final state differs from what commit ${commit} wrote`);
         }
-        out.push({ id: `${path}[${index}]`, key: path, ...at(bundle, commit), from: fromOf(path, value), read: true, fields: fieldsOf(value) });
+        const when = order.of(bundle.runtimeStageId, path, index, value);
+        out.push({ id: `${path}[${index}]`, key: path, ...at(bundle, commit), from: fromOf(path, value), read: true, fields: fieldsOf(value), ...(when ? { order: when } : {}) });
       }
     }
   });
@@ -257,34 +262,62 @@ function resolveWitness(
 const SEPARATOR = '\n\n---\n\n';
 
 /**
- * Four more tools every agent registers beside weather. The scripted model never calls them; they are here so the
- * record shows what "by default every registered tool is sent" means: each call offers the model all five.
+ * When each line of a step was written, against the tool's own run. footprintjs fires `onWrite` live, before the step
+ * commits, and the weather tool notes how many writes came before it started. A line of the step the tool ran in is
+ * `before-tool` when the write that first held its value came before that moment, `after-tool` when it came after.
+ * Nothing is guessed: a step the tool did not run in gets no order, and a line no write explains fails the run.
  */
-export const OTHER_TOOLS = [
-  { name: 'search', description: 'Search the web', key: 'query' },
-  { name: 'files', description: 'Read a file', key: 'path' },
-  { name: 'calendar', description: 'List calendar events for a day', key: 'day' },
-  { name: 'notes', description: 'Read saved notes', key: 'topic' },
-] as const;
-const otherTools = () =>
-  OTHER_TOOLS.map(({ name, description, key }) =>
-    defineTool({
-      name,
-      description,
-      inputSchema: { type: 'object', properties: { [key]: { type: 'string' } } },
-      execute: () => {
-        throw new Error(`${name} is never called in these runs`);
-      },
-    }),
-  );
+class WriteOrder {
+  private readonly writes: { readonly step: string; readonly key: string; readonly value: string }[] = [];
+  private started: number | null = null;
+  readonly recorder = {
+    id: 'how-it-works-write-order',
+    /* copied as JSON at once: the value may be changed in place before the step commits */
+    onWrite: (event: WriteEvent) => this.writes.push({ step: event.runtimeStageId, key: event.key, value: JSON.stringify(event.value) }),
+  };
 
-function build(run: RunId) {
+  /** The tool has started: every write so far came before it. */
+  toolStarts() {
+    if (this.started !== null) fail('the tool ran twice in one run');
+    this.started = this.writes.length;
+  }
+
+  /** The step the tool ran in: the writes on both sides of its start must belong to one step, or no step is named. */
+  private get toolStep(): string | null {
+    if (this.started === null) return null;
+    const [before, after] = [this.writes[this.started - 1], this.writes[this.started]];
+    return before && after && before.step === after.step ? before.step : null;
+  }
+
+  of(step: string, key: string, index: number, value: unknown): 'before-tool' | 'after-tool' | null {
+    if (step !== this.toolStep) return null;
+    const json = JSON.stringify(value);
+    const first = this.writes.findIndex((w) => w.step === step && w.key === key && JSON.stringify((JSON.parse(w.value) as unknown[])[index]) === json);
+    if (first < 0) fail(`no live write of ${step} holds ${key}[${index}]`);
+    return first < this.started! ? 'before-tool' : 'after-tool';
+  }
+}
+
+/** Every tool these agents register: weather, which the model calls, and search, which it never does. */
+export const TOOLS = ['weather', SEARCH.name] as const;
+const search = () =>
+  defineTool({
+    name: SEARCH.name,
+    description: SEARCH.description,
+    inputSchema: { type: 'object', properties: { [SEARCH.key]: { type: 'string' } } },
+    execute: () => {
+      throw new Error(`${SEARCH.name} is never called in these runs`);
+    },
+  });
+
+function build(run: RunId, order: WriteOrder) {
   let issued: string | undefined;
   const tool = defineTool({
     name: 'weather',
     description: 'Current weather for a city',
     inputSchema: { type: 'object', properties: { city: { type: 'string' } } },
     execute: (_args, ctx) => {
+      order.toolStarts();
       issued = ctx.toolCallId;
       if (run === 'a') return TOOL_RESULT.a.text;
       if (run === 'b') throw new Error(TOOL_RESULT.b.text);
@@ -300,7 +333,7 @@ function build(run: RunId) {
       { content: fieldRun(run) ? FIELD_ANSWER[run] : ANSWER },
     ],
   });
-  const builder = otherTools().reduce((agent, other) => agent.tool(other), Agent.create({ provider, model: 'mock' }).tool(tool));
+  const builder = Agent.create({ provider, model: 'mock' }).tool(tool).tool(search());
   if (!fieldRun(run)) return builder.answerLayer({ standingLine: true }).build();
 
   /* Declared before the model answers: which fields, what kind, and where the evidence is. */
@@ -376,8 +409,10 @@ async function recordOne(run: RunId): Promise<HowRun> {
     inputs: false,
     toolMiddleware: false,
   });
-  const agent = build(run);
+  const order = new WriteOrder();
+  const agent = build(run, order);
   const recorder = recordRun(agent);
+  const unwatch = agent.attach(order.recorder);
   let delivered: string;
   let withheld = false;
   try {
@@ -394,6 +429,7 @@ async function recordOne(run: RunId): Promise<HowRun> {
   /* What a saved file holds: plain JSON, read again with no agent around. */
   const recording = JSON.parse(JSON.stringify(recorder.toRecording()));
   recorder.stop();
+  unwatch();
   await agent.shutdown?.();
   const later = assessAnswer(recording);
   const snapshot = recording.snapshot as {
@@ -403,7 +439,7 @@ async function recordOne(run: RunId): Promise<HowRun> {
   };
   const events = recording.events as RecordedEvent[];
   const entries = [
-    ...entriesOf(snapshot.commitLog, snapshot.sharedState, readList),
+    ...entriesOf(snapshot.commitLog, snapshot.sharedState, readList, order),
     ...verifierStepsOf(snapshot.subflowResults ?? {}),
   ];
   for (const entry of entries) {

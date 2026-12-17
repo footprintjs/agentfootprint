@@ -1,16 +1,14 @@
 /**
- * What the cast is made of: lit materials that remember everything they make (so the scene frees it all), the plane
- * the set rises through when the light makes it, and a soft glow.
+ * What the cast is made of: lit materials that remember everything they make (so the scene frees it all), and a soft
+ * glow.
  */
 import {
   AdditiveBlending,
   CanvasTexture,
   Mesh,
   MeshPhysicalMaterial,
-  Plane,
   Sprite,
   SpriteMaterial,
-  Vector3,
   type BufferGeometry,
   type Material,
   type MeshPhysicalMaterialParameters,
@@ -24,9 +22,6 @@ export class Kit {
   private readonly made: { dispose(): void }[] = [];
   private glowMap: Texture | null = null;
 
-  /** `rise`: everything below it shows; it climbs as the set rises out of the light. Kits of one set share it. */
-  constructor(readonly rise = new Plane(new Vector3(0, -1, 0), 100)) {}
-
   keep<T extends { dispose(): void }>(thing: T): T {
     this.made.push(thing);
     return thing;
@@ -34,7 +29,7 @@ export class Kit {
 
   /** A lit surface: porcelain by default, glossy where `clearcoat` says, glowing where `emissive` says. */
   skin(color: string, o: MeshPhysicalMaterialParameters = {}): MeshPhysicalMaterial {
-    return this.keep(new MeshPhysicalMaterial({ color, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.35, clippingPlanes: [this.rise], ...o }));
+    return this.keep(new MeshPhysicalMaterial({ color, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.35, ...o }));
   }
 
   /** A mesh, placed in `parent`. Casts and catches shadows. */

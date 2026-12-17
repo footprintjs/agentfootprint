@@ -15,12 +15,11 @@
 }
 
 /* Each step is a clay card, as on the vizfootprint floor: it waits turned away, then swings up beside the scene. */
+.hw-film .sf-cap[data-chapter='stage'] { --card: #1f6f9c; --on-card: #ffffff; }
 .hw-film .sf-cap[data-chapter='ask'] { --card: #ff8fab; --on-card: #18181b; }
-.hw-film .sf-cap[data-chapter='context'] { --card: #2b5fd6; --on-card: #ffffff; }
-.hw-film .sf-cap[data-chapter='model'] { --card: #4f4a6b; --on-card: #ffffff; }
 .hw-film .sf-cap[data-chapter='tool'] { --card: #0b7d71; --on-card: #ffffff; }
+.hw-film .sf-cap[data-chapter='back'] { --card: #2b5fd6; --on-card: #ffffff; }
 .hw-film .sf-cap[data-chapter='answer'] { --card: #4f4a6b; --on-card: #ffffff; }
-.hw-film .sf-cap[data-chapter='plan'] { --card: #6747cb; --on-card: #ffffff; }
 .hw-film .sf-cap[data-chapter='check'] { --card: #ffc700; --on-card: #18181b; }
 .hw-film .sf-cap[data-chapter='account'] { --card: #ffffff; --on-card: #18181b; }
 .hw-film .sf-cap[data-chapter='limits'] { --card: #ff8a5c; --on-card: #18181b; }
