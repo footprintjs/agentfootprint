@@ -3,8 +3,12 @@
  * a reason, an entry name) is read from runs.json, which the generator writes
  * from real runs. Only the sentences around those values are written here.
  */
+import { BADGE, STEP_WORDS, plainCall, plainValues } from '../clay/words';
 import type { HowChapter } from './timeline';
 import type { EntryFrom, HowRun, RecordEntry, RunId } from './types';
+
+/* The record's vocabulary (badges, step names, values in plain words) is shared with /how-we-debug: clay/words.ts. */
+export { BADGE, STEP_WORDS, plainCall, plainValues };
 
 export const RUN_LABEL: Record<RunId, string> = {
   a: 'Tool returned',
@@ -126,26 +130,6 @@ export function captions(run: HowRun): Record<HowChapter, { readonly h: string; 
  * The film shows every line of the record as one short sentence, built from that entry's own values in runs.json.
  * The exact keys and stage names stay in "Every line, as text" below, for developers, and as a quiet label. */
 
-/** The small badge on a line: who it came from. */
-export const BADGE: Record<EntryFrom, string> = {
-  person: 'you',
-  model: 'model’s words',
-  tool: 'tool',
-  'tool-declaration': 'tool',
-  framework: 'framework',
-  app: 'your app',
-  verifier: 'field check',
-};
-
-/** The framework's steps, by the stage names the record uses. */
-export const STEP_WORDS: Record<string, string> = {
-  seed: 'Start',
-  context: 'Get ready',
-  'call-llm': 'Ask the model',
-  'tool-calls': 'Use the tool',
-  'sf-route': 'Decide next',
-  Final: 'Check',
-};
 /** The step that wrote an entry, in plain words. Each field decision of the Final step is its own stage. */
 export const stepOf = (entry: RecordEntry) => (entry.log === 'final' ? STEP_WORDS.Final! : STEP_WORDS[entry.stage] ?? entry.stage);
 
@@ -159,27 +143,6 @@ const valueOf = (entry: RecordEntry | undefined, key: string) => entry?.fields.f
 /** The tool's name, as the record holds it. */
 export const toolNameOf = (run: HowRun) => run.entries.flatMap((e) => e.fields).find(([k]) => k === 'toolName')?.[1] ?? 'the tool';
 
-/** `{"city":"SF","tempF":72}` → `SF, 72°F`. A declared absence → what it found. Anything else stays as it is. */
-export function plainValues(text: string): string {
-  try {
-    const value = JSON.parse(text) as unknown;
-    if (value && typeof value === 'object' && !Array.isArray(value)) {
-      const record = value as Record<string, unknown>;
-      if (record.af_absent === true) return String(record.outcome ?? 'nothing found').replaceAll('_', ' ');
-      return Object.entries(record).map(([k, v]) => (typeof v === 'number' && /F$/.test(k) ? `${v}°F` : String(v))).join(', ');
-    }
-  } catch {
-    /* not JSON, or cut short by the record: a declared absence still says what it found */
-    if (text.startsWith('{"af_absent":true')) return (/"outcome":"([^"]+)"/.exec(text)?.[1] ?? 'nothing found').replaceAll('_', ' ');
-  }
-  return text;
-}
-/** `weather({"city":"SF"})` → `weather (SF)`. */
-export function plainCall(text: string): string {
-  const open = text.indexOf('(');
-  if (open < 0 || !text.endsWith(')')) return text;
-  return `${text.slice(0, open)} (${plainValues(text.slice(open + 1, -1))})`;
-}
 /** The field a check is about: `tempF:tool-measurement@1` → `tempF`. */
 const fieldOfCheck = (entry: RecordEntry | undefined) => valueOf(entry, 'id')?.split(':')[0] ?? '';
 /** A check's disposition, in plain words. */

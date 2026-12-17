@@ -1,5 +1,5 @@
 /** Ported from the vizfootprint site's journey modules (src/home/journey/kit.ts): the few things the clay scene is made of — soft boxes, printed words, and time. */
-import { CanvasTexture, Color, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type BufferAttribute, type ColorRepresentation, type Material } from 'three';
+import { CanvasTexture, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type BufferAttribute, type ColorRepresentation, type Material } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { clamp, ease, lerp, win } from './math';
 
@@ -9,7 +9,6 @@ export const YELLOW = '#ffc700';
 
 /** 0 to 1 between two times, with a soft start and end. */
 export const soft = (a: number, b: number, t: number) => ease.inOut(win(a, b, t));
-/** 1 between two times, with soft edges. */
 /** Out of nothing, with a little too much first. */
 export const pop = (a: number, t: number, took = 0.5) => (t <= a ? 0 : ease.back(win(a, a + took, t)));
 /** A knock at a time, dying away. */

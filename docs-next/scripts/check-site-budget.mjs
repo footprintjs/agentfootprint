@@ -41,6 +41,17 @@ const ROUTES = [
     limits: { js: 214_500, css: 34_200, html: 20_800, requests: 20 },
   },
   {
+    name: 'how we debug',
+    file: 'how-we-debug/index.html',
+    // ADDED 2026-12-17 when the page became the clay floor film (the same set as
+    // How it works: shared pieces in components/home/clay/, three.js in the film's
+    // own late chunk, so not on this row). EXPORT=true measured HTML 14.5 KB, modern
+    // JS 210.5 KB, CSS 34.3 KB, 20 critical requests (the page it replaced: HTML
+    // 9.6 KB, JS 216.5 KB, CSS 34.2 KB, 21 requests). Each limit is about 2% over;
+    // one spare request. Every other route's limits hold.
+    limits: { js: 214_700, css: 35_000, html: 14_800, requests: 21 },
+  },
+  {
     name: 'context story',
     file: 'context-engineering/index.html',
     // RAISED 2026-10-29 (context story modern JS gzip 225_000 -> 230_000), for the

@@ -6,10 +6,10 @@
 import { BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Group, InstancedMesh, Mesh, Object3D, Points, PointsMaterial, SphereGeometry } from 'three';
 import { paint, win, ease, lerp } from './kit';
 import { rng } from './math';
-import { LAND, X } from './script';
+import { LAND, X } from './floor';
 
 const [FROM, TO] = [-46, 52];
-/** The land takes the colour of what stands on it (script.ts · LAND). */
+/** The land takes the colour of what stands on it (floor.ts · LAND). */
 const landAt = (x: number) => {
   const n = LAND.findIndex(([at]) => at > x);
   if (n === 0) return new Color(LAND[0][1]);

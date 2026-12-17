@@ -2,7 +2,7 @@
  * Ported from the vizfootprint site's road modules (src/home/road/models.ts): the helpers every clay model there is built
  * with — clay, put, solid, box, ball and words. Only the helpers came across; the road's own models did not.
  */
-import { CatmullRomCurve3, Mesh, SphereGeometry, TubeGeometry, Vector3, type BufferGeometry, type Material, type Object3D } from 'three';
+import { Mesh, SphereGeometry, type BufferGeometry, type Material, type Object3D } from 'three';
 import { INK, SoftBox, paint, print, type Print } from './kit';
 
 export type V = readonly [number, number, number];
