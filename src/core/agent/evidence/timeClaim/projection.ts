@@ -4,7 +4,7 @@ import { AXIS_UNITS, durationMs } from '../../../../time/duration.js';
 import { instantOf } from '../../../../time/instant.js';
 import { isTimeRange } from '../../../../time/range.js';
 
-export type Projection =
+export type TimeClaimReading =
   | { readonly claimed: TimeClaimRange; readonly duration?: { start: number; end: number } }
   | { readonly reason: 'invalid-claim' | 'claim-unrecognized' | 'claim-absent' };
 
@@ -44,7 +44,7 @@ export function asynchronous(value: unknown): boolean {
   return false;
 }
 
-export function projectionOf(options: TimeClaimOptions, answer: string): Projection {
+export function projectionOf(options: TimeClaimOptions, answer: string): TimeClaimReading {
   try {
     const projected = options.read(answer, options);
     if (asynchronous(projected)) return { reason: 'invalid-claim' };

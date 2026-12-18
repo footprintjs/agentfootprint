@@ -6,7 +6,7 @@ import { utf8Length } from '../../../lib/utf8.js';
 import type { LLMMessage } from '../../../provider-contract/types.js';
 import { isPlaceholder } from '../../../redaction/marker.js';
 
-export interface Projection {
+export interface ServedFieldPlan {
   readonly name: string;
   readonly fields: readonly string[];
   readonly target?: { readonly argument: string; readonly field: string };
@@ -67,7 +67,7 @@ export function structured(value: unknown): unknown {
 }
 
 /** Detached scalars only. The result itself can be edited in place by a later hook. */
-export function selectFields(plan: Projection, value: unknown) {
+export function selectFields(plan: ServedFieldPlan, value: unknown) {
   const data = structured(value);
   const fields: Record<string, Scalar> = Object.create(null) as Record<string, Scalar>;
   for (const key of plan.fields) {
@@ -80,7 +80,7 @@ export function selectFields(plan: Projection, value: unknown) {
 /** Pin one committed tool result to the accepted request at the same position.
  * The provider copy deliberately lacks the recording-only occurrence address. */
 export function project(
-  plan: Projection,
+  plan: ServedFieldPlan,
   entry: Entry,
   committed: readonly LLMMessage[],
   wire: readonly LLMMessage[],

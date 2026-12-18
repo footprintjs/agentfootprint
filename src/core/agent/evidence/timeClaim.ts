@@ -18,7 +18,7 @@ import {
   asynchronous,
   projectionOf,
   sampleRange,
-  type Projection,
+  type TimeClaimReading,
 } from './timeClaim/projection.js';
 
 function allowed(options: TimeClaimOptions, call: TimeClaimOccurrence): boolean {
@@ -49,7 +49,7 @@ function verdict(
 function assess(
   scope: TypedScope<AgentState>,
   options: TimeClaimOptions,
-  projection: Projection,
+  projection: TimeClaimReading,
   previous?: TimeClaimDecision,
   facts?: PeriodFacts,
 ): TimeClaimDecision {

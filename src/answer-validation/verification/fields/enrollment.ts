@@ -1,15 +1,15 @@
 import type { AnswerValidationReport } from '../../types.js';
 import type { VerificationSetup } from '../types.js';
-import type { Projection } from './projection.js';
+import type { ServedFieldPlan } from './projection.js';
 
 type Setup = Omit<VerificationSetup, 'base'>;
 const sources = new WeakMap<object, NonNullable<AnswerValidationReport['toolFieldSource']>>();
-const projections = new WeakMap<object, Projection>();
+const projections = new WeakMap<object, ServedFieldPlan>();
 const issued = new WeakMap<object, Setup>();
 
 /** Only an intact served plan can use its live capture. A host may add a
  * base validator, but a different reader must never inherit the source label. */
-export function enrollProjection<T>(setup: VerificationSetup<T>, projection: Projection) {
+export function enrollProjection<T>(setup: VerificationSetup<T>, projection: ServedFieldPlan) {
   for (const row of setup.verifiers) Object.freeze(row.reasons);
   for (const list of [setup.obligations, setup.routes, setup.verifiers]) {
     for (const row of list) Object.freeze(row);

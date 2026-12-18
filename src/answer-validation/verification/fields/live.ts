@@ -7,7 +7,7 @@ import {
   selectFields,
   structured,
   type Entry,
-  type Projection,
+  type ServedFieldPlan,
 } from './projection.js';
 import { projectionOf } from './enrollment.js';
 
@@ -35,7 +35,7 @@ export class ServedRun {
   private snapshot?: ReturnType<typeof project>;
   private closed = false;
   private visible?: () => boolean;
-  constructor(readonly plan: Projection) {}
+  constructor(readonly plan: ServedFieldPlan) {}
 
   bind(scope: object, visible: () => boolean) {
     if (!this.closed && visible()) {
