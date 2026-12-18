@@ -1,4 +1,4 @@
-# Checking structured answers with STAND
+**Fold** — STAND compares declared answer fields with an authorized reading or the tool message delivered to the provider.
 
 [The plan](index.ts) chooses an exact comparison for each declared top-level
 field before generation. Missing fields stay required. An extra answer field

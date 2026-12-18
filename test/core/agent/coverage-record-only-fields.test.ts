@@ -422,6 +422,8 @@ describe('record-only fields — every serving path goes through the one strip',
     // to a model? If so it must serve `reading.served` (or go through
     // `afterMoment`) and be driven by this file.
     const PINNED = [
+      // Reads the period of the tool message already sent. Never serves the envelope.
+      'core/agent/evidence/timeClaim/served.ts',
       'core/agent/findings/unsettled.ts', // servedAbsenceOf — reads what WAS served
       // Reads the delivered replacement for its period fact, without serving bytes.
       'core/agent/recordedCalls/rewrittenResult.ts',

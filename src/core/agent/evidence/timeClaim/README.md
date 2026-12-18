@@ -1,4 +1,4 @@
-# Declared time claims
+**Fold** — Compare one declared interval with the requested, queried, retained and sampled periods of an authorized read.
 
 The existing Route decision asks [the checker](../timeClaim.ts) about one host-declared interval on each draft. It never authorizes a new tool call. The host binds the subject, measurement and revision to the exact native occurrence and projects only that claim from the actual draft.
 
