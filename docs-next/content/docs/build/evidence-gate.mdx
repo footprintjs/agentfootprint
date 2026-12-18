@@ -103,14 +103,12 @@ different decisions.
 | `'guard'` | The unsupported values are named back to the model, which gets **one** more ordinary turn. Survivors ship flagged. **Recommended for weaker models.** |
 | `'rails'` | The same one revision, then `run()` raises `UnsupportedValuesError` rather than return an answer that still carries them. |
 
-`guard` is a branch of the ReAct loop, not a special mode: the correction is one
-more ordinary turn, with its own `iteration_start` / `llm_start` bracket and its
-own `cost.tick` — and the tools are still on the wire, so the model can go and
-*fetch* the value it guessed at. One revision per turn, latched: a model that
-cannot ground a value on its second try will not on its fifth. The one
-exception is an ENFORCING answer validation (below): there the answer may yet
-be withheld, so the revision and every later call of the run are served no
-tools and dispatch none, and a tool that writes or sends never runs twice.
+`guard` gives the model one correction in the same ReAct loop. The correction
+has its own `iteration_start`, `llm_start` and `cost.tick` events. For an
+ordinary value check, the model can still call tools to look up the value.
+A declared `timeClaim` keeps tools off during correction so the model has to
+work with the same evidence. An enforcing answer validation policy also
+disables tools on the revision and all later calls in that run.
 
 ```ts
 // guard, in the run's own record:

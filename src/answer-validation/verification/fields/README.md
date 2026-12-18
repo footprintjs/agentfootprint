@@ -106,4 +106,4 @@ target, argument, result or answer in their verdicts. Ordinary history and
 the host's own logging remain subject to their existing privacy controls.
 
 See [live Agent cases](../../../../test/answer-validation/verification/servedFields.test.ts)
-and the [host-reading example](../../../../examples/features/140-tool-field-verification.ts).
+and the [served-field example](../../../../examples/features/140-tool-field-verification.ts).

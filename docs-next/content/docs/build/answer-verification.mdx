@@ -23,14 +23,16 @@ Start recording before the run. Each enrolled field has a numbered stage in Fina
 ## Choose checks from a tool result
 
 A station reports a depth of 3.5 metres. The answer says 35. Here the model also
-reports a station name and sample count correctly. The three checks share one
-authorized read and produce three separate decisions in the saved run.
+reports a station name and sample count correctly. The saved run shows six decisions from
+one authorized read. Three compare field values. Three check the station identity.
 
 <CodeFile path="examples/features/140-tool-field-verification.ts" region="fields" />
 
 Import `toolFieldVerification` from `agentfootprint`. Its `ToolFieldVerificationOptions`
 interface describes the source, reader and permission check. Choose the fields before
-generation. Use one to 32 distinct top-level keys. Start each key with an ASCII
+generation. Use up to 32 distinct top-level keys, or 29 with a trusted target.
+A target reserves `target-argument`, `target-returned` and `target-answer`.
+Start each key with an ASCII
 letter and use only letters, digits, underscores, periods or hyphens, up to
 48 characters. The keys `agent` and `verification` are reserved.
 Project your schema to the checked fields. A top-level field that no requirement
