@@ -169,7 +169,7 @@ export function classifyToken(
 const JSON_NUMBER = /-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
 
 /** The original position exists only when this text is a literal slice of the answer. */
-type AnswerText = readonly [text: string, offset: number | undefined];
+type AnswerText = readonly [text: string, offset: number | undefined, decodedDurationAt?: number];
 
 /**
  * The texts an answer states, each read on its own. Prose is one text. A
@@ -189,7 +189,11 @@ type AnswerText = readonly [text: string, offset: number | undefined];
  * call depth), yielded lazily: the reader decides how far it classifies and
  * counts the rest (`MAX_ANSWER_TOKENS`).
  */
-function* answerTexts(answer: string, valuesOnly: boolean): Generator<AnswerText> {
+function* answerTexts(
+  answer: string,
+  valuesOnly: boolean,
+  durationStart?: number,
+): Generator<AnswerText> {
   const opening = answer.trimStart()[0];
   if (opening !== '{' && opening !== '[') {
     yield [answer, 0];
@@ -201,7 +205,7 @@ function* answerTexts(answer: string, valuesOnly: boolean): Generator<AnswerText
     yield [answer, 0]; // not one JSON value: prose, as it always was
     return;
   }
-  yield* jsonLiterals(answer, valuesOnly);
+  yield* jsonLiterals(answer, valuesOnly, durationStart);
 }
 
 /**
@@ -209,7 +213,11 @@ function* answerTexts(answer: string, valuesOnly: boolean): Generator<AnswerText
  * written) of a text `JSON.parse` accepted, left to right. Total on any input
  * — bounded by the text's length — though only ever handed valid JSON.
  */
-function* jsonLiterals(json: string, valuesOnly: boolean): Generator<AnswerText> {
+function* jsonLiterals(
+  json: string,
+  valuesOnly: boolean,
+  durationStart?: number,
+): Generator<AnswerText> {
   let at = 0;
   while (at < json.length) {
     const ch = json.charCodeAt(at);
@@ -217,17 +225,23 @@ function* jsonLiterals(json: string, valuesOnly: boolean): Generator<AnswerText>
       // The literal ends at the first quote no backslash escapes.
       const start = at + 1;
       let end = start;
-      let escaped = false;
+      let escapedUnits = 0;
+      let decodedDurationAt: number | undefined;
       while (end < json.length && json.charCodeAt(end) !== 0x22) {
-        const width = json.charCodeAt(end) === 0x5c /* \ */ ? 2 : 1;
-        if (width === 2) escaped = true;
-        end += width;
+        if (end === durationStart) decodedDurationAt = end - start - escapedUnits;
+        if (json.charCodeAt(end) === 0x5c /* \ */) {
+          // Each JSON escape decodes to one UTF-16 unit, including lone surrogates.
+          const extra = json.charCodeAt(end + 1) === 0x75 /* u */ ? 5 : 1;
+          escapedUnits += extra;
+          end += extra;
+        }
+        end += 1;
       }
       const literal = json.slice(at, end + 1);
       at = end + 1;
       // In JSON a string followed by `:` is a key, and only a key is.
       if (valuesOnly && isKeyEnd(json, at)) continue;
-      yield [JSON.parse(literal) as string, escaped ? undefined : start];
+      yield [JSON.parse(literal) as string, escapedUnits ? undefined : start, decodedDurationAt];
     } else if (ch === 0x2d /* - */ || (ch >= 0x30 && ch <= 0x39)) {
       // Outside a string, a digit or a minus only ever starts a number.
       JSON_NUMBER.lastIndex = at;
@@ -316,6 +330,8 @@ export interface AnswerReadOptions {
   readonly typed?: boolean;
   /** Ask the same reading to retain source positions for the candidates it checks. */
   readonly captureSpans?: boolean;
+  /** One standalone numeral already bound to an interval in this exact answer. */
+  readonly duration?: { readonly start: number; readonly end: number };
 }
 
 /** Half-open UTF-16 coordinates of the spelling in the answer passed to the check. */
@@ -366,7 +382,7 @@ export function readAnswer(
   gate: ResolvedEvidenceGate,
   options: AnswerReadOptions = {},
 ): AnswerReading {
-  const { figures, exactTokens, typed = false } = options;
+  const { figures, exactTokens, typed = false, duration } = options;
   const seen = new Map<string, number>();
   const out: Candidate[] = [];
   const candidateSpans =
@@ -424,17 +440,28 @@ export function readAnswer(
   };
   const keepWhole = (token: string): boolean =>
     isDeclaredExempt(token, gate) || gate.shapes.some((shape) => shape.match.test(token));
-  for (const [text, offset] of answerTexts(answer, typed)) {
+  for (const [text, offset, decodedAt] of answerTexts(answer, typed, duration?.start)) {
     const spans =
       candidateSpans !== undefined && offset !== undefined && budget > 0
         ? new Array<AnswerSpan>()
         : undefined;
+    const at = duration === undefined || offset === undefined ? decodedAt : duration.start - offset;
+    let durationIndex = -1;
+    let tokenIndex = 0;
     const spellings = answerTokenSpellings(
       text,
-      spans === undefined || offset === undefined
+      spans === undefined && (at === undefined || at < 0 || at >= text.length || budget <= 0)
         ? undefined
         : (start, end) => {
-            if (spans.length < budget) spans.push([offset + start, offset + end]);
+            if (spans !== undefined && offset !== undefined && spans.length < budget)
+              spans.push([offset + start, offset + end]);
+            if (
+              start === at &&
+              duration !== undefined &&
+              end - start === duration.end - duration.start
+            )
+              durationIndex = tokenIndex;
+            tokenIndex += 1;
           },
     );
     if (budget <= 0) {
@@ -448,6 +475,12 @@ export function readAnswer(
       }
       const spelling = spellings[index] ?? '';
       const span = spans?.[index];
+      // Count the token, but leave this occurrence to the interval check.
+      // After deduplication it could also stand for an unrelated measurement.
+      if (index === durationIndex && BARE_NUMBER.test(spelling)) {
+        budget -= 1;
+        continue;
+      }
       const token = normalizeToken(spelling);
       // Test app-owned ID declarations on the intact token before heuristics.
       if (keepWhole(token)) {

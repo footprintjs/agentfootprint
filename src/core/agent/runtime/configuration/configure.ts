@@ -186,8 +186,11 @@ export function configureAgent(
   // every reader is already handed.
   config.evidenceGate =
     evidenceGate !== undefined &&
-    evidenceGate.posture !== 'assist' &&
-    (answerValidationConfig?.mode === 'enforce' || config.typedNegativeClaimsConfig !== undefined)
+    ((evidenceGate.posture !== 'assist' &&
+      (answerValidationConfig?.mode === 'enforce' ||
+        config.typedNegativeClaimsConfig !== undefined)) ||
+      (evidenceGate.timeClaim !== undefined &&
+        (evidenceGate.posture !== 'assist' || !!outputEnforcement?.retries)))
       ? { ...evidenceGate, toolsOffAfterRevision: true }
       : evidenceGate;
   applySkillContext(config, opts.provider, opts.model, opts.skillContext, skillBrains);
@@ -211,7 +214,15 @@ export function configureAgent(
   config.recordGatewayAttempts = opts.recordGatewayAttempts === true;
   config.memories = memories;
   config.outputSchemaParser = outputSchemaParser;
-  config.outputEnforcement = outputEnforcement;
+  config.outputEnforcement =
+    outputEnforcement && evidenceGate?.timeClaim
+      ? {
+          ...outputEnforcement,
+          timeCandidateBytes:
+            config.answerValidationConfig?.limits.maxCandidateBytes ?? 1024 * 1024,
+          retries: Math.min(outputEnforcement.retries, 1),
+        }
+      : outputEnforcement;
   config.outputFallbackCfg = outputFallbackCfg;
   config.externalToolProvider = toolProvider;
   // Eager validation: tool names must be unique across .tool() +
@@ -253,6 +264,11 @@ export function configureAgent(
   if (inputsLayer !== undefined) config.inputsLayerOption = true;
   if (opts.resultsLayer === true) config.resultsLayerOption = true;
   const answerLayer = opts.answerLayer;
+  if (answerLayer === false && evidenceGate?.timeClaim !== undefined) {
+    throw new TypeError(
+      'timeClaim needs the native settlement and assessment recorded by the answerLayer. Remove .answerLayer(false) or omit the interval check.',
+    );
+  }
   if (answerLayer === undefined) {
     // Resolve the default without enumerating the caller's options. Checked
     // and typed answers use the assessment data beside their exact output.

@@ -10,6 +10,7 @@ export interface Gathered {
   readonly checked: CheckRan[];
   support?: AnswerAssessment['support'];
   citations?: AnswerAssessment['citations'];
+  timeScope?: AnswerAssessment['timeScope'];
 }
 
 export function fire(g: Gathered, reason: AssessmentReason, witness: AssessmentPointer): boolean {

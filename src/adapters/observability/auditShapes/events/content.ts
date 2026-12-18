@@ -5,6 +5,7 @@ import {
   boundComposition,
   boundCoverageItem,
   boundInProgressItem,
+  boundInstants,
   boundPeriod,
   boundProvenance,
 } from '../pieces/coverage.js';
@@ -103,6 +104,22 @@ export function contentShapes(toolRan: (name: string) => boolean) {
         }),
       ),
       scripts: boundScriptsVerdict,
+      // The reason is a library code. Both the instants and the line quoting
+      // them carry values from the request, the evidence or the answer.
+      timeClaim: shapeOf<At<PayloadOf<'agentfootprint.agent.evidence_checked'>, 'timeClaim'>>({
+        id: str,
+        toolCallId: str,
+        callOccurrenceKey: listOf(num),
+        status: oneOf('supported', 'overclaim', 'not-checked'),
+        reason: str,
+        asked: boundInstants,
+        read: boundInstants,
+        held: boundInstants,
+        claimed: boundInstants,
+        samples: boundInstants,
+        line: charsMarker,
+        repair: oneOf('repaired', 'removed', 'unresolved', 'unconfirmed'),
+      }),
     }),
 
     'agentfootprint.integrity.external_ground_used':

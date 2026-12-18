@@ -1,3 +1,5 @@
+import { servedTimePositions } from '../evidence/timeClaimServing.js';
+import type { AgentState } from '../types.js';
 import { acceptedResponseFields } from '../assistantReplay.js';
 import type { AgentChartDeps } from '../buildAgentChart.js';
 import { integrityRail } from '../integrityFindings.js';
@@ -97,6 +99,11 @@ export function groupedTurnBoundary(deps: AgentChartDeps, wholePass = false) {
         // overwrite. Value-conditional, so a chart whose inner stage never
         // wrote one crosses no new key.
         ...(s.receipt !== undefined && { receipt: s.receipt }),
+        // The interval check must see this response's retained history only.
+        // Clear the prior positions when a request projection lost its proof.
+        ...(deps.hasTimeClaim === true && {
+          timeClaimPositions: servedTimePositions(s as unknown as AgentState),
+        }),
         // The role-hidden ids, second hop — the gate filters every set it
         // names through them before composing a refusal or a payload.
         ...(s.hiddenSkillIds !== undefined && { hiddenSkillIds: s.hiddenSkillIds }),

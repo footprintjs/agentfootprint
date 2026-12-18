@@ -6,6 +6,7 @@ import { witnessRows } from '../answerWitnesses.js';
 import { answerCompletionReasons } from './completion/completion.js';
 import { readCitationRows } from './citations/record.js';
 import { readExecutionClaimRows } from './receipt/record.js';
+import { readTimeScope } from './timeScope.js';
 import type { RetainedReasonState } from '../reasonDetails.js';
 
 /**
@@ -25,9 +26,18 @@ export function readAnswerRows(
 ): void {
   readCitationRows(state, g, served);
   readExecutionClaimRows(state, g, retain);
+  readTimeScope(state, g, served, retain);
   const witnesses = witnessRows(state);
   const unsupported = state.unsupportedValues;
-  if (isRecord(unsupported)) {
+  // A time-only rails refusal has no lexical finding. Preserve older flag records.
+  const timeOnly =
+    (g.timeScope?.at(-1)?.status === 'overclaim' ||
+      g.timeScope?.at(-1)?.reason === 'schema-rejected') &&
+    isRecord(unsupported) &&
+    unsupported.refused === true &&
+    Array.isArray(unsupported.values) &&
+    unsupported.values.length === 0;
+  if (isRecord(unsupported) && !timeOnly) {
     const at = statePointer('unsupportedValues', 'candidates');
     fire(g, unsupported.revised === true ? 'value-survived-revision' : 'value-unsupported', at);
     g.checked.push({ layer: 4, check: 'names-and-numbers', ran: 1, of: 1, witness: [at] });

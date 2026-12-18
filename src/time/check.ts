@@ -267,7 +267,11 @@ interface ReadOf {
 }
 
 /** What the call read, first found wins (the module table) — `undefined` when nothing says. */
-function declaredRange(span: InclusiveSpan, stepMs: number, exactEnd?: InstantText): TimeRange {
+export function declaredRange(
+  span: InclusiveSpan,
+  stepMs: number,
+  exactEnd?: InstantText,
+): TimeRange {
   const normalized = fromInclusive(span, stepMs);
   if (exactEnd === undefined) return normalized;
   const last = instantOf(span.to, 'lenient');

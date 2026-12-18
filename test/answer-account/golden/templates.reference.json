@@ -1765,6 +1765,24 @@
   ],
   "source": "library"
  },
+ "howSure.reason.sampleGap@1": {
+  "text": "The reported samples do not cover the requested period.",
+  "parts": [
+   {
+    "text": "The reported samples do not cover the requested period."
+   }
+  ],
+  "source": "library"
+ },
+ "howSure.reason.timeNotChecked@1": {
+  "text": "The time scope of the answer was not checked.",
+  "parts": [
+   {
+    "text": "The time scope of the answer was not checked."
+   }
+  ],
+  "source": "library"
+ },
  "howSure.reason.declaredAbsent@1": {
   "text": "2 calls declared that nothing matched.",
   "parts": [

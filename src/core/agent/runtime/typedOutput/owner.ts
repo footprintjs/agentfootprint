@@ -144,6 +144,20 @@ export async function typedOutcome<T>(
     }
     return applyOutputSchema(out, { parse: (value: unknown) => value as T });
   }
+  if (this.configuration.outputEnforcement?.timeCandidateBytes !== undefined) {
+    const state = invocation.view.snapshot()?.sharedState as Partial<AgentState> | undefined;
+    if (state?.outputContractUnmet) {
+      const failure = state.outputContractUnmet;
+      return this.settleTypedFailure<T>(
+        out,
+        new OutputSchemaError(failure.error, { rawOutput: out, stage: failure.stage }),
+        invocation,
+      );
+    }
+    if (state?.timeScope && state.llmLatestContent === out) {
+      return applyOutputSchema(out, { parse: (value: unknown) => value as T });
+    }
+  }
   try {
     return applyOutputSchema(out, this.configuration.outputSchemaParser as OutputSchemaParser<T>);
   } catch (error) {

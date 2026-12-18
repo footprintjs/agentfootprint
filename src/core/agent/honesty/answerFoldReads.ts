@@ -16,6 +16,7 @@ export type AnswerFoldKey =
   | 'stoppedEarly'
   | 'llmLatestStopReason'
   | 'unsupportedValues'
+  | 'timeScope'
   | 'answerValidation'
   | 'answerCitations'
   | 'answerExecutionClaims'
@@ -45,7 +46,7 @@ export type AnswerFoldKey =
  *   coverage), bounded per-turn entry and settlement facts, and their completeness;
  * - a tool result cap, artifact store or window: bounded result-limit receipts
  *   and their completeness, including any receipts recovered for the same request;
- * - the evidence gate: `unsupportedValues`;
+ * - the evidence gate: `unsupportedValues` and, for a declared time claim, `timeScope`;
  * - `.answerValidation()`: `answerValidation`;
  * - the inputs layer: `argumentAsk`;
  * - tool middleware: `middlewareDecisions` holds argument rewrites and
@@ -69,6 +70,7 @@ export function answerFoldReads(arms: {
   readonly resultLimits?: boolean;
   readonly retrieval?: boolean;
   readonly evidenceGate: boolean;
+  readonly timeClaim?: boolean;
   readonly answerValidation: boolean;
   readonly citations?: boolean;
   readonly inputs: boolean;
@@ -99,6 +101,7 @@ export function answerFoldReads(arms: {
       : []),
     ...(arms.sourceNotConsulted === true ? (['sourceConsultation'] as const) : []),
     ...(arms.evidenceGate ? (['unsupportedValues'] as const) : []),
+    ...(arms.timeClaim ? (['timeScope'] as const) : []),
     ...(arms.answerValidation ? (['answerValidation'] as const) : []),
     ...(arms.citations ? (['answerCitations'] as const) : []),
     ...(arms.inputs ? (['argumentAsk'] as const) : []),

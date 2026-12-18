@@ -295,7 +295,9 @@ export async function executeCall(
   // answer schema. ValidationFailure carries `stage` + `path` for the
   // typed event payload.
   let postValidate: OutputSchemaValidator | undefined;
-  if (deps.outputSchemaParser !== undefined) {
+  // A transforming parser must not consume a typed time claim here before
+  // Route parses it for both the evidence check and delivery.
+  if (deps.outputSchemaParser !== undefined && !deps.schemaAtRouteOnly) {
     const parser = deps.outputSchemaParser;
     postValidate = (response) => {
       try {

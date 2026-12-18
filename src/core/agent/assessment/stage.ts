@@ -101,6 +101,7 @@ export function committedRecordOf(
     if (
       (key === 'llmLatestStopReason' ||
         key === 'sourceConsultation' ||
+        key === 'timeScope' ||
         key === 'answerExecutionClaims') &&
       !(key in scope)
     )
@@ -190,6 +191,7 @@ export async function assessAnswerStage(
     assumed,
     rewrittenBehind(assessed),
     displayNames.size > 0 ||
+      assessed.timeScope !== undefined ||
       assessed.reasons.some(
         ({ detail, witness }) => detail !== undefined || witness.some(isExecutionClaimWitness),
       ) ||

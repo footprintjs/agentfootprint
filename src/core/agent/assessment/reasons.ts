@@ -202,7 +202,7 @@ export const REASONS: readonly ReasonEntry[] = Object.freeze([
     class: 'not-sure',
     source: 'calls',
     reads:
-      "coverageDeclared: a notChecked or cannotCover item on a call of this turn; or history: the result's own envelope lists one, when its call has no coverage row",
+      "coverageDeclared: a notChecked or cannotCover item on a call of this turn; or history: the result's own envelope lists one, when its call has no coverage row. timeScope: reported samples do not cover the requested period",
   },
   {
     reason: 'declared-absent',
@@ -366,7 +366,7 @@ export const REASONS: readonly ReasonEntry[] = Object.freeze([
     class: 'not-sure',
     source: 'answer',
     reads:
-      "findingsLedger: an integrity-finding row of this turn — a .claims() field disagrees with the fact the run's tools settled, or declines to state it (the row's advisory). answerCitations.findings: a scoped claim contradicts the result it cites",
+      "findingsLedger: an integrity-finding row of this turn — a .claims() field disagrees with the fact the run's tools settled, or declines to state it (the row's advisory). answerCitations.findings: a scoped claim contradicts the result it cites. timeScope: the final claim exceeds the evidence",
   },
   {
     reason: 'claim-unsettled',
@@ -374,7 +374,7 @@ export const REASONS: readonly ReasonEntry[] = Object.freeze([
     class: 'not-sure',
     source: 'answer',
     reads:
-      'findingsLedger: a claim-unsettled row of this turn — the answer states a .claims() field whose fact no tool settled, or no value could be read from the answer at all, so nothing could compare it',
+      'findingsLedger: a claim-unsettled row of this turn — the answer states a .claims() field whose fact no tool settled, or no value could be read from the answer at all, so nothing could compare it. timeScope: the final claim could not be checked',
   },
   {
     reason: 'claim-exceeds-search',

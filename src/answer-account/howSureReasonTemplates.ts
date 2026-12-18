@@ -30,6 +30,8 @@ export const HOW_SURE_REASON_TEMPLATES = {
   'howSure.reason.coverageGap': t(
     "{{count:n,'call declared ground it did not check or can never cover','calls declared ground they did not check or can never cover'}}.",
   ),
+  'howSure.reason.sampleGap': t('The reported samples do not cover the requested period.'),
+  'howSure.reason.timeNotChecked': t('The time scope of the answer was not checked.'),
   'howSure.reason.declaredAbsent': t("{{count:n,'call','calls'}} declared that nothing matched."),
   'howSure.reason.unplacedEvidence': t(
     "{{count:n,'evidence row','evidence rows'}} could not be matched to a call.",

@@ -381,6 +381,8 @@ export interface AnswerAssessment {
   }[];
   /** Public, span-level citation findings. A supported span cannot establish overall standing. */
   readonly citations?: import('../citations/accepted.js').AnswerCitationRecord;
+  /** Retained interval decisions in draft order. Only the final one affects this standing. */
+  readonly timeScope?: readonly import('../../../time/claim.js').TimeClaimDecision[];
   /**
    * Where the turn this fold read begins: `person` — after the last message a
    * person said (`lib/saidByPerson.ts` · `isSaidByPerson`), the one owner of

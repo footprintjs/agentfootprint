@@ -376,3 +376,16 @@ it('keeps a mounted run id field only on its native decision', () => {
     keepKnownValues({ subagentRunId: 'nested/source' }, 'agentfootprint.agent.route_decided'),
   ).toEqual({ subagentRunId: SERVED_PLACEHOLDER });
 });
+
+it('does not reserve time comparison fields or labels on unrelated progress payloads', () => {
+  for (const key of ['timeClaim', 'read', 'samples', 'line', 'repair']) {
+    expect(keepKnownValues({ [key]: 471 }, 'agentfootprint.stream.tool_progress')).toEqual({
+      [SERVED_PLACEHOLDER]: SERVED_PLACEHOLDER,
+    });
+  }
+  for (const word of ['supported', 'overclaim', 'not-checked', 'repaired', 'unresolved']) {
+    expect(keepKnownValues({ status: word }, 'agentfootprint.stream.tool_progress')).toEqual({
+      status: SERVED_PLACEHOLDER,
+    });
+  }
+});

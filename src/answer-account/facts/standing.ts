@@ -122,7 +122,9 @@ export function appendedStandingLine(end: ViewEvent, view: RecordingView): reado
   if (data === undefined) return [];
   const displayNames = recordedStandingNames(end, view);
   if (displayNames === null) return [];
-  const needsWitnesses = data.reasons.some((reason) => WITNESSED_REASONS.has(reason));
+  const needsWitnesses =
+    data.reasons.some((reason) => WITNESSED_REASONS.has(reason)) ||
+    (view.stateAsRecorded !== undefined && Object.hasOwn(view.stateAsRecorded, 'timeScope'));
   const plain =
     displayNames === undefined && !needsWitnesses ? recordedStandingLinesOf(data, [], false) : [];
   if (plain.length > 0 && !data.reasons.some(reasonUsesToolWords)) return plain;
@@ -413,6 +415,17 @@ export function standingLines(
         }),
         ...a.reasons.flatMap((r) => {
           if (r.reason === 'call-not-completed') return callOutcomeLines(ctx, r);
+          if (
+            (r.reason === 'coverage-gap' || r.reason === 'claim-unsettled') &&
+            r.witness.every((p) => p.kind === 'state' && p.key === 'timeScope')
+          ) {
+            return ctx.say(
+              r.reason === 'coverage-gap'
+                ? 'howSure.reason.sampleGap'
+                : 'howSure.reason.timeNotChecked',
+              { ...recordedAt(pointersOf(r.witness)), item: true },
+            );
+          }
           const unplaced = r.source.kind === 'calls' ? r.source.unplaced ?? [] : [];
           const count = COUNTS_CALLS.has(r.reason) ? callsBehind(r) : r.witness.length;
           let template: TemplateId = REASON_LINES[r.reason];

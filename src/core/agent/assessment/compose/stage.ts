@@ -48,6 +48,7 @@ export function composeWarning(
     checked: g.checked,
     turnFrom: from,
     ...(g.citations !== undefined && { citations: g.citations }),
+    ...(g.timeScope !== undefined && { timeScope: g.timeScope }),
     ...(integrity.notes.length > 0 && { notes: integrity.notes }),
   };
 }

@@ -58,6 +58,7 @@ export function buildChart(
 ): FlowChart {
   const readOntologyTools = () => this.ontologyTools;
   const governsOutput =
+    this.configuration.evidenceGate?.timeClaim !== undefined ||
     hasOutputMiddleware(this.configuration.messageMiddleware) ||
     canServeProvenWindow(this.configuration);
   const provider = this.configuration.provider;
