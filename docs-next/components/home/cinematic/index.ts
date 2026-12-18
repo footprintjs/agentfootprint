@@ -38,6 +38,7 @@ export { ToolRack, type RackLayout, type ToolMoment } from './cast/tools/rack';
 /* record: the header that fills as the film moves (HTML over the canvas), its view, the lines' timing, badges */
 export { Ledger, type LedgerFrame, type LedgerRow, type LedgerWords, type StagePoint } from './record/ledger';
 export { FRESH, ledgerView, type LedgerLine, type LedgerView, type Tick } from './record/ledgerView';
+export { fitText, inkOf, paintLedger, pictureLayout, pictureRowAt, type PictureInk, type PictureLayout } from './record/ledgerPicture';
 export { FLIGHT, type Moment } from './record/timing';
 export { pill } from './record/badge';
 

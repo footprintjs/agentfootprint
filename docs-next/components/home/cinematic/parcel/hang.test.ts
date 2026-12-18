@@ -53,3 +53,13 @@ test('a weighted disc (a face) is covered last: a side over a prop wins over a s
   /* without the weight, the shallow face overlap is the least */
   assert.equal(hangOf(0.6, 0.5, [{ ...face, weight: 1 }, prop(0.5), prop(-0.5)], ['right', 'left', 'over']), 'over');
 });
+
+test('a parcel in his hand: the tag hangs clear of his body, not under the hand over his legs', () => {
+  /* he holds the parcel at his side: his chest just left of it, his legs below; the old phone rule hung it under */
+  const chest = { x: -0.22, y: 0.05, r: 0.2, weight: 3 };
+  const legs = { x: -0.18, y: -0.35, r: 0.16, weight: 3 };
+  const [w, h] = [0.7, 0.3];
+  const side = hangOf(w, h, [chest, legs], ['left', 'right', 'over', 'under']);
+  assert.equal(side, 'right', 'the side away from him');
+  assert.ok(covers('under', w, h, legs), 'under would have covered his legs');
+});

@@ -1,28 +1,23 @@
 /**
  * The room, by night or by day as the page is. By night: a dark study, a walnut table, a city's lights far behind it
- * (already soft, as a lens with a shallow focus would see them), a desk lamp giving the warm key light and the soft
- * shadows, a cool rim light from behind, a warm bounce over the cast, and the faint room the metal reflects. By day
- * (`setDay`): a bright desk by a window, a pale oak table, soft daylight from the sky and the window, the lamp off.
+ * (already soft, as a lens with a shallow focus would see them), a warm pool of light on the table from a soft spot
+ * above with no visible source (the key light, and the soft shadows), a cool rim light from behind, a warm bounce over
+ * the cast, and the faint room the metal reflects. By day (`setDay`): a bright desk by a window, a pale oak table, soft
+ * daylight from the sky and the window.
  */
 import {
   BoxGeometry,
   CanvasTexture,
-  CylinderGeometry,
   DirectionalLight,
   Group,
   HemisphereLight,
-  LatheGeometry,
   Mesh,
   MeshBasicMaterial,
   type MeshPhysicalMaterial,
-  type Object3D,
   PlaneGeometry,
   PMREMGenerator,
-  SphereGeometry,
   SpotLight,
   SRGBColorSpace,
-  Vector2,
-  Vector3,
   type Scene,
   type Texture,
   type WebGLRenderer,
@@ -33,8 +28,8 @@ import type { Spot } from './place';
 import { woodTexture } from '../look/wood';
 import type { Materials } from '../look/materials';
 
-/** The lamp stands behind the laptop: its base, its elbow and its head (where the warm light comes from), from the laptop. */
-const LAMP = { base: [-0.8, 0, -2.2], elbow: [-0.5, 1.75, -2.05], head: [0, 2.35, -1.5] } as const;
+/** Where the warm key light hangs, from the laptop: above and a little behind it, out of the picture. */
+const KEY = [0, 2.25, -1.5] as const;
 
 /** A bright wall by day: the window's light falling soft across it, a few pale out-of-focus shapes. */
 function dayTexture(): CanvasTexture {
@@ -102,12 +97,6 @@ function cityTexture(): CanvasTexture {
   return texture;
 }
 
-/** A rod between two points: the lamp's arms. */
-function rod(kit: Materials, parent: Group, from: Vector3, to: Vector3, r: number, material: Parameters<Materials['part']>[2]) {
-  const mesh = kit.part(parent, new CylinderGeometry(r, r, from.distanceTo(to), 12), material, [(from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2]);
-  mesh.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), to.clone().sub(from).normalize());
-}
-
 export class Room extends Group {
   readonly key: SpotLight;
   /** The warm bounce over the middle and the right of the table. */
@@ -121,8 +110,6 @@ export class Room extends Group {
     readonly wood: readonly [Texture, Texture];
     readonly back: MeshBasicMaterial;
     readonly wall: readonly [Texture, Texture];
-    readonly glow: Object3D;
-    readonly bulb: MeshBasicMaterial;
     readonly rim: DirectionalLight;
     readonly fill: HemisphereLight;
   };
@@ -148,32 +135,9 @@ export class Room extends Group {
     this.add(back);
     this.owned.push(back.geometry, back.material);
 
-    /* the lamp: a weighted base, two arms, a shade, a warm bulb */
-    const metal = kit.skin('#1d1e22', { metalness: 0.8, roughness: 0.35 });
-    const from = ([x, y, z]: readonly [number, number, number]) => new Vector3(laptop[0] + x, y, laptop[1] + z);
-    const [base, elbow, lampHead] = [from(LAMP.base), from(LAMP.elbow), from(LAMP.head)];
-    kit.part(this, new CylinderGeometry(0.34, 0.38, 0.07, 32), metal, [base.x, 0.035, base.z]);
-    rod(kit, this, base.clone().setY(0.07), elbow, 0.03, metal);
-    rod(kit, this, elbow, lampHead, 0.028, metal);
-    const shade = [[0.05, 0.2], [0.09, 0.16], [0.16, 0.06], [0.27, -0.12], [0.28, -0.14]].map(([x, y]) => new Vector2(x!, y!));
-    const head = new Group();
-    head.position.copy(lampHead);
-    head.lookAt(new Vector3(stage[0] - 1.15, 0, stage[1] + 0.15));
-    head.rotateX(-Math.PI / 2);
-    this.add(head);
-    const lampShade = kit.part(head, new LatheGeometry(shade, 32), kit.skin('#2a2b30', { metalness: 0.7, roughness: 0.4, side: 2 }));
-    lampShade.castShadow = false;
-    const bulbLight = new MeshBasicMaterial({ color: '#fff1d6' });
-    this.owned.push(bulbLight);
-    const bulb = kit.part(head, new SphereGeometry(0.07, 16, 12), bulbLight, [0, -0.06, 0]);
-    bulb.castShadow = false;
-    const glow = kit.glow('#ffb565', 1.4, 0.55);
-    glow.position.set(0, -0.12, 0);
-    head.add(glow);
-
     /* the lights */
     this.key = new SpotLight('#ffc68a', light ? 52 : 30, 0, 0.82, 0.85, 1.55);
-    this.key.position.copy(lampHead).add(new Vector3(0, -0.1, 0));
+    this.key.position.set(laptop[0] + KEY[0], KEY[1], laptop[1] + KEY[2]);
     this.key.target.position.set(stage[0] - 0.55, 0, stage[1] - 0.1);
     this.key.castShadow = true;
     this.key.shadow.mapSize.setScalar(light ? 1024 : 2048);
@@ -207,12 +171,12 @@ export class Room extends Group {
     pmrem.dispose();
     scene.environment = this.env;
     scene.environmentIntensity = 0.16;
-    this.looks = { table: table as MeshPhysicalMaterial, wood: [wood, oak], back: back.material, wall: [city, wall], glow, bulb: bulbLight, rim, fill };
+    this.looks = { table: table as MeshPhysicalMaterial, wood: [wood, oak], back: back.material, wall: [city, wall], rim, fill };
   }
 
   /**
-   * Night (a dark study, the lamp on) or day (a bright desk by a window: pale oak, a light wall, soft daylight from
-   * above, the lamp off). The key light stays where the lamp is, so the shadows keep their shape.
+   * Night (a dark study, a warm pool of light on the table) or day (a bright desk by a window: pale oak, a light wall,
+   * soft daylight from above). The key light stays where it is, so the shadows keep their shape.
    */
   setDay(day: boolean) {
     if (day === this.day) return;
@@ -224,8 +188,6 @@ export class Room extends Group {
     k.back.map = k.wall[day ? 1 : 0];
     k.back.color.set(day ? '#ffffff' : '#c8c8c8');
     k.back.needsUpdate = true;
-    k.glow.visible = !day;
-    k.bulb.color.set(day ? '#d9d4c8' : '#fff1d6');
     this.key.color.set(day ? '#fff6e6' : '#ffc68a');
     k.rim.color.set(day ? '#ffffff' : '#a9b8e0');
     k.rim.intensity = day ? 1.6 : 0.75;

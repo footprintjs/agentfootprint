@@ -1,9 +1,11 @@
 /**
  * The record as a header over the film: one panel at the top of the stage, always on screen, that fills as the film
- * moves. A line shows as `pending` (faint, dotted, "being written") from the moment its step writes it until the step
+ * moves. A line shows as `pending` (dotted, hatched, "being written") from the moment its step writes it until the step
  * commits and its light reaches the header; then it is `written`. Every line keeps who it came from on its badge; quoted
  * words (a model's) are dashed and dimmer; a line that holds an outcome carries its mark; a line the check read gets
- * the check's tick. The window holds the newest lines and counts the older ones, which a button opens.
+ * the check's tick. The window holds the newest lines and counts the older ones, which a button opens. Open (the
+ * ending, or the button), the panel lies over the film and the film steps back behind it (`has-cl-open` on the stage,
+ * which ledger.css dims); the camera keeps fitting the scene below the closed panel, so nothing moves under it.
  *
  * HTML over the canvas, drawn in the site's own colours (ledger.css, imported here, reads the theme's tokens), so it
  * follows the site's theme by itself. What it shows at a point of the film is `ledgerView`'s, a pure function of the cursor; the
@@ -186,6 +188,7 @@ export class Ledger {
       this.more.textContent = this.asked ? this.words.fewer : this.words.older(out);
       this.more.setAttribute('aria-expanded', String(this.asked));
       this.root.classList.toggle('is-open', open);
+      this.host.classList.toggle('has-cl-open', open);
       this.root.style.setProperty('--cl-window', String(Math.max(1, frame.rows)));
       this.foot.hidden = !frame.foot;
       this.places = null;
@@ -236,33 +239,30 @@ export class Ledger {
   }
 
   /**
-   * Where the panel's bottom edge is when closed and when open, for the camera, which fits the scene below it: read once
-   * (a resize, a new run) by laying the panel out both ways, then put back.
+   * Where the panel's bottom edge is with a full window of `rows` lines, closed, for the camera, which fits the scene
+   * below it: read once (a resize, a new run) by laying the panel out that way, then put back. Open, the panel lies over
+   * the film instead of pushing it down.
    */
-  extent(rows: number): { readonly closed: number; readonly open: number } {
+  closedBottom(rows: number): number {
+    if (!this.moments.length) return this.bottom();
     const keep = this.last;
-    const all = this.moments.length;
-    const lay = (open: boolean) => {
-      this.sig = '';
-      this.draw(Infinity, { rows, open, lit: () => 0, foot: open });
-      this.places = null;
-      return this.bottom();
-    };
     const asked = this.asked;
     this.asked = false;
-    /* closed: a full window; open: every line and the foot */
-    const closed = all ? lay(false) : this.bottom();
-    const open = all ? lay(true) : closed;
+    this.sig = '';
+    this.draw(Infinity, { rows, open: false, lit: () => 0, foot: false });
+    this.places = null;
+    const bottom = this.bottom();
     this.asked = asked;
     this.sig = '';
     this.last = keep;
     if (keep) this.draw(keep.p, keep.frame);
     this.places = null;
-    return { closed, open };
+    return bottom;
   }
 
   destroy() {
     this.more.removeEventListener('click', this.toggle);
+    this.host.classList.remove('has-cl-open');
     this.root.remove();
   }
 }

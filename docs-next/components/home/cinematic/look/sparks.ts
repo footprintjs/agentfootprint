@@ -25,8 +25,10 @@ varying float vAlpha;
 varying vec3 vTint;
 void main() {
   float d = length(gl_PointCoord - 0.5) * 2.0;
+  /* the halo fades to nothing at the point's edge: else a big spark shows its square */
+  if (d >= 1.0) discard;
   float core = exp(-d * d * 7.0);
-  float halo = exp(-d * d * 1.6) * 0.35;
+  float halo = exp(-d * d * 1.6) * 0.35 * (1.0 - smoothstep(0.6, 1.0, d));
   if (day > 0.5) gl_FragColor = vec4(vTint, clamp((core * 1.2 + halo) * vAlpha, 0.0, 1.0));
   else gl_FragColor = vec4(vTint * (core + halo) * vAlpha, 1.0);
 }`;

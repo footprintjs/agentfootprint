@@ -22,6 +22,11 @@ export interface FilmEngine<L> {
   setLabels(labels: L): void;
   /** Frees what the engine holds (a WebGL context, say), when it has anything to free. */
   destroy?(): void;
+  /**
+   * A still only: paints over the frame just drawn what the live film shows as HTML over its canvas (a header, say),
+   * on the still's own 2D canvas, which has the frame's size in device pixels.
+   */
+  paintOver?(pen: CanvasRenderingContext2D): void;
 }
 
 /** One film: how to make its engine, how long it runs, and when each caption shows. */
@@ -355,7 +360,10 @@ export class StillFilm<L> implements FilmController<L> {
       canvas.height = this.buffer.height;
       canvas.style.aspectRatio = `${W} / ${H}`;
       this.film.draw(this.spec.stills[chapter] ?? this.spec.end, 50);
-      canvas.getContext('2d')?.drawImage(this.buffer, 0, 0);
+      const pen = canvas.getContext('2d');
+      if (!pen) return;
+      pen.drawImage(this.buffer, 0, 0);
+      this.film.paintOver?.(pen);
     });
   }
 }

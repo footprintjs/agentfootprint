@@ -25,7 +25,8 @@ export function freeRoom({ W, H, o, clear = 0 }: View) {
   const still = !!o.still;
   const portrait = !!o.portrait;
   const left = still || portrait ? 0 : (o.gutter ?? 24) * 1.5 + (o.capW ?? 0);
-  const top = still ? 0 : Math.max((o.head ?? 0) + (portrait ? (o.capZone ?? 0) + 44 : 0), clear);
+  /* a still has no captions or rail over it, only the header it paints at its top */
+  const top = still ? clear : Math.max((o.head ?? 0) + (portrait ? (o.capZone ?? 0) + 44 : 0), clear);
   const bottom = still ? H : H - (o.rail ?? 54) - 6;
   return { left, top, w: Math.max(120, W - left - (still ? 0 : 8)), h: Math.max(120, bottom - top) };
 }

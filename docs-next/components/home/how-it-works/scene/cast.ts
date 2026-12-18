@@ -265,10 +265,20 @@ export class Cast {
     /* the parcels: each with its real message, carried in his hand from where it starts to where it goes */
     /* on a phone the answer he holds keeps its tag folded while the check reads the header */
     const folded = m.tall ? 1 - span(B.answer[3], B.answer[3] + 0.06, B.standing[1], B.standing[1] + 0.06, p) : 1;
-    /* a tag hangs on whichever side keeps the model, the tools and his face clear (under, on a phone); his face counts most */
-    const keepOut = [{ at: head, r: 0.3 }, { at: head.clone().setY(0.05), r: 0.18 }, ...this.rack.bodies(), { at: crown.clone().addScaledVector(m.up, -0.12), r: 0.13, weight: 8 }];
+    /* a tag hangs on whichever side keeps the model, the tools and him clear, on a phone too; his face counts most,
+       then his body (his chest and his legs, as two discs from his feet to his cap) */
+    const height = crown.y - postman.position.y;
+    const body = (k: number, r: number) => ({ at: postman.position.clone().setY(postman.position.y + height * k), r: height * r, weight: 3 });
+    const keepOut = [
+      { at: head, r: 0.3 },
+      { at: head.clone().setY(0.05), r: 0.18 },
+      ...this.rack.bodies(),
+      { at: crown.clone().addScaledVector(m.up, -0.12), r: 0.13, weight: 8 },
+      body(0.58, 0.2),
+      body(0.24, 0.16),
+    ];
     const place = (one: Parcel, at: Vector3, much: number, prefer: readonly Hang[] = ['right', 'left', 'over', 'under'], label = much) =>
-      one.place(at, much, m.right, m.up, zoom, m.tall ? 'under' : one.clearSide(at, m.right, m.up, zoom, keepOut, prefer), label);
+      one.place(at, much, m.right, m.up, zoom, one.clearSide(at, m.right, m.up, zoom, keepOut, prefer), label);
     const into = (from: Vector3, to: Vector3, beat: readonly number[]) => from.clone().lerp(to, ease.inOut(win(beat[0]!, beat[1]!, p)));
     /* your question leaves the screen as light and lands in his hand; a tag folds away as its parcel is handed in */
     const handed = (beat: readonly number[]) => 1 - win(beat[0]!, beat[0]! + 0.04, p);

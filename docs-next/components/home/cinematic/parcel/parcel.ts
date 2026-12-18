@@ -49,8 +49,8 @@ export class Parcel extends Group {
   }
 
   /**
-   * Puts the parcel at `at`, as much shown as `much`. `hang` is the tag's side of it (under, on a phone, where the lines
-   * being written stand over his cap); `label` is how much the tag shows.
+   * Puts the parcel at `at`, as much shown as `much`. `hang` is the tag's side of it (`clearSide` picks one that covers
+   * nothing); `label` is how much the tag shows.
    */
   place(at: Vector3, much: number, right: Vector3, up: Vector3, zoom: number, hang: Hang = 'right', label = much) {
     this.visible = much > 0.01;

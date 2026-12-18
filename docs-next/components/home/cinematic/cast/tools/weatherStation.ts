@@ -2,7 +2,7 @@
  * The weather tool: a small brass weather station on a walnut base. A short pole, a compass cross with N/E/S/W letters,
  * a weather vane (arrow and tail), and a cup anemometer on top. Only while the tool works do the cups spin and the vane
  * swing; at rest both stand still. A small fill light in front keeps the vane and the letters from going dark against
- * the lamp behind.
+ * the warm light behind.
  */
 import {
   BoxGeometry,
@@ -49,7 +49,7 @@ function letterMask(letter: string): CanvasTexture {
 export function weatherStation(kit: Materials): DeskObject {
   const body = new Group();
   const metal = brass(kit);
-  /* the vane and the letters catch a little light of their own, so they read against the lamp */
+  /* the vane and the letters catch a little light of their own, so they read against the warm light behind */
   const lit = kit.skin('#d8ad62', { metalness: 1, roughness: 0.22, clearcoat: 0.3, envMapIntensity: 5, emissive: '#6b4a14', emissiveIntensity: 0.45 });
 
   /* the walnut base: a stepped block with a brass plate and four brass feet */

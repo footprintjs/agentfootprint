@@ -35,13 +35,19 @@ import {
   corners,
   ease,
   fit,
+  inkOf,
+  ledgerView,
   lerp,
   motes,
+  paintLedger,
+  pictureLayout,
+  pictureRowAt,
   pull,
   shotAt,
   span,
   win,
   type Card,
+  type PictureInk,
   type ShotKey,
   type View,
 } from '../../cinematic';
@@ -64,8 +70,8 @@ interface Tone {
 }
 const NIGHT_TONE: Tone = { day: false, brand: '#ffc700', ink: '#ffd333', room: NIGHT };
 
-/** How many lines the header's window holds: four on a wide screen, the newest on a phone. */
-const ROWS = { wide: 4, tall: 1 } as const;
+/** How many lines the header's window holds: four on a wide screen, the newest on a phone (two in a phone's still). */
+const ROWS = { wide: 4, tall: 1, stillTall: 2 } as const;
 /** How far in front of the camera the fairy flies while she reads the header, in units. */
 const FAIRY_DEPTH = 4;
 
@@ -85,11 +91,15 @@ export class HowFilm implements FilmEngine<HowLabels> {
   private readonly fog = new Fog(NIGHT, 10, 26);
   /** The record: the header over the film. None in a still (it draws into a canvas off the page). */
   private readonly ledger: Ledger | null;
-  /** Where the header's bottom edge is, closed and open, for the camera. */
-  private extent = { closed: 0, open: 0 };
+  /** Where the header's bottom edge is with its window full, for the camera (open, it lies over the film). */
+  private headerBottom = 0;
   /** A phone: smaller shadows, fewer sparks, fewer pixels, fewer points in the model. */
   private readonly lite: boolean;
   private tone: Tone = NIGHT_TONE;
+  /** The theme's colours for the header a still paints (it has no HTML header). */
+  private ink: PictureInk | null = null;
+  /** Where the last frame was drawn, on the cursor: the still paints its header as it stands there. */
+  private drawnAt = 0;
   private cast: Cast | null = null;
   private shots = new Map<boolean, readonly ShotKey<FrameName>[]>();
   private view: View = { W: 800, H: 500, o: {} };
@@ -122,6 +132,7 @@ export class HowFilm implements FilmEngine<HowLabels> {
     const cast = new Cast(run);
     this.scene.add(cast.set, cast.labels);
     this.cast = cast;
+    cast.fairy?.setDay(this.tone.day);
     this.shots.clear();
     if (this.ledger) {
       this.ledger.write(cast.rows, cast.moments, cast.ticks);
@@ -139,6 +150,7 @@ export class HowFilm implements FilmEngine<HowLabels> {
     const css = getComputedStyle(el);
     const token = (name: string, or: string) => css.getPropertyValue(name).trim() || or;
     const day = !document.documentElement.classList.contains('dark');
+    this.ink = inkOf(el);
     this.paint({
       day,
       brand: token('--yellow', NIGHT_TONE.brand),
@@ -160,6 +172,7 @@ export class HowFilm implements FilmEngine<HowLabels> {
     this.light.tone(day ? tone.ink : tone.brand, day);
     this.follow.tone(day ? tone.brand : tone.ink, day);
     this.model.setDay(day);
+    this.cast?.fairy?.setDay(day);
     this.sparks.day = day;
     this.renderer.toneMappingExposure = day ? 1.0 : 1.05;
   }
@@ -176,10 +189,10 @@ export class HowFilm implements FilmEngine<HowLabels> {
     this.measure();
   }
 
-  /** The header's height, closed and open: read once per layout (the shell has set the stage's sizes by now). */
+  /** The header's height with its window full: read once per layout (the shell has set the stage's sizes by now). */
   private measure() {
     if (!this.ledger || this.view.o.still) return;
-    this.extent = this.ledger.extent(this.view.o.portrait ? ROWS.tall : ROWS.wide);
+    this.headerBottom = this.ledger.closedBottom(this.view.o.portrait ? ROWS.tall : ROWS.wide);
   }
 
   draw(t: number, clock: number) {
@@ -196,12 +209,13 @@ export class HowFilm implements FilmEngine<HowLabels> {
     this.light.draw(open, ring, win(B.curtain[0], B.curtain[3], p), win(B.jumpPostman[1], B.plates[3], p));
 
     /* the record: every line on the header as it stands at p; it opens to every line with the standing under it */
-    const [standFrom, standTo] = cast.standingAt;
-    const opened = p >= standFrom;
+    const opened = p >= cast.standingAt[0];
     const reading = this.reading(p);
     this.ledger?.draw(p, { rows: tall ? ROWS.tall : ROWS.wide, open: opened, lit: (i) => cast.litFor(i, p), foot: opened, focus: reading?.i });
-    /* the camera fits the scene below the header, following it down as it opens */
-    const clear = this.ledger && !still ? lerp(this.extent.closed, this.extent.open, ease.inOut(win(standFrom, standTo + 0.1, p))) + 10 : 0;
+    /* the camera fits the scene below the closed header; opened, the header lies over the scene, which steps back. A
+       still paints its header at its top (paintOver), so it fits the scene below that */
+    this.drawnAt = p;
+    const clear = still ? this.picture().bottom + 8 : this.ledger ? this.headerBottom + 10 : 0;
     const view: View = { ...this.view, clear };
 
     /* the camera: between two shots, holding what they hold, every card that shows, and the postman near them */
@@ -248,6 +262,32 @@ export class HowFilm implements FilmEngine<HowLabels> {
     this.grade.draw(this.renderer, this.view.W / this.view.H, clock, still);
   }
 
+  /** Line `i`'s bottom edge on the stage: on the HTML header, or (a still) on the header the still paints. */
+  private rowAt(i: number, along: number) {
+    if (!this.view.o.still) return this.ledger?.rowAt(i, along) ?? null;
+    const cast = this.cast!;
+    const rows = this.view.o.portrait ? ROWS.stillTall : ROWS.wide;
+    const k = ledgerView(cast.moments, cast.ticks, this.drawnAt, rows, false, i).lines.findIndex((line) => line.i === i);
+    return k < 0 ? null : pictureRowAt(this.picture(), k, along);
+  }
+
+  /** Where a still's header goes, by the still's width. */
+  private picture() {
+    const tall = !!this.view.o.portrait;
+    return pictureLayout(this.view.W, tall, tall ? ROWS.stillTall : ROWS.wide);
+  }
+
+  /** A still's header: the record's lines as they stand at the frame just drawn, from the same view as the live header. */
+  paintOver(pen: CanvasRenderingContext2D) {
+    const cast = this.cast;
+    if (!cast || !this.ink || !this.view.o.still) return;
+    const at = this.picture();
+    const rows = this.view.o.portrait ? ROWS.stillTall : ROWS.wide;
+    const p = this.drawnAt;
+    const view = ledgerView(cast.moments, cast.ticks, p, rows, false, this.reading(p)?.i);
+    paintLedger(pen, pen.canvas.width / this.view.W, at, view, cast.rows, LEDGER_WORDS, this.ink);
+  }
+
   /** A point on the stage (CSS pixels) as a point in the room, `depth` units in front of the camera along its ray. */
   private toRoom(x: number, y: number, depth: number): Vector3 {
     const { W, H } = this.view;
@@ -284,8 +324,8 @@ export class HowFilm implements FilmEngine<HowLabels> {
     if (!fairy.visible) return null;
     const { W, H } = this.view;
     const tall = !!this.view.o.portrait;
-    const row = at ? this.ledger?.rowAt(at.i, 0.86) : null;
-    const under = Math.max(clear, this.ledger?.bottom() ?? H * 0.18);
+    const row = at ? this.rowAt(at.i, 0.86) : null;
+    const under = Math.max(clear, this.ledger?.bottom() ?? 0);
     const x = row ? row.x : W * 0.62;
     const y = under + H * (tall ? 0.1 : 0.13);
     const sway = Math.sin(clock * 2.2) * 4;
@@ -340,9 +380,23 @@ export class HowFilm implements FilmEngine<HowLabels> {
       });
     }
     if (wand) {
-      sparks.light(wand.from, 0.12, 1, day ? ink : '#c8ffe8');
-      const n = 14;
-      for (let j = 0; j <= n; j++) sparks.light(wand.from.clone().lerp(wand.to, j / n), 0.05, wand.much * (0.35 + 0.65 * (j / n)), glow);
+      /* her wand's light to the line she reads: a beam of light with a bright core, a pulse running up it, and a spot
+         where it lands on the line, so it reads at a glance on a wide screen (finer on a phone, where she is near) */
+      const z = this.view.o.portrait ? 0.6 : 1;
+      sparks.light(wand.from, 0.16 * z, 1, day ? ink : '#c8ffe8');
+      const n = 26;
+      for (let j = 0; j <= n; j++) {
+        const at = wand.from.clone().lerp(wand.to, j / n);
+        const k = wand.much * (0.45 + 0.55 * (j / n));
+        sparks.light(at, 0.085 * z, k, glow);
+        sparks.light(at, 0.035 * z, k, core);
+      }
+      for (let i = 0; i < 3; i++) {
+        const along = (clock * 1.4 + i / 3) % 1;
+        sparks.light(wand.from.clone().lerp(wand.to, along), 0.13 * z, wand.much * Math.sin(Math.PI * along), core);
+      }
+      sparks.light(wand.to, 0.22 * z, wand.much, glow);
+      sparks.light(wand.to, 0.09 * z, wand.much, core);
     }
     const at = deliveredAt(cast.fate);
     comet(sparks, this.postman.carry(), screen, win(at - 0.04, at, p), day ? '#5b3fb0' : '#cdbfff', 0.3, core);

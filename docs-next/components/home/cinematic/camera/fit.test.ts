@@ -87,3 +87,14 @@ test('a header over the canvas pushes the free room down, and every point stays 
     }
   }
 });
+
+test('a still keeps the whole frame but the header it paints at its top', () => {
+  for (const portrait of [false, true]) {
+    const [W, H] = portrait ? [390, 515] : [980, 706];
+    const bare = freeRoom({ W, H, o: { still: true, portrait } });
+    assert.deepEqual([bare.left, bare.top, bare.h], [0, 0, H], 'no header: the whole frame');
+    const room = freeRoom({ W, H, o: { still: true, portrait }, clear: 120 });
+    assert.equal(room.top, 120, 'the free room starts under the painted header');
+    assert.equal(room.h, H - 120);
+  }
+});
