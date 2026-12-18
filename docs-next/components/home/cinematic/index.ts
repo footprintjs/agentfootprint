@@ -1,6 +1,6 @@
 /**
- * The cinematic kit: a dark study, a table, a cast of figurines and a glass record, for films about how a run is
- * recorded. Mechanism only: a page brings its story (beats, words, data) and wires the kit together. See README.md.
+ * The cinematic kit: a study by night or a desk by day, a table, a cast of figurines and a record that fills as a
+ * header over the film, for films about how a run is recorded. Mechanism only: a page brings its story (beats, words, data) and wires the kit together. See README.md.
  */
 
 /* motion: the cursor's sums, a jump, a walk */
@@ -15,7 +15,7 @@ export { GLYPH, GOLD, INK, MARK, NIGHT, PAPER, WORDS, type Mark } from './look/p
 export { Easel, MONO, panel, say, sheet, wide, wrap, type Pen } from './look/ink';
 export { Card } from './look/card';
 export { SERIF, drawn, paperGrain } from './look/paper';
-export { woodTexture } from './look/wood';
+export { woodTexture, type Wood } from './look/wood';
 export { Grade } from './look/grade';
 export { Sparks } from './look/sparks';
 export { bar, comet, motes } from './look/trails';
@@ -35,9 +35,9 @@ export { namePlate, speech, thought } from './cast/bubbles';
 export { objectFor, type DeskObject } from './cast/tools/registry';
 export { ToolRack, type RackLayout, type ToolMoment } from './cast/tools/rack';
 
-/* record: the glass, the staged lines, badges */
-export { GLASS, Glass, rowCard, type Row } from './record/glass';
-export { Staged, type Air } from './record/staged';
+/* record: the header that fills as the film moves (HTML over the canvas), its view, the lines' timing, badges */
+export { Ledger, type LedgerFrame, type LedgerRow, type LedgerWords, type StagePoint } from './record/ledger';
+export { FRESH, ledgerView, type LedgerLine, type LedgerView, type Tick } from './record/ledgerView';
 export { FLIGHT, type Moment } from './record/timing';
 export { pill } from './record/badge';
 

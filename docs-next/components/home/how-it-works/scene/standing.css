@@ -1,0 +1,61 @@
+/* The standing under the record's header (standing.ts): the site's tokens and its `data-standing` colours. */
+.hw-verdict {
+  display: grid;
+  gap: 4px;
+  font-size: 12.5px;
+  line-height: 17px;
+}
+.hw-verdict p,
+.hw-verdict ul {
+  margin: 0;
+}
+.hw-verdict-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.hw-verdict-title {
+  font-weight: 750;
+}
+.hw-verdict .hw-standing {
+  font-size: 12.5px;
+}
+.hw-verdict-reasons {
+  padding-left: 18px;
+}
+.hw-verdict-reasons li::marker {
+  color: var(--yellow-dark);
+}
+.hw-verdict-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.hw-verdict-label {
+  font-weight: 650;
+}
+.hw-verdict-field b {
+  font-weight: 850;
+}
+.hw-verdict-field[data-mark='pass'] b {
+  color: var(--s-green);
+}
+.hw-verdict-field[data-mark='fail'] b {
+  color: var(--s-red);
+}
+.hw-verdict-ran {
+  color: var(--fg-muted);
+  font-size: 11.5px;
+}
+.hw-verdict-ran code {
+  font-size: 11px;
+}
+.sf-stage.is-portrait .hw-verdict {
+  font-size: 11.5px;
+  line-height: 15px;
+}
+.sf-stage.is-portrait .hw-verdict-fields,
+.sf-stage.is-portrait .hw-verdict-ran {
+  display: none;
+}

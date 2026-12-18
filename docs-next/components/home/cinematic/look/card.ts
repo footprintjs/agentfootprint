@@ -1,7 +1,7 @@
 /**
  * A flat card of words in the scene: a plane with its own canvas (ink.ts). A card that `faces` turns to the camera
- * every frame and draws over the set, like a subtitle placed in the room; the record's lines do not face: they are
- * written on the glass.
+ * every frame and draws over the set, like a subtitle placed in the room. (The record's lines are not cards: they
+ * are the header's, HTML over the canvas.)
  */
 import { DoubleSide, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion } from 'three';
 import { ease } from '../motion/math';

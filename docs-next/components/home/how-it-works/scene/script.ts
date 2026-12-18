@@ -7,9 +7,9 @@ import { HOW_CHAPTERS, T, startOf } from '../timeline';
 import type { HowRun, RecordEntry, RunId } from '../types';
 /* deep kit paths, not the facade: How it stands reads STANDING_INK from here and must not pull the whole kit */
 import { shot, type ShotKey } from '../../cinematic/camera/shots';
-import type { Mark } from '../../cinematic/look/palette';
 import { stopClock } from '../../cinematic/motion/math';
 import { FLIGHT, type Moment } from '../../cinematic/record/timing';
+import type { Tick } from '../../cinematic/record/ledgerView';
 import type { Seat } from '../../cinematic/set/place';
 import { AT_CHECK, AT_LAPTOP, AT_MODEL, AT_TOOL, HOME, PAST_MODEL, type FrameName } from './places';
 
@@ -62,7 +62,7 @@ export const B = {
   /* the model's answer */
   answer: [5.0, 5.08, 5.26, 5.32],
   pickAnswer: [5.26, 5.32],
-  /* the check: her flight, and the standing */
+  /* the check: she comes up under the record's header, reads its lines, and the standing shows */
   fairy: [6.6, 6.66, 6.9, 6.97],
   ticks: [6.67, 6.84],
   standing: [6.86, 6.92],
@@ -70,22 +70,23 @@ export const B = {
 } as const;
 
 /**
- * When the steps run their lines: a window in which each line rises over the postman as it is written, and the commit,
- * when they fly to the glass. The tool's step has two windows when the run shows which lines came before the tool ran
- * (at the drop-off) and which after (from the pick-up, on the way back); without that, all its lines rise across the
- * whole step.
+ * When the steps write their lines: a window in which each line is written (the postman writes; it shows on the header
+ * as `pending`), and the commit, when the step's lines are committed and turn `written` on the header as their light
+ * reaches it. The tool's step has two windows when the run shows which lines came before the tool ran (at the
+ * drop-off) and which after (from the pick-up, while he carries the answer back); its commit is the hand-over to the
+ * model. Without the order, all its lines are written across the whole step.
  */
 const SEED = { from: 2.15, to: 2.25, commit: 2.29 } as const;
 const TOOL = { before: [3.6, 3.65], after: [B.takeResult[0] + 0.01, 4.3], commit: B.handResult[1] } as const;
 /** Steps after the model answered (the answer checks and each field decision), in turn. */
 const LATER = { from: 6.03, to: 6.58 } as const;
-/** How far apart the lines of one commit leave for the glass (each flies for the kit's FLIGHT). */
+/** How far apart the lines of one commit reach the header (each light travels for the kit's FLIGHT). */
 const APART = 0.035;
 
 /** Lines `n` at evenly spaced moments across `[a, b]`. */
 const across = (a: number, b: number, n: number, i: number) => a + ((b - a) * (i + 0.5)) / Math.max(1, n);
 
-/** When each line of the record rises and lands, from its step (stage, commit) and, in the tool's step, its order. */
+/** When each line of the record is written and turns written on the header, from its step (stage, commit) and, in the tool's step, its order. */
 export function schedule(entries: readonly RecordEntry[]): Moment[] {
   const stepOf = (e: RecordEntry) => `${e.log}:${e.runtimeStageId}`;
   const steps = [...new Set(entries.map(stepOf))];
@@ -111,7 +112,7 @@ export function schedule(entries: readonly RecordEntry[]): Moment[] {
   });
 }
 
-/** The commits of a run, on the cursor: when the postman's staged lines leave for the glass. */
+/** The commits of a run, on the cursor: when the postman's staged lines are committed. */
 export const commitsOf = (moments: readonly Moment[]) => [...new Set(moments.map((m) => m.commit))];
 
 /** Whether the app turned answer checking on in this run: it declared a plan, and the record holds the checks. */
@@ -121,7 +122,7 @@ export const checking = (run: HowRun) => run.plan !== undefined;
  * The lines the check ticks, and what each tick says: each answer-check row of the record, with the outcome it holds.
  * Only when checking is on; a row without a decided outcome gets no tick.
  */
-export function ticksOf(run: HowRun): (({ readonly at: number; readonly mark: Mark }) | undefined)[] {
+export function ticksOf(run: HowRun): (Tick | undefined)[] {
   if (!checking(run)) return run.entries.map(() => undefined);
   const decided = (e: RecordEntry) => e.key === 'answerValidation' && e.from !== 'framework' && ['checked-pass', 'checked-fail'].includes(e.fields.find(([k]) => k === 'disposition')?.[1] ?? '');
   const rows = run.entries.filter(decided);
@@ -154,7 +155,7 @@ export function routeOf(fate: Fate): readonly (readonly [number, ...Seat])[] {
     [4.42, ...AT_MODEL],
     [5.36, ...AT_MODEL],
   ];
-  /* once he has delivered, he waits by your app: off the record's shot, never half in it */
+  /* once he has delivered, he waits by your app; an answer held back waits with him while the check reads */
   if (fate === 'out') keys.push([5.74, ...AT_LAPTOP]);
   else keys.push([5.72, ...AT_CHECK], [6.92, ...AT_CHECK], [7.22, ...AT_LAPTOP]);
   return keys;
@@ -165,21 +166,17 @@ const key = (at: number, frame: FrameName, yaw: number, pitch: number) => shot(a
 /** From the front right: he stands left of the model and of the tool, facing them, so this angle sees his face. */
 const FACE = 0.85;
 
-/** When the last line of a commit lands on the glass. */
-const landedBy = (moments: readonly Moment[], commit: number) => Math.max(commit + FLIGHT, ...moments.filter((m) => m.commit === commit).map((m) => m.land));
-
-/** Whether a step's lines are flying to the glass at `p` (a shot follows them in): from the commit until they land. */
-export const flying = (moments: readonly Moment[], p: number) => commitsOf(moments).some((c) => c < LATER.from && p >= c && p <= landedBy(moments, c) + 0.03);
+/** When the light of line `i` leaves the postman for the header: its step's commit, in the step's order. */
+export const linkOf = (m: Moment) => [m.land - FLIGHT, m.land] as const;
 
 /**
  * The shots: the laptop under the title, the whole stage as the light opens it and the cast jumps in, then the
- * postman, his face to the camera, on every trip (a phone goes closer); when a step commits, the camera follows its
- * lines in to the glass, holds while they land, and goes back to him. The record for the check, and the record again
- * at the end, readable.
+ * postman, his face to the camera, on every trip (a phone goes closer). The camera never goes to the record: it is the
+ * header, always on screen, and each line's light rises to it from him. The stage while the check reads the header,
+ * and the stage again at the end, under the whole record and its standing.
  */
-export function shotsOf(fate: Fate, tall: boolean, moments: readonly Moment[]): readonly ShotKey<FrameName>[] {
+export function shotsOf(fate: Fate, tall: boolean): readonly ShotKey<FrameName>[] {
   const him: FrameName = tall ? 'near' : 'him';
-  const record: FrameName = tall ? 'lines' : 'record';
   const shots: ShotKey<FrameName>[] = [
     key(0, 'desk', 0.5, 0.34),
     key(0.95, 'desk', 0.36, 0.28),
@@ -189,19 +186,14 @@ export function shotsOf(fate: Fate, tall: boolean, moments: readonly Moment[]): 
     key(1.86, him, 0.16, 0.22),
     key(2.2, him, 0.2, 0.22),
   ];
-  /* each commit: on him while the lines are written, in with them to the glass, held while they land, back to him */
-  for (const c of commitsOf(moments).filter((c) => c < LATER.from)) {
-    const landed = landedBy(moments, c);
-    shots.push(key(c, him, c < 3 ? 0.2 : FACE, 0.22), key(c + FLIGHT, record, -0.22, 0.17), key(landed + 0.03, record, -0.22, 0.17), key(landed + 0.2, him, FACE, 0.2));
-  }
-  shots.push(key(2.86, him, FACE, 0.2), key(3.3, him, FACE - 0.1, 0.2), key(3.62, him, FACE + 0.1, 0.2), key(4.2, him, FACE, 0.2));
+  shots.push(key(2.5, him, 0.5, 0.21), key(2.86, him, FACE, 0.2), key(3.3, him, FACE - 0.1, 0.2), key(3.62, him, FACE + 0.1, 0.2), key(4.2, him, FACE, 0.2));
   shots.push(key(5.0, him, FACE - 0.1, 0.2), key(5.34, him, FACE - 0.15, 0.2));
   if (fate === 'out') {
-    shots.push(key(5.7, him, 0.24, 0.24), key(5.86, 'desk', 0.3, 0.26), key(6.02, 'desk', 0.3, 0.26), key(6.16, record, -0.26, 0.15), key(6.95, record, -0.2, 0.14));
+    shots.push(key(5.7, him, 0.24, 0.24), key(5.86, 'desk', 0.3, 0.26), key(6.02, 'desk', 0.3, 0.26), key(6.16, 'stage', 0.06, 0.3), key(6.95, 'stage', 0.04, 0.3));
   } else {
-    shots.push(key(5.7, him, -0.1, 0.22), key(5.96, record, -0.28, 0.16), key(6.9, record, -0.2, 0.14), key(7.1, him, 0.1, 0.22), key(7.24, 'desk', 0.3, 0.26));
+    shots.push(key(5.7, him, 0.3, 0.22), key(5.96, 'stage', 0.06, 0.3), key(6.9, 'stage', 0.04, 0.3), key(7.1, him, 0.2, 0.22), key(7.24, 'desk', 0.3, 0.26));
   }
-  /* the end: the record and its standing, close enough to read */
-  shots.push(key(7.4, 'record', -0.2, 0.14), key(10, 'record', -0.14, 0.13));
+  /* the end: the stage under the whole record and its standing */
+  shots.push(key(7.42, 'stage', 0.04, 0.3), key(10, 'stage', 0.0, 0.32));
   return shots.sort((a, b) => a.at - b.at);
 }

@@ -68,3 +68,22 @@ test('the fit is tight: the camera stands no further back than it must', () => {
   const spanY = (Math.max(...ys) - Math.min(...ys)) / room.h;
   assert.ok(Math.max(spanX, spanY) > 0.85, `the shot fills ${spanX.toFixed(2)} × ${spanY.toFixed(2)} of the free room`);
 });
+
+test('a header over the canvas pushes the free room down, and every point stays under it', () => {
+  for (const [W, H] of SIZES) {
+    const base = shellView(W, H);
+    const clear = freeRoom(base).top + 140;
+    const view = { ...base, clear };
+    const room = freeRoom(view);
+    assert.equal(room.top, clear, `${W}×${H}: the free room starts under the header`);
+    const { box, extra, angle } = SHOTS[0]!;
+    const camera = new PerspectiveCamera(30, W / H, 0.1, 80);
+    const points = [...corners(box), ...extra];
+    fit(camera, view, angle, box, points, 0.9, 0);
+    for (const point of points) {
+      const ndc = point.clone().project(camera);
+      const y = ((1 - ndc.y) / 2) * H;
+      assert.ok(y >= clear - 0.5, `${W}×${H}: a point at ${y.toFixed(1)} sits under the header (to ${clear})`);
+    }
+  }
+});

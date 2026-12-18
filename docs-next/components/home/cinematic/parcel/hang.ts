@@ -11,6 +11,8 @@ export interface KeepOut {
   readonly x: number;
   readonly y: number;
   readonly r: number;
+  /** How much covering it costs against the others (a face: much more than a prop); 1 when absent. */
+  readonly weight?: number;
 }
 
 /** How far a tag stands off its parcel. */
@@ -25,13 +27,13 @@ export function hangAt(hang: Hang, w: number, h: number): readonly [number, numb
 }
 
 /** How deep a disc reaches into a box (0: they do not touch). */
-const overlap = (cx: number, cy: number, w: number, h: number, { x, y, r }: KeepOut) => {
+const overlap = (cx: number, cy: number, w: number, h: number, { x, y, r, weight = 1 }: KeepOut) => {
   const dx = Math.max(0, Math.abs(x - cx) - w / 2);
   const dy = Math.max(0, Math.abs(y - cy) - h / 2);
-  return Math.max(0, r - Math.hypot(dx, dy));
+  return Math.max(0, r - Math.hypot(dx, dy)) * weight;
 };
 
-/** The first side in `prefer` where the tag covers nothing; when every side covers something, the one that covers least. */
+/** The first side in `prefer` where the tag covers nothing; when every side covers something, the one that covers least (by weight). */
 export function hangOf(w: number, h: number, keepOut: readonly KeepOut[], prefer: readonly Hang[] = ['right', 'left', 'over', 'under']): Hang {
   let best = prefer[0] ?? 'right';
   let least = Infinity;

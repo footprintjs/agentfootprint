@@ -52,3 +52,17 @@ test('all of a step’s lines land at its commit, in order, and only after they 
     assert.deepEqual([...commitsOf(moments)].sort((a, b) => a - b), commitsOf(moments), `${run.id}: steps commit in order`);
   }
 });
+
+test('a line written while he carries the tool’s answer is pending on the header until he hands it over', () => {
+  for (const run of runs) {
+    const moments = schedule(run.entries);
+    run.entries.forEach((entry, i) => {
+      if (entry.stage !== 'tool-calls') return;
+      const m = moments[i]!;
+      /* pending from its writing; written only once its step commits at the hand-over, and its light reaches the header */
+      assert.ok(m.commit === B.handResult[1], `${run.id} ${entry.id}: the tool's step commits at the hand-over`);
+      assert.ok(m.land > B.handResult[1] && m.land <= B.handResult[1] + 0.3, `${run.id} ${entry.id}: turns written at ${m.land}, not just after the hand-over`);
+      if (entry.order === 'after-tool') assert.ok(m.up < B.handResult[0], `${run.id} ${entry.id}: written at ${m.up}, after he hands the answer over`);
+    });
+  }
+});

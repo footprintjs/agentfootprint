@@ -41,10 +41,10 @@ export class Parcel extends Group {
    * Which side the tag can hang on at `at` without covering any of `keepOut` (things in the room, each a ball:
    * where, and how big), as the camera sees them, trying the sides in `prefer` in turn.
    */
-  clearSide(at: Vector3, right: Vector3, up: Vector3, zoom: number, keepOut: readonly { readonly at: Vector3; readonly r: number }[], prefer?: readonly Hang[]): Hang {
+  clearSide(at: Vector3, right: Vector3, up: Vector3, zoom: number, keepOut: readonly { readonly at: Vector3; readonly r: number; readonly weight?: number }[], prefer?: readonly Hang[]): Hang {
     if (!this.tag) return 'right';
     const d = new Vector3();
-    const discs = keepOut.map((k) => (d.subVectors(k.at, at), { x: d.dot(right), y: d.dot(up), r: k.r }));
+    const discs = keepOut.map((k) => (d.subVectors(k.at, at), { x: d.dot(right), y: d.dot(up), r: k.r, weight: k.weight ?? 1 }));
     return hangOf(this.tag.w * zoom, this.tag.h * zoom, discs, prefer);
   }
 

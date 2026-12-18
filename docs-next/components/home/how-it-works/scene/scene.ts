@@ -1,25 +1,27 @@
 /**
- * The How it works film in three.js, shot like a film: a dark study, a lamp, a laptop on a wooden table, and the glass
- * record on the right. The question types itself on the laptop and is sent; a bar of light leaves the screen and opens
- * a ring of light on the table, and the cast jumps in and settles on it: the model (a hologram of a brain, points and
- * lines of light over a dark base), two tools (a weather station for weather, a magnifying glass for search) and the
- * framework, a postman who carries every message and writes the record. A step's lines rise over him as it writes them
- * and fly to the glass when it commits, the camera following them in. When the app turned checking on, a flowchart
- * fairy reads the glass. The answer goes back to the laptop with its standing.
+ * The How it works film in three.js, shot like a film: a study by night or a bright desk by day (as the site's theme
+ * is), a laptop on a wooden table, and the record as a header over the film, always on screen. The question types
+ * itself on the laptop and is sent; a bar of light leaves the screen and opens a ring of light on the table, and the
+ * cast jumps in and settles on it: the model (a hologram of a brain, points and lines of light over a dark base), two
+ * tools (a weather station for weather, a magnifying glass for search) and the framework, a postman who carries every
+ * message and writes the record. A line shows on the header as pending while his step writes it and turns written
+ * when the step commits, its light rising from him to its row. When the app turned checking on, a flowchart fairy
+ * comes up under the header and reads its lines, ticking each one the run checked. The answer goes back to the laptop
+ * with its standing, which shows under the record.
  *
  * `draw` puts everything where it is for a point of the story, so the film can go backwards and a still is just a
  * moment. What is on the set comes from the run it is handed (runs.json): nothing about a run is typed here.
  */
-import { ACESFilmicToneMapping, Box3, Color, Fog, Light, Matrix4, Mesh, PCFShadowMap, PerspectiveCamera, Quaternion, Scene, Texture, Vector3, WebGLRenderer, type Material } from 'three';
+import { ACESFilmicToneMapping, Box3, Color, Fog, Light, Mesh, PCFShadowMap, PerspectiveCamera, Scene, Texture, Vector3, WebGLRenderer, type Material } from 'three';
 import type { FilmEngine } from '../../stand/live';
 import type { ResizeOpts } from '../../stand/stage';
 import {
   Follow,
   Framing,
-  Glass,
   Grade,
   Hologram,
   Laptop,
+  Ledger,
   Materials,
   NIGHT,
   Postman,
@@ -44,11 +46,28 @@ import {
   type View,
 } from '../../cinematic';
 import { Cast } from './cast';
-import { FILM_WORDS } from './labels';
-import { GLASS_AT, LAPTOP, POOL, framesOf, type FrameName } from './places';
-import { B, deliveredAt, shotsOf, stopAt, type HowLabels } from './script';
+import { FILM_WORDS, LEDGER_WORDS } from './labels';
+import { LAPTOP, POOL, framesOf, type FrameName } from './places';
+import { B, deliveredAt, linkOf, shotsOf, stopAt, type HowLabels } from './script';
 
 const FOV = 30;
+
+/** The colours a frame is drawn in, read from the site's theme: night (dark) or day (light), and its brand yellows. */
+interface Tone {
+  readonly day: boolean;
+  /** --yellow: the ring, the stage's light, the lines' light. */
+  readonly brand: string;
+  /** --yellow-light by night, --color-fd-primary (the deeper gold ink) by day: what must read on the room. */
+  readonly ink: string;
+  /** --bg: the room's far colour by day. */
+  readonly room: string;
+}
+const NIGHT_TONE: Tone = { day: false, brand: '#ffc700', ink: '#ffd333', room: NIGHT };
+
+/** How many lines the header's window holds: four on a wide screen, the newest on a phone. */
+const ROWS = { wide: 4, tall: 1 } as const;
+/** How far in front of the camera the fairy flies while she reads the header, in units. */
+const FAIRY_DEPTH = 4;
 
 export class HowFilm implements FilmEngine<HowLabels> {
   private readonly renderer: WebGLRenderer;
@@ -59,14 +78,18 @@ export class HowFilm implements FilmEngine<HowLabels> {
   private readonly laptop: Laptop;
   private readonly light = new Projection(POOL);
   private readonly follow = new Follow();
-  private readonly glass: Glass;
   private readonly model: Hologram;
   private readonly postman: Postman;
   private readonly sparks: Sparks;
   private readonly grade = new Grade();
   private readonly fog = new Fog(NIGHT, 10, 26);
+  /** The record: the header over the film. None in a still (it draws into a canvas off the page). */
+  private readonly ledger: Ledger | null;
+  /** Where the header's bottom edge is, closed and open, for the camera. */
+  private extent = { closed: 0, open: 0 };
   /** A phone: smaller shadows, fewer sparks, fewer pixels, fewer points in the model. */
   private readonly lite: boolean;
+  private tone: Tone = NIGHT_TONE;
   private cast: Cast | null = null;
   private shots = new Map<boolean, readonly ShotKey<FrameName>[]>();
   private view: View = { W: 800, H: 500, o: {} };
@@ -83,30 +106,63 @@ export class HowFilm implements FilmEngine<HowLabels> {
     scene.fog = this.fog;
     this.room = new Room(kit, scene, this.renderer, this.lite, [LAPTOP.x, LAPTOP.z], [POOL.x, POOL.z]);
     this.laptop = new Laptop(kit, LAPTOP);
-    this.glass = new Glass(kit, GLASS_AT, FILM_WORDS.record, FILM_WORDS.recordBy);
     this.model = new Hologram(kit, FILM_WORDS.modelName, this.lite ? 0.45 : 1);
     this.postman = new Postman(kit);
     this.sparks = new Sparks(this.lite ? 420 : 900);
-    scene.add(this.room, this.laptop, this.light, this.follow, this.glass, this.model, this.postman, this.sparks);
+    scene.add(this.room, this.laptop, this.light, this.follow, this.model, this.postman, this.sparks);
     scene.updateMatrixWorld(true);
+    this.ledger = canvas.parentElement ? new Ledger(canvas.parentElement, LEDGER_WORDS) : null;
+    this.paint(NIGHT_TONE);
     this.play(labels.data);
   }
 
-  /** Puts a run on the set, freeing the one before. */
+  /** Puts a run on the set (and its lines on the header), freeing the one before. */
   private play(run: HowLabels['data']) {
     this.cast?.dispose();
-    const cast = new Cast(run, this.glass);
+    const cast = new Cast(run);
     this.scene.add(cast.set, cast.labels);
     this.cast = cast;
     this.shots.clear();
+    if (this.ledger) {
+      this.ledger.write(cast.rows, cast.moments, cast.ticks);
+      this.ledger.foot.replaceChildren(cast.foot);
+      this.measure();
+    }
   }
 
   setLabels(labels: HowLabels) {
     if (labels.data !== this.cast?.run) this.play(labels.data);
   }
 
-  /** The film is a dark room whichever theme the page wears: nothing to read from it. */
-  readPalette() {}
+  /** The site's theme: a dark page gets the study at night, a light one the desk by day; the brand yellow from its tokens. */
+  readPalette(el: Element) {
+    const css = getComputedStyle(el);
+    const token = (name: string, or: string) => css.getPropertyValue(name).trim() || or;
+    const day = !document.documentElement.classList.contains('dark');
+    this.paint({
+      day,
+      brand: token('--yellow', NIGHT_TONE.brand),
+      ink: day ? token('--color-fd-primary', '#a67c00') : token('--yellow-light', NIGHT_TONE.ink),
+      room: day ? token('--bg', '#fbfaf8') : NIGHT,
+    });
+  }
+
+  private paint(tone: Tone) {
+    this.tone = tone;
+    const { day } = tone;
+    /* by day the far room is a little deeper than the page, so the table's edge and the wall read */
+    const far = new Color(tone.room);
+    if (day) far.lerp(new Color('#e7e1d6'), 0.55);
+    (this.scene.background as Color).copy(far);
+    this.fog.color.copy(far);
+    this.room.setDay(day);
+    this.grade.day = day;
+    this.light.tone(day ? tone.ink : tone.brand, day);
+    this.follow.tone(day ? tone.brand : tone.ink, day);
+    this.model.setDay(day);
+    this.sparks.day = day;
+    this.renderer.toneMappingExposure = day ? 1.0 : 1.05;
+  }
 
   resize(W: number, H: number, dpr: number, o: ResizeOpts = {}) {
     this.view = { W, H, o };
@@ -117,6 +173,13 @@ export class HowFilm implements FilmEngine<HowLabels> {
     this.camera.updateProjectionMatrix();
     this.sparks.pixels = (H * ratio) / (2 * Math.tan((FOV * Math.PI) / 360));
     this.model.pixels = this.sparks.pixels;
+    this.measure();
+  }
+
+  /** The header's height, closed and open: read once per layout (the shell has set the stage's sizes by now). */
+  private measure() {
+    if (!this.ledger || this.view.o.still) return;
+    this.extent = this.ledger.extent(this.view.o.portrait ? ROWS.tall : ROWS.wide);
   }
 
   draw(t: number, clock: number) {
@@ -125,22 +188,31 @@ export class HowFilm implements FilmEngine<HowLabels> {
     const p = stopAt(t);
     const still = !!this.view.o.still;
     const tall = !!this.view.o.portrait;
+    const tone = this.tone;
 
     /* the light: a ring opens where the bar lands, a curtain shimmers up from it, and the ring stays, faint */
     const open = ease.out(win(...B.pool, p));
     const ring = span(B.pool[0], B.pool[1], B.jumpPostman[1], B.plates[3], p);
     this.light.draw(open, ring, win(B.curtain[0], B.curtain[3], p), win(B.jumpPostman[1], B.plates[3], p));
 
+    /* the record: every line on the header as it stands at p; it opens to every line with the standing under it */
+    const [standFrom, standTo] = cast.standingAt;
+    const opened = p >= standFrom;
+    const reading = this.reading(p);
+    this.ledger?.draw(p, { rows: tall ? ROWS.tall : ROWS.wide, open: opened, lit: (i) => cast.litFor(i, p), foot: opened, focus: reading?.i });
+    /* the camera fits the scene below the header, following it down as it opens */
+    const clear = this.ledger && !still ? lerp(this.extent.closed, this.extent.open, ease.inOut(win(standFrom, standTo + 0.1, p))) + 10 : 0;
+    const view: View = { ...this.view, clear };
+
     /* the camera: between two shots, holding what they hold, every card that shows, and the postman near them */
-    const shots = this.shots.get(tall) ?? shotsOf(cast.fate, tall, cast.moments);
+    const shots = this.shots.get(tall) ?? shotsOf(cast.fate, tall);
     this.shots.set(tall, shots);
     const { from, to, k } = shotAt(shots, p);
     const kk = ease.inOut(k);
     const angle = { yaw: lerp(from.yaw, to.yaw, kk), pitch: lerp(from.pitch, to.pitch, kk) };
-    const { right, up, ahead } = axesOf(angle);
-    const view = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(new Vector3(), ahead, new Vector3(0, 1, 0)));
-    cast.draw({ p, clock, tall, right, up, view }, this.postman, this.model);
-    const frames = framesOf(this.glass.bounds, this.glass.head, this.postman.position);
+    const { right, up } = axesOf(angle);
+    cast.draw({ p, clock, tall, right, up }, this.postman, this.model);
+    const frames = framesOf(this.postman.position);
     const [a, b] = [frames[from.frame], frames[to.frame]];
     const shot = new Framing(new Box3(a.min.clone().lerp(b.min, kk), a.max.clone().lerp(b.max, kk)));
     const { box } = shot;
@@ -149,54 +221,131 @@ export class HowFilm implements FilmEngine<HowLabels> {
       const [w, h] = [(card.w * card.scale.x) / 2, (card.h * card.scale.y) / 2];
       return ([[-1, -1], [1, -1], [-1, 1], [1, 1]] as const).map(([sx, sy]) => card.position.clone().addScaledVector(right, sx * w).addScaledVector(up, sy * h));
     };
-    /* a card is kept whole from the moment it starts to show, so a line being written never starts off the screen;
-       while a step's lines fly to the glass, the camera goes in to the glass ahead of them and keeps the lines coming in */
-    const flying = cast.flying(p);
-    for (const card of flying ? cast.arriving(p) : cast.framed) if (card.visible) for (const corner of cornersOf(card)) keep(corner, clamp(card.material.opacity * 4));
-    if (this.postman.visible && !flying) for (const corner of corners(new Box3().setFromObject(this.postman))) keep(corner, pull(box, corner));
-    if (cast.fairy?.visible) for (const corner of corners(new Box3().setFromObject(cast.fairy))) keep(corner, 1);
-    const far = fit(this.camera, this.view, angle, box, shot.points, 0.9, Math.sin(clock * 0.21) * 0.004);
+    /* a card is kept whole from the moment it starts to show */
+    for (const card of cast.framed) if (card.visible) for (const corner of cornersOf(card)) keep(corner, clamp(card.material.opacity * 4));
+    if (this.postman.visible) for (const corner of corners(new Box3().setFromObject(this.postman))) keep(corner, pull(box, corner));
+    const far = fit(this.camera, view, angle, box, shot.points, 0.9, Math.sin(clock * 0.21) * 0.004);
     /* the haze starts just past what the shot holds, however far back a narrow screen puts the camera */
     this.fog.near = far + 2;
     this.fog.far = far + 18;
+    this.camera.updateMatrixWorld();
     for (const card of cast.faces) card.face(this.camera.quaternion);
+
+    /* the check: the fairy comes up under the header and reads it, her wand on each line she ticks */
+    const wand = this.check(p, clock, clear, reading);
 
     /* the light that follows him: the rest of the table stays lit, a little dimmer */
     const followed = cast.follow(p);
     this.follow.draw(this.postman.position, followed);
-    this.room.bounce.intensity = 32 * (1 - 0.15 * followed);
-
-    /* the record: each line lands at its step's commit, lit where the standing's reasons point */
-    const landing = this.glass.draw(p, (id) => cast.litFor(id, p));
+    this.room.bounce.intensity = (tone.day ? 22 : 32) * (1 - 0.15 * followed);
 
     /* the laptop: the chat, Enter going down, the screen flaring as the light leaves it */
     const flare = span(B.beam[0] - 0.03, B.beam[0] + 0.01, B.beam[0] + 0.05, B.beam[0] + 0.12, p);
     this.laptop.draw(cast.chat(p, clock, still), 1 + 0.9 * flare, span(...B.enter, p));
 
-    this.spark(p, clock, landing);
+    this.spark(p, clock, wand);
     this.renderer.render(this.scene, this.camera);
     this.grade.draw(this.renderer, this.view.W / this.view.H, clock, still);
   }
 
+  /** A point on the stage (CSS pixels) as a point in the room, `depth` units in front of the camera along its ray. */
+  private toRoom(x: number, y: number, depth: number): Vector3 {
+    const { W, H } = this.view;
+    const ray = new Vector3((x / W) * 2 - 1, 1 - (y / H) * 2, 0.5).unproject(this.camera).sub(this.camera.position).normalize();
+    return this.camera.position.clone().addScaledVector(ray, depth);
+  }
+
+  /** How many room units one CSS pixel is, `depth` units in front of the camera. */
+  private unitsPerPixel(depth: number): number {
+    return (2 * depth * Math.tan((FOV * Math.PI) / 360)) / this.view.H;
+  }
+
+  /** The line the check is reading while the fairy is up: the last tick that has come, else the first to come. */
+  private reading(p: number): { readonly i: number; readonly at: number } | undefined {
+    const cast = this.cast!;
+    if (!cast.fairy || p < B.fairy[0] || p >= cast.standingAt[0]) return undefined;
+    const ticks = cast.ticks.flatMap((tick, i) => (tick ? [{ i, at: tick.at }] : []));
+    return [...ticks].reverse().find((tick) => p >= tick.at - 0.03) ?? ticks[0];
+  }
+
+  /**
+   * The fairy, when the app turned checking on: she flies up under the header, then under each line the check ticks as
+   * its tick appears, her wand's light reaching up to it. She is placed on the screen (in front of the scene), so the
+   * camera never goes to her. Hands back her wand's light: where it starts and the line it reaches, or null.
+   */
+  private check(p: number, clock: number, clear: number, at: { readonly i: number; readonly at: number } | undefined): { from: Vector3; to: Vector3; much: number } | null {
+    const cast = this.cast!;
+    const fairy = cast.fairy;
+    if (!fairy) return null;
+    /* she is gone as the record opens to every line for the standing */
+    const much = span(...B.fairy, p) * (1 - win(cast.standingAt[0] - 0.04, cast.standingAt[0], p));
+    fairy.visible = much > 0.01;
+    if (cast.checkTag) cast.checkTag.visible = false;
+    if (!fairy.visible) return null;
+    const { W, H } = this.view;
+    const tall = !!this.view.o.portrait;
+    const row = at ? this.ledger?.rowAt(at.i, 0.86) : null;
+    const under = Math.max(clear, this.ledger?.bottom() ?? H * 0.18);
+    const x = row ? row.x : W * 0.62;
+    const y = under + H * (tall ? 0.1 : 0.13);
+    const sway = Math.sin(clock * 2.2) * 4;
+    const size = ((tall ? 0.13 : 0.17) * H * this.unitsPerPixel(FAIRY_DEPTH)) / (0.45 * 2.3);
+    fairy.draw(clock, much, size);
+    fairy.position.copy(this.toRoom(x - 24, y + sway, FAIRY_DEPTH));
+    fairy.quaternion.copy(this.camera.quaternion);
+    fairy.rotateZ(0.35);
+    fairy.updateMatrixWorld(true);
+    /* her words under her */
+    const tag = cast.checkTag;
+    if (tag) {
+      tag.visible = true;
+      tag.position.copy(this.toRoom(x - 24, y + H * (tall ? 0.09 : 0.11), FAIRY_DEPTH));
+      tag.show(much, false);
+      tag.scale.multiplyScalar((22 * this.unitsPerPixel(FAIRY_DEPTH)) / 0.14);
+      tag.face(this.camera.quaternion);
+    }
+    if (!row || much < 0.3) return null;
+    const reading = at && p >= at.at - 0.05 && p < at.at + 0.06 ? 1 : 0.35;
+    return { from: fairy.tip(), to: this.toRoom(row.x, row.y - 4, FAIRY_DEPTH), much: reading };
+  }
+
   /** Every spark of this frame. */
-  private spark(p: number, clock: number, landing: readonly Vector3[]) {
+  private spark(p: number, clock: number, wand: { from: Vector3; to: Vector3; much: number } | null) {
     const sparks = this.sparks;
     const cast = this.cast!;
+    const { day, brand, ink } = this.tone;
+    /* by night the light is added: white cores, brand-yellow edges; by day it is laid on in the deeper gold */
+    const core = day ? ink : '#ffffff';
+    const glow = day ? brand : ink;
     sparks.begin();
     const screen = this.laptop.screenMiddle();
     const across = new Vector3(Math.cos(this.laptop.rotation.y), 0, -Math.sin(this.laptop.rotation.y));
     const pool = new Vector3(POOL.x, 0.03, POOL.z);
-    bar(sparks, screen, pool, across, 1.4, win(B.beam[0], B.beam[1], p) * 1.2);
+    bar(sparks, screen, pool, across, 1.4, win(B.beam[0], B.beam[1], p) * 1.2, core, glow);
     const curtain = win(B.curtain[0], B.curtain[3], p);
-    motes(sparks, pool, POOL.rz * 0.9, 1.1 * Math.sin(Math.PI * curtain), span(B.curtain[0], B.curtain[1], B.curtain[2], B.curtain[3], p), clock);
+    motes(sparks, pool, POOL.rz * 0.9, 1.1 * Math.sin(Math.PI * curtain), span(B.curtain[0], B.curtain[1], B.curtain[2], B.curtain[3], p), clock, glow);
     /* your question leaves the screen for his hand */
     const [left, home] = cast.asked();
-    comet(sparks, left, home, win(...B.askIn, p), '#ffd1dc', 0.5);
-    for (const at of cast.writing) sparks.light(at, 0.1, 0.9, '#fff3d2');
-    for (const at of landing) sparks.light(at, 0.16, 1, '#ffffff');
-    if (cast.wand) sparks.light(cast.wand, 0.12, 1, '#c8ffe8');
+    comet(sparks, left, home, win(...B.askIn, p), day ? '#c0264f' : '#ffd1dc', 0.5, core);
+    for (const at of cast.writing) sparks.light(at, 0.1, 0.9, glow);
+    /* each committed line's light rises from his cap to its row on the header, which turns written as it arrives */
+    if (this.ledger) {
+      const crown = this.postman.crown();
+      const depth = crown.distanceTo(this.camera.position);
+      cast.moments.forEach((m, i) => {
+        const [go, land] = linkOf(m);
+        if (p < go || p >= land) return;
+        const row = this.ledger!.rowAt(i, 0.3);
+        if (row) comet(sparks, crown, this.toRoom(row.x, row.y, depth), win(go, land, p), glow, 0.25, core);
+      });
+    }
+    if (wand) {
+      sparks.light(wand.from, 0.12, 1, day ? ink : '#c8ffe8');
+      const n = 14;
+      for (let j = 0; j <= n; j++) sparks.light(wand.from.clone().lerp(wand.to, j / n), 0.05, wand.much * (0.35 + 0.65 * (j / n)), glow);
+    }
     const at = deliveredAt(cast.fate);
-    comet(sparks, this.postman.carry(), screen, win(at - 0.04, at, p), '#cdbfff', 0.3);
+    comet(sparks, this.postman.carry(), screen, win(at - 0.04, at, p), day ? '#5b3fb0' : '#cdbfff', 0.3, core);
     sparks.end();
   }
 
@@ -204,12 +353,12 @@ export class HowFilm implements FilmEngine<HowLabels> {
   destroy() {
     this.cast?.dispose();
     this.cast = null;
+    this.ledger?.destroy();
     this.kit.dispose();
     this.room.dispose();
     this.laptop.dispose();
     this.light.dispose();
     this.follow.dispose();
-    this.glass.dispose();
     this.sparks.dispose();
     this.grade.dispose();
     this.scene.traverse((node) => {

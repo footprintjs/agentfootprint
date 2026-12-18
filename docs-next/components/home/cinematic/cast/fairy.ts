@@ -1,6 +1,6 @@
 /**
  * The check, as a small flowchart fairy: a glowing figure in a light dress, her wings drawn as node diagrams (rounded
- * boxes joined by elbowed lines, one diamond), and a wand with a lit tip. She only reads the glass; she carries
+ * boxes joined by elbowed lines, one diamond), and a wand with a lit tip. She only reads the record; she carries
  * nothing and never speaks to the model. Her origin is at her waist; she faces +z and is about 0.45 units tall.
  */
 import { AdditiveBlending, CapsuleGeometry, CylinderGeometry, DoubleSide, Group, LatheGeometry, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SphereGeometry, Vector2, Vector3, type Material } from 'three';

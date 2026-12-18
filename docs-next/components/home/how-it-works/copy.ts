@@ -86,7 +86,7 @@ export function captions(run: HowRun): Record<HowChapter, { readonly h: string; 
   return {
     stage: {
       h: 'Light from your app opens a stage.',
-      s: `On it stand the model, two tools (${list(run.calls[0]?.tools ?? [])}) and the framework, drawn as a postman. He carries every message, and he writes down what happens in the record on the right.`,
+      s: `On it stand the model, two tools (${list(run.calls[0]?.tools ?? [])}) and the framework, drawn as a postman. He carries every message, and he writes down what happens in the record at the top.`,
     },
     ask: {
       h: 'You ask. The postman writes it down and takes it to the model.',
@@ -98,7 +98,7 @@ export function captions(run: HowRun): Record<HowChapter, { readonly h: string; 
     },
     back: {
       h: 'The result goes back to the model.',
-      s: `When the postman hands the result over, the step ends and its lines land in the record together. The model’s request lands as the model’s words, dimmer: a request is not proof that anything happened.`,
+      s: `The lines he writes on the way show in the record as being written. When he hands the result over, the step ends and they are written together. The model’s request is kept as the model’s words, dimmer: a request is not proof that anything happened.`,
     },
     answer: {
       h: 'The model writes its answer. It is checked, never cited.',

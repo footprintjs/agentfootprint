@@ -5,11 +5,13 @@
  * through it. While the model works, pulses of light run along the lines and the points twinkle; while it waits it
  * breathes slowly. It reads what it is brought and answers; it never holds a pen.
  *
- * Points and lines are drawn additively by two small shaders; every buffer and material is made through `Materials`,
- * so it is freed with the rest.
+ * Points and lines are drawn by two small shaders: by night added as light; by day (`setDay`) laid on as a deeper
+ * cyan-blue ink, since added light would vanish on a bright desk. Every buffer and material is made through
+ * `Materials`, so it is freed with the rest.
  */
 import {
   AdditiveBlending,
+  NormalBlending,
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
@@ -135,13 +137,16 @@ void main() {
 const POINT_FRAGMENT = /* glsl */ `
 uniform vec3 core;
 uniform vec3 halo;
+uniform float day;
 varying float vAlpha;
 varying float vBright;
 void main() {
   float d = length(gl_PointCoord - 0.5) * 2.0;
   float c = exp(-d * d * 6.0) * 1.5;
   float h = exp(-d * d * 1.8) * (0.35 + 0.35 * vBright);
-  gl_FragColor = vec4((core * c + halo * h) * vAlpha, 1.0);
+  /* by day: ink laid on, deepest at the core */
+  if (day > 0.5) gl_FragColor = vec4(mix(halo, core, clamp(c, 0.0, 1.0)), clamp((c + h * 0.8) * vAlpha * 0.85, 0.0, 1.0));
+  else gl_FragColor = vec4((core * c + halo * h) * vAlpha, 1.0);
 }`;
 const LINE_VERTEX = /* glsl */ `
 attribute float along;
@@ -160,6 +165,7 @@ uniform float work;
 uniform float alpha;
 uniform vec3 line;
 uniform vec3 pulse;
+uniform float day;
 varying float vWave;
 varying float vSeed;
 void main() {
@@ -168,22 +174,35 @@ void main() {
   float wave = time * 4.5 - vWave;
   float lit = step(fract(vSeed * 7.31 + floor(wave / 6.2832) * 0.618), 0.45);
   float p = pow(0.5 + 0.5 * sin(wave), 14.0) * lit * work;
-  gl_FragColor = vec4((line * 0.42 * breathe + pulse * p * 1.8) * alpha, 1.0);
+  if (day > 0.5) gl_FragColor = vec4(mix(line, pulse, clamp(p, 0.0, 1.0)), clamp((0.38 * breathe + p * 0.9) * alpha, 0.0, 1.0));
+  else gl_FragColor = vec4((line * 0.42 * breathe + pulse * p * 1.8) * alpha, 1.0);
 }`;
 
-/** The name across its middle, in light. */
-function nameTexture(name: string): CanvasTexture {
+/** Night's colours (light) and day's (ink): the points' core and halo, the lines and their pulses. */
+const TONES = {
+  night: { core: '#e4f6ff', halo: '#36c8ff', line: '#5fd2ff', pulse: '#f2fbff' },
+  day: { core: '#0a3f8c', halo: '#1a8ad6', line: '#2b7fc9', pulse: '#0a3f8c' },
+} as const;
+
+/** The name across its middle: in light by night, in deep blue ink by day. */
+function nameTexture(name: string, day = false): CanvasTexture {
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [512, 256];
   const pen = canvas.getContext('2d')!;
   pen.textAlign = 'center';
   pen.textBaseline = 'middle';
   pen.font = '800 150px -apple-system, "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif';
-  for (const [blur, color] of [
-    [34, 'rgba(80, 200, 255, 0.9)'],
-    [12, 'rgba(160, 230, 255, 1)'],
-    [0, 'rgba(240, 252, 255, 1)'],
-  ] as const) {
+  const layers = day
+    ? ([
+        [18, 'rgba(60, 160, 230, 0.55)'],
+        [0, 'rgba(10, 63, 140, 1)'],
+      ] as const)
+    : ([
+        [34, 'rgba(80, 200, 255, 0.9)'],
+        [12, 'rgba(160, 230, 255, 1)'],
+        [0, 'rgba(240, 252, 255, 1)'],
+      ] as const);
+  for (const [blur, color] of layers) {
     pen.shadowColor = color;
     pen.shadowBlur = blur;
     pen.fillStyle = color;
@@ -202,6 +221,8 @@ export class Hologram extends Group {
   private readonly plate: SpriteMaterial;
   private readonly beam: ShaderMaterial;
   private readonly haze: Sprite;
+  private readonly names: readonly [CanvasTexture, CanvasTexture];
+  private day = false;
 
   /** `name` glows across its middle; `detail` thins the points on a phone. */
   constructor(kit: Materials, name: string, detail = 1) {
@@ -214,9 +235,10 @@ export class Hologram extends Group {
     /* a faint cone of light from the base up to the brain */
     this.beam = kit.keep(
       new ShaderMaterial({
-        uniforms: { alpha: { value: 1 } },
+        uniforms: { alpha: { value: 1 }, day: { value: 0 } },
         vertexShader: 'varying float vY; void main(){ vY = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: 'uniform float alpha; varying float vY; void main(){ gl_FragColor = vec4(vec3(0.25, 0.7, 1.0) * 0.12 * (1.0 - vY) * alpha, 1.0); }',
+        fragmentShader:
+          'uniform float alpha; uniform float day; varying float vY; void main(){ float a = 0.12 * (1.0 - vY) * alpha; gl_FragColor = day > 0.5 ? vec4(0.1, 0.5, 0.85, a * 1.3) : vec4(vec3(0.25, 0.7, 1.0) * a, 1.0); }',
         transparent: true,
         blending: AdditiveBlending,
         depthWrite: false,
@@ -242,7 +264,7 @@ export class Hologram extends Group {
         ...glow,
         vertexShader: POINT_VERTEX,
         fragmentShader: POINT_FRAGMENT,
-        uniforms: { scale: { value: 800 }, time: { value: 0 }, work: { value: 0 }, alpha: { value: 1 }, core: { value: new Color('#e4f6ff') }, halo: { value: new Color('#36c8ff') } },
+        uniforms: { scale: { value: 800 }, time: { value: 0 }, work: { value: 0 }, alpha: { value: 1 }, day: { value: 0 }, core: { value: new Color(TONES.night.core) }, halo: { value: new Color(TONES.night.halo) } },
       }),
     );
     this.lines = kit.keep(
@@ -250,7 +272,7 @@ export class Hologram extends Group {
         ...glow,
         vertexShader: LINE_VERTEX,
         fragmentShader: LINE_FRAGMENT,
-        uniforms: { time: { value: 0 }, work: { value: 0 }, alpha: { value: 1 }, line: { value: new Color('#5fd2ff') }, pulse: { value: new Color('#f2fbff') } },
+        uniforms: { time: { value: 0 }, work: { value: 0 }, alpha: { value: 1 }, day: { value: 0 }, line: { value: new Color(TONES.night.line) }, pulse: { value: new Color(TONES.night.pulse) } },
       }),
     );
 
@@ -311,12 +333,34 @@ export class Hologram extends Group {
     }
 
     /* its name, glowing across its middle */
-    this.plate = kit.keep(new SpriteMaterial({ map: kit.keep(nameTexture(name)), blending: AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false }));
+    this.names = [kit.keep(nameTexture(name)), kit.keep(nameTexture(name, true))];
+    this.plate = kit.keep(new SpriteMaterial({ map: this.names[0], blending: AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false }));
     const plate = new Sprite(this.plate);
     plate.scale.set(0.36, 0.18, 1);
     plate.position.set(0, 0.01, 0);
     plate.renderOrder = 13;
     this.cloud.add(plate);
+  }
+
+  /** By night light added to a dark room; by day a deeper cyan-blue laid on a bright desk, its haze off. */
+  setDay(day: boolean) {
+    if (day === this.day) return;
+    this.day = day;
+    const tone = TONES[day ? 'day' : 'night'];
+    const blending = day ? NormalBlending : AdditiveBlending;
+    for (const m of [this.points, this.lines, this.beam]) {
+      m.uniforms.day!.value = day ? 1 : 0;
+      m.blending = blending;
+      m.needsUpdate = true;
+    }
+    (this.points.uniforms.core!.value as Color).set(tone.core);
+    (this.points.uniforms.halo!.value as Color).set(tone.halo);
+    (this.lines.uniforms.line!.value as Color).set(tone.line);
+    (this.lines.uniforms.pulse!.value as Color).set(tone.pulse);
+    this.plate.map = this.names[day ? 1 : 0];
+    this.plate.blending = blending;
+    this.plate.needsUpdate = true;
+    this.haze.visible = !day;
   }
 
   /** Where what it is handed goes in: its middle, in the room. */

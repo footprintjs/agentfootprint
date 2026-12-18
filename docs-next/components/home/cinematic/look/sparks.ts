@@ -1,8 +1,9 @@
 /**
  * Points of light: the bar of light leaving the screen, the motes the set rises from. Each
- * frame says where every spark is; nothing is carried from one frame to the next, so the film can run backwards.
+ * frame says where every spark is; nothing is carried from one frame to the next, so the film can run backwards. By
+ * night a spark adds light; by day (`day`) it is laid on as colour, so it still shows on a bright desk.
  */
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Points, ShaderMaterial, type Vector3 } from 'three';
+import { AdditiveBlending, NormalBlending, BufferAttribute, BufferGeometry, Color, Points, ShaderMaterial, type Vector3 } from 'three';
 
 const VERTEX = /* glsl */ `
 attribute float size;
@@ -19,13 +20,15 @@ void main() {
   vTint = tint;
 }`;
 const FRAGMENT = /* glsl */ `
+uniform float day;
 varying float vAlpha;
 varying vec3 vTint;
 void main() {
   float d = length(gl_PointCoord - 0.5) * 2.0;
   float core = exp(-d * d * 7.0);
   float halo = exp(-d * d * 1.6) * 0.35;
-  gl_FragColor = vec4(vTint * (core + halo) * vAlpha, 1.0);
+  if (day > 0.5) gl_FragColor = vec4(vTint, clamp((core * 1.2 + halo) * vAlpha, 0.0, 1.0));
+  else gl_FragColor = vec4(vTint * (core + halo) * vAlpha, 1.0);
 }`;
 
 export class Sparks extends Points<BufferGeometry, ShaderMaterial> {
@@ -40,7 +43,7 @@ export class Sparks extends Points<BufferGeometry, ShaderMaterial> {
     geometry.setAttribute('tint', new BufferAttribute(new Float32Array(most * 3), 3));
     super(
       geometry,
-      new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { scale: { value: 400 } }, transparent: true, depthWrite: false, blending: AdditiveBlending }),
+      new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { scale: { value: 400 }, day: { value: 0 } }, transparent: true, depthWrite: false, blending: AdditiveBlending }),
     );
     this.frustumCulled = false;
     this.renderOrder = 30;
@@ -49,6 +52,13 @@ export class Sparks extends Points<BufferGeometry, ShaderMaterial> {
   /** How big one unit of size is on screen: set when the screen changes. */
   set pixels(value: number) {
     this.material.uniforms.scale!.value = value;
+  }
+
+  /** By day a spark is laid on as colour (a bright desk would hide added light). */
+  set day(day: boolean) {
+    this.material.uniforms.day!.value = day ? 1 : 0;
+    this.material.blending = day ? NormalBlending : AdditiveBlending;
+    this.material.needsUpdate = true;
   }
 
   /** Starts a frame: no spark is lit until `light` lights it. */

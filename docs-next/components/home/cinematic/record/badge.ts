@@ -1,4 +1,4 @@
-/** A small rounded badge of words beside the record: "held back", "the check reads only the glass". */
+/** A small rounded badge of words in the scene: "held back", "the check reads only the record". */
 import { Card } from '../look/card';
 import { panel, say, wide } from '../look/ink';
 

@@ -43,3 +43,13 @@ test('nothing clear: the side that covers least', () => {
   /* a big disc right over the parcel, a little to the left: the right side covers least */
   assert.equal(hangOf(0.6, 0.3, [{ x: -0.3, y: 0, r: 1.5 }]), 'right');
 });
+
+test('a weighted disc (a face) is covered last: a side over a prop wins over a side over the face', () => {
+  const face = { x: 0, y: 0.4, r: 0.13, weight: 8 };
+  const prop = (x: number) => ({ x, y: -0.2, r: 0.35 });
+  /* right and left both touch a prop; over touches the face only a little, but the face weighs more */
+  const side = hangOf(0.6, 0.5, [face, prop(0.5), prop(-0.5)], ['right', 'left', 'over']);
+  assert.notEqual(side, 'over');
+  /* without the weight, the shallow face overlap is the least */
+  assert.equal(hangOf(0.6, 0.5, [{ ...face, weight: 1 }, prop(0.5), prop(-0.5)], ['right', 'left', 'over']), 'over');
+});

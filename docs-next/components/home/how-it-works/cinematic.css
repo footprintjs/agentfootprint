@@ -1,52 +1,68 @@
 /*
- * The How it works film, shot as a film: a dark room in either site theme, captions on dark glass, each with its
- * chapter's colour as a thin rule. Scoped to `.hw-cine`, so How it stands and How we debug keep the clay look.
+ * The How it works film, shot as a film, in the site's theme: a study at night on a dark page, a bright desk by day on
+ * a light one. Captions sit on glass in the theme's own colours (dark glass by night, light glass by day), each with
+ * its chapter's colour as a thin rule. The record is the header over the film (cinematic/record/ledger.css); its foot,
+ * the standing, is styled by scene/standing.css. Both load with the film's late chunk. Scoped to `.hw-cine`, so How it stands and How we debug keep the clay look.
  */
+.hw-cine {
+  --cine-room: #ece7de;
+  --cine-glass: rgb(255 255 255 / 84%);
+  --cine-ink: var(--fg);
+  --cine-ink-soft: var(--fg-muted);
+  --cine-edge: var(--border);
+  --cine-shadow: rgb(24 24 27 / 18%);
+  --cine-pool: rgb(251 250 248 / 82%);
+  --cine-pool-soft: rgb(251 250 248 / 40%);
+}
+.dark .hw-cine {
+  --cine-room: #05070b;
+  --cine-glass: rgb(9 11 17 / 76%);
+  --cine-ink: #f3f1ec;
+  --cine-ink-soft: rgb(243 241 236 / 80%);
+  --cine-edge: rgb(255 255 255 / 9%);
+  --cine-shadow: rgb(0 0 0 / 85%);
+  --cine-pool: rgb(5 7 11 / 78%);
+  --cine-pool-soft: rgb(5 7 11 / 40%);
+}
+
 .hw-cine.is-live .sf-stage {
-  --bg: #0a0a0b;
-  --bg-elev: #141416;
-  --bg-alt: #121214;
-  --fg: #fafafa;
-  --fg-muted: #b9b9bd;
-  --fg-faint: #85858a;
-  --border: #2a2a2e;
-  --border-strong: #3f3f44;
-  background: #05070b;
+  background: var(--cine-room);
   color: var(--fg);
 }
 .hw-cine.is-live .sf-canvas {
   opacity: 1;
 }
 .hw-cine.is-still .sf-cap-still {
-  background: #05070b;
+  background: var(--cine-room);
 }
 
-/* the title sits on a soft dark pool, so it reads over the lit laptop */
+/* the title sits on a soft pool of the page's colour, so it reads over the lit laptop */
 .hw-cine.is-live .sf-hero::before {
   content: '';
   position: absolute;
   inset: -14% -4%;
   z-index: -1;
-  background: radial-gradient(closest-side, rgb(5 7 11 / 78%), rgb(5 7 11 / 40%) 70%, transparent);
+  background: radial-gradient(closest-side, var(--cine-pool), var(--cine-pool-soft) 70%, transparent);
   pointer-events: none;
 }
 
-.hw-cine .sf-cap[data-chapter='stage'] { --accent: #8fd8ff; }
-.hw-cine .sf-cap[data-chapter='ask'] { --accent: #ff8fa6; }
-.hw-cine .sf-cap[data-chapter='tool'] { --accent: #4fd1c5; }
-.hw-cine .sf-cap[data-chapter='back'] { --accent: #8fb4ff; }
-.hw-cine .sf-cap[data-chapter='answer'] { --accent: #b59cff; }
-.hw-cine .sf-cap[data-chapter='check'] { --accent: #f3c35b; }
-.hw-cine .sf-cap[data-chapter='account'] { --accent: #f4f1ea; }
-.hw-cine .sf-cap[data-chapter='limits'] { --accent: #ff9b6b; }
+/* each chapter's rule: the brand yellow for the framework's and the check's, the site's status colours for the rest */
+.hw-cine .sf-cap[data-chapter='stage'] { --accent: var(--yellow); }
+.hw-cine .sf-cap[data-chapter='ask'] { --accent: var(--s-blue); }
+.hw-cine .sf-cap[data-chapter='tool'] { --accent: var(--s-green); }
+.hw-cine .sf-cap[data-chapter='back'] { --accent: var(--s-blue); }
+.hw-cine .sf-cap[data-chapter='answer'] { --accent: var(--fg-muted); }
+.hw-cine .sf-cap[data-chapter='check'] { --accent: var(--yellow); }
+.hw-cine .sf-cap[data-chapter='account'] { --accent: var(--yellow-dark); }
+.hw-cine .sf-cap[data-chapter='limits'] { --accent: var(--s-amber); }
 
 .hw-film.hw-cine.is-live .sf-cap {
-  border: 1px solid rgb(255 255 255 / 9%);
+  border: 1px solid var(--cine-edge);
   border-top: 2px solid var(--accent);
   border-radius: 16px;
-  background: rgb(9 11 17 / 76%);
-  color: #f3f1ec;
-  box-shadow: 0 30px 80px -30px rgb(0 0 0 / 85%);
+  background: var(--cine-glass);
+  color: var(--cine-ink);
+  box-shadow: 0 30px 80px -30px var(--cine-shadow);
   backdrop-filter: blur(16px) saturate(1.15);
   transform: translateY(16px);
   transition:
@@ -58,13 +74,35 @@
   transform: none;
 }
 .hw-film.hw-cine.is-live .sf-cap > p {
-  color: rgb(243 241 236 / 80%);
+  color: var(--cine-ink-soft);
 }
 .hw-film.hw-cine.is-live .sf-cap .sf-badge {
   background: var(--accent);
-  color: #0b0c10;
+  color: var(--bg);
 }
+.hw-film.hw-cine.is-live .sf-cap[data-chapter='stage'] .sf-badge,
+.hw-film.hw-cine.is-live .sf-cap[data-chapter='check'] .sf-badge,
+.hw-film.hw-cine.is-live .sf-cap[data-chapter='account'] .sf-badge {
+  color: #18181b;
+}
+/* the rail on the theme's glass, its words in the theme's ink (the clay floor's rail is a dark pill on the sky) */
 .hw-film.hw-cine.is-live .sf-rail {
-  background: rgb(9 11 17 / 72%);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 8%);
+  background: var(--cine-glass);
+  box-shadow: inset 0 0 0 1px var(--cine-edge);
+  color: var(--cine-ink);
+}
+.hw-film.hw-cine.is-live .sf-rail .sf-play {
+  border-color: var(--border-strong);
+  color: var(--cine-ink);
+}
+.hw-film.hw-cine.is-live .sf-rail .sf-skip {
+  color: var(--cine-ink-soft);
+}
+.hw-film.hw-cine.is-live .sf-rail .sf-track-line {
+  background: var(--border-strong);
+}
+.hw-film.hw-cine.is-live .sf-rail .sf-stop.is-letter:not(.on):not(.past) > span {
+  border-color: var(--border-strong);
+  background: var(--bg-elev);
+  color: var(--cine-ink);
 }

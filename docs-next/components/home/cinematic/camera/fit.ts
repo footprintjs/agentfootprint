@@ -10,6 +10,8 @@ export interface View {
   readonly W: number;
   readonly H: number;
   readonly o: ResizeOpts;
+  /** Pixels from the top that a page part over the canvas covers (a record's header): the free room starts below them. */
+  readonly clear?: number;
 }
 
 /** Which way the camera looks: `yaw` round the table, `pitch` down onto it. */
@@ -19,11 +21,11 @@ export interface Angle {
 }
 
 /** The free room on the screen, in pixels: what the captions, the header and the rail leave. */
-export function freeRoom({ W, H, o }: View) {
+export function freeRoom({ W, H, o, clear = 0 }: View) {
   const still = !!o.still;
   const portrait = !!o.portrait;
   const left = still || portrait ? 0 : (o.gutter ?? 24) * 1.5 + (o.capW ?? 0);
-  const top = still ? 0 : (o.head ?? 0) + (portrait ? (o.capZone ?? 0) + 44 : 0);
+  const top = still ? 0 : Math.max((o.head ?? 0) + (portrait ? (o.capZone ?? 0) + 44 : 0), clear);
   const bottom = still ? H : H - (o.rail ?? 54) - 6;
   return { left, top, w: Math.max(120, W - left - (still ? 0 : 8)), h: Math.max(120, bottom - top) };
 }
