@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [21.9.0] - 2026-12-18
+
+### Added
+
+- **Check answer fields against the tool message sent to the answering provider.**
+  Choose `projection: 'served'` in `toolFieldVerification`. An optional trusted
+  `target` checks the effective argument, original returned identity and proposed
+  answer separately. Missing evidence stays unverified. The helper still observes
+  by default and honors an enforcing base policy. New validation reports label
+  served, host and parent readings. Existing host comparisons keep their behavior.
+
+- **Check whether an answer claims a longer period than the evidence covers.**
+  Pass `timeClaim` to `.namesAndNumbersFromEvidence()` to compare one declared
+  interval with the requested time, the tool's actual read, retention and optional
+  sample coverage. The assessment keeps the decisions before and after correction.
+  Assist reports the gap. Guard and rails can use one shared correction with tools
+  off. Rails withholds a persistent overclaim or a rejected typed candidate.
+  Omit the option to keep the existing behavior.
+
 ## [21.8.0] - 2026-12-16
 
 ### Added
