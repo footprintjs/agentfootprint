@@ -204,6 +204,8 @@ const NAMES = {
     'reliabilityFailCauseMessage',
     'unsupported',
     'unsupportedValues',
+    'timeScope',
+    'timeClaim',
     'evidenceRecovery',
     'requestReplay',
     'priorRequestReplay',

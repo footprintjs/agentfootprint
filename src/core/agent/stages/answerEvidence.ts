@@ -23,7 +23,7 @@ import type { EvidenceJudge } from '../../../answer-validation/index.js';
 import { canRecordSourceLinkPath } from '../../../redaction/runRedaction.js';
 import type { LLMMessage } from '../../../provider-contract/types.js';
 import { checkAnswer, clip } from '../evidence/gate.js';
-import { readAnswer } from '../evidence/extract.js';
+import { readAnswer, type AnswerReadOptions } from '../evidence/extract.js';
 import type { EvidenceCorpus } from '../evidence/evidenceIndex.js';
 import type { CheckSourceMatch } from '../evidence/sourceMatches.js';
 import type { EvidenceVerdict, ResolvedEvidenceGate } from '../evidence/types.js';
@@ -38,7 +38,12 @@ type ObservedAnswer = {
   readonly text: string;
   readonly rows: readonly SourceLinkRow[];
 };
-type Judgement = { verdict: EvidenceVerdict; observation?: ObservedAnswer };
+type Duration = AnswerReadOptions['duration'];
+type Judgement = {
+  verdict: EvidenceVerdict;
+  observation?: ObservedAnswer;
+  duration?: Duration & { readonly text: string };
+};
 
 interface PendingCheck {
   readonly judge: (text: string) => Judgement;
@@ -118,10 +123,15 @@ export function answerEvidenceJudge(
   },
 ) {
   const { gate, evidence, history, exempt, derived, figures, typedAnswer } = params;
-  const judgeProse = (text: string, onSourceMatch?: CheckSourceMatch): EvidenceVerdict =>
+  const judgeProse = (
+    text: string,
+    duration?: Duration,
+    onSourceMatch?: CheckSourceMatch,
+  ): EvidenceVerdict =>
     checkAnswer(text, {
       gate,
       evidence,
+      duration,
       ...(derived !== undefined && { derived }),
       // The figures dial: the results' numbers, folded for the derivation
       // question (`evidence/figures.ts`). Off → not built, the verdict as it was.
@@ -142,36 +152,40 @@ export function answerEvidenceJudge(
           scope.turnNumber as number,
         )
       : undefined;
-  const scriptJudgement =
-    turnScripts === undefined
-      ? undefined
-      : scriptJudge({
-          judgeProse,
-          valuesIn: (text) =>
+  const scriptsDropped = turnScripts === undefined ? undefined : scope.scriptsDropped;
+  return {
+    turnScripts,
+    judge(text: string, checkedIn: CheckedIn, duration?: Duration): Judgement {
+      // Only the same bytes may reuse this position, including after a
+      // script cut or a schema transformation. Never re-run the host reader.
+      const bound =
+        duration === undefined
+          ? {}
+          : { duration: { text, start: duration.start, end: duration.end } };
+      if (turnScripts !== undefined) {
+        const scriptJudgement = scriptJudge({
+          judgeProse: (prose) => judgeProse(prose, prose === text ? duration : undefined),
+          valuesIn: (prose) =>
             new Set(
-              readAnswer(text, gate, {
+              readAnswer(prose, gate, {
+                duration: prose === text ? duration : undefined,
                 ...(figures !== undefined && {
-                  figures: figures.figureCheckOf(text, history, gate).numbers,
+                  figures: figures.figureCheckOf(prose, history, gate).numbers,
                 }),
                 exactTokens: evidence.values,
               }).candidates.map((c) => clip(c.value)),
             ),
           turn: turnScripts,
-          ...(scope.scriptsDropped !== undefined && {
-            scriptsDropped: scope.scriptsDropped as number,
-          }),
+          ...(scriptsDropped !== undefined && { scriptsDropped: scriptsDropped as number }),
         });
 
-  return {
-    turnScripts,
-    judge(text: string, checkedIn: CheckedIn): Judgement {
-      // Script removal changes the string's coordinates. Never attach offsets
-      // from the reduced copy to the original answer.
-      if (scriptJudgement !== undefined) return { verdict: scriptJudgement(text) };
+        return { verdict: scriptJudgement(text), ...bound };
+      }
       const captured =
         evidence.occurrences === undefined ? undefined : observe(scope, text, checkedIn);
       return {
-        verdict: judgeProse(text, captured?.match),
+        verdict: judgeProse(text, duration, captured?.match),
+        ...bound,
         ...(captured !== undefined && { observation: captured.observation }),
       };
     },
@@ -181,13 +195,14 @@ export function answerEvidenceJudge(
 /** File the actual draft check and the same judge for a canonical candidate. */
 export function noteAnswerEvidence(
   scope: Scope,
-  judge: (text: string, checkedIn: CheckedIn) => Judgement,
+  judge: (text: string, checkedIn: CheckedIn, duration?: Duration) => Judgement,
   checked: Judgement,
   checkedIn: CheckedIn,
   revised: boolean,
 ): void {
+  const { duration } = checked;
   JUDGES.set(scope, {
-    judge: (text) => judge(text, 'written'),
+    judge: (text) => judge(text, 'written', duration?.text === text ? duration : undefined),
     revised,
     checkedIn,
     ...(checked.observation !== undefined && { observation: checked.observation }),

@@ -44,10 +44,15 @@ export const inventoriedCalls = [
     sites: [[`${toolCalls}/decorators/limitsOperations.ts`, 'refuseOverCeiling']],
   },
   {
+    writer: `${toolCalls}/observation/callSettlement`,
+    exportName: 'recordServedBody',
+    sites: [[`${toolCalls}/execution/dispatchCall.ts`, 'dispatchCall']],
+  },
+  {
     writer: `${agent}/honesty/libraryResultLimits`,
     exportName: 'recordServedLimits',
     sites: [
-      [`${toolCalls}/execution/dispatchCall.ts`, 'dispatchCall'],
+      [`${toolCalls}/observation/callSettlement.ts`, 'recordServedBody'],
       [`${toolCalls}/resume/ask.ts`, 'resumeAsk'],
       [`${toolCalls}/resume/checkIn.ts`, 'resumeCheckIn'],
       [`${toolCalls}/resume/credential.ts`, 'resumeCredential'],

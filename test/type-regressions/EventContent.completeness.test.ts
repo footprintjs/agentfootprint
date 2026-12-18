@@ -264,6 +264,10 @@ const window = (canary: string, at: string) => ({
 });
 
 const ORDERS_CALL_OCCURRENCE: CallOccurrenceKey = [1, 2, 3, 4, 0];
+const timeRange = (canary: string, key: 'asked' | 'read' | 'held' | 'claimed' | 'samples') => ({
+  from: leaf(canary, `timeClaim.${key}.from`),
+  to: leaf(canary, `timeClaim.${key}.to`),
+});
 const REFUND_CALL_OCCURRENCE: CallOccurrenceKey = [1, 2, 3, 4, 1];
 const EMAIL_CALL_OCCURRENCE: CallOccurrenceKey = [5, 6, 7, 8, 0];
 
@@ -323,6 +327,20 @@ const CANARY_PAYLOAD: {
     action: 'flagged',
     afterRevision: false,
     evidenceTruncated: false,
+    timeClaim: {
+      id: 'orders',
+      toolCallId: 'call-1',
+      callOccurrenceKey: ORDERS_CALL_OCCURRENCE,
+      status: 'overclaim',
+      reason: 'read-too-short',
+      asked: timeRange(c, 'asked'),
+      read: timeRange(c, 'read'),
+      held: timeRange(c, 'held'),
+      claimed: timeRange(c, 'claimed'),
+      samples: timeRange(c, 'samples'),
+      line: leaf(c, 'timeClaim.line'),
+      repair: 'unresolved',
+    },
     carriedBy: [{ toolCallId: 'call-1', values: 2, only: 1 }],
     stagedRefs: [{ ref: 'artifact:rows-1', kind: 'dataset/rows' }],
     spenderTools: ['chart_rows'],

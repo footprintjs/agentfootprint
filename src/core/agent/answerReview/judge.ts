@@ -52,6 +52,7 @@ export function judgeAnswerReview(
   earlyStop: 'max-iterations' | 'cost-budget' | undefined,
   denied: boolean,
   draft: string,
+  correctionSpent = false,
 ): boolean {
   const recorded = scope.answerReviewMode;
   // Seed writes the mode on every run of an armed agent; a hand-built chart
@@ -73,7 +74,7 @@ export function judgeAnswerReview(
   if (mode === 'off') return skip('off');
   if (denied) return skip('denied');
   if (earlyStop !== undefined || scope.wrapUpAsked === true) return skip('stopped-early');
-  if (noBudget(scope)) return skip('no-budget');
+  if (correctionSpent || noBudget(scope)) return skip('no-budget');
 
   const found = preAnswerReasons(preAnswerRecordOf(scope, arm.reads));
   if (found.length === 0) return skip('no-reasons');

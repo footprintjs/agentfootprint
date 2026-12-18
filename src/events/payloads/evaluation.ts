@@ -154,17 +154,14 @@ export interface AgentOutputSchemaRetryPayload {
  * 9.35.0) — fired once per would-be-final answer the gate judged, whatever
  * the posture and whatever the outcome.
  *
- * It rides the emit channel rather than a CommitBundle because it is a fact
- * about ONE attempt, not conversation state; the only thing that reaches the
- * commit log is the terminal verdict (`unsupportedValues`), which the boundary
- * needs.
- *
- * **What this event does NOT claim:** the check catches values that appear in
- * no tool result. It cannot see a false statement assembled from real values,
- * so `action: 'grounded'` means "every name and number was read from
- * somewhere", never "the answer is true".
+ * Each event describes one attempt. With a declared time claim, the
+ * assessment retains the decisions before and after a correction. A
+ * grounded action covers the values looked up and any declared interval.
+ * It makes no claim about the truth of the answer as a whole.
  */
 export interface AgentEvidenceCheckedPayload {
+  /** The optional declared time comparison, including the first decision before any revision. */
+  readonly timeClaim?: import('../../time/claim.js').TimeClaimDecision;
   /** The ReAct iteration that produced the judged answer. */
   readonly iteration: number;
   /** The posture in force — `'assist'` records only, `'guard'` may revise
@@ -194,17 +191,16 @@ export interface AgentEvidenceCheckedPayload {
     readonly region?: 'prose' | 'code';
   }[];
   /**
-   *   • `'grounded'`       — every value was found; the answer stands.
-   *   • `'revision-asked'` — the values went back to the model for one more
-   *                          turn (emitted by the EvidenceRecheck branch).
-   *   • `'flagged'`        — the answer ships carrying them, on the record.
-   *   • `'refused'`        — `'rails'`: the answer was withheld and the
-   *                          boundary raises `UnsupportedValuesError`.
+   * - grounded means the checked values and any declared time scope passed.
+   * - revision-asked sends a value or interval mismatch to EvidenceRecheck.
+   * - flagged records an issue without withholding the answer at this gate.
+   *   An unverified interval alone produces this action with an empty
+   *   unsupported list and the reason in timeClaim. It spends no retry.
+   * - refused withholds the answer under rails.
    */
   readonly action: 'grounded' | 'flagged' | 'revision-asked' | 'refused';
-  /** True when this judgement ran on an answer a revision already corrected —
-   *  which is how a reader tells "the revision fixed it" (`grounded`, after
-   *  revision) from "it did not" (`flagged`/`refused`, after revision). */
+  /** True for a draft following a correction. See timeClaim.repair for
+   *  the result of comparing the same interval claim across attempts. */
   readonly afterRevision: boolean;
   /** Set when the evidence index hit its ceiling and could not hold every
    *  tool result. The gate then records its verdict WITHOUT acting on it —

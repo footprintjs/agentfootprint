@@ -16,16 +16,12 @@
  *
  * ## What the line may say
  *
- * The owner's five words, in precedence order — ask > not sure > known >
- * consistent > not assessed — each rendered from the fold's value and reasons
- * alone (`assessment/assess.ts` · `assessAnswer`), never from how sure the
- * model sounded. "Consistent with the run's record" is never "known" and never
+ * The owner's five words come from the fold, in precedence order — ask >
+ * not sure > known > consistent > not assessed. Consistent never means
  * "verified". A reason is named by what the record holds, in the past tense of
- * the run that holds it. The ONE place the line prints a value is an assumed
- * argument, and then only in the tool's own argument view (a value that view
- * hides is said to be hidden, never printed) — the "Assumed" block's rule, so
- * "the standing line owns the assumed sentence" whenever both arms are on:
- * one composer for one fact.
+ * the run that holds it. Assumed arguments use the tool's own argument view,
+ * as in the "Assumed" block. A declared time claim can add a library-written
+ * sentence from retained intervals.
  *
  * ## What it never does
  *
@@ -80,8 +76,9 @@ export {
  * 11: witnessed offers for declared sources that were left unchecked.
  * 12: the missing column on a cited source.
  * 13: an accepted request left out a declared source holder.
+ * 14: the retained scope of a declared time claim.
  */
-export const STANDING_LINE_VERSION = 13;
+export const STANDING_LINE_VERSION = 14;
 
 /**
  * WHEN the line is said — `.answerLayer({ standingLine: { when } })`:
@@ -406,6 +403,8 @@ function reasonClause(
   reason: Exclude<AssessmentReason, 'argument-assumed'>,
   names: StandingNames | undefined,
 ): string {
+  const time = names?.timeClauses?.get(reason);
+  if (time) return time;
   if (reason === 'ungrounded-entity') {
     const entity = names?.details?.get(reason)?.ungroundedEntity;
     if (entity !== undefined) {
@@ -566,8 +565,10 @@ export function standingLineOf(
   switch (data.standing) {
     case 'ask':
       return `${opening}the run stopped to ask a question before it could answer.`;
-    case 'not-sure':
-      return `${opening}${reasonClauses(data, assumed, rewritten, names).join('; ')}.`;
+    case 'not-sure': {
+      const warning = `${opening}${reasonClauses(data, assumed, rewritten, names).join('; ')}.`;
+      return names?.timeScopeLine ? `${warning} ${names.timeScopeLine}` : warning;
+    }
     case 'known':
       return `${opening}the app's answer checks passed this exact answer.`;
     case 'consistent': {

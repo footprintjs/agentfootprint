@@ -52,6 +52,7 @@ export function answerLayerReadsFor(
       configuration.artifactStore !== undefined ||
       environment.windowStage !== undefined,
     evidenceGate: configuration.evidenceGate !== undefined,
+    timeClaim: configuration.evidenceGate?.timeClaim !== undefined,
     answerValidation: configuration.answerValidationConfig !== undefined,
     citations: configuration.citationOptions !== undefined,
     inputs: environment.inputsArmed,
@@ -172,6 +173,9 @@ export function chartDependencies(
     // gets no branch and no stage, the same conditional-mount law as above.
     ...(this.configuration.evidenceGate !== undefined && {
       hasEvidenceGate: true,
+      ...(this.configuration.evidenceGate.timeClaim !== undefined && {
+        hasTimeClaim: true as const,
+      }),
       ...(this.configuration.evidenceGate.posture !== 'assist' && {
         evidenceRecheckStage: buildEvidenceRecheckStage(
           this.configuration.evidenceGate,

@@ -1,3 +1,10 @@
+import {
+  failedTimeCandidate,
+  timeJudgementOf,
+  timeRevisionAvailable,
+  type TimeJudgement,
+} from './timeJudgement.js';
+import { judgeTimeCandidate } from './timeCandidate.js';
 import { referenceRefusalRow } from '../findings/refusal.js';
 import { findingsReferenceRefusal } from '../findings/admission.js';
 import { honestyHistory } from '../skillContext/honestyView.js';
@@ -129,6 +136,9 @@ export interface InputsRouteArm {
    * agent's graph: the optional-family law). Absent → the gate as it was.
    */
   readonly timeLineage?: true;
+  readonly claimFacts?: (
+    tool: string,
+  ) => import('../../../time/convert.js').PeriodFacts | undefined;
 }
 
 /** This turn's time spellings by lineage — see `./timeLineage.ts` · `timeLineageOf`. */
@@ -551,33 +561,8 @@ function fileHeld(queue: Filing | undefined): void {
   for (const effect of queue.splice(0)) effect();
 }
 
-/**
- * Judge a WOULD-BE-FINAL answer against the evidence this turn actually read
- * (9.35.0) — `.namesAndNumbersFromEvidence()`.
- *
- * Called only at a moment the decider is about to return `'final'`, and never
- * on a denied answer (a withheld answer is not re-asked and not flagged) nor
- * on one that already failed its output schema (it is about to be replaced
- * wholesale, so grounding it would be paying for a turn twice). It runs AFTER
- * the step judge for the same reason: an answer that is about to be nudged is
- * not the final answer yet.
- *
- * The check itself is deterministic set membership — no model call, no
- * embedding, no judge. See `../evidence/gate.ts` for why that is the one
- * non-negotiable property of this feature.
- *
- * Four outcomes, one `evidence_checked` event each (the `'revision-asked'`
- * one is emitted by the branch stage, where the work is — the `steps_unfinished
- * { action: 'nudged' }` precedent):
- *
- *   • clean → `'grounded'`, nothing else happens;
- *   • unsupported values, posture can revise, revision unspent, no limit fired
- *     → `'evidence-recheck'`: the branch names them back and loops once;
- *   • unsupported values, nothing left to try, posture `'rails'` → `'refused'`:
- *     the verdict is committed and the boundary raises instead of returning;
- *   • otherwise → `'flagged'`: the answer ships unchanged with the fact on the
- *     record and one warning naming the values.
- */
+/** Only an answer ready for delivery reaches this decision. An optional interval
+ * comparison shares the same revision and refusal as the names and numbers. */
 function judgeEvidence(
   scope: TypedScope<AgentState>,
   gate: ResolvedEvidenceGate | undefined,
@@ -615,6 +600,7 @@ function judgeEvidence(
    *  an evidence agent's bytes do not change; only a draft the REVIEW
    *  replaces files nothing. Absent → every effect runs in place. */
   filing?: Filing,
+  comparison?: TimeJudgement,
 ): 'evidence-recheck' | undefined {
   if (gate === undefined) return undefined;
   const answer = (scope.llmLatestContent as string | undefined) ?? '';
@@ -622,7 +608,7 @@ function judgeEvidence(
   const afterRevision = scope.evidenceRevisionSpent === true;
   // An empty answer states nothing. `stoppedEarly` already reports why it is
   // empty; adding "and it cited nothing" would be noise about a non-answer.
-  if (answer === '') {
+  if (answer === '' && comparison === undefined) {
     // …but the recency row still has to say it could not run. An armed check
     // that files nothing is indistinguishable from an unhooked one.
     file(filing, () => noteRecency(noticePriorTurnEvidence, integrityLedger, 'unreachable'));
@@ -648,7 +634,15 @@ function judgeEvidence(
     figures,
     typedAnswer,
   });
-  const checked = judge(answer, checkedIn);
+  const checked = judge(answer, checkedIn, comparison?.duration);
+  const decision = comparison?.decision;
+  const overclaim = decision?.status === 'overclaim';
+  if (decision !== undefined) {
+    file(filing, () => {
+      const first = afterRevision ? scope.timeScope?.[0] : undefined;
+      scope.timeScope = first === undefined ? [decision] : [first, decision];
+    });
+  }
   const verdict = checked.verdict;
   /** The script match's verdict on this draft's blocks, as plain data — absent unarmed. */
   const scripts = verdict.scripts === undefined ? undefined : copyScriptsVerdict(verdict.scripts);
@@ -662,14 +656,8 @@ function judgeEvidence(
     );
   };
 
-  // ── THE CLAIM SEAM'S RECENCY READ (9.83.0) — `prior-turn-evidence` ──
-  // Judged on EVERY outcome, clean or flagged, and before the branch below
-  // returns: "grounded" and "grounded, but every value is four turns old"
-  // are different facts about the same answer, and an answer that is about
-  // to be revised for a fabrication can still be resting on stale evidence
-  // for everything else it says. Detection only — it never chooses a branch,
-  // so the revise/refuse/flag decision below is byte-for-byte the one every
-  // release since 9.35.0 made.
+  // Recency is independent of the verdict. Record stale evidence even
+  // for a draft that will be revised for other reasons.
   if (noticePriorTurnEvidence === true) {
     file(filing, () => {
       const recency = priorTurnEvidenceOf(verdict.grounding, iteration);
@@ -683,23 +671,9 @@ function judgeEvidence(
     });
   }
 
-  // ── THE TOWERS (9.110.0, `.findings()` beside the gate) ─────────────
-  // Over the values the extractor found AND a tool result carried
-  // (`verdict.grounded`), against the ledger's current standings
-  // (`foldLedger`, the ledger's own fold): a value whose every carrier the
-  // model itself declared open, noise or ruled-out is filed as a contingent
-  // row through the one writer (`findings/contingent.ts` is the rule). The
-  // record's sibling of the recency read above: detection only, it chooses
-  // no branch — the revise/refuse/flag decision below is byte-for-byte the
-  // one it always was, and a draft about to be revised files its rows too,
-  // because the re-ask is the one call that can re-establish the value and
-  // the served piece carries the line to it. Gated on the ledger's arm and
-  // on the fold holding a set-aside standing at all, so a model that
-  // declared only facts, or nothing, reads nothing further — and REFUSED
-  // outright when the index hit its ceiling (`evidence.truncated`, the
-  // same flag that downgrades the gate to record-only below): a result
-  // past the cut carried nothing into the index, so a fact carrier there is
-  // invisible and a row read off the prefix would be a false accusation.
+  // File a contingent value only if every carrier was set aside. A partial
+  // index might omit a carrier, so it can never establish this finding.
+  // Like recency, this runs on every draft and never chooses a branch.
   if (findings === true && !evidence.truncated && verdict.grounded.length > 0) {
     file(filing, () => {
       const rows = [...((scope.findingsLedger as FindingsLedger | undefined) ?? [])];
@@ -725,7 +699,7 @@ function judgeEvidence(
   // stage only — not one byte of state; read only when it answers `'final'`.
   noteAnswerEvidence(scope, judge, checked, checkedIn, afterRevision);
 
-  if (verdict.unsupported.length === 0) {
+  if (verdict.unsupported.length === 0 && !overclaim) {
     file(filing, () => {
       fileTimeDerived(scope, verdict.derived, iteration);
       typedEmit(scope, 'agentfootprint.agent.evidence_checked', {
@@ -734,7 +708,8 @@ function judgeEvidence(
         candidates: verdict.candidates,
         lookedUp: verdict.lookedUp,
         unsupported: [],
-        action: 'grounded',
+        action: decision?.status === 'not-checked' ? 'flagged' : 'grounded',
+        ...(decision !== undefined && { timeClaim: decision }),
         afterRevision,
         ...(carriedBy !== undefined && { carriedBy }),
         ...(verdict.computed !== undefined && {
@@ -745,7 +720,7 @@ function judgeEvidence(
       fileScriptsShown();
       // The answer layer's witness (honesty layer 4): the clean verdict, on the
       // record — a flagged or refused one is committed already (below).
-      if (answerLayer === true) {
+      if (answerLayer === true && decision?.status !== 'not-checked') {
         recordFindings(scope, [
           groundedRowFrom({
             turn: scope.turnNumber as number,
@@ -772,13 +747,16 @@ function judgeEvidence(
     // A partial evidence index can call a grounded value fabricated. Acting
     // on one would be an accusation from a half-read corpus, so a truncated
     // index downgrades every posture to record-only.
-    !verdict.evidenceTruncated;
+    (overclaim || !verdict.evidenceTruncated) &&
+    (decision === undefined || timeRevisionAvailable(scope));
 
   if (mayRevise) {
     // The revised draft keeps today's filing: its recency and contingent rows
     // land before the revision's hand-off, exactly as on an unarmed agent.
     fileHeld(filing);
-    const values = verdict.unsupported.slice(0, MAX_REPORTED_VALUES);
+    const values = verdict.evidenceTruncated
+      ? []
+      : verdict.unsupported.slice(0, MAX_REPORTED_VALUES);
     const conclusion = gate.figures ? figures?.figuresConclusionLine(values) : undefined;
     // Under `code: 'match'`: keep the script, fix the values — the clause names
     // the calls by the record (`scripts/recovery.ts`).
@@ -799,16 +777,17 @@ function judgeEvidence(
     return 'evidence-recheck';
   }
 
-  const refused = gate.posture === 'rails' && !verdict.evidenceTruncated;
+  const refused = gate.posture === 'rails' && (overclaim || !verdict.evidenceTruncated);
   file(filing, () => {
     fileTimeDerived(scope, verdict.derived, iteration);
-    scope.unsupportedValues = {
-      values: verdict.unsupported.slice(0, MAX_REPORTED_VALUES),
-      candidates: verdict.candidates,
-      revised: afterRevision,
-      refused,
-      posture: gate.posture,
-    };
+    if (refused || verdict.unsupported.length > 0)
+      scope.unsupportedValues = {
+        values: verdict.unsupported.slice(0, MAX_REPORTED_VALUES),
+        candidates: verdict.candidates,
+        revised: afterRevision,
+        refused,
+        posture: gate.posture,
+      };
     typedEmit(scope, 'agentfootprint.agent.evidence_checked', {
       iteration,
       posture: gate.posture,
@@ -816,6 +795,7 @@ function judgeEvidence(
       lookedUp: verdict.lookedUp,
       unsupported: verdict.unsupported.slice(0, MAX_REPORTED_VALUES),
       action: refused ? 'refused' : 'flagged',
+      ...(decision !== undefined && { timeClaim: decision }),
       afterRevision,
       ...(verdict.evidenceTruncated && { evidenceTruncated: true }),
       ...(carriedBy !== undefined && { carriedBy }),
@@ -825,7 +805,7 @@ function judgeEvidence(
       ...(scripts !== undefined && { scripts }),
     });
     fileScriptsShown();
-    if (!refused) {
+    if (!refused && verdict.unsupported.length > 0) {
       // Only on the shipping path: a refusal raises a teaching error at the
       // boundary, and warning about an answer nobody receives is noise.
       // eslint-disable-next-line no-console
@@ -884,6 +864,8 @@ function noteRecency(
 function evidenceRecheckRationale(scope: TypedScope<AgentState>): string {
   const pending = scope.evidenceUnsupported;
   const count = pending?.values.length ?? 0;
+  if (count === 0)
+    return 'The answer claims more time than the evidence covers. Requesting one revision without tools.';
   return (
     `final answer states ${count} value(s) that appear in no tool result — ` +
     `naming them back to the model for one revision (at most once per turn)`
@@ -1272,6 +1254,8 @@ function buildJudgingDecider(
         undefined,
         changedCheckedAnswer(scope, preChain, emission),
         filing,
+        evidence?.timeClaim &&
+          (await timeJudgementOf(scope, evidence.timeClaim, inputs?.claimFacts)),
       ) === 'evidence-recheck'
     ) {
       restoreEmission(scope, emission);
@@ -1282,7 +1266,16 @@ function buildJudgingDecider(
     if (review !== undefined) {
       const { judgeAnswerReview, answerReviewRationale } = await loadAnswerReview();
       const draft = emission ?? (scope.llmLatestContent as string | undefined) ?? '';
-      if (judgeAnswerReview(scope, review, earlyStop, denied, draft)) {
+      if (
+        judgeAnswerReview(
+          scope,
+          review,
+          earlyStop,
+          denied,
+          draft,
+          evidence?.timeClaim !== undefined && scope.evidenceRevisionSpent === true,
+        )
+      ) {
         // A replaced draft files nothing: the held effects are dropped.
         restoreEmission(scope, emission);
         emitRouteDecided(scope, 'answer-review', answerReviewRationale(scope));
@@ -1319,8 +1312,9 @@ function buildEnforcingDecider(
   answer?: AnswerRouteArm,
 ): (scope: TypedScope<AgentState>) => Promise<RouteBranch> {
   return async (scope) => {
-    const negativeRepairSpent =
-      enforcement.negativeClaimsEnforced === true && scope.evidenceRevisionSpent === true;
+    const sharedRepairSpent =
+      (enforcement.negativeClaimsEnforced === true || evidence?.timeClaim !== undefined) &&
+      scope.evidenceRevisionSpent === true;
     const base = decideBranch(scope, evidence?.toolsOffAfterRevision === true);
     if (base.chosen !== 'final') {
       emitRouteDecided(scope, base.chosen, base.rationale);
@@ -1331,7 +1325,7 @@ function buildEnforcingDecider(
     // about to replace is not the final answer, so it is not middlewared, not
     // schema-judged and not grounded — the step nudge's reasoning, one branch
     // over. `false` for hasWrapUp short-circuits here in one comparison.
-    if (wantsWrapUp(scope, base.earlyStop, hasWrapUp && !negativeRepairSpent)) {
+    if (wantsWrapUp(scope, base.earlyStop, hasWrapUp && !sharedRepairSpent)) {
       emitRouteDecided(scope, 'wrap-up', wrapUpRationale(scope));
       settleWrapUp(scope, base.earlyStop, true);
       return 'wrap-up';
@@ -1405,7 +1399,7 @@ function buildEnforcingDecider(
     const failure =
       (enforcement.outputFormat !== undefined && scope.llmLatestNativeOutput === true
         ? nativeStopFailure(enforcement, scope.llmLatestStopReason)
-        : undefined) ?? judgeAnswer(scope.llmLatestContent as string, enforcement.parser);
+        : undefined) ?? judgeTimeCandidate(scope, enforcement);
 
     if (failure === undefined) {
       recordOutputAttempt(scope, {
@@ -1420,7 +1414,7 @@ function buildEnforcingDecider(
         stepPlanFor,
         base.earlyStop,
         answer,
-        negativeRepairSpent,
+        sharedRepairSpent,
       );
       if (steps === 'step-nudge') {
         return reAsk('step-nudge', stepNudgeRationale(scope));
@@ -1442,6 +1436,9 @@ function buildEnforcingDecider(
           figures,
           true,
           changedCheckedAnswer(scope, preChainAnswer, emission),
+          undefined,
+          evidence?.timeClaim &&
+            (await timeJudgementOf(scope, evidence.timeClaim, inputs?.claimFacts)),
         ) === 'evidence-recheck'
       ) {
         return reAsk('evidence-recheck', evidenceRecheckRationale(scope));
@@ -1492,10 +1489,11 @@ function buildEnforcingDecider(
     // can fix — the `brokenByChain` reasoning. It stands, exhausted, named.
     if (
       attempt <= enforcement.retries &&
+      (evidence?.timeClaim === undefined || (!sharedRepairSpent && timeRevisionAvailable(scope))) &&
       brokenByChain === undefined &&
       failure.stopReason !== 'refusal' &&
       (enforcement.negativeClaimsEnforced !== true ||
-        (!negativeRepairSpent && base.earlyStop === undefined && scope.wrapUpAsked !== true))
+        (!sharedRepairSpent && base.earlyStop === undefined && scope.wrapUpAsked !== true))
     ) {
       // The retry stage writes the correction and files the row, because it
       // is the one that knows what it wrote. This is the hand-off.
@@ -1507,10 +1505,8 @@ function buildEnforcingDecider(
       );
     }
 
-    // Out of retries — or holding an answer no retry could fix. The answer
-    // stands as the run's answer; `runTyped()` throws on it at the boundary
-    // exactly as it did before any of this existed, and `.outputFallback()`
-    // still gets its turn there.
+    // The terminal schema failure cannot supply a typed time claim.
+    if (evidence?.timeClaim) failedTimeCandidate(scope, evidence);
     recordOutputAttempt(scope, {
       attempt,
       iteration: scope.iteration as number,
@@ -1533,12 +1529,9 @@ function buildEnforcingDecider(
     // typed stratum to compare. Unreachable, stated per claim — never
     // silence, and never a pass.
     noteUncompared(scope, claims, integrityLedger);
-    // A schema-exhausted answer is still a would-be-final one, and the step
-    // table is unconditional on schema state: steps remaining + nudge
-    // unspent → one teaching re-ask (its turn may well fix both). Not after
-    // a REFUSAL (`'native'`): the model declined, and no nudge re-asks it.
+    // An unarmed schema failure still admits the existing step nudge.
     const steps =
-      failure.stopReason === 'refusal'
+      failure.stopReason === 'refusal' || evidence?.timeClaim
         ? undefined
         : judgeUnfinishedSteps(
             scope,
@@ -1580,16 +1573,7 @@ function buildEnforcingDecider(
 /**
  * File — and announce — a run whose answer does not satisfy its own contract.
  *
- * Three channels, for the reason `routeEarlyStop.ts · recordEarlyStop` has three: before 8.18.0
- * this moment had ZERO. `run()` returned the contract-violating string, no
- * event fired, nothing was warned, and under the default `retries: 0` not even
- * a ledger row existed — the run's own record could not show that a contract
- * had been declared, let alone missed. `runTyped()` threw, which helps exactly
- * the callers who were already asking.
- *
- * It does NOT throw. `run()` returns a string by contract, and an answer that
- * failed validation is still what the model said — the caller who wants a
- * raise has `runTyped()`, and that choice stays theirs.
+ * The terminal boundary, including an armed time gate, decides delivery.
  */
 function recordContractUnmet(
   scope: TypedScope<AgentState>,
@@ -1635,23 +1619,25 @@ function recordContractUnmet(
   const quoted = runKeepsOut(scope, 'rawOutput') ? 'its message is kept out' : failure.error;
   // eslint-disable-next-line no-console
   console.warn(
-    `[agentfootprint] this run's answer does NOT satisfy the output schema ` +
-      `(${failure.stage}: ${quoted})` +
-      (brokenBy !== undefined
-        ? `. The model's own answer PASSED — the output rule '${brokenBy}' rewrote it into one ` +
-          `that does not, so it was not re-asked: re-asking cannot fix a rule.`
-        : retriesSpent > 0
-        ? `, after ${retriesSpent} corrective re-ask(s) that were billed.`
-        : `. No re-ask was configured — .outputSchema(parser, { retries: 1 }) buys one.`) +
-      (facts.answerValidationEnforced === true
-        ? ` The configured .answerValidation() boundary must approve the terminal answer before ` +
-          `either run() or runTyped() can deliver it.`
-        : ` run() hands back the raw answer as it always has; runTyped() throws OutputSchemaError ` +
-          `on it` +
-          (fallbackConfigured
-            ? `, and this agent's .outputFallback() tiers run there — run() does not reach them.`
-            : `.`)) +
-      ` Read agent.outputContractUnmet() for the same facts after the run.`,
+    scope.unsupportedValues?.refused === true
+      ? '[agentfootprint] The output schema failed. Time rails withheld the unchecked answer. Read agent.outputContractUnmet() for details.'
+      : `[agentfootprint] this run's answer does NOT satisfy the output schema ` +
+          `(${failure.stage}: ${quoted})` +
+          (brokenBy !== undefined
+            ? `. The model's own answer PASSED — the output rule '${brokenBy}' rewrote it into one ` +
+              `that does not, so it was not re-asked: re-asking cannot fix a rule.`
+            : retriesSpent > 0
+            ? `, after ${retriesSpent} corrective re-ask(s) that were billed.`
+            : `. No re-ask was configured — .outputSchema(parser, { retries: 1 }) buys one.`) +
+          (facts.answerValidationEnforced === true
+            ? ` The configured .answerValidation() boundary must approve the terminal answer before ` +
+              `either run() or runTyped() can deliver it.`
+            : ` run() hands back the raw answer as it always has; runTyped() throws OutputSchemaError ` +
+              `on it` +
+              (fallbackConfigured
+                ? `, and this agent's .outputFallback() tiers run there — run() does not reach them.`
+                : `.`)) +
+          ` Read agent.outputContractUnmet() for the same facts after the run.`,
   );
 }
 

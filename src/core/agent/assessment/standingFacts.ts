@@ -39,6 +39,8 @@ export interface StandingNames {
   readonly submittedSourcesConflict?: true;
   readonly executionClaimContradiction?: true;
   readonly executionClaimUnverified?: true;
+  readonly timeScopeLine?: string;
+  readonly timeClauses?: ReadonlyMap<AssessmentReason, string>;
 }
 
 /** Reconstruct exact older warning variants from the same retained evidence. */
@@ -115,7 +117,10 @@ export function standingFactsOf(
   const unreachable = assessment.reasons.find((r) => r.reason === 'check-unreachable')?.witness;
   const gaps = unreachable === undefined ? undefined : unreachableWitnessGroups(unreachable);
   const unsupported = assessment.reasons.find((r) => r.reason === 'unsupported-claim')?.witness;
+  const timeScopeLine = assessment.timeScope?.at(-1)?.line;
   return {
+    ...(assessment.timeScope && { timeClauses: timeClausesOf(assessment) }),
+    ...(timeScopeLine !== undefined && { timeScopeLine }),
     ...(libraryLimits !== undefined && { libraryLimits }),
     ...(retrievalWarnings !== undefined && { retrievalWarnings }),
     sources: sourcesByReason(assessment),
@@ -140,4 +145,17 @@ export function standingFactsOf(
     ...(unreachable?.length &&
       unreachable.every(isExecutionClaimWitness) && { executionClaimUnverified: true as const }),
   };
+}
+
+/** Do not attribute host-declared sample bounds to a tool or a missing claim to a validator. */
+function timeClausesOf(assessment: AnswerAssessment): ReadonlyMap<AssessmentReason, string> {
+  const clauses = new Map<AssessmentReason, string>();
+  for (const { reason, witness } of assessment.reasons) {
+    if (!witness.every((p) => p.kind === 'state' && p.key === 'timeScope')) continue;
+    if (reason === 'coverage-gap')
+      clauses.set(reason, 'the reported samples do not cover the requested period');
+    if (reason === 'claim-unsettled')
+      clauses.set(reason, 'the time scope of the answer was not checked');
+  }
+  return clauses;
 }

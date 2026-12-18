@@ -111,7 +111,12 @@ export function refusalVerdictOf(
           values: verdict.values,
           candidates: verdict.candidates,
           revised: verdict.revised,
-          message: evidenceRefusalSentence(verdict.values, 'rails', verdict.revised),
+          message:
+            verdict.values.length === 0 && state.outputContractUnmet !== undefined
+              ? 'The output schema failed. The time claim could not be checked, so the answer was withheld.'
+              : verdict.values.length === 0
+              ? 'The answer claims an interval outside the time covered by the evidence. State only the supported interval.'
+              : evidenceRefusalSentence(verdict.values, 'rails', verdict.revised),
         },
       };
     }

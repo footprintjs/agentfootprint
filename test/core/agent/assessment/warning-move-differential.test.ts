@@ -25,6 +25,8 @@ const legacy = JSON.parse(
 // The recorded coverage case includes the Answer Account template version.
 // #468 raised it from 24 to 25. #486 raised it to 26 for the new retrieval templates.
 // Set 27 adds the source consultation reason to that table.
+// Set 28 adds sample gaps and unverified time scope. This legacy recording
+// uses neither. Check its previous digest separately below.
 const before: Readonly<Record<string, string>> = {
   'clean, two calls': '94812b2e229fec380a2615ddc09f172c3a6364e1d9680e187cdc94196a0fd9b1',
   'clean, the same id twice': '18bfe1296e6eddf95a2079fd85b098d8e26c75705316edaa08ea4abf5433cd96',
@@ -38,7 +40,7 @@ const before: Readonly<Record<string, string>> = {
   'the call is refused': '6df690ac9fd558cd155ce0f2c961b730fce78540cce90f437c11835471cc0a20',
   'the result is kept out, ground not covered':
     '5e699729cbb28a31cb9655a243d26dee03955dfae3f4d27e29b3739c3ce4d118',
-  'recorded coverage': 'a0f307185ebd9e65ba8b7d3e75bd674cf539910cd0913e151216afe3e1b23e33',
+  'recorded coverage': '4ad7cd4abb2a82446892a98afaa2271ee7d7c06d90fa3d1c8c4e0ed1f2e7e5ee',
   'waiting on a person': 'b7b3717025a682a8433b2d1d492ad835229a6bb78a0e36ff6cad8819841a02e1',
   'resumed answer': '62c3c38ed3ed30a9264c56728a0abeba36688581af27e87c02126118b926242c',
 };
@@ -60,10 +62,14 @@ it('preserves full fold and served warning bytes from before the stage move', as
     Object.entries(legacy).map(([name, { recording }]) => [name, hash(assessAnswer(recording))]),
   );
   const field = fixtureA();
-  actual['recorded coverage'] = hash({
-    assessment: assessAnswer(field, HOST_APP_DECLARATIONS),
-    account: accountForAnswer(field, HOST_APP_DECLARATIONS, { runId: FLAGSHIP_RUN_ID }),
-  });
+  const assessment = assessAnswer(field, HOST_APP_DECLARATIONS);
+  const account = accountForAnswer(field, HOST_APP_DECLARATIONS, { runId: FLAGSHIP_RUN_ID });
+  actual['recorded coverage'] = hash({ assessment, account });
+  expect(account.templates.version).toBe(28);
+  const prior = { ...account, templates: { ...account.templates, version: 27 } };
+  expect(hash({ assessment, account: prior })).toBe(
+    'a0f307185ebd9e65ba8b7d3e75bd674cf539910cd0913e151216afe3e1b23e33',
+  );
 
   const agent = Agent.create({
     provider: mock({

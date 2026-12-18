@@ -2,7 +2,7 @@
 title: Interfaces
 ---
 
-429 exported from `agentfootprint`.
+435 exported from `agentfootprint`.
 
 [Scope event payloads](/docs/api/interfaces/scope-events) · [Flow event payloads](/docs/api/interfaces/flow-events)
 
@@ -357,6 +357,12 @@ title: Interfaces
 - [`ThinkingBinding`](/docs/api/interfaces/ThinkingBinding)
 - [`TimeAnswerRow`](/docs/api/interfaces/TimeAnswerRow)
 - [`TimeCandidate`](/docs/api/interfaces/TimeCandidate)
+- [`TimeClaimBinding`](/docs/api/interfaces/TimeClaimBinding)
+- [`TimeClaimDecision`](/docs/api/interfaces/TimeClaimDecision)
+- [`TimeClaimOccurrence`](/docs/api/interfaces/TimeClaimOccurrence)
+- [`TimeClaimOptions`](/docs/api/interfaces/TimeClaimOptions)
+- [`TimeClaimProjection`](/docs/api/interfaces/TimeClaimProjection)
+- [`TimeClaimRange`](/docs/api/interfaces/TimeClaimRange)
 - [`TimeClock`](/docs/api/interfaces/TimeClock)
 - [`TimeContext`](/docs/api/interfaces/TimeContext)
 - [`TimeDerivedRow`](/docs/api/interfaces/TimeDerivedRow)

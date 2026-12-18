@@ -59,6 +59,7 @@
  * mechanism, it costs microseconds, and it is the same on every run.
  */
 
+import { validateTimeClaim } from './timeClaimOptions.js';
 import { MAX_REPORTED_VALUES } from './limits.js';
 import { validateRecoveryInstruction } from './recovery.js';
 import type { StagedRefsMatch } from '../stagedRefs.js';
@@ -67,7 +68,7 @@ import type { EvidenceCorpus } from './evidenceIndex.js';
 import { sourceMatches } from './sourceMatches.js';
 import type { CheckSourceMatch } from './sourceMatches.js';
 import { EVIDENCE_CHECK_FRAME_PREFIX } from './frames.js';
-import { candidateForms, readAnswer } from './extract.js';
+import { candidateForms, readAnswer, type AnswerReadOptions } from './extract.js';
 import type { FigureCheck } from './figures.js';
 import { lookupForms, normalizeToken } from '../../../lib/normalize.js';
 import type {
@@ -210,6 +211,7 @@ export function resolveEvidenceGate(opts: NamesAndNumbersOptions = {}): Resolved
 
   return {
     posture,
+    ...(opts.timeClaim !== undefined && { timeClaim: validateTimeClaim(opts.timeClaim) }),
     shapes,
     exemptValues,
     exemptPatterns,
@@ -277,12 +279,14 @@ export function checkAnswer(
      */
     readonly typed?: boolean;
     readonly onSourceMatch?: CheckSourceMatch;
+    readonly duration?: AnswerReadOptions['duration'];
   },
 ): EvidenceVerdict {
   const reading = readAnswer(answer, args.gate, {
     figures: args.figures?.numbers,
     exactTokens: args.evidence.values,
     typed: args.typed === true,
+    duration: args.duration,
     ...(args.onSourceMatch !== undefined && { captureSpans: true }),
   });
   const candidates = reading.candidates;

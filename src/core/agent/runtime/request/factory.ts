@@ -217,6 +217,9 @@ export function requestFactory(environment: RequestEnvironment) {
       }),
       ...(environment.configuration.outputSchemaParser !== undefined && {
         outputSchemaParser: environment.configuration.outputSchemaParser,
+        ...(environment.configuration.evidenceGate?.timeClaim !== undefined && {
+          schemaAtRouteOnly: true as const,
+        }),
       }),
       // 7.26 — the synthetic tool, under `strategy: 'tool-forced'` only.
       ...(environment.configuration.outputEnforcement?.schemaTool !== undefined && {

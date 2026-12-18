@@ -1,5 +1,7 @@
 import { copyJson, ownData } from '../../../lib/boundedJson.js';
 import type { VerificationSetup, Verifier } from '../types.js';
+import { noteHostReader } from './enrollment.js';
+import { servedFields } from './served.js';
 import { fieldSource, type Authority } from './source.js';
 
 /** @inline */
@@ -7,12 +9,24 @@ type Kind = 'text' | 'count' | 'measurement';
 
 /** Trusted field requirements for one structured response, fixed before the model answers.
  * Bind the reader to the current authorized run, tool occurrence and data revision.
- * It must return the exact values shown to the model. Reject stale or ambiguous data.
- * The library compares each field with what this reader returns. It does not compare
- * the reading with the tool result the run recorded: that agreement is the host's.
+ * By default the host supplies and vouches for all field values. With the
+ * served projection, the reader supplies occurrence and revision only. Use
+ * an empty values object. Field comparisons use the accepted tool message.
  * The synchronous grant check runs before reading and through final admission.
  */
 export interface ToolFieldVerificationOptions extends Authority {
+  /** Opt into the actual compact JSON object submitted to the answering provider.
+   * Only a fresh native tool call qualifies. No fallback to host-supplied values. */
+  readonly projection?: 'served';
+  /** With projection 'served', independently check a trusted request value
+   * against an effective argument, the returned field and the proposed field.
+   * Resolve the value before the run and change revision when it changes.
+   * Uses three additional checks. This validates the answer after execution. */
+  readonly target?: {
+    readonly field: string;
+    readonly argument: string;
+    readonly value: string | number;
+  };
   /** Stable, non-sensitive task ID used to pin the plan. */
   readonly task: string;
   /** One to 32 distinct non-sensitive top-level keys in replay order.
@@ -46,7 +60,7 @@ function check(kind: Kind): Verifier {
   };
 }
 
-/** Construct a native answer verification plan from the host's reading of one scoped tool call.
+/** Construct a native answer verification plan for one scoped tool call.
  * Each field routes to an exact text, nonnegative safe count or finite number check.
  * Supply one successful tool call by name, or an authorized parent occurrence for a
  * tool-free agent. In `parent` mode the run records no call, so the occurrence and
@@ -67,9 +81,16 @@ export function toolFieldVerification<T = unknown>(
     'source',
     'allowed',
     'read',
+    'projection',
+    'target',
   ]) as unknown as ToolFieldVerificationOptions;
   const { task, revision, allowed } = plan;
-  const { selector, witness } = fieldSource(plan);
+  const { source, selector, witness } = fieldSource(plan);
+  if (
+    (plan.projection !== undefined && plan.projection !== 'served') ||
+    (plan.target !== undefined && plan.projection !== 'served')
+  )
+    throw new Error('Invalid verification projection.');
   const fields = copyJson(plan.fields, 16384, true) as ToolFieldVerificationOptions['fields'];
   if (!Array.isArray(fields) || !fields.length || fields.length > 32)
     throw new Error('Invalid tool field list.');
@@ -88,6 +109,13 @@ export function toolFieldVerification<T = unknown>(
     required.set(key, kind);
     return { ...selector, kind, id: key, path: '/' + key };
   });
+  if (plan.projection === 'served') {
+    return servedFields<T>(plan, source, required, (key, value) => {
+      const kind = required.get(key);
+      return kind !== undefined && accepts(kind, value);
+    });
+  }
+  noteHostReader(witness, source.mode);
   const kinds = [...new Set(required.values())];
   const verifiers = kinds.map(check);
   return {

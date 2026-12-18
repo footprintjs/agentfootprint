@@ -7,6 +7,7 @@ import type {
   ResolvedAnswerValidation,
 } from '../types.js';
 import { resolveAnswerValidation } from '../validate.js';
+import { checkProjection } from './fields/enrollment.js';
 import { compile } from './plan.js';
 import { pinValidation, verificationPin } from './pin.js';
 import { runSlot } from './run.js';
@@ -102,6 +103,7 @@ export function routeVerification<T = unknown>(
     'base',
     'closed',
   ]) as unknown as VerificationSetup<T>;
+  checkProjection(setup);
   const base = setup.base === undefined ? undefined : resolveAnswerValidation(setup.base);
   if (verificationPin(base)) throw new Error('Verification already configured.');
   const { allowed, read, admit, revision } = setup;
@@ -137,5 +139,6 @@ export function routeVerification<T = unknown>(
     },
     pin,
     Object.freeze(slots.map(({ id, obligation }) => Object.freeze({ id, path: obligation.path }))),
+    read,
   );
 }

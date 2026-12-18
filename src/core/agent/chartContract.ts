@@ -216,6 +216,8 @@ export interface AgentChartDeps {
    * both builders read the same deps object.
    */
   readonly hasEvidenceGate?: boolean;
+  /** The outer interval check needs the history positions actually sent on this LLM turn. */
+  readonly hasTimeClaim?: true;
 
   /**
    * `.limitsTravelWithTheAnswer()` is configured on a PROSE answer (no output

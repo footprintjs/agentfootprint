@@ -73,6 +73,20 @@ describe('tool field verification', () => {
     expect(missing.unverifiedRequiredPaths).toEqual(['/samples', '/depth_m']);
   });
 
+  it('requires a claim for same-named user fields, including a served plan without a target', async () => {
+    const fields = [
+      { key: 'target-argument', kind: 'text' },
+      { key: 'target-returned', kind: 'text' },
+    ] as const;
+    for (const projection of [undefined, 'served'] as const) {
+      const read = vi.fn(policy.read);
+      const report = await check({ fields, projection, read }, {});
+      expect(read).not.toHaveBeenCalled();
+      expect(report.checks.map((row) => row.reason)).toEqual(['missing-claim', 'missing-claim']);
+      expect(report.status).toBe('unverified');
+    }
+  });
+
   it('leaves an answer with a field no requirement names unverified, without naming it', async () => {
     const extra = await check({}, { ...values, note: 'Station B flooded.' });
     expect(extra.status).toBe('unverified');
@@ -347,6 +361,7 @@ describe('tool field verification', () => {
         final.treeContext.history.slice(1, 4).map((step: { stageId: string }) => step.stageId),
       ).toEqual(['final/stand-verifier-1', 'final/stand-verifier-2', 'final/stand-verifier-3']);
       expect(saved.snapshot.sharedState.answerValidation.status).toBe('passed');
+      expect(saved.snapshot.sharedState.answerValidation.toolFieldSource).toBe('parent-read');
       expect(read).toHaveBeenCalledTimes(1);
       await agent.run('What about now?');
       expect(agent.answerValidation()?.status).toBe('unverified');

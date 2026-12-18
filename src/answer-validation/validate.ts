@@ -1,6 +1,8 @@
 import { candidateAt, readRequiredPaths } from './paths.js';
 /** One explicit JSON-answer validation; the runner owns when to invoke it. */
-import { carryVerificationPin } from './verification/pin.js';
+import { fieldSourceLabel } from './verification/fields/enrollment.js';
+import type { ServedRun } from './verification/fields/live.js';
+import { carryVerificationPin, verificationBindings } from './verification/pin.js';
 import { applyOutputSchema, type OutputSchemaParser } from './outputSchema.js';
 import { copyJson as jsonCopy, ownData } from '../lib/boundedJson.js';
 import type { ArtifactScope, ArtifactStore } from '../artifacts/types.js';
@@ -196,6 +198,7 @@ export async function executeAnswerValidation(
    * agent row never verifies) makes the report `unverified` — never a pass.
    */
   buildAgentRows?: (candidate: unknown, canonical: string) => readonly AnswerCheck[],
+  served?: ServedRun,
 ): Promise<{ report: AnswerValidationReport; content?: string }> {
   const controller = new AbortController();
   // Detached and frozen before the callback exists: the check reads a copy of
@@ -283,6 +286,7 @@ export async function executeAnswerValidation(
         const digest = await computeArtifactDigest(canonical);
         if (!active || controller.signal.aborted) return;
         candidateDigest = digest;
+        served?.attach(calls, config);
         const returned = await config.validate(
           candidate,
           Object.freeze({
@@ -315,10 +319,12 @@ export async function executeAnswerValidation(
     // A final grant callback can cancel the turn. Keep the native listener
     // through that synchronous decision as well as the asynchronous reads.
     const retired = evidence.close();
+    const withdrawn = served?.finish(calls) === false ? verificationBindings(config) : undefined;
     signal?.removeEventListener('abort', abort);
-    if (retired.size) {
+    if (retired.size || withdrawn) {
       checks = checks.map((row) =>
-        retired.has(row.id) && row.disposition !== 'unreachable'
+        (retired.has(row.id) || withdrawn?.some((slot) => slot.id === row.id)) &&
+        row.disposition !== 'unreachable'
           ? Object.freeze({
               id: row.id,
               path: row.path,
@@ -376,6 +382,7 @@ export async function executeAnswerValidation(
       ? 'unverified'
       : 'passed';
   const report: AnswerValidationReport = Object.freeze({
+    ...fieldSourceLabel(config.validate),
     validatorId: config.id,
     validatorVersion: config.version,
     mode: config.mode,

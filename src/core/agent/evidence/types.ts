@@ -93,7 +93,12 @@ export interface PendingEvidenceRecovery {
 
 /** Options for `.namesAndNumbersFromEvidence()`. */
 export interface NamesAndNumbersOptions {
-  /** Default `'assist'` — record and flag, change nothing. */
+  /** Compare an answer interval with a trusted request and a single tool's read,
+   * retention and optional sample coverage. Requires the answer layer. Unknown
+   * scope is flagged. Guard and rails share one tools-off correction for a
+   * contradiction with the value check. Typed answers keep scope as metadata. */
+  readonly timeClaim?: import('../../../time/claim.js').TimeClaimOptions;
+  /** Default `'assist'` — record and flag, without a correction call. */
   readonly posture?: EvidencePosture;
   /** Extra identifier shapes for this domain. Composes with the defaults. */
   readonly shapes?: readonly EvidenceShape[];
@@ -253,6 +258,7 @@ export interface UnsupportedValue {
  * @internal
  */
 export interface ResolvedEvidenceGate {
+  readonly timeClaim?: import('../../../time/claim.js').TimeClaimOptions;
   readonly posture: EvidencePosture;
   /** Declared shapes, with `g`/`y` stripped and anchored to a whole token. */
   readonly shapes: readonly EvidenceShape[];

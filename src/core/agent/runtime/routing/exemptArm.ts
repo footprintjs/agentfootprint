@@ -21,7 +21,7 @@
 
 import { answeredValuesOf, declaredDefaultsFrom, type InputsRouteArm } from '../../stages/route.js';
 import type { buildToolResolver } from '../../stages/toolResolver.js';
-import { isRefused, rulesOf } from '../../../../tools/declare.js';
+import { isRefused, rulesOf, periodFactsOf } from '../../../../tools/declare.js';
 import type { AgentConfiguration } from '../configuration/types.js';
 
 /**
@@ -43,6 +43,12 @@ export function evidenceExemptArm(
       return rules.ruled.find((r) => r.argument === argument)?.assume;
     }),
     answeredValues: answeredValuesOf,
+    ...(configuration.evidenceGate.timeClaim !== undefined && {
+      claimFacts: (name: string) => {
+        const rules = rulesOf(resolve(name).tool);
+        return rules === undefined || isRefused(rules) ? undefined : periodFactsOf(rules.period);
+      },
+    }),
     // Under `.time()` (step T7): said time spellings exempt, derived ones filed, not flagged.
     ...(configuration.timeOptions !== undefined && { timeLineage: true as const }),
   };

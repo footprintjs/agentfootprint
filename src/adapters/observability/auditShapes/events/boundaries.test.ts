@@ -38,6 +38,60 @@ describe('event groups retain their audit boundaries', () => {
     });
   });
 
+  it('keeps the scope decision and occurrence while bounding every interval and the displayed line', () => {
+    const evidence = shapes['agentfootprint.agent.evidence_checked'];
+    const ordinary = {
+      iteration: 2,
+      posture: 'guard',
+      candidates: 0,
+      lookedUp: 0,
+      unsupported: [],
+      action: 'flagged',
+      afterRevision: true,
+    };
+    expect(evidence(ordinary)).toStrictEqual(ordinary);
+    const decision = {
+      id: 'reading',
+      toolCallId: 'call',
+      callOccurrenceKey: [1, 1, 1, 1, 1],
+      status: 'overclaim',
+      reason: 'read-too-short',
+      repair: 'unresolved',
+    };
+    const range = { from: '2026-01-02T00:00:00Z', to: '2026-01-03T00:00:00Z' };
+    const bounded = { from: '[20 chars]', to: '[20 chars]' };
+    expect(
+      evidence({
+        ...ordinary,
+        timeClaim: {
+          ...decision,
+          asked: range,
+          read: range,
+          held: range,
+          claimed: range,
+          samples: range,
+          line: 'private',
+          extra: 'unlisted',
+        },
+      }),
+    ).toStrictEqual({
+      ...ordinary,
+      timeClaim: {
+        ...decision,
+        asked: bounded,
+        read: bounded,
+        held: bounded,
+        claimed: bounded,
+        samples: bounded,
+        line: '[7 chars]',
+        extra: '[8 chars]',
+      },
+    });
+    expect(evidence({ timeClaim: { status: 'private', repair: 'other' } })).toEqual({
+      timeClaim: { status: '[7 chars]', repair: '[5 chars]' },
+    });
+  });
+
   it('retains only the authorized words of a recorded route override', () => {
     const shape = shapes['agentfootprint.agent.route_decided'];
     const provisional = { chosen: 'final', label: 'route-chose-to-finish' };

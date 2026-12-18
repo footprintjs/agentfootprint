@@ -66,7 +66,11 @@ export function buildEvidenceRecheckStage(
   const withholdTools = gate.toolsOffAfterRevision === true;
   return (scope) => {
     const pending = scope.evidenceUnsupported;
-    if (pending === undefined || pending.values.length === 0) {
+    const timeClaim = gate.timeClaim && scope.timeScope?.[0];
+    if (
+      pending === undefined ||
+      (pending.values.length === 0 && timeClaim?.status !== 'overclaim')
+    ) {
       // Unreachable through the decider, which writes the carrier immediately
       // before routing here. Returning quietly rather than throwing keeps a
       // hand-built chart that mounts this branch without the decider from
@@ -104,6 +108,7 @@ export function buildEvidenceRecheckStage(
         originalRequest: scope.userMessage as string,
         rejectedDraft: flaggedAnswer,
         unsupported: values,
+        ...(timeClaim?.status === 'overclaim' && { timeLimit: timeClaim.line }),
         ...(withholdTools && { toolsOff: true as const }),
       },
       gate.recoveryInstruction,
@@ -131,6 +136,7 @@ export function buildEvidenceRecheckStage(
       lookedUp: pending.lookedUp,
       unsupported: values.slice(0, MAX_REPORTED_VALUES),
       action: 'revision-asked',
+      ...(timeClaim !== undefined && { timeClaim }),
       afterRevision: false,
       // What the correction TAUGHT, additively (absent when the join found
       // nothing): which staged refs and which spender tools it named.

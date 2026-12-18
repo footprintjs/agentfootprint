@@ -1,4 +1,5 @@
-import { callOccurrenceField } from '../../../../../lib/callOccurrence.js';
+import { servedRun } from '../../../../../answer-validation/verification/fields/live.js';
+import { callOccurrenceField, readCallOccurrenceKey } from '../../../../../lib/callOccurrence.js';
 import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../../../types.js';
 import type { Tool } from '../../../../../tools/tools.js';
@@ -62,9 +63,22 @@ export async function finalizeCallResult(
     landedSkillBody = false;
   }
   // ── The after-tool moment ────────────────────────────────────────
-  // Last thing before the result becomes history, and only for a call
-  // that ran. `modelResult` is what the model reads; `result` stays the
-  // truth about the tool and is what `stream.tool_end` reports.
+  // An allowed hook can edit the object in place. Capture only an eligible
+  // result's unwrapped fields, separately from the original returned identity.
+  const returned =
+    execution.executed &&
+    execution.toolResultExecution === 'returned' &&
+    !outcome.error &&
+    !execution.denied &&
+    !execution.ceilingRefused &&
+    !frame.skillRejected;
+  if (returned)
+    servedRun(scope)?.beforeResultHooks(
+      tc.name,
+      tc.id,
+      readCallOccurrenceKey(tc) ?? undefined,
+      outcome.result,
+    );
   const delivery = execution.executed
     ? await operations.afterMoment(scope, {
         ...occurrence,
@@ -74,12 +88,7 @@ export async function finalizeCallResult(
         iteration: batch.iteration,
         args: callArguments.callArgs,
         result: outcome.result,
-        returned:
-          execution.toolResultExecution === 'returned' &&
-          !outcome.error &&
-          !execution.denied &&
-          !execution.ceilingRefused &&
-          !frame.skillRejected,
+        returned,
         negativeResultId: execution.negativeDispatch?.resultId,
         ...(execution.resultFinalizer && { onSourceWithheld: execution.resultFinalizer.withheld }),
         ...(outcome.error === true && { error: true }),
@@ -165,6 +174,7 @@ export async function finalizeCallResult(
   return {
     capped,
     modelResult,
+    modelResultPlaced: !Object.is(placedValues.modelResult, rawModelResult),
     modelResultCapped,
     toolResultDisposition: delivery?.toolResultDisposition,
     toolSkillBody:

@@ -5,6 +5,7 @@ type AgentConstructorInputs = Parameters<typeof configureAgent> extends [
 ]
   ? Inputs
   : never;
+import { openServedRun } from '../../../../answer-validation/verification/fields/live.js';
 import { configureAgent } from '../configuration/configure.js';
 import { hostedTurns } from '../../hostTurn.js';
 import { refuseMountedWrapper, replacedTurnMethods } from '../../aroundTurn/index.js';
@@ -76,6 +77,11 @@ export function initializeAgent(
       ...this.configuration.argumentHandoffs,
     },
     componentSetup: (component, value, entry) => {
+      const served =
+        entry && entry.kind !== 'resume'
+          ? openServedRun(this.configuration.answerValidationConfig)
+          : undefined;
+      if (served) component.onFinalize(() => served.close());
       value.resources = componentResources(component, () => this.toolSessions());
       // The latest native view can outlive this leg. Retire both the reader and its pinned bytes.
       if (this.configuration.runConfigFn)
@@ -97,6 +103,16 @@ export function initializeAgent(
           // first stage opens, where the mounting run's recorders hear the name.
           if (entry === undefined) refuseMountedWrapper(this.configuration.aroundTurnPort);
           const run = this.native.runExecution().forScope(scope);
+          served?.bind(scope as object, () => {
+            const policy = run.value.redaction;
+            return (
+              run.own &&
+              !run.retired &&
+              policy?.coverage.state === 'declared-none' &&
+              !policy.serving.active() &&
+              policy.privateFields() === undefined
+            );
+          });
           value.resources?.bindReporter((status) =>
             captureLateEmitter(scope as object, TOOL_TEARDOWN_STAGE_ID)?.(
               'agentfootprint.tools.resource_restore',

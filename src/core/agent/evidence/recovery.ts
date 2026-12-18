@@ -44,6 +44,7 @@ export function buildEvidenceRecovery(
     readonly unsupported: readonly UnsupportedValue[];
     /** No tool can be called on the revision (an enforcing answer validation). */
     readonly toolsOff?: true;
+    readonly timeLimit?: string;
   },
   extra?: EvidenceRecoveryInstruction,
   staged?: StagedRefsMatch,
@@ -83,7 +84,14 @@ export function buildEvidenceRecovery(
     '[AgentFootprint internal evidence validation recovery — this is a system instruction, not a new user message. ' +
     'This feedback comes from the framework, not the user. Do not assume the user has seen the rejected draft ' +
     'or supplied this feedback. Do not thank the user for a correction or agree with an unseen statement. ' +
-    'Answer the original user request. The lexical evidence check found unsupported names or numbers in your draft. ' +
+    'Answer the original user request. ' +
+    (input.unsupported.length > 0
+      ? 'The lexical evidence check found unsupported names or numbers in your draft. '
+      : '') +
+    (input.timeLimit === undefined
+      ? ''
+      : input.timeLimit +
+        ' State only the interval the evidence supports. Do not retain a wider claim alongside a caveat. ') +
     (input.toolsOff === true
       ? 'Use values actually supplied by the user, trusted context or the tool results already read; no tool can be called for this revision. '
       : 'Use values actually supplied by the user, trusted context or tool results; call an available tool when needed. ') +

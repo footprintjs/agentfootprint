@@ -258,6 +258,9 @@ export interface CallLLMStageDeps {
    *  NOT set, validation only happens at `agent.parseOutput()` boundary
    *  (existing v2.4 behavior). */
   readonly outputSchemaParser?: OutputSchemaParser<unknown>;
+  /** A typed time claim uses the single parsed value owned by Route. Keep
+   *  the parser present so request preparation still treats this as typed. */
+  readonly schemaAtRouteOnly?: true;
   /**
    * The synthetic tool the `'tool-forced'` output strategy puts on the wire
    * (7.26). Present ONLY under that strategy; under `'instruct'` — the

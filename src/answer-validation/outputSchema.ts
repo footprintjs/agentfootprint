@@ -244,9 +244,19 @@ function jsonAnswerText(raw: string): string {
  *     was valid but didn't match the contracted shape)
  */
 export function applyOutputSchema<T>(raw: string, parser: OutputSchemaParser<T>): T {
+  return applyWithJsonReader(raw, parser, JSON.parse);
+}
+
+/** Internal reader seam for callers which must retain the original numeric
+ * spelling through admission. The public parser keeps its JSON semantics. */
+export function applyWithJsonReader<T>(
+  raw: string,
+  parser: OutputSchemaParser<T>,
+  read: (json: string) => unknown,
+): T {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(jsonAnswerText(raw));
+    parsed = read(jsonAnswerText(raw));
   } catch (cause) {
     throw new OutputSchemaError(
       'Agent final answer is not valid JSON. The LLM emitted prose or malformed JSON.',

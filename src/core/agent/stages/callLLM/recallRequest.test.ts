@@ -27,6 +27,65 @@ function tracker() {
 
 const provider: LLMProvider = { name: 'answering', complete: async () => answer };
 
+describe('tool fields on the accepted provider request', () => {
+  const tool = { role: 'tool', toolCallId: 'c', content: '{"value":72}' } as const;
+  const original = { model: 'test', messages: [tool] };
+  const replaced = { model: 'test', messages: [{ ...tool, content: '{"value":75}' }] };
+  const track = () => trackRecallRequests([recall], [tool], [tool], undefined, undefined, 'both');
+
+  it('requires the original messages on start, preparation and settlement', () => {
+    const opaque = { ...original, cacheHandle: 'private' };
+    for (const [start, ...preparations] of [
+      [original, replaced],
+      [original, replaced, original],
+      [replaced, original],
+      [opaque, original],
+      [original, opaque],
+    ]) {
+      const tracker = track();
+      const attempt = requestAttempt(tracker.hooks({}), start);
+      for (const request of preparations)
+        attempt.hooks?.onReplayPrepared?.({
+          request,
+          provider: 'native',
+          model: 'test',
+          omissions: [],
+        });
+      attempt.close('response', answer);
+      expect(tracker.acceptedMessages()).toBe(false);
+    }
+    const tracker = track();
+    const mutable = structuredClone(original);
+    const attempt = requestAttempt(tracker.hooks({}), mutable);
+    Object.assign(mutable.messages[0], { content: 'changed' });
+    attempt.close('response', answer);
+    expect(tracker.acceptedMessages()).toBe(false);
+  });
+
+  it('does not carry the previous match into an abandoned stream or changed completion', () => {
+    const tracker = trackRecallRequests([], [tool], [tool], undefined, undefined, 'messages');
+    const hooks = tracker.hooks({});
+    requestAttempt(hooks, structuredClone(original)).close('response', answer);
+    expect(tracker.acceptedMessages()).toBe(true);
+    requestAttempt(hooks, original).close('no-response');
+    expect(tracker.acceptedMessages()).toBe(false);
+    requestAttempt(hooks, replaced).close('response', answer);
+    expect(tracker.acceptedMessages()).toBe(false);
+  });
+
+  it('admits only the unique responding leaf, independently of recall', () => {
+    for (const leaves of [[original], [replaced], [original, original]]) {
+      const tracker = track();
+      const parent = requestAttempt(tracker.hooks({}), original);
+      requestAttempt(parent.hooks, replaced).close('failed');
+      for (const request of leaves) requestAttempt(parent.hooks, request).close('response', answer);
+      expect(tracker.acceptedMessages()).toBe(false);
+      parent.close('response', answer);
+      expect(tracker.acceptedMessages()).toBe(leaves.length === 1 && leaves[0] === original);
+    }
+  });
+});
+
 describe('recall at the effective request boundary', () => {
   it('counts proved candidate pieces and leaves an unattributed recall block uncounted', async () => {
     const candidates = [

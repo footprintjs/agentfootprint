@@ -7,6 +7,8 @@ import {
   type ResolvedAnswerValidation,
   type AnswerValidationReport,
 } from '../../../answer-validation/index.js';
+import { validationParserFor } from './timeCandidate.js';
+import { servedRun } from '../../../answer-validation/verification/fields/live.js';
 import { ledgerAtCheck } from '../../../answer-validation/toolLedger.js';
 import type { ArtifactStore } from '../../../artifacts/types.js';
 import {
@@ -111,13 +113,13 @@ export function withAnswerValidation(
     }
     const before = scope.llmLatestContent;
     let raw = before;
-    let candidateParser = parser;
+    let candidateParser = validationParserFor(scope, parser);
     let prepared: ReturnType<typeof renderNegativeCandidate> | undefined;
     let declarations: readonly NegativeOverclaim[] | undefined;
     if (negatives !== undefined) {
       const record = negativeRecordOf(scope, negatives.runId());
       try {
-        const candidate = applyOutputSchema(raw, parser);
+        const candidate = applyOutputSchema(raw, candidateParser);
         prepared = renderNegativeCandidate(
           candidate,
           negatives.config,
@@ -198,6 +200,7 @@ export function withAnswerValidation(
       // detaches and freezes it before the check runs.
       ledgerAtCheck(scope.toolCallLedger, undispatchedCalls(scope)),
       agentRowsFor(scope, effectiveConfig, declaredClaims),
+      servedRun(scope),
     );
     if (negatives !== undefined) {
       const appAllows =

@@ -1,15 +1,70 @@
 import type { buildCallStart } from '../execution/callStart.js';
 import type { buildToolScriptsOperations } from '../evidence/scriptsOperations.js';
-import type { CallExecution, CallArguments, CallResultCell } from '../contracts/callCells.js';
+import type {
+  CallExecution,
+  CallArguments,
+  CallResultCell,
+  CallDelivery,
+} from '../contracts/callCells.js';
 import type { buildToolObservationsOperations } from './observationsOperations.js';
 import type { buildToolLimitsOperations } from '../decorators/limitsOperations.js';
 import type { changedArgKeys } from '../../../../toolShownArgs.js';
 import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../../../types.js';
 import type { DispatchCall } from '../contracts/batchCall.js';
-import { callOccurrenceField } from '../../../../../lib/callOccurrence.js';
+import { callOccurrenceField, readCallOccurrenceKey } from '../../../../../lib/callOccurrence.js';
+import { servedRun } from '../../../../../answer-validation/verification/fields/live.js';
+import { recordServedLimits } from '../../../honesty/libraryResultLimits.js';
 
 type CallStartFacts = ReturnType<ReturnType<typeof buildCallStart>['beginDispatchCall']>;
+
+/** Record the model-facing body once, after result rules and before any framework suffix. */
+export function recordServedBody(
+  scope: TypedScope<AgentState>,
+  frame: Pick<RecordCallSettlementFrame, 'tc' | 'execution' | 'outcome' | 'capped'> & {
+    readonly delivery: CallDelivery;
+    readonly skillRejected: boolean;
+    readonly substituted: boolean;
+  },
+): void {
+  const { tc, execution, outcome, capped, delivery } = frame;
+  const eligible =
+    execution.toolResultExecution === 'returned' &&
+    !outcome.error &&
+    !execution.denied &&
+    !execution.ceilingRefused &&
+    !execution.haltContext &&
+    !frame.skillRejected;
+  recordServedLimits(
+    scope,
+    { toolName: tc.name, toolCallId: tc.id, ...callOccurrenceField(tc.callOccurrenceKey) },
+    eligible,
+    delivery.toolResultDisposition,
+    capped.cut,
+    execution,
+    delivery.resultStr,
+  );
+  if (
+    eligible &&
+    execution.executed &&
+    !execution.deniedByHook &&
+    !frame.substituted &&
+    !delivery.modelResultCapped &&
+    !capped.cut &&
+    delivery.toolResultDisposition !== 'withheld' &&
+    outcome.unknownStatus === undefined &&
+    (outcome.toolStatus === undefined || outcome.toolStatus === 'success')
+  ) {
+    servedRun(scope)?.settle(
+      tc.name,
+      tc.id,
+      readCallOccurrenceKey(tc) ?? undefined,
+      delivery.resultStr,
+      delivery.toolResultDisposition === 'rewritten' ||
+        !Object.is(capped.modelResult, outcome.result),
+    );
+  }
+}
 
 interface RecordCallSettlementFrame {
   readonly fileScript: ReturnType<typeof buildToolScriptsOperations>['fileScript'];

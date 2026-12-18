@@ -73,7 +73,10 @@ export function buildOutputRetryStage(
     // proxy view, and both the commit and the event payload below must be
     // detached plain data.
     const newHistory: LLMMessage[] = [...(scope.history as readonly LLMMessage[])];
-    if (enforcement.negativeClaimsEnforced === true) {
+    if (
+      enforcement.negativeClaimsEnforced === true ||
+      enforcement.timeCandidateBytes !== undefined
+    ) {
       // Schema and citation repair spend the same one-per-turn opportunity.
       // Neither the failed answer nor framework feedback becomes conversation
       // evidence. The request quotes both only for this next call.

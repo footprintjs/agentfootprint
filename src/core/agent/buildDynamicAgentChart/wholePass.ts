@@ -96,6 +96,7 @@ const writable = [
   'toolsOffAfterRevision',
   'wrapUpAsked',
   'unsupportedValues',
+  'timeScope',
   'messageDeniedReason',
   'messageDeniedPhase',
   'messageDeniedBy',

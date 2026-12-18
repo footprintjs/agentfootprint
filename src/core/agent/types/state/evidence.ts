@@ -2,6 +2,8 @@ import type { PendingEvidenceRecovery, UnsupportedValue } from '../../evidence/t
 import type { SourceEvidenceIndex } from '../../../../artifacts/sourceEvidence/types.js';
 
 export interface EvidenceState {
+  timeClaimPositions?: readonly number[];
+  timeScope?: readonly import('../../../../time/claim.js').TimeClaimDecision[];
   /** Native admitted source refs only; payloads and domain identities stay in scoped artifacts. */
   sourceEvidence?: SourceEvidenceIndex;
   // ── The evidence gate (`.namesAndNumbersFromEvidence()`, 9.35.0) ────────
@@ -39,8 +41,8 @@ export interface EvidenceState {
    * from its carrier so the pre-call record reconstructs the exact request. */
   evidenceRecoveryUsed?: boolean;
   /**
-   * The evidence gate asked for its revision while an ENFORCING answer
-   * validation governs delivery, so the rest of this run calls no tools.
+   * An enforcing validator or declared time claim requires a tools-off
+   * revision. The rest of this run calls no tools.
    * Written by the EvidenceRecheck branch, read in three places and no others:
    *
    *   • `callLLM`, at request assembly — every later call is served no tools;
@@ -56,8 +58,8 @@ export interface EvidenceState {
    */
   toolsOffAfterRevision?: boolean;
   /**
-   * The answer this run hands back states values that appear in no tool
-   * result (9.35.0).
+   * The answer includes unsupported values. A time-only rails refusal
+   * carries an empty list and files the actual reason on timeScope.
    *
    * Written by the Route decider on the one occasion the check ran and the
    * answer still carried unsupported values with no revision left. Absent on

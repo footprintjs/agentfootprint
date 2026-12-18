@@ -2,6 +2,7 @@ import { copyJson, ownData } from '../../lib/boundedJson.js';
 import { scopedEvidence } from '../scopedEvidence.js';
 import { candidateAt } from '../paths.js';
 import type { AnswerCheck, AnswerValidationContext } from '../types.js';
+import { comparesToolEvidence } from './fields/enrollment.js';
 import type { Slot } from './plan.js';
 import type { Decision, VerificationSetup, Witness } from './types.js';
 
@@ -45,7 +46,8 @@ export async function runSlot(
     () => ({ id, path, disposition: 'unreachable', reason });
   if (!verifier) return refuse('missing-route');
   const value = candidateAt(answer, path);
-  if (value === undefined) return refuse('missing-claim');
+  if (value === undefined && !comparesToolEvidence(host.read, obligation.id))
+    return refuse('missing-claim');
   const child = new AbortController();
   const deadline = Date.now() + timeoutMs;
   const expired = () => child.signal.aborted || Date.now() >= deadline;

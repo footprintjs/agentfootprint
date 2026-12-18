@@ -280,6 +280,10 @@ export interface ResolvedAnswerValidation {
 
 /** Cloneable decision record. It contains no candidate or artifact payload. */
 export interface AnswerValidationReport {
+  /** Source selected by toolFieldVerification. A host or parent reading is
+   * host-attested. A served comparison requires the provider request.
+   * Check the individual rows for outcomes. Older reports have no label. */
+  readonly toolFieldSource?: 'host-read' | 'parent-read' | 'served';
   readonly validatorId: string;
   readonly validatorVersion: string;
   readonly mode: 'enforce' | 'observe';

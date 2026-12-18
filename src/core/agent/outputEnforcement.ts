@@ -366,6 +366,8 @@ export interface ResolvedOutputEnforcement {
   readonly answerValidationEnforced?: boolean;
   /** Typed negatives share one request-only, no-tools correction with evidence repair. */
   readonly negativeClaimsEnforced?: true;
+  /** When present, judge the transformed JSON once and share it with validation and delivery. */
+  readonly timeCandidateBytes?: number;
 }
 
 /**

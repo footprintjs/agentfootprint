@@ -97,6 +97,17 @@ function plainOf({ coefficient, scale }: Decimal): string {
   return `${sign}${padded.slice(0, -scale)}.${padded.slice(-scale)}`;
 }
 
+/** An identity check for typed answers. No rounding allowance applies. */
+export function sameDecimalValue(source: string, delivered: string): boolean {
+  const before = decimalOf(source);
+  const after = decimalOf(delivered);
+  return (
+    !!before &&
+    !!after &&
+    plainOf(withoutTrailingZeros(before)) === plainOf(withoutTrailingZeros(after))
+  );
+}
+
 /** True inside the answer's inclusive half-unit rounding interval.
  * Existing figures keep their exact historical numeric allowance. New plain
  * decimals supply original spellings and use the same interval without slack
