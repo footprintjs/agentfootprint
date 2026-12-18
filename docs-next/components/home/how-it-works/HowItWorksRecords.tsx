@@ -1,5 +1,6 @@
 import { SITE } from '@/lib/site';
 import { FROM_WORDS, RUN_LABEL, STANDING_WORDS } from './copy';
+import { heldNote } from './omitted';
 import { RUN_IDS, type HowItWorksData, type HowRun } from './types';
 
 function value(fields: HowRun['entries'][number]['fields'], points?: string) {
@@ -73,6 +74,7 @@ function Run({ run, open }: { readonly run: HowRun; readonly open: boolean }) {
         ))}
         .
       </p>
+      {heldNote(run) ? <p className="hw-small">{heldNote(run)}</p> : null}
       {run.plan ? (
         <div className="hw-table-wrap" tabIndex={0} role="region" aria-label={`Field plan of run ${run.id}`}>
           <table className="hw-table">

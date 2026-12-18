@@ -111,6 +111,10 @@ export class Cast {
   readonly ticks: readonly (Tick | undefined)[];
   /** Where a line is being written this frame (his cap): for the sparks. */
   writing: Vector3[] = [];
+  /** Where each line's light leaves from: his cap, or the model for the model's own reply (the call stage's lines). */
+  readonly fromModel: readonly boolean[];
+  /** The model's top, this frame: where its reply's light leaves from. */
+  readonly modelTop = new Vector3();
 
   constructor(readonly run: HowRun) {
     this.fate = fateOf(run);
@@ -123,8 +127,9 @@ export class Cast {
 
     /* the record's lines: pending on the header while their step writes them, written at its commit */
     this.moments = schedule(run.entries);
+    this.fromModel = run.entries.map((entry) => entry.stage === 'call-llm');
     this.ticks = ticksOf(run);
-    this.rows = run.entries.map((entry) => ({ id: entry.id, from: entry.from, badge: BADGE[entry.from], quoted: entry.from === 'model', text: plainLine(entry, run), mark: markOf(entry, run) }));
+    this.rows = run.entries.map((entry) => ({ id: entry.id, from: entry.from, badge: BADGE[entry.from], quoted: entry.from === 'model', text: plainLine(entry, run), mark: markOf(entry, run), unread: !entry.read }));
     this.foot = standingFoot(run);
     this.walk = new Walk(routeOf(this.fate), 10);
 
@@ -255,7 +260,8 @@ export class Cast {
 
     /* he writes each line as the run shows it was written: a spark at his cap (it shows on the header, pending) */
     const crown = postman.crown();
-    this.writing = this.moments.some((mo) => p >= mo.up - 0.01 && p < mo.up + 0.03) ? [crown.clone()] : [];
+    this.modelTop.copy(model.top());
+    this.writing = this.moments.flatMap((mo, i) => (p >= mo.up - 0.01 && p < mo.up + 0.03 ? [(this.fromModel[i] ? this.modelTop : crown).clone()] : []));
 
     /* name plates while the cast is introduced; his says what he does */
     const plated = span(...B.plates, p);
@@ -267,6 +273,20 @@ export class Cast {
     const folded = m.tall ? 1 - span(B.answer[3], B.answer[3] + 0.06, B.standing[1], B.standing[1] + 0.06, p) : 1;
     /* a tag hangs on whichever side keeps the model, the tools and him clear, on a phone too; his face counts most,
        then his body (his chest and his legs, as two discs from his feet to his cap) */
+    /* the model's thinking and its words: violet and dashed, over the model, leaning away from the postman so they
+       never sit on his cap. A bubble is what the model says; the record keeps its reply only when the call ends */
+    const top = model.top();
+    const away = Math.sign(top.clone().sub(crown).dot(m.right)) || 1;
+    const over = (c: Card, lean: number) => top.clone().addScaledVector(m.up, (c.h * zoom) / 2).addScaledVector(m.right, away * lean * c.w * zoom);
+    const bubbles: readonly (readonly [Card, number, Vector3])[] = [
+      [this.think, working, over(this.think, 0.2).addScaledVector(m.up, Math.sin(clock * 1.6) * 0.02)],
+      [this.request, span(...B.request, p), over(this.request, 0.28)],
+      [this.answer, span(...B.answer, p), over(this.answer, 0.28)],
+    ];
+    /* a bubble that shows is kept clear too: three discs along its lower half */
+    const spoken = bubbles
+      .filter(([, much]) => much > 0.05)
+      .flatMap(([bubble, , at]) => [-1, 0, 1].map((k) => ({ at: at.clone().addScaledVector(m.right, (k * bubble.w * zoom) / 3).addScaledVector(m.up, (-bubble.h * zoom) / 4), r: (bubble.h * zoom) / 2, weight: 2 })));
     const height = crown.y - postman.position.y;
     const body = (k: number, r: number) => ({ at: postman.position.clone().setY(postman.position.y + height * k), r: height * r, weight: 3 });
     const keepOut = [
@@ -276,6 +296,7 @@ export class Cast {
       { at: crown.clone().addScaledVector(m.up, -0.12), r: 0.13, weight: 8 },
       body(0.58, 0.2),
       body(0.24, 0.16),
+      ...spoken,
     ];
     const place = (one: Parcel, at: Vector3, much: number, prefer: readonly Hang[] = ['right', 'left', 'over', 'under'], label = much) =>
       one.place(at, much, m.right, m.up, zoom, one.clearSide(at, m.right, m.up, zoom, keepOut, prefer), label);
@@ -301,14 +322,7 @@ export class Cast {
     place(parcels.answer, out, holds[3]! * (1 - swap), toYou, holds[3]! * (1 - swap) * folded);
     if (parcels.notice) place(parcels.notice, out, holds[3]! * swap, ['left', 'right', 'over', 'under'], holds[3]! * swap * folded);
 
-    /* the model's thinking and its words: violet and dashed, never on the record as they are said; over the model,
-       leaning away from the postman so they never sit on his cap */
-    const top = model.top();
-    const away = Math.sign(top.clone().sub(crown).dot(m.right)) || 1;
-    const over = (c: Card, lean: number) => top.clone().addScaledVector(m.up, (c.h * zoom) / 2).addScaledVector(m.right, away * lean * c.w * zoom);
-    show(this.think, working, over(this.think, 0.2).addScaledVector(m.up, Math.sin(clock * 1.6) * 0.02));
-    show(this.request, span(...B.request, p), over(this.request, 0.28));
-    show(this.answer, span(...B.answer, p), over(this.answer, 0.28));
+    for (const [bubble, much, at] of bubbles) show(bubble, much, at);
   }
 
   /** When the standing shows under the record: after the check read it, or (no checking) once the answer is out. */
@@ -320,6 +334,8 @@ export class Cast {
   litFor(i: number, p: number): number {
     const id = this.run.entries[i]?.id;
     const [from, to] = this.standingAt;
+    /* only a line the check reads can be a reason; one it does not read never lights */
+    if (!this.run.entries[i]?.read) return 0;
     return this.run.reasons.some((r) => r.entry === id) ? win(from, to + 0.05, p) : 0;
   }
 

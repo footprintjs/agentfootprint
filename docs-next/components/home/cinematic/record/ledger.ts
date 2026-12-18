@@ -27,6 +27,8 @@ export interface LedgerRow {
   readonly quoted: boolean;
   readonly text: string;
   readonly mark: Mark | null;
+  /** The check does not read this line: it carries a small mark that says so, and the check never lights it. */
+  readonly unread?: boolean;
 }
 
 /** The header's own words, from the page. */
@@ -45,6 +47,9 @@ export interface LedgerWords {
   /** The check's tick, in a word beside its glyph ("checked"), and in full for its title. */
   readonly tick: (mark: Mark) => string;
   readonly ticked: (mark: Mark) => string;
+  /** The mark on a line the check does not read, in full and short (a phone). */
+  readonly unread: string;
+  readonly unreadShort: string;
 }
 
 /** What the page says about a frame besides the cursor. */
@@ -78,11 +83,13 @@ export class Ledger {
   readonly root: HTMLElement;
   /** Under the lines: the page puts its standing here. */
   readonly foot: HTMLElement;
+  /** The last line: what the record holds that the header does not show (`setNote`). */
+  private readonly note: HTMLElement;
   private readonly list: HTMLOListElement;
   private readonly empty: HTMLLIElement;
   private readonly count: HTMLElement;
   private readonly more: HTMLButtonElement;
-  private items: { readonly li: HTMLLIElement; readonly state: HTMLElement; readonly tick: HTMLElement }[] = [];
+  private items: { readonly li: HTMLLIElement; readonly state: HTMLElement; readonly tick: HTMLElement; readonly unread: boolean }[] = [];
   private moments: readonly Moment[] = [];
   private ticks: readonly (Tick | undefined)[] = [];
   private sig = '';
@@ -113,7 +120,9 @@ export class Ledger {
     this.empty = el('li', 'cl-empty', words.empty);
     this.foot = el('div', 'cl-foot');
     this.foot.hidden = true;
-    this.root.append(head, this.list, this.foot);
+    this.note = el('p', 'cl-note');
+    this.note.hidden = true;
+    this.root.append(head, this.list, this.foot, this.note);
     host.append(this.root);
   }
 
@@ -122,6 +131,14 @@ export class Ledger {
     this.sig = '';
     if (this.last) this.draw(this.last.p, this.last.frame);
   };
+
+  /** The footnote under the lines: what the record holds that the header does not show. Empty hides it. */
+  setNote(text: string) {
+    this.note.textContent = text;
+    this.note.title = text;
+    this.note.hidden = !text;
+    this.places = null;
+  }
 
   /** Puts a run's lines on the header, with when each is written and lands, and the check's ticks. */
   write(rows: readonly LedgerRow[], moments: readonly Moment[], ticks: readonly (Tick | undefined)[]) {
@@ -140,6 +157,13 @@ export class Ledger {
       const text = el('span', 'cl-text', row.text);
       const state = el('span', 'cl-state');
       li.append(badge, text, state);
+      if (row.unread) {
+        li.dataset.unread = '';
+        const unread = el('span', 'cl-unread');
+        unread.title = this.words.unread;
+        unread.append(el('span', 'cl-unread-long', this.words.unread), el('span', 'cl-unread-short', this.words.unreadShort));
+        li.append(unread);
+      }
       if (row.mark) {
         const mark = el('span', 'cl-mark', GLYPH[row.mark]);
         mark.dataset.mark = row.mark;
@@ -149,7 +173,7 @@ export class Ledger {
       const tick = el('span', 'cl-tick');
       li.append(tick);
       this.list.append(li);
-      return { li, state, tick };
+      return { li, state, tick, unread: !!row.unread };
     });
     this.places = null;
   }
@@ -165,12 +189,13 @@ export class Ledger {
       const shown = new Set(view.lines.map((l) => l.i));
       this.items.forEach(({ li }, i) => (li.hidden = !shown.has(i)));
       for (const line of view.lines) {
-        const { li, state, tick } = this.items[line.i]!;
+        const { li, state, tick, unread } = this.items[line.i]!;
         li.dataset.state = line.state;
         li.toggleAttribute('data-fresh', line.fresh);
-        li.toggleAttribute('data-reading', line.reading);
+        /* the check never reads a line it does not read */
+        li.toggleAttribute('data-reading', line.reading && !unread);
         state.textContent = line.state === 'pending' ? this.words.pending : line.fresh ? this.words.written : '';
-        if (line.ticked) {
+        if (line.ticked && !unread) {
           tick.dataset.tick = line.ticked;
           tick.replaceChildren(el('b', '', GLYPH[line.ticked]), el('span', '', this.words.tick(line.ticked)));
           tick.title = this.words.ticked(line.ticked);
@@ -194,7 +219,7 @@ export class Ledger {
       this.places = null;
     }
     /* how much the standing's reasons light each line: written as a number, only when it changes */
-    const lit = this.items.map((_, i) => Math.round(frame.lit(i) * 20) / 20);
+    const lit = this.items.map(({ unread }, i) => (unread ? 0 : Math.round(frame.lit(i) * 20) / 20));
     const litSig = lit.join(',');
     if (litSig !== this.lit) {
       this.lit = litSig;

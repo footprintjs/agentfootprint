@@ -94,7 +94,7 @@ export function captions(run: HowRun): Record<HowChapter, { readonly h: string; 
     },
     tool: {
       h: 'The model asks for a tool. That is only words.',
-      s: `The postman carries the request to the ${tool} tool. He notes that the call started before the tool runs. ${toolSentence(run)}`,
+      s: `The model’s reply goes on the record first, as its words. The postman carries the request to the ${tool} tool. He notes that the call started before the tool runs. ${toolSentence(run)}`,
     },
     back: {
       h: 'The result goes back to the model.',
@@ -103,7 +103,7 @@ export function captions(run: HowRun): Record<HowChapter, { readonly h: string; 
     answer: {
       h: 'The model writes its answer. It is checked, never cited.',
       s: run.answer.heldBack
-        ? `The model wrote “${plainValues(run.answer.text)}”. With answer checks on, these words are held back until the checks finish.`
+        ? `The model wrote “${plainValues(run.answer.text)}”, and the record keeps it as the model’s words. With answer checks on, these words are held back until the checks finish.`
         : `Before call ${second?.iteration ?? 2}, what the model sees was put together again, now with ${second?.messages.length ?? 0} messages. The model wrote “${run.answer.text}”, and the postman takes it to your app.`,
     },
     check: {
@@ -166,9 +166,14 @@ export function plainLine(entry: RecordEntry, run: HowRun): string {
       const check = run.entries.find((e) => e.id === entry.points);
       return `Decision on ${fieldOfCheck(check)}: ${passed(valueOf(check, 'disposition'))}`;
     }
+    /* the model's reply as the call stage committed it, when the call ended: its words, never a fact */
+    case 'llmLatestToolCalls':
+      return `Model replied: call ${v('toolCalls')}`;
+    case 'llmLatestContent':
+      return run.withheld ? `Model replied, withheld from you: ${plainValues(v('content'))}` : `Model replied: ${plainValues(v('content'))}`;
     case 'history':
       if (entry.from === 'person') return `You asked: ${v('content')}`;
-      if (entry.from === 'model') return `Model asked for: ${plainCall(v('toolCalls'))}`;
+      if (entry.from === 'model') return `Added to the conversation: model asked for ${plainCall(v('toolCalls'))}`;
       if (v('toolResultExecution') === 'threw') return `Tool error: ${v('content')}`;
       return `Tool result: ${plainValues(v('content'))}`;
     default:

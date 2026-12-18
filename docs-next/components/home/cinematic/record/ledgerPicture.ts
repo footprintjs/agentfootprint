@@ -20,11 +20,13 @@ export interface PictureLayout {
   readonly row: number;
   readonly gap: number;
   readonly font: number;
+  /** The footnote line's height under the lines (0: none). */
+  readonly note: number;
   /** The panel's bottom edge: the camera fits the scene below it. */
   readonly bottom: number;
 }
 
-export function pictureLayout(W: number, portrait: boolean, rows: number): PictureLayout {
+export function pictureLayout(W: number, portrait: boolean, rows: number, note = false): PictureLayout {
   const margin = portrait ? 10 : 14;
   const pad = portrait ? 7 : 9;
   const head = portrait ? 20 : 24;
@@ -32,8 +34,9 @@ export function pictureLayout(W: number, portrait: boolean, rows: number): Pictu
   const gap = 4;
   const lines = Math.max(1, rows);
   const y = margin;
-  const bottom = y + pad + head + lines * row + (lines - 1) * gap + pad;
-  return { x: margin, y, w: W - margin * 2, pad, head, row, gap, font: portrait ? 11 : 12.5, bottom };
+  const noteH = note ? (portrait ? 14 : 16) : 0;
+  const bottom = y + pad + head + lines * row + (lines - 1) * gap + noteH + pad;
+  return { x: margin, y, w: W - margin * 2, pad, head, row, gap, font: portrait ? 11 : 12.5, note: noteH, bottom };
 }
 
 /** The bottom edge of the `k`th line in the window (0 the top one), `along` (0 its left, 1 its right) its width. */
@@ -138,6 +141,7 @@ export function paintLedger(
   rows: readonly LedgerRow[],
   words: LedgerWords,
   ink: PictureInk,
+  note = '',
 ) {
   pen.save();
   pen.scale(scale, scale);
@@ -186,11 +190,11 @@ export function paintLedger(
     roundRect(pen, left, y, right - left, h, 7);
     if (!pending && !row.quoted) {
       fill(pen, [ink.row, 1]);
-      if (line.reading || line.ticked) fill(pen, [ink.yellow, 0.14]);
+      if ((line.reading || line.ticked) && !row.unread) fill(pen, [ink.yellow, 0.14]);
     } else if (pending) fill(pen, [ink.yellow, 0.08]);
     pen.setLineDash(pending ? [1.5, 3] : row.quoted ? [4, 3] : []);
     pen.lineWidth = pending ? 1.5 : 1;
-    pen.strokeStyle = pending || line.fresh || line.reading ? ink.yellowDark : row.quoted ? ink.strong : ink.edge;
+    pen.strokeStyle = pending || line.fresh || (line.reading && !row.unread) ? ink.yellowDark : row.quoted ? ink.strong : ink.edge;
     pen.stroke();
     pen.setLineDash([]);
     /* its badge */
@@ -212,8 +216,9 @@ export function paintLedger(
     x += bw + 8;
     /* the right end: the check's tick, the line's mark, "being written" */
     let end = right - 7;
-    if (line.ticked) end = paintTick(pen, end, mid, line.ticked, ink, font(at.font - 2, 800)) - 6;
+    if (line.ticked && !row.unread) end = paintTick(pen, end, mid, line.ticked, ink, font(at.font - 2, 800)) - 6;
     if (row.mark) end = paintMark(pen, end, mid, row.mark, ink, font(at.font - 3, 850)) - 6;
+    if (row.unread) end = paintUnread(pen, end, mid, words.unreadShort, ink, font(at.font - 2.5)) - 6;
     if (pending) {
       pen.font = font(at.font - 2, 650);
       const said = words.pending;
@@ -233,6 +238,12 @@ export function paintLedger(
     pen.fillText(fitText(row.text, end - x, (s) => pen.measureText(s).width), x, mid);
     y += at.row + at.gap;
   }
+  /* the footnote: what the record holds that these lines do not show, on one line */
+  if (note && at.note) {
+    pen.font = font(at.font - 1.5);
+    pen.fillStyle = ink.muted;
+    pen.fillText(fitText(note, right - left, (s) => pen.measureText(s).width), left + 2, at.bottom - at.pad - at.note / 2);
+  }
   pen.restore();
 }
 
@@ -245,6 +256,23 @@ function paintTick(pen: CanvasRenderingContext2D, end: number, mid: number, mark
   pen.fillStyle = '#ffffff';
   pen.textAlign = 'center';
   pen.fillText(GLYPH[mark], end - w / 2, mid + 0.5);
+  pen.textAlign = 'left';
+  return end - w;
+}
+
+/** The quiet mark on a line the check does not read, a dashed pill, ending at `end`; returns where it starts. */
+function paintUnread(pen: CanvasRenderingContext2D, end: number, mid: number, said: string, ink: PictureInk, font: string): number {
+  pen.font = font;
+  const w = pen.measureText(said).width + 12;
+  roundRect(pen, end - w, mid - 7.5, w, 15, 7.5);
+  pen.setLineDash([2, 2]);
+  pen.strokeStyle = ink.strong;
+  pen.lineWidth = 1;
+  pen.stroke();
+  pen.setLineDash([]);
+  pen.fillStyle = ink.muted;
+  pen.textAlign = 'center';
+  pen.fillText(said, end - w / 2, mid + 0.5);
   pen.textAlign = 'left';
   return end - w;
 }

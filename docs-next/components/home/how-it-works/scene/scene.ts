@@ -52,6 +52,7 @@ import {
   type View,
 } from '../../cinematic';
 import { Cast } from './cast';
+import { recordNote } from '../omitted';
 import { FILM_WORDS, LEDGER_WORDS } from './labels';
 import { LAPTOP, POOL, framesOf, type FrameName } from './places';
 import { B, deliveredAt, linkOf, shotsOf, stopAt, type HowLabels } from './script';
@@ -136,6 +137,7 @@ export class HowFilm implements FilmEngine<HowLabels> {
     this.shots.clear();
     if (this.ledger) {
       this.ledger.write(cast.rows, cast.moments, cast.ticks);
+      this.ledger.setNote(recordNote(run));
       this.ledger.foot.replaceChildren(cast.foot);
       this.measure();
     }
@@ -274,7 +276,7 @@ export class HowFilm implements FilmEngine<HowLabels> {
   /** Where a still's header goes, by the still's width. */
   private picture() {
     const tall = !!this.view.o.portrait;
-    return pictureLayout(this.view.W, tall, tall ? ROWS.stillTall : ROWS.wide);
+    return pictureLayout(this.view.W, tall, tall ? ROWS.stillTall : ROWS.wide, true);
   }
 
   /** A still's header: the record's lines as they stand at the frame just drawn, from the same view as the live header. */
@@ -285,7 +287,7 @@ export class HowFilm implements FilmEngine<HowLabels> {
     const rows = this.view.o.portrait ? ROWS.stillTall : ROWS.wide;
     const p = this.drawnAt;
     const view = ledgerView(cast.moments, cast.ticks, p, rows, false, this.reading(p)?.i);
-    paintLedger(pen, pen.canvas.width / this.view.W, at, view, cast.rows, LEDGER_WORDS, this.ink);
+    paintLedger(pen, pen.canvas.width / this.view.W, at, view, cast.rows, LEDGER_WORDS, this.ink, recordNote(cast.run));
   }
 
   /** A point on the stage (CSS pixels) as a point in the room, `depth` units in front of the camera along its ray. */
@@ -368,34 +370,37 @@ export class HowFilm implements FilmEngine<HowLabels> {
     const [left, home] = cast.asked();
     comet(sparks, left, home, win(...B.askIn, p), day ? '#c0264f' : '#ffd1dc', 0.5, core);
     for (const at of cast.writing) sparks.light(at, 0.1, 0.9, glow);
-    /* each committed line's light rises from his cap to its row on the header, which turns written as it arrives */
+    /* each committed line's light rises to its row on the header, which turns written as it arrives: from his cap, or
+       from the model for the model's own reply */
     if (this.ledger) {
       const crown = this.postman.crown();
-      const depth = crown.distanceTo(this.camera.position);
       cast.moments.forEach((m, i) => {
         const [go, land] = linkOf(m);
         if (p < go || p >= land) return;
+        const from = cast.fromModel[i] ? cast.modelTop : crown;
         const row = this.ledger!.rowAt(i, 0.3);
-        if (row) comet(sparks, crown, this.toRoom(row.x, row.y, depth), win(go, land, p), glow, 0.25, core);
+        if (row) comet(sparks, from, this.toRoom(row.x, row.y, from.distanceTo(this.camera.position)), win(go, land, p), glow, 0.25, core);
       });
     }
     if (wand) {
-      /* her wand's light to the line she reads: a beam of light with a bright core, a pulse running up it, and a spot
-         where it lands on the line, so it reads at a glance on a wide screen (finer on a phone, where she is near) */
+      /* her wand's light to the line she reads: a beam with a bright core, a pulse running up it, and a spot where it
+         lands on the line, so it reads at a glance on a wide screen (finer on a phone, where she is near). By day the
+         light is laid on, not added, so it is a thin gold thread with a faint halo: dots laid on each other would pile
+         up into a heavy streak */
       const z = this.view.o.portrait ? 0.6 : 1;
-      sparks.light(wand.from, 0.16 * z, 1, day ? ink : '#c8ffe8');
-      const n = 26;
+      const [halo, thread, pulse, n] = day ? [0.05, 0.022, 0.07, 40] : [0.085, 0.035, 0.13, 26];
+      sparks.light(wand.from, (day ? 0.1 : 0.16) * z, 1, day ? ink : '#c8ffe8');
       for (let j = 0; j <= n; j++) {
         const at = wand.from.clone().lerp(wand.to, j / n);
         const k = wand.much * (0.45 + 0.55 * (j / n));
-        sparks.light(at, 0.085 * z, k, glow);
-        sparks.light(at, 0.035 * z, k, core);
+        sparks.light(at, halo * z, day ? k * 0.22 : k, glow);
+        sparks.light(at, thread * z, k, core);
       }
       for (let i = 0; i < 3; i++) {
         const along = (clock * 1.4 + i / 3) % 1;
-        sparks.light(wand.from.clone().lerp(wand.to, along), 0.13 * z, wand.much * Math.sin(Math.PI * along), core);
+        sparks.light(wand.from.clone().lerp(wand.to, along), pulse * z, wand.much * Math.sin(Math.PI * along), day ? glow : core);
       }
-      sparks.light(wand.to, 0.22 * z, wand.much, glow);
+      sparks.light(wand.to, (day ? 0.14 : 0.22) * z, day ? wand.much * 0.5 : wand.much, glow);
       sparks.light(wand.to, 0.09 * z, wand.much, core);
     }
     const at = deliveredAt(cast.fate);

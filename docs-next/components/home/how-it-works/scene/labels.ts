@@ -51,6 +51,8 @@ export const LEDGER_WORDS: LedgerWords = {
   marks: { pass: 'returned or passed', fail: 'failed', gap: 'a gap the tool declared' },
   tick: (mark) => (mark === 'pass' ? 'checked' : 'check failed'),
   ticked: (mark) => (mark === 'pass' ? 'the check passed this line' : 'the check failed this line'),
+  unread: 'not read by the check',
+  unreadShort: 'not read',
 };
 
 /** What the model sees on one call, as rows: a name, its value, and whether it is opt-in. */

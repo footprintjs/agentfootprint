@@ -1,9 +1,11 @@
 /**
  * The data behind /how-it-works. It runs five small agents with a scripted mock
  * model against the library in this repository and keeps what the page shows:
- * the record entries in write order, the stage that wrote each one, whether a
- * line of the tool's step was written before the tool ran or after it, what the
- * model saw before each call, the app's field plan and its decisions, the
+ * the record entries in write order (the model's replies as the call stage
+ * committed them among them), the stage that wrote each one, whether a line of the
+ * tool's step was written before the tool ran or after it, every other key the
+ * record writes that the page does not show as a line, what the model saw before
+ * each call, the app's field plan and its decisions, the
  * standing with its reasons, what the caller got back and the answer account.
  *
  * Nothing on the page is typed by hand. `npm run gen:how-it-works` writes the
@@ -98,6 +100,15 @@ function fromOf(key: string, value: unknown): EntryFrom {
   return 'framework';
 }
 
+/**
+ * The model's reply as the call stage commits it when the call ends: the tool calls it asked for, and its words. The
+ * page shows every non-empty one as a line, from the model, at the call's own commit, so the header is not cut where
+ * the model spoke. Whether the check reads them is the read list's to say, not this file's.
+ */
+const REPLY_KEYS = ['llmLatestToolCalls', 'llmLatestContent'] as const;
+type ReplyKey = (typeof REPLY_KEYS)[number];
+const isReplyKey = (path: string): path is ReplyKey => (REPLY_KEYS as readonly string[]).includes(path);
+
 interface Bundle {
   readonly stageId: string;
   readonly runtimeStageId: string;
@@ -124,6 +135,8 @@ function entriesOf(
 ): RecordEntry[] {
   const lengths = new Map<string, number>();
   const out: RecordEntry[] = [];
+  /* the reply keys folded commit by commit (set replaces, append adds), checked against the final state at the end */
+  const replies = new Map<ReplyKey, unknown>();
   const at = (bundle: Bundle, commit: number) => ({
     stage: bundle.stageId,
     runtimeStageId: bundle.runtimeStageId,
@@ -136,6 +149,26 @@ function entriesOf(
       /* The plan's digest: written before the model runs, so a later step cannot swap the plan. */
       if (path === 'verificationPlanPin') {
         out.push({ id: path, key: path, ...at(bundle, commit), from: 'app', read: false, fields: [['digest', clip(String(written), 18)]] });
+        continue;
+      }
+      if (isReplyKey(path)) {
+        if (verb !== 'set' && verb !== 'append') fail(`${path} written with ${verb}`);
+        const before = replies.get(path);
+        if (verb === 'append' && !Array.isArray(before)) fail(`${path} appended to before it was set`);
+        if (verb === 'append' && !Array.isArray(written)) fail(`${path} appended with a non-array`);
+        const value = verb === 'append' ? [...(before as unknown[]), ...(written as unknown[])] : written;
+        replies.set(path, value);
+        const empty = value === '' || value === undefined || value === null || (Array.isArray(value) && value.length === 0);
+        if (bundle.stageId !== 'call-llm' || empty) continue;
+        if (path === 'llmLatestContent' && typeof value !== 'string') fail('the model’s words are not text');
+        out.push({
+          id: `${path}@${commit}`,
+          key: path,
+          ...at(bundle, commit),
+          from: 'model',
+          read: readList.includes(path),
+          fields: path === 'llmLatestToolCalls' ? [['toolCalls', show(value)]] : [['content', show(value)]],
+        });
         continue;
       }
       if (!readList.includes(path)) continue;
@@ -178,14 +211,41 @@ function entriesOf(
   for (const [key, length] of lengths) {
     if ((state[key] as unknown[]).length !== length) fail(`${key} has entries no commit wrote`);
   }
+  for (const key of REPLY_KEYS) {
+    if (JSON.stringify(replies.get(key)) !== JSON.stringify(state[key])) fail(`${key} folded from the log differs from the final state`);
+  }
   return out;
+}
+
+/** The Final step's own log, where it has one. */
+function finalLogOf(subflows: Record<string, { treeContext?: { history?: Bundle[] } }>): readonly Bundle[] {
+  const finals = Object.keys(subflows).filter((key) => /^final#\d+$/.test(key));
+  if (finals.length > 1) fail('more than one Final in one turn');
+  return finals[0] ? subflows[finals[0]]?.treeContext?.history ?? [] : [];
+}
+
+/**
+ * Every key the record writes (the run's log and Final's) that the page does not show as a line and does not list as
+ * a value the check reads: what the header's footnote has to name. A key the check reads must be on the page one way
+ * or the other, or the run fails here: the page never drops a read key silently.
+ */
+function unshownKeys(
+  log: readonly Bundle[],
+  final: readonly Bundle[],
+  entries: readonly RecordEntry[],
+  flags: readonly (readonly [string, string])[],
+  readList: readonly string[],
+): string[] {
+  const keyOf = (path: string) => path.split('\u001f')[0]!;
+  const written = (bundles: readonly Bundle[]) => new Set(bundles.flatMap((b) => (b.trace ?? []).map((t) => keyOf(t.path))));
+  const shown = new Set([...entries.map((e) => e.key), ...flags.map(([key]) => key)]);
+  for (const key of written(log)) if (readList.includes(key) && !shown.has(key)) fail(`the check reads ${key}, which the page does not show`);
+  return [...new Set([...written(log), ...written(final)])].filter((key) => !shown.has(key)).sort();
 }
 
 /** Final's own log: one stage per field decision, each pointing at its row in the report. */
 function verifierStepsOf(subflows: Record<string, { treeContext?: { history?: Bundle[] } }>): RecordEntry[] {
-  const finals = Object.keys(subflows).filter((key) => /^final#\d+$/.test(key));
-  if (finals.length > 1) fail('more than one Final in one turn');
-  const log = finals[0] ? subflows[finals[0]]?.treeContext?.history ?? [] : [];
+  const log = finalLogOf(subflows);
   return log.flatMap((bundle, commit) => {
     const decision = bundle.overwrite?.standVerifierDecision as
       | { slot: number; checkIndex: number | null }
@@ -449,6 +509,7 @@ async function recordOne(run: RunId): Promise<HowRun> {
     .filter((key) => key !== 'answerValidation')
     .filter((key) => key in snapshot.sharedState && !Array.isArray(snapshot.sharedState[key]))
     .map((key) => [key, JSON.stringify(snapshot.sharedState[key])] as const);
+  const unshown = unshownKeys(snapshot.commitLog, finalLogOf(snapshot.subflowResults ?? {}), entries, flags, readList);
 
   const answerEvent = events.find(
     (e) => e.type === 'agentfootprint.stream.llm_end' && e.payload.toolCallCount === 0,
@@ -471,6 +532,7 @@ async function recordOne(run: RunId): Promise<HowRun> {
     calls: callsOf(events),
     entries,
     flags,
+    unshown,
     ...(fieldRun(run) ? { plan: planOf(run, snapshot.sharedState.answerValidation as Report | undefined) } : {}),
     answer: { text: answerText, stage: answerStage, heldBack },
     delivered,

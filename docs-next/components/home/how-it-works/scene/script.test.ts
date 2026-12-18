@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import data from '../runs.json' with { type: 'json' };
 import { FLIGHT } from '../../cinematic/record/timing';
 import type { HowItWorksData } from '../types';
-import { B, commitsOf, schedule } from './script';
+import { B, commitsOf, schedule, ticksOf } from './script';
 
 const runs = Object.values((data as unknown as HowItWorksData).runs);
 
@@ -64,5 +64,37 @@ test('a line written while he carries the tool’s answer is pending on the head
       assert.ok(m.land > B.handResult[1] && m.land <= B.handResult[1] + 0.3, `${run.id} ${entry.id}: turns written at ${m.land}, not just after the hand-over`);
       if (entry.order === 'after-tool') assert.ok(m.up < B.handResult[0], `${run.id} ${entry.id}: written at ${m.up}, after he hands the answer over`);
     });
+  }
+});
+
+test('the model’s reply is written when the model hands it over: the call before the tool starts, the answer at its pick-up', () => {
+  for (const run of runs) {
+    const moments = schedule(run.entries);
+    const of = (key: string) => {
+      const i = run.entries.findIndex((e) => e.key === key && e.stage === 'call-llm');
+      assert.ok(i >= 0, `${run.id}: no ${key} line`);
+      return { entry: run.entries[i]!, m: moments[i]! };
+    };
+    const request = of('llmLatestToolCalls');
+    const answer = of('llmLatestContent');
+    assert.equal(request.m.commit, B.pickRequest[0], `${run.id}: the call is committed as the model hands it over`);
+    assert.equal(answer.m.commit, B.pickAnswer[0], `${run.id}: the answer is committed as the model hands it over`);
+    assert.ok(request.m.up >= B.request[0] && request.m.up < request.m.commit, `${run.id}: the call is written while the model shows it`);
+    /* the record's order: the call comes before the tool's first line, and it lands before that line rises */
+    const started = run.entries.findIndex((e) => e.key === 'enteredToolCalls');
+    assert.ok(run.entries.indexOf(request.entry) < started, `${run.id}: the call is before "Tool started" in the record`);
+    assert.ok(request.m.land < moments[started]!.up, `${run.id}: the call is written before the tool starts`);
+    /* the model's words are never read by the check here: the read list says so */
+    assert.ok(!request.entry.read && !answer.entry.read, `${run.id}: the check does not read the model's reply`);
+  }
+});
+
+test('the check never ticks or lights a line it does not read', () => {
+  for (const run of runs) {
+    const ticks = ticksOf(run);
+    run.entries.forEach((entry, i) => {
+      if (!entry.read) assert.equal(ticks[i], undefined, `${run.id} ${entry.id}: ticked though the check does not read it`);
+    });
+    for (const reason of run.reasons) assert.ok(run.entries.find((e) => e.id === reason.entry)?.read, `${run.id}: a reason points at an unread line`);
   }
 });

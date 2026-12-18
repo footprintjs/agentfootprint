@@ -44,3 +44,13 @@ test("a line's place: inside the panel, one line's height and gap below the one 
   assert.equal(pictureRowAt(at, 1).y - pictureRowAt(at, 0).y, at.row + at.gap);
   assert.ok(last.y < at.bottom, 'the last line ends above the panel bottom');
 });
+
+test('a footnote adds its own line under the lines, and only when asked', () => {
+  for (const portrait of [false, true]) {
+    const bare = pictureLayout(980, portrait, 4);
+    const noted = pictureLayout(980, portrait, 4, true);
+    assert.equal(bare.note, 0);
+    assert.ok(noted.note > 0);
+    assert.equal(noted.bottom - bare.bottom, noted.note);
+  }
+});

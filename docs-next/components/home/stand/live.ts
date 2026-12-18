@@ -290,7 +290,9 @@ export class LiveFilm<L> implements FilmController<L> {
     this.caps
       .find((cap) => cap.dataset.chapter === chapter)
       ?.classList.toggle('handoff', t > end - 0.78);
-    this.root.style.setProperty('--sf-p', (t / this.spec.end).toFixed(4));
+    /* the rail's fill is a fraction of the track: a cursor held past the end (the page scrolled on) must not run it
+       out from under the track and through the link beside it */
+    this.root.style.setProperty('--sf-p', Math.min(1, Math.max(0, t / this.spec.end)).toFixed(4));
     this.root.style.setProperty('--sf-t', t.toFixed(3));
     let current = -1;
     this.stops.forEach((s, i) => {

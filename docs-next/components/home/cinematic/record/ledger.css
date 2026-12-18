@@ -147,7 +147,7 @@
 .cl-row {
   display: grid;
   flex: none;
-  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  grid-template-columns: auto minmax(0, 1fr) repeat(4, auto);
   align-items: center;
   gap: 8px;
   box-sizing: border-box;
@@ -326,6 +326,49 @@
 .cl-tick[data-tick='fail'] {
   background: var(--s-red);
   animation: cl-pop 0.36s ease-out;
+}
+
+/* a line the check does not read: a small quiet mark that says so */
+.cl-unread {
+  padding: 0 6px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 999px;
+  color: var(--fg-muted);
+  font-size: 10.5px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+.cl-unread-short,
+.sf-stage.is-portrait .cl-unread-long {
+  display: none;
+}
+.sf-stage.is-portrait .cl-unread-short {
+  display: inline;
+}
+/* on a phone a line being written has no room for both marks: the mark waits until the line is written */
+.sf-stage.is-portrait .cl-row[data-state='pending'] .cl-unread {
+  display: none;
+}
+
+/* the footnote: what the record holds that the header does not show; one line, in full when the record is open */
+.cl-note {
+  margin: 6px 2px 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: 11px;
+  line-height: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cl.is-open .cl-note {
+  flex: none;
+  white-space: normal;
+}
+.sf-stage.is-portrait .cl:not(.is-open) .cl-note {
+  display: none;
+}
+.cl-note[hidden] {
+  display: none;
 }
 
 .cl-foot {

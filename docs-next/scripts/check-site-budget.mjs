@@ -29,6 +29,13 @@ const ROUTES = [
   {
     name: 'how it works',
     file: 'how-it-works/index.html',
+    // RAISED 2026-12-17 (HTML only, 20_800 -> 22_300): each run's record now
+    // carries the model's own replies from the commit log (the tool call and the
+    // answer, two lines per run) and the list of keys it holds but does not show
+    // (the film's footnote; the records say it in grouped words, not key by key,
+    // which alone measured 2.3 KB). Both ride the film's props and the records'
+    // HTML and flight data. EXPORT=true measured HTML 21.8 KB; JS, CSS and requests
+    // unchanged. About 2% over. Every other route's limits hold.
     // RAISED 2026-12-17 (requests 20 -> 22, CSS 34_200 -> 34_900) for the cinematic
     // desk film: its dark-room caption and stage styles are this page's own small
     // stylesheet (cinematic.css, about 0.7 KB gzip), one more critical request, as
@@ -45,7 +52,7 @@ const ROUTES = [
     // ADDED 2026-12-16 with the route (the scroll film over five recorded runs and
     // its plain-text records). EXPORT=true measured HTML 20.2 KB, modern JS
     // 210.1 KB, CSS 32.6 KB, 19 critical requests.
-    limits: { js: 214_500, css: 34_900, html: 20_800, requests: 22 },
+    limits: { js: 214_500, css: 34_900, html: 22_300, requests: 22 },
   },
   {
     name: 'how we debug',

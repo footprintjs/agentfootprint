@@ -87,6 +87,11 @@ export interface HowRun {
   readonly entries: readonly RecordEntry[];
   /** Scalar keys the check also reads, with their values in this run. */
   readonly flags: readonly (readonly [string, string])[];
+  /**
+   * Every other key the run's record writes (its own log and the Final step's), which the page does not show as a line:
+   * token counts, timings, what each call was sent and so on. The header's footnote names them in plain words.
+   */
+  readonly unshown: readonly string[];
   readonly plan?: FieldPlan;
   /** `heldBack`: the stream kept the words back until the answer checks passed. */
   readonly answer: { readonly text: string; readonly stage: string; readonly heldBack: boolean };

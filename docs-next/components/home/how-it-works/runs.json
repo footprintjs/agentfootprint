@@ -70,6 +70,22 @@
           ]
         },
         {
+          "id": "llmLatestToolCalls@15",
+          "key": "llmLatestToolCalls",
+          "stage": "call-llm",
+          "runtimeStageId": "call-llm#18",
+          "log": "run",
+          "commit": 15,
+          "from": "model",
+          "read": false,
+          "fields": [
+            [
+              "toolCalls",
+              "weather({\"city\":\"SF\"})"
+            ]
+          ]
+        },
+        {
           "id": "enteredToolCalls[0]",
           "key": "enteredToolCalls",
           "stage": "tool-calls",
@@ -156,6 +172,22 @@
             ]
           ],
           "order": "after-tool"
+        },
+        {
+          "id": "llmLatestContent@34",
+          "key": "llmLatestContent",
+          "stage": "call-llm",
+          "runtimeStageId": "call-llm#40",
+          "log": "run",
+          "commit": 34,
+          "from": "model",
+          "read": false,
+          "fields": [
+            [
+              "content",
+              "It is sunny and 72F in SF."
+            ]
+          ]
         }
       ],
       "flags": [
@@ -175,6 +207,48 @@
           "settledToolCallsComplete",
           "true"
         ]
+      ],
+      "unshown": [
+        "activatedInjectionIds",
+        "activeByslot",
+        "activeInjections",
+        "answerAssessment",
+        "answerGuarantee",
+        "answerStandingLine",
+        "cacheMarkers",
+        "cachingDisabled",
+        "contextTokensRemaining",
+        "costBudgetHit",
+        "cumEstimatedUsd",
+        "cumTokensInput",
+        "cumTokensOutput",
+        "deliveredMessageKeys",
+        "dynamicToolSchemas",
+        "finalContent",
+        "honestyLayers",
+        "iteration",
+        "lastToolResult",
+        "maxIterations",
+        "messagesInjections",
+        "newMessages",
+        "pausedToolName",
+        "pausedToolStartMs",
+        "receipt",
+        "runIdentity",
+        "runIdentitySource",
+        "runSessionId",
+        "skillHistory",
+        "sourceLinkConsumer",
+        "sourceLinkServedRows",
+        "systemPromptInjections",
+        "thinkingBlocks",
+        "toolResourceOwner",
+        "toolResults",
+        "toolsInjections",
+        "totalInputTokens",
+        "totalOutputTokens",
+        "turnStartMs",
+        "userMessage"
       ],
       "answer": {
         "text": "It is sunny and 72F in SF.",
@@ -366,6 +440,22 @@
           ]
         },
         {
+          "id": "llmLatestToolCalls@15",
+          "key": "llmLatestToolCalls",
+          "stage": "call-llm",
+          "runtimeStageId": "call-llm#18",
+          "log": "run",
+          "commit": 15,
+          "from": "model",
+          "read": false,
+          "fields": [
+            [
+              "toolCalls",
+              "weather({\"city\":\"SF\"})"
+            ]
+          ]
+        },
+        {
           "id": "enteredToolCalls[0]",
           "key": "enteredToolCalls",
           "stage": "tool-calls",
@@ -464,6 +554,22 @@
             ]
           ],
           "order": "after-tool"
+        },
+        {
+          "id": "llmLatestContent@34",
+          "key": "llmLatestContent",
+          "stage": "call-llm",
+          "runtimeStageId": "call-llm#40",
+          "log": "run",
+          "commit": 34,
+          "from": "model",
+          "read": false,
+          "fields": [
+            [
+              "content",
+              "It is sunny and 72F in SF."
+            ]
+          ]
         }
       ],
       "flags": [
@@ -483,6 +589,48 @@
           "settledToolCallsComplete",
           "true"
         ]
+      ],
+      "unshown": [
+        "activatedInjectionIds",
+        "activeByslot",
+        "activeInjections",
+        "answerAssessment",
+        "answerGuarantee",
+        "answerStandingLine",
+        "cacheMarkers",
+        "cachingDisabled",
+        "contextTokensRemaining",
+        "costBudgetHit",
+        "cumEstimatedUsd",
+        "cumTokensInput",
+        "cumTokensOutput",
+        "deliveredMessageKeys",
+        "dynamicToolSchemas",
+        "finalContent",
+        "honestyLayers",
+        "iteration",
+        "lastToolResult",
+        "maxIterations",
+        "messagesInjections",
+        "newMessages",
+        "pausedToolName",
+        "pausedToolStartMs",
+        "receipt",
+        "runIdentity",
+        "runIdentitySource",
+        "runSessionId",
+        "skillHistory",
+        "sourceLinkConsumer",
+        "sourceLinkServedRows",
+        "systemPromptInjections",
+        "thinkingBlocks",
+        "toolResourceOwner",
+        "toolResults",
+        "toolsInjections",
+        "totalInputTokens",
+        "totalOutputTokens",
+        "turnStartMs",
+        "userMessage"
       ],
       "answer": {
         "text": "It is sunny and 72F in SF.",
@@ -686,6 +834,22 @@
           ]
         },
         {
+          "id": "llmLatestToolCalls@15",
+          "key": "llmLatestToolCalls",
+          "stage": "call-llm",
+          "runtimeStageId": "call-llm#18",
+          "log": "run",
+          "commit": 15,
+          "from": "model",
+          "read": false,
+          "fields": [
+            [
+              "toolCalls",
+              "weather({\"city\":\"SF\"})"
+            ]
+          ]
+        },
+        {
           "id": "enteredToolCalls[0]",
           "key": "enteredToolCalls",
           "stage": "tool-calls",
@@ -813,6 +977,22 @@
             ]
           ],
           "order": "after-tool"
+        },
+        {
+          "id": "llmLatestContent@34",
+          "key": "llmLatestContent",
+          "stage": "call-llm",
+          "runtimeStageId": "call-llm#40",
+          "log": "run",
+          "commit": 34,
+          "from": "model",
+          "read": false,
+          "fields": [
+            [
+              "content",
+              "It is sunny and 72F in SF."
+            ]
+          ]
         }
       ],
       "flags": [
@@ -832,6 +1012,48 @@
           "settledToolCallsComplete",
           "true"
         ]
+      ],
+      "unshown": [
+        "activatedInjectionIds",
+        "activeByslot",
+        "activeInjections",
+        "answerAssessment",
+        "answerGuarantee",
+        "answerStandingLine",
+        "cacheMarkers",
+        "cachingDisabled",
+        "contextTokensRemaining",
+        "costBudgetHit",
+        "cumEstimatedUsd",
+        "cumTokensInput",
+        "cumTokensOutput",
+        "deliveredMessageKeys",
+        "dynamicToolSchemas",
+        "finalContent",
+        "honestyLayers",
+        "iteration",
+        "lastToolResult",
+        "maxIterations",
+        "messagesInjections",
+        "newMessages",
+        "pausedToolName",
+        "pausedToolStartMs",
+        "receipt",
+        "runIdentity",
+        "runIdentitySource",
+        "runSessionId",
+        "skillHistory",
+        "sourceLinkConsumer",
+        "sourceLinkServedRows",
+        "systemPromptInjections",
+        "thinkingBlocks",
+        "toolResourceOwner",
+        "toolResults",
+        "toolsInjections",
+        "totalInputTokens",
+        "totalOutputTokens",
+        "turnStartMs",
+        "userMessage"
       ],
       "answer": {
         "text": "It is sunny and 72F in SF.",
@@ -1086,6 +1308,22 @@
           ]
         },
         {
+          "id": "llmLatestToolCalls@15",
+          "key": "llmLatestToolCalls",
+          "stage": "call-llm",
+          "runtimeStageId": "call-llm#18",
+          "log": "run",
+          "commit": 15,
+          "from": "model",
+          "read": false,
+          "fields": [
+            [
+              "toolCalls",
+              "weather({\"city\":\"SF\"})"
+            ]
+          ]
+        },
+        {
           "id": "enteredToolCalls[0]",
           "key": "enteredToolCalls",
           "stage": "tool-calls",
@@ -1172,6 +1410,22 @@
             ]
           ],
           "order": "after-tool"
+        },
+        {
+          "id": "llmLatestContent@34",
+          "key": "llmLatestContent",
+          "stage": "call-llm",
+          "runtimeStageId": "call-llm#40",
+          "log": "run",
+          "commit": 34,
+          "from": "model",
+          "read": false,
+          "fields": [
+            [
+              "content",
+              "{\"city\":\"SF\",\"tempF\":72}"
+            ]
+          ]
         },
         {
           "id": "answerValidation",
@@ -1345,6 +1599,50 @@
           "settledToolCallsComplete",
           "true"
         ]
+      ],
+      "unshown": [
+        "activatedInjectionIds",
+        "activeByslot",
+        "activeInjections",
+        "answerAssessment",
+        "answerGuarantee",
+        "answerValidationCommitted",
+        "cacheMarkers",
+        "cachingDisabled",
+        "contextTokensRemaining",
+        "costBudgetHit",
+        "cumEstimatedUsd",
+        "cumTokensInput",
+        "cumTokensOutput",
+        "deliveredMessageKeys",
+        "dynamicToolSchemas",
+        "finalContent",
+        "honestyLayers",
+        "iteration",
+        "lastToolResult",
+        "maxIterations",
+        "messagesInjections",
+        "newMessages",
+        "outputAttempts",
+        "pausedToolName",
+        "pausedToolStartMs",
+        "receipt",
+        "runIdentity",
+        "runIdentitySource",
+        "runSessionId",
+        "skillHistory",
+        "sourceLinkConsumer",
+        "sourceLinkServedRows",
+        "systemPromptInjections",
+        "thinkingBlocks",
+        "toolCallLedger",
+        "toolResourceOwner",
+        "toolResults",
+        "toolsInjections",
+        "totalInputTokens",
+        "totalOutputTokens",
+        "turnStartMs",
+        "userMessage"
       ],
       "plan": {
         "mode": "enforce",
@@ -1584,6 +1882,22 @@
           ]
         },
         {
+          "id": "llmLatestToolCalls@15",
+          "key": "llmLatestToolCalls",
+          "stage": "call-llm",
+          "runtimeStageId": "call-llm#18",
+          "log": "run",
+          "commit": 15,
+          "from": "model",
+          "read": false,
+          "fields": [
+            [
+              "toolCalls",
+              "weather({\"city\":\"SF\"})"
+            ]
+          ]
+        },
+        {
           "id": "enteredToolCalls[0]",
           "key": "enteredToolCalls",
           "stage": "tool-calls",
@@ -1670,6 +1984,22 @@
             ]
           ],
           "order": "after-tool"
+        },
+        {
+          "id": "llmLatestContent@34",
+          "key": "llmLatestContent",
+          "stage": "call-llm",
+          "runtimeStageId": "call-llm#40",
+          "log": "run",
+          "commit": 34,
+          "from": "model",
+          "read": false,
+          "fields": [
+            [
+              "content",
+              "{\"city\":\"SF\",\"tempF\":75}"
+            ]
+          ]
         },
         {
           "id": "answerValidation",
@@ -1843,6 +2173,49 @@
           "settledToolCallsComplete",
           "true"
         ]
+      ],
+      "unshown": [
+        "activatedInjectionIds",
+        "activeByslot",
+        "activeInjections",
+        "answerGuarantee",
+        "answerValidationBlocked",
+        "cacheMarkers",
+        "cachingDisabled",
+        "contextTokensRemaining",
+        "costBudgetHit",
+        "cumEstimatedUsd",
+        "cumTokensInput",
+        "cumTokensOutput",
+        "deliveredMessageKeys",
+        "dynamicToolSchemas",
+        "finalContent",
+        "honestyLayers",
+        "iteration",
+        "lastToolResult",
+        "maxIterations",
+        "messagesInjections",
+        "newMessages",
+        "outputAttempts",
+        "pausedToolName",
+        "pausedToolStartMs",
+        "receipt",
+        "runIdentity",
+        "runIdentitySource",
+        "runSessionId",
+        "skillHistory",
+        "sourceLinkConsumer",
+        "sourceLinkServedRows",
+        "systemPromptInjections",
+        "thinkingBlocks",
+        "toolCallLedger",
+        "toolResourceOwner",
+        "toolResults",
+        "toolsInjections",
+        "totalInputTokens",
+        "totalOutputTokens",
+        "turnStartMs",
+        "userMessage"
       ],
       "plan": {
         "mode": "enforce",

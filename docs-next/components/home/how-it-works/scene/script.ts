@@ -78,6 +78,14 @@ export const B = {
  */
 const SEED = { from: 2.15, to: 2.25, commit: 2.29 } as const;
 const TOOL = { before: [3.6, 3.65], after: [B.takeResult[0] + 0.01, 4.3], commit: B.handResult[1] } as const;
+/**
+ * The model's replies, as the call stage commits them when its call ends: the call it asks for is written as the model
+ * shows it and committed as it hands the request over; its answer the same, at the answer's hand-over.
+ */
+const CALL = {
+  request: { up: B.request[1], commit: B.pickRequest[0] },
+  answer: { up: B.answer[1], commit: B.pickAnswer[0] },
+} as const;
 /** Steps after the model answered (the answer checks and each field decision), in turn. */
 const LATER = { from: 6.03, to: 6.58 } as const;
 /** How far apart the lines of one commit reach the header (each light travels for the kit's FLIGHT). */
@@ -90,7 +98,8 @@ const across = (a: number, b: number, n: number, i: number) => a + ((b - a) * (i
 export function schedule(entries: readonly RecordEntry[]): Moment[] {
   const stepOf = (e: RecordEntry) => `${e.log}:${e.runtimeStageId}`;
   const steps = [...new Set(entries.map(stepOf))];
-  const later = steps.filter((step) => !entries.some((e) => stepOf(e) === step && (e.stage === 'seed' || e.stage === 'tool-calls')));
+  const own = (e: RecordEntry) => e.stage === 'seed' || e.stage === 'tool-calls' || e.stage === 'call-llm';
+  const later = steps.filter((step) => !entries.some((e) => stepOf(e) === step && own(e)));
   /* the later steps share their window by how many lines each writes */
   const weight = (step: string) => entries.filter((e) => stepOf(e) === step).length + 2;
   const total = later.reduce((n, step) => n + weight(step), 0);
@@ -100,6 +109,11 @@ export function schedule(entries: readonly RecordEntry[]): Moment[] {
     const k = mates.indexOf(entry);
     const at = (up: number, commit: number) => ({ up, commit, land: commit + k * APART + FLIGHT, step });
     if (entry.stage === 'seed') return at(across(SEED.from, SEED.to, mates.length, k), SEED.commit);
+    if (entry.stage === 'call-llm') {
+      /* a call that asked for tools is the request; one that only wrote words is the answer */
+      const { up, commit } = mates.some((e) => e.key === 'llmLatestToolCalls') ? CALL.request : CALL.answer;
+      return at(up, commit);
+    }
     if (entry.stage === 'tool-calls') {
       const ordered = mates.every((e) => e.order);
       const [a, b] = !ordered ? [TOOL.before[0], TOOL.after[1]] : entry.order === 'before-tool' ? TOOL.before : TOOL.after;
@@ -124,7 +138,7 @@ export const checking = (run: HowRun) => run.plan !== undefined;
  */
 export function ticksOf(run: HowRun): (Tick | undefined)[] {
   if (!checking(run)) return run.entries.map(() => undefined);
-  const decided = (e: RecordEntry) => e.key === 'answerValidation' && e.from !== 'framework' && ['checked-pass', 'checked-fail'].includes(e.fields.find(([k]) => k === 'disposition')?.[1] ?? '');
+  const decided = (e: RecordEntry) => e.read && e.key === 'answerValidation' && e.from !== 'framework' && ['checked-pass', 'checked-fail'].includes(e.fields.find(([k]) => k === 'disposition')?.[1] ?? '');
   const rows = run.entries.filter(decided);
   return run.entries.map((e) => {
     const i = rows.indexOf(e);

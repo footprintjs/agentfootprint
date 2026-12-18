@@ -37,12 +37,24 @@ test('what the page says about every run holds', () => {
     /* The person's question is filed by seed, as a person's words. */
     const asked = run.entries.find((entry) => entry.id === 'history[0]');
     assert.deepEqual([asked?.stage, asked?.from], ['seed', 'person'], id);
-    /* The model's request is filed as its words, by the tool-calls stage. */
-    const request = run.entries.find((entry) => entry.from === 'model');
+    /* The model's reply is on the page as the call stage committed it, when the call ended: first the call it asked
+       for (before the tool's step), then its answer. Its words, never read by the check here. */
+    const replies = run.entries.filter((entry) => entry.stage === 'call-llm');
+    assert.deepEqual(replies.map((entry) => [entry.key, entry.from, entry.read]), [
+      ['llmLatestToolCalls', 'model', false],
+      ['llmLatestContent', 'model', false],
+    ], id);
+    const toolStep = run.entries.find((entry) => entry.stage === 'tool-calls');
+    assert.ok(toolStep && replies[0]!.commit < toolStep.commit && replies[1]!.commit > toolStep.commit, id);
+    assert.equal(replies[1]!.fields.find(([k]) => k === 'content')?.[1], run.answer.text, id);
+    /* The model's request is also added to the conversation, as its words, by the tool-calls stage. */
+    const request = run.entries.find((entry) => entry.from === 'model' && entry.key === 'history');
     assert.deepEqual([request?.id, request?.stage], ['history[1]', 'tool-calls'], id);
+    /* Nothing the check reads is left off the page: every key it reads is a line or a listed value. */
+    assert.ok(run.unshown.every((key) => !run.flags.some(([flag]) => flag === key) && !run.entries.some((entry) => entry.key === key)), id);
     /* By default every registered tool is sent on every call: weather and search, which the model never calls. */
     assert.ok(run.calls.length === 2 && run.calls.every((call) => call.tools.join() === TOOLS.join()), id);
-    assert.ok(run.entries.every((entry) => entry.from !== 'model' || entry.fields.some(([k, v]) => k === 'toolCalls' && v.startsWith('weather('))), id);
+    assert.ok(run.entries.every((entry) => entry.from !== 'model' || entry.key === 'llmLatestContent' || entry.fields.some(([k, v]) => k === 'toolCalls' && v.startsWith('weather('))), id);
     /* Only the tool's step has an order, read from the live writes: the call is entered before the tool starts, and
        how it ended, the model's request and the result are written after it. */
     const ordered = run.entries.filter((entry) => entry.order);
