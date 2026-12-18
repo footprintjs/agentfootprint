@@ -38,9 +38,18 @@ names, and no base check compared, leaves the report `unverified` with the reaso
 `undeclared-field`, so an answer that carries unchecked content cannot read as
 verified. The row does not name the field.
 
-The library compares each field with what your reader returns. It does not
-compare that reading with the tool result the run recorded. Your reader answers
-for the two being the same.
+By default the host reader supplies the comparison values. The example sets
+`projection: 'served'` to compare with the tool message sent to the answering
+provider. The reader still confirms the occurrence and revision. Its `values`
+cannot replace missing fields. Inspect `agent.answerValidation()?.toolFieldSource`
+to distinguish `host-read`, `parent-read` and `served`.
+
+Use a trusted selection for `target`. The example checks the requested station
+against the tool argument, original return and proposed answer separately.
+Change the revision when the selection, data or grant changes. A missing or
+ambiguous tool message cannot verify the fields. Use a complete, compact JSON
+object within 128 KiB. The comparison ends at the provider interface. A matching
+value can still be wrong in the original source.
 
 | Kind | Valid reference | Comparison |
 | --- | --- | --- |

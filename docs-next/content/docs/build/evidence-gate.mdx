@@ -23,7 +23,35 @@ const agent = Agent.create({ provider, model })
 const answer = await agent.run({ message: 'which array port is affected?' });
 ```
 
-## What it is — and what it provably is not
+## Check how much time a reading covers
+
+A user asks for a day. The source retains a day, but the tool reads only the
+last hour. The question itself contains the number 24. To catch an answer
+that claims the full day, declare one interval with `timeClaim`.
+
+<CodeFile path="examples/features/152-declared-time-claim.ts" region="timeClaim" />
+
+The [runnable example](https://github.com/footprintjs/agentfootprint/blob/main/examples/features/152-declared-time-claim.ts)
+uses a fixed reading and two exact sentences. For a live application, project
+the interval from the actual answer and check access on each attempt.
+
+- `TimeClaimOptions` adds host callbacks to a `TimeClaimBinding` identifying the
+  tool, subject, metric, unit, aggregation and revision. Authorize the full
+  `TimeClaimOccurrence` for this run. A tool call ID may recur.
+- A `TimeClaimRange` includes its start and excludes its end. Use ISO instants
+  with offsets. A `TimeClaimProjection` can also locate a duration numeral
+  in the draft. Return `undefined` for unfamiliar wording and `null` only for
+  explicit removal. The interval check cannot establish the metric value.
+- Enable the time layer, supply the trusted window and declare the tool's
+  period. Report the actual query and retention as inclusive period bounds.
+  Supply `samples` when a claim also requires continuous observations.
+- Read each `TimeClaimDecision` in `assessment.timeScope`. Assist flags a
+  mismatch without another call. Guard and rails share one correction with
+  the value check, with tools disabled. Rails withholds a persistent
+  overclaim. A supported shorter answer can still carry a scope warning.
+  With structured answers, show the decision's `line` beside the answer.
+
+## What the names and numbers check covers
 
 It is a **fabrication detector, not a correctness judge.**
 

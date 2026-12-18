@@ -22,7 +22,11 @@ export async function run(input: string): Promise<string> {
   const read = defineTool({
     name: 'read_station',
     description: 'Read the authorized station.',
-    inputSchema: { type: 'object', properties: {} },
+    inputSchema: {
+      type: 'object',
+      properties: { station: { type: 'string' } },
+      required: ['station'],
+    },
     execute(_args, ctx) {
       issued = ctx.toolCallId;
       return values;
@@ -32,17 +36,20 @@ export async function run(input: string): Promise<string> {
     task: 'survey',
     revision,
     source: { mode: 'tool', name: 'read_station' },
+    projection: 'served',
+    target: { field: 'station', argument: 'station', value: 'A.1' },
     fields: [
       { key: 'station', kind: 'text' },
       { key: 'samples', kind: 'count' },
       { key: 'depth_m', kind: 'measurement' },
     ],
     allowed: (id) => issued !== undefined && (id === undefined || id === issued),
-    read: (occurrence) => (occurrence === issued ? { occurrence, revision, values } : undefined),
+    read: (occurrence) =>
+      occurrence === issued ? { occurrence, revision, values: {} } : undefined,
   });
   const provider = mock({
     replies: [
-      { toolCalls: [{ id: 'sample7', name: 'read_station', args: {} }] },
+      { toolCalls: [{ id: 'sample7', name: 'read_station', args: { station: 'A.1' } }] },
       { content: '{"station":"A.1","samples":12,"depth_m":35}' },
     ],
   });
