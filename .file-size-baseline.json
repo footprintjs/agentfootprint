@@ -39,7 +39,7 @@
     "src/core/agent/negativeClaims/capture.ts": 617,
     "src/core/agent/receipt/receipt.ts": 991,
     "src/core/agent/stages/prepareFinal.ts": 692,
-    "src/core/agent/stages/route.ts": 1683,
+    "src/core/agent/stages/route.ts": 1669,
     "src/core/agent/stages/routeTurn.ts": 621,
     "src/core/agent/stages/seed.ts": 772,
     "src/core/agent/types.ts": 1171,
