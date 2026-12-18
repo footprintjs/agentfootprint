@@ -22,6 +22,11 @@ export interface PictureLayout {
   readonly font: number;
   /** The footnote line's height under the lines (0: none). */
   readonly note: number;
+  /**
+   * A phone: someone's words (a quoted line) are not cut short beside the badge, they take a second line of their own
+   * under the badge and the marks, as the live header does. Lines are tall enough for two.
+   */
+  readonly split: boolean;
   /** The panel's bottom edge: the camera fits the scene below it. */
   readonly bottom: number;
 }
@@ -30,13 +35,13 @@ export function pictureLayout(W: number, portrait: boolean, rows: number, note =
   const margin = portrait ? 10 : 14;
   const pad = portrait ? 7 : 9;
   const head = portrait ? 20 : 24;
-  const row = portrait ? 24 : 26;
+  const row = portrait ? 32 : 26;
   const gap = 4;
   const lines = Math.max(1, rows);
   const y = margin;
   const noteH = note ? (portrait ? 14 : 16) : 0;
   const bottom = y + pad + head + lines * row + (lines - 1) * gap + noteH + pad;
-  return { x: margin, y, w: W - margin * 2, pad, head, row, gap, font: portrait ? 11 : 12.5, note: noteH, bottom };
+  return { x: margin, y, w: W - margin * 2, pad, head, row, gap, font: portrait ? 11 : 12.5, note: noteH, split: portrait, bottom };
 }
 
 /** The bottom edge of the `k`th line in the window (0 the top one), `along` (0 its left, 1 its right) its width. */
@@ -185,7 +190,10 @@ export function paintLedger(
   for (const line of view.lines) {
     const row = rows[line.i];
     if (!row) continue;
-    const [h, mid] = [at.row - 2, y + (at.row - 2) / 2];
+    const h = at.row - 2;
+    /* a phone's quoted line: badge and marks on its first line, the words under them across the whole width */
+    const split = at.split && row.quoted;
+    const mid = split ? y + 9 : y + h / 2;
     const pending = line.state === 'pending';
     roundRect(pen, left, y, right - left, h, 7);
     if (!pending && !row.quoted) {
@@ -202,7 +210,7 @@ export function paintLedger(
     pen.font = font(at.font - 2.5, 750);
     const badge = badgeInk(row.from, ink);
     const bw = pen.measureText(row.badge).width + 12;
-    const bh = Math.min(h - 8, 16);
+    const bh = split ? 15 : Math.min(h - 8, 16);
     roundRect(pen, x, mid - bh / 2, bw, bh, bh / 2);
     if (badge.fill) fill(pen, badge.fill);
     if (badge.edge) {
@@ -218,7 +226,7 @@ export function paintLedger(
     let end = right - 7;
     if (line.ticked && !row.unread) end = paintTick(pen, end, mid, line.ticked, ink, font(at.font - 2, 800)) - 6;
     if (row.mark) end = paintMark(pen, end, mid, row.mark, ink, font(at.font - 3, 850)) - 6;
-    if (row.unread) end = paintUnread(pen, end, mid, words.unreadShort, ink, font(at.font - 2.5)) - 6;
+    if (row.unread) end = paintUnread(pen, end, mid, row.unread.short, ink, font(at.font - 2.5)) - 6;
     if (pending) {
       pen.font = font(at.font - 2, 650);
       const said = words.pending;
@@ -235,7 +243,8 @@ export function paintLedger(
     /* its words */
     pen.font = font(at.font, 400, row.quoted);
     pen.fillStyle = pending || row.quoted ? ink.muted : ink.fg;
-    pen.fillText(fitText(row.text, end - x, (s) => pen.measureText(s).width), x, mid);
+    if (split) pen.fillText(fitText(row.text, right - 7 - (left + 9), (s) => pen.measureText(s).width), left + 9, y + h - 8);
+    else pen.fillText(fitText(row.text, end - x, (s) => pen.measureText(s).width), x, mid);
     y += at.row + at.gap;
   }
   /* the footnote: what the record holds that these lines do not show, on one line */

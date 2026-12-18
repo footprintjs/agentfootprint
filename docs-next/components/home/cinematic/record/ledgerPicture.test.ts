@@ -54,3 +54,12 @@ test('a footnote adds its own line under the lines, and only when asked', () => 
     assert.equal(noted.bottom - bare.bottom, noted.note);
   }
 });
+
+test('on a phone a line is tall enough for a quoted line split in two: badge and marks, then the words', () => {
+  const phone = pictureLayout(390, true, 4);
+  const wide = pictureLayout(980, false, 4);
+  assert.equal(phone.split, true);
+  assert.equal(wide.split, false);
+  /* the badge's line (15) and a line of words at the phone's font, inside the line's box */
+  assert.ok(phone.row - 2 >= 16 + phone.font + 2, `a phone line of ${phone.row} holds two`);
+});

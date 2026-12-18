@@ -27,6 +27,9 @@ export const STANDING_WORDS: Record<string, string> = {
   'not-assessed': 'Not checked',
 };
 
+/** A line the check wrote itself: the Final step's log holds its own decisions, which it outputs and does not read. */
+export const checksOwn = (entry: Pick<RecordEntry, 'log'>) => entry.log === 'final';
+
 export const FROM_WORDS: Record<EntryFrom, string> = {
   person: 'a person',
   model: 'model’s words',

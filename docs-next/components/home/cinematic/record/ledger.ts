@@ -27,8 +27,17 @@ export interface LedgerRow {
   readonly quoted: boolean;
   readonly text: string;
   readonly mark: Mark | null;
-  /** The check does not read this line: it carries a small mark that says so, and the check never lights it. */
-  readonly unread?: boolean;
+  /**
+   * The check does not read this line: it carries a small mark that says why (in full and short, for a phone), and
+   * the check never lights or ticks it.
+   */
+  readonly unread?: UnreadMark;
+}
+
+/** Why the check does not read a line, in full and short (a phone). */
+export interface UnreadMark {
+  readonly long: string;
+  readonly short: string;
 }
 
 /** The header's own words, from the page. */
@@ -47,9 +56,6 @@ export interface LedgerWords {
   /** The check's tick, in a word beside its glyph ("checked"), and in full for its title. */
   readonly tick: (mark: Mark) => string;
   readonly ticked: (mark: Mark) => string;
-  /** The mark on a line the check does not read, in full and short (a phone). */
-  readonly unread: string;
-  readonly unreadShort: string;
 }
 
 /** What the page says about a frame besides the cursor. */
@@ -160,8 +166,8 @@ export class Ledger {
       if (row.unread) {
         li.dataset.unread = '';
         const unread = el('span', 'cl-unread');
-        unread.title = this.words.unread;
-        unread.append(el('span', 'cl-unread-long', this.words.unread), el('span', 'cl-unread-short', this.words.unreadShort));
+        unread.title = row.unread.long;
+        unread.append(el('span', 'cl-unread-long', row.unread.long), el('span', 'cl-unread-short', row.unread.short));
         li.append(unread);
       }
       if (row.mark) {

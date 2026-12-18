@@ -7,6 +7,9 @@ import { RUN_LABEL, STANDING_WORDS, captions } from './copy';
 import { HOW_CHAPTERS, RAIL, T } from './timeline';
 import { RUN_IDS, type HowRun, type RunId } from './types';
 
+/* The records section is client code too, sent through this module: see HowItWorksRecords. */
+export { HowItWorksRecords } from './HowItWorksRecords';
+
 const load = () => import('./boot').then(({ bootHowFilm }) => bootHowFilm);
 
 function RunSwitch(props: {

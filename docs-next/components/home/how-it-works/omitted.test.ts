@@ -42,3 +42,11 @@ test('the records section says the same held sentence the footnote starts with, 
   }
   assert.equal(heldNote({ ...runs[0]!, unshown: [] }), '');
 });
+
+test('a group none of whose keys the run gave a value is not named', () => {
+  const run = { ...runs[0]!, unshown: runs[0]!.unshown.filter((key) => key !== 'thinkingBlocks') };
+  assert.ok(!recordNote(run).includes('thinking'));
+  assert.ok(!omittedOf(run).includes('the model’s thinking'));
+  const only = { ...runs[0]!, unshown: ['thinkingBlocks'] };
+  assert.deepEqual(omittedOf(only), ['the model’s thinking']);
+});

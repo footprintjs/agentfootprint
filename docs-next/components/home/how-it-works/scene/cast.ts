@@ -43,7 +43,7 @@ import {
 } from '../../cinematic';
 import { BADGE, STANDING_WORDS, plainCall, plainLine, plainStanding, plainValues, toolNameOf } from '../copy';
 import type { HowRun } from '../types';
-import { FILM_WORDS, packetRows } from './labels';
+import { FILM_WORDS, packetRows, unreadMarkOf } from './labels';
 import { markOf } from './marks';
 import { HOME, LAPTOP, MODEL_AT, POOL, TOOL_SEATS, TOOL_SIZE, TOOL_SIZES } from './places';
 import { B, checking, deliveredAt, fateOf, routeOf, schedule, ticksOf, type Fate } from './script';
@@ -129,7 +129,7 @@ export class Cast {
     this.moments = schedule(run.entries);
     this.fromModel = run.entries.map((entry) => entry.stage === 'call-llm');
     this.ticks = ticksOf(run);
-    this.rows = run.entries.map((entry) => ({ id: entry.id, from: entry.from, badge: BADGE[entry.from], quoted: entry.from === 'model', text: plainLine(entry, run), mark: markOf(entry, run), unread: !entry.read }));
+    this.rows = run.entries.map((entry) => ({ id: entry.id, from: entry.from, badge: BADGE[entry.from], quoted: entry.from === 'model', text: plainLine(entry, run), mark: markOf(entry, run), unread: unreadMarkOf(entry) }));
     this.foot = standingFoot(run);
     this.walk = new Walk(routeOf(this.fate), 10);
 

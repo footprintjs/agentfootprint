@@ -109,10 +109,11 @@ const REPLY_KEYS = ['llmLatestToolCalls', 'llmLatestContent'] as const;
 type ReplyKey = (typeof REPLY_KEYS)[number];
 const isReplyKey = (path: string): path is ReplyKey => (REPLY_KEYS as readonly string[]).includes(path);
 
-interface Bundle {
+export interface Bundle {
   readonly stageId: string;
   readonly runtimeStageId: string;
   readonly overwrite?: Record<string, unknown>;
+  readonly updates?: Record<string, unknown>;
   readonly trace?: readonly { readonly path: string; readonly verb: string }[];
 }
 
@@ -224,23 +225,59 @@ function finalLogOf(subflows: Record<string, { treeContext?: { history?: Bundle[
   return finals[0] ? subflows[finals[0]]?.treeContext?.history ?? [] : [];
 }
 
+/** A value that holds nothing: undefined, null, '', [] or {}. */
+const isEmpty = (value: unknown) =>
+  value === undefined ||
+  value === null ||
+  value === '' ||
+  (Array.isArray(value) && value.length === 0) ||
+  (typeof value === 'object' && !Array.isArray(value) && Object.keys(value as object).length === 0);
+
+/** A row whose commit carries no value: the commit keeps net changes only, so the write left the value as it was. */
+const UNCHANGED = Symbol('unchanged');
+
 /**
- * Every key the record writes (the run's log and Final's) that the page does not show as a line and does not list as
- * a value the check reads: what the header's footnote has to name. A key the check reads must be on the page one way
- * or the other, or the run fails here: the page never drops a read key silently.
+ * What one trace row wrote, read from its own commit: a set or append from `overwrite`, a merge from `updates`, a
+ * delete writes nothing. A commit keeps net changes only, so a row whose value it does not carry left the key as an
+ * earlier commit wrote it: `UNCHANGED`, which adds nothing (that earlier write is counted on its own).
  */
-function unshownKeys(
+function writtenValue(bundle: Bundle, path: string, verb: string): unknown {
+  if (verb === 'delete') return undefined;
+  const patch = verb === 'merge' ? bundle.updates : bundle.overwrite;
+  let node: unknown = patch;
+  for (const segment of path.split('\u001f')) {
+    if (node === null || typeof node !== 'object' || !Object.hasOwn(node, segment)) {
+      return UNCHANGED;
+    }
+    node = (node as Record<string, unknown>)[segment];
+  }
+  return node;
+}
+
+/**
+ * Every key the record holds a value for (some commit in the run's log or Final's wrote it non-empty) that the page
+ * does not show as a line and does not list as a value the check reads: what the header's footnote has to name. A key
+ * only ever written empty (say `thinkingBlocks: []` when the model did not think) holds nothing, so the footnote does
+ * not claim it. A key the check reads must be on the page one way or the other, or the run fails here: the page never
+ * drops a read key silently.
+ */
+export function unshownKeys(
   log: readonly Bundle[],
   final: readonly Bundle[],
-  entries: readonly RecordEntry[],
+  entries: readonly Pick<RecordEntry, 'key'>[],
   flags: readonly (readonly [string, string])[],
   readList: readonly string[],
 ): string[] {
   const keyOf = (path: string) => path.split('\u001f')[0]!;
   const written = (bundles: readonly Bundle[]) => new Set(bundles.flatMap((b) => (b.trace ?? []).map((t) => keyOf(t.path))));
+  const held = (bundles: readonly Bundle[]) =>
+    bundles.flatMap((b) => (b.trace ?? []).filter((t) => {
+        const value = writtenValue(b, t.path, t.verb);
+        return value !== UNCHANGED && !isEmpty(value);
+      }).map((t) => keyOf(t.path)));
   const shown = new Set([...entries.map((e) => e.key), ...flags.map(([key]) => key)]);
   for (const key of written(log)) if (readList.includes(key) && !shown.has(key)) fail(`the check reads ${key}, which the page does not show`);
-  return [...new Set([...written(log), ...written(final)])].filter((key) => !shown.has(key)).sort();
+  return [...new Set([...held(log), ...held(final)])].filter((key) => !shown.has(key)).sort();
 }
 
 /** Final's own log: one stage per field decision, each pointing at its row in the report. */

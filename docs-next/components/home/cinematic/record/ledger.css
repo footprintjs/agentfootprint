@@ -345,9 +345,29 @@
 .sf-stage.is-portrait .cl-unread-short {
   display: inline;
 }
-/* on a phone a line being written has no room for both marks: the mark waits until the line is written */
-.sf-stage.is-portrait .cl-row[data-state='pending'] .cl-unread {
-  display: none;
+/*
+ * On a phone a model's words are not cut short: the line's marks ride beside its badge, and the words take the whole
+ * width of a second line when they do not fit beside them. The open list grows such a line to two lines too.
+ */
+.sf-stage.is-portrait .cl-row[data-quoted] {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  row-gap: 2px;
+  column-gap: 6px;
+}
+.sf-stage.is-portrait .cl-row[data-quoted] .cl-text {
+  display: block;
+  flex: 1 1 auto;
+  order: 1;
+  min-width: 0;
+  white-space: nowrap;
+}
+.sf-stage.is-portrait .cl.is-open .cl-row[data-quoted] {
+  height: auto;
+  min-height: calc(var(--cl-row) - 4px);
+  padding-top: 3px;
+  padding-bottom: 3px;
 }
 
 /* the footnote: what the record holds that the header does not show; one line, in full when the record is open */

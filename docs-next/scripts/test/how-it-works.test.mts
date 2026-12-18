@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { FIXTURE } from '../how-it-works/gen.mts';
-import { ANSWER, RUN_IDS, TOOLS, recordHowItWorks } from '../how-it-works/record.mts';
+import { ANSWER, RUN_IDS, TOOLS, recordHowItWorks, unshownKeys, type Bundle } from '../how-it-works/record.mts';
 import { STEP_WORDS, plainLine, plainReason, plainStanding } from '../../components/home/how-it-works/copy.ts';
 import type { HowItWorksData } from '../../components/home/how-it-works/types.ts';
 
@@ -122,4 +122,36 @@ test('every line of the record has plain words, made from its own values', () =>
     assert.ok(plainStanding(run).length > 0, id);
     for (const entry of run.entries) if (entry.log !== 'final') assert.ok(STEP_WORDS[entry.stage], `${id}: no plain name for the ${entry.stage} step`);
   }
+});
+
+test('the footnote counts a key only when some commit wrote it a value: an empty write, a delete or an unchanged row holds nothing', () => {
+  const bundle = (runtimeStageId: string, trace: Bundle['trace'], overwrite: Record<string, unknown> = {}, updates: Record<string, unknown> = {}): Bundle => ({
+    stageId: runtimeStageId.split('#')[0]!,
+    runtimeStageId,
+    overwrite,
+    updates,
+    trace,
+  });
+  const log = [
+    bundle('seed#0', [
+      { path: 'thinkingBlocks', verb: 'set' },
+      { path: 'noteText', verb: 'set' },
+      { path: 'noteMap', verb: 'set' },
+      { path: 'nothing', verb: 'set' },
+      { path: 'totalInputTokens', verb: 'set' },
+    ], { thinkingBlocks: [], noteText: '', noteMap: {}, nothing: undefined, totalInputTokens: 0 }),
+    bundle('call-llm#1', [
+      { path: 'thinkingBlocks', verb: 'append' },
+      { path: 'receipt\u001ftotal', verb: 'set' },
+      { path: 'unchanged', verb: 'set' },
+      { path: 'gone', verb: 'delete' },
+    ], { thinkingBlocks: [], receipt: { total: 3 } }),
+  ];
+  const final = [bundle('decide#0', [{ path: 'usage', verb: 'merge' }], {}, { usage: { calls: 1 } })];
+  assert.deepEqual(unshownKeys(log, final, [], [], []), ['receipt', 'totalInputTokens', 'usage']);
+  assert.throws(() => unshownKeys(log, [], [], [], ['thinkingBlocks']), /the check reads thinkingBlocks, which the page does not show/);
+});
+
+test('no run claims a key it never gave a value: these runs record no thinking', () => {
+  for (const id of RUN_IDS) assert.ok(!saved.runs[id].unshown.includes('thinkingBlocks'), id);
 });

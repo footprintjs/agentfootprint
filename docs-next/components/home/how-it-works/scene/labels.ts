@@ -4,7 +4,8 @@
  * here. They live beside the scene, so they load with it, late, and not with the page.
  */
 import type { LedgerWords } from '../../cinematic';
-import type { ModelCall } from '../types';
+import { checksOwn } from '../copy';
+import type { ModelCall, RecordEntry } from '../types';
 
 export const FILM_WORDS = {
   yourQuestion: 'your question · to the model',
@@ -51,9 +52,20 @@ export const LEDGER_WORDS: LedgerWords = {
   marks: { pass: 'returned or passed', fail: 'failed', gap: 'a gap the tool declared' },
   tick: (mark) => (mark === 'pass' ? 'checked' : 'check failed'),
   ticked: (mark) => (mark === 'pass' ? 'the check passed this line' : 'the check failed this line'),
-  unread: 'not read by the check',
-  unreadShort: 'not read',
 };
+
+/**
+ * Why the check does not read a line. Its own decisions (`checksOwn`: the Final step's log) are its output, not
+ * something it reads; every other unread line is simply not among the keys it reads (`answerFoldReads`).
+ */
+export const UNREAD = {
+  own: { long: 'the check’s own decision', short: 'check’s decision' },
+  other: { long: 'not read by the check', short: 'not read' },
+} as const;
+
+/** The mark a line carries in the header: none when the check reads it. */
+export const unreadMarkOf = (entry: Pick<RecordEntry, 'read' | 'log'>) =>
+  entry.read ? undefined : checksOwn(entry) ? UNREAD.own : UNREAD.other;
 
 /** What the model sees on one call, as rows: a name, its value, and whether it is opt-in. */
 export function packetRows(call: ModelCall): readonly (readonly [string, string, boolean])[] {

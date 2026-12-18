@@ -1,14 +1,19 @@
-import { SITE } from '@/lib/site';
-import { FROM_WORDS, RUN_LABEL, STANDING_WORDS } from './copy';
-import { heldNote } from './omitted';
-import { RUN_IDS, type HowItWorksData, type HowRun } from './types';
+/*
+ * Client code on purpose, reached only through HowItWorksFilm's client module (which re-exports it, so the page keeps
+ * one client module and its stylesheet order): the page already sends the five runs to the film, and React sends an
+ * object passed to two client components once. As a server component this section's rows went out a second time,
+ * rendered, in the page's flight data beside its HTML. What needs more code than the rows (the link, each run's held
+ * sentence) comes from the page as text, so this adds little to the page's script.
+ */
+import { FROM_WORDS, RUN_LABEL, STANDING_WORDS, checksOwn } from './copy';
+import { RUN_IDS, type HowItWorksData, type HowRun, type RunId } from './types';
 
 function value(fields: HowRun['entries'][number]['fields'], points?: string) {
   if (points) return `points at ${points}`;
   return fields.map(([k, v]) => `${k}: ${v}`).join(' · ');
 }
 
-function Run({ run, open }: { readonly run: HowRun; readonly open: boolean }) {
+function Run({ run, open, held }: { readonly run: HowRun; readonly open: boolean; readonly held: string }) {
   const standing = STANDING_WORDS[run.standing] ?? run.standing;
   return (
     <details className="hw-run" open={open}>
@@ -59,7 +64,7 @@ function Run({ run, open }: { readonly run: HowRun; readonly open: boolean }) {
                 <td>
                   <code>{value(entry.fields, entry.points)}</code>
                 </td>
-                <td>{entry.read ? 'yes' : 'no'}</td>
+                <td>{entry.read ? 'yes' : checksOwn(entry) ? 'no: its own decision' : 'no'}</td>
               </tr>
             ))}
           </tbody>
@@ -74,7 +79,7 @@ function Run({ run, open }: { readonly run: HowRun; readonly open: boolean }) {
         ))}
         .
       </p>
-      {heldNote(run) ? <p className="hw-small">{heldNote(run)}</p> : null}
+      {held ? <p className="hw-small">{held}</p> : null}
       {run.plan ? (
         <div className="hw-table-wrap" tabIndex={0} role="region" aria-label={`Field plan of run ${run.id}`}>
           <table className="hw-table">
@@ -164,7 +169,14 @@ function Run({ run, open }: { readonly run: HowRun; readonly open: boolean }) {
 }
 
 /** Every value the film draws, as plain text: for reading, for screen readers, and without scripts. */
-export function HowItWorksRecords({ data }: { readonly data: HowItWorksData }) {
+export function HowItWorksRecords(props: {
+  readonly data: HowItWorksData;
+  /** Each run's `heldNote`: what its record holds that the lines do not show. */
+  readonly held: Readonly<Record<RunId, string>>;
+  /** The recorder's source, where the reader can see the runs made. */
+  readonly codeHref: string;
+}) {
+  const { data, held, codeHref } = props;
   return (
     <section className="hw-records" id="hw-records" aria-labelledby="hw-records-title">
       <header>
@@ -173,11 +185,11 @@ export function HowItWorksRecords({ data }: { readonly data: HowItWorksData }) {
         <p>
           Recorded with {data.recordedWith} and a scripted mock model, from the question “{data.question}”.
           Every site build runs the five agents again and fails if one value here changed.{' '}
-          <a href={`${SITE.repo}/blob/main/docs-next/scripts/how-it-works/record.mts`}>See the code that runs them</a>.
+          <a href={codeHref}>See the code that runs them</a>.
         </p>
       </header>
       {RUN_IDS.map((id) => (
-        <Run key={id} run={data.runs[id]} open={id === 'c'} />
+        <Run key={id} run={data.runs[id]} open={id === 'c'} held={held[id]} />
       ))}
     </section>
   );
