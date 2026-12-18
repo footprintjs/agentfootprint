@@ -36,6 +36,16 @@ export function checkProjection(setup: Setup) {
     throw new Error('A served verification plan cannot be changed.');
 }
 
+// Only the two tool-side obligations issued with a target have no dependency
+// on a proposed value. A user-defined check with the same name still needs one.
+export function comparesToolEvidence(reader: object, id: string): boolean {
+  return (
+    issued.get(reader)?.read === reader &&
+    projections.get(reader)?.target !== undefined &&
+    (id === 'target-argument' || id === 'target-returned')
+  );
+}
+
 export function noteHostReader(reader: object, mode: 'parent' | 'tool') {
   sources.set(reader, mode === 'tool' ? 'host-read' : 'parent-read');
 }

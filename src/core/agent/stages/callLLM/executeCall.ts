@@ -389,7 +389,10 @@ export async function executeCall(
 
   cacheCommands?.accept(response);
   if (live && !localFallback && !isTerminalIntervention(response) && recall?.acceptedMessages()) {
-    live.acceptRequest(committed, wireMessages, continuing?.historyPositions);
+    // A continued prefix may already include earlier request-only entries.
+    // Only the library's freshly composed tail has no further history positions.
+    const prefix = continuing?.historyPositions ?? committed.map((_, index) => index);
+    live.acceptRequest(committed, wireMessages, [...prefix, ...tail.map(() => undefined)]);
   }
   return {
     response,

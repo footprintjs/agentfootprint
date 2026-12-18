@@ -4,6 +4,7 @@ import {
   bodyDigest,
   project,
   scalar,
+  selectFields,
   structured,
   type Entry,
   type Projection,
@@ -63,6 +64,11 @@ export class ServedRun {
     const call = this.current(name, id, nativeKey);
     if (call && this.plan.target)
       call.returned = scalar(structured(result), this.plan.target.field);
+  }
+
+  beforeResultHooks(name: string, id: string, nativeKey: string | undefined, content: unknown) {
+    const call = this.current(name, id, nativeKey);
+    if (call) call.beforeHooks = selectFields(this.plan, content);
   }
 
   settle(

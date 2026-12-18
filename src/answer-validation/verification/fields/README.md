@@ -59,6 +59,10 @@ served identity. If the tool queried SF but both result and answer say
 Boston, the argument row fails for a Boston request. No part of this
 comparison interprets the user's prose or checks a downstream service.
 
+If the answer omits the city, the argument and return comparisons still run
+when authorized. A wrong query or return still fails. Even if both match,
+the city remains required and the answer stays unverified.
+
 Supply up to 32 fields, or 29 with a target. The target reserves
 `target-argument`, `target-returned` and `target-answer` as check names.
 Use the same field key in the response and the result. The argument key
@@ -73,7 +77,9 @@ and side-effect free. It runs through final admission. The receipt's
 [Live capture](live.ts) keeps selected scalars private to a fresh native
 component. [Projection](projection.ts) requires one successful occurrence
 in a complete call list, its exact native address, and the committed tool
-body at the corresponding position in the accepted request. A changed
+body at the corresponding position in the accepted request. Request-only
+notes occupy their own positions, including notes restored from a signed
+turn. They cannot stand in for a committed tool message. A changed
 request, missing call or ambiguous ID cannot substitute another reading.
 The check stops at the provider interface. An adapter's internal behavior
 and changes inside tool wrappers require separate evidence.
@@ -83,9 +89,15 @@ Use a complete compact JSON object as produced by the library, at most
 placement tickets, caps, hidden fields, redacted runs and unproven resume
 legs cannot establish the served fields. Target identity must be an own
 data property of the original result. Effect envelopes need their own
-identity proof. A host rewrite that reaches the provider is checked as
-served and uses `matches-rewrite` or `differs-from-rewrite`. The return
-check still addresses the original identity.
+identity proof.
+
+Field checks use the values finally served. The reasons `matches-rewrite`
+and `differs-from-rewrite` identify a rewritten result. This includes an
+explicit replacement or a change in a declared scalar measured both before
+result hooks and in the accepted message. A hook can edit the same object in
+place. The return check still uses the original identity. An unreadable
+value, an edit to an undeclared field or an edit reversed before delivery
+cannot by itself establish a change.
 
 [The final stage](../../../core/agent/honesty/verifierStages.ts) points to
 each decision in plan order. Reopening the recording reads the existing

@@ -18,6 +18,7 @@ export interface Entry {
   readonly nativeKey: string;
   readonly argument?: Scalar;
   returned?: Scalar;
+  beforeHooks?: Readonly<Record<string, Scalar>>;
   body?: string;
   rewritten?: boolean;
 }
@@ -65,6 +66,17 @@ export function structured(value: unknown): unknown {
   }
 }
 
+/** Detached scalars only. The result itself can be edited in place by a later hook. */
+export function selectFields(plan: Projection, value: unknown) {
+  const data = structured(value);
+  const fields: Record<string, Scalar> = Object.create(null) as Record<string, Scalar>;
+  for (const key of plan.fields) {
+    const field = scalar(data, key);
+    if (field !== undefined) fields[key] = field;
+  }
+  return Object.freeze(fields);
+}
+
 /** Pin one committed tool result to the accepted request at the same position.
  * The provider copy deliberately lacks the recording-only occurrence address. */
 export function project(
@@ -103,15 +115,19 @@ export function project(
     return;
   const body = toolBytesOf(original);
   if (bodyDigest(body) !== entry.body) return;
-  const data = structured(body);
-  const fields: Record<string, Scalar> = Object.create(null) as Record<string, Scalar>;
-  for (const key of plan.fields) {
-    const value = scalar(data, key);
-    if (value !== undefined) fields[key] = value;
-  }
+  const fields = selectFields(plan, body);
+  const before = entry.beforeHooks;
+  const rewritten =
+    entry.rewritten === true ||
+    original.toolResultDisposition === 'rewritten' ||
+    (before !== undefined &&
+      plan.fields.some(
+        (key) =>
+          before[key] !== undefined && fields[key] !== undefined && before[key] !== fields[key],
+      ));
   return Object.freeze({
-    fields: Object.freeze(fields),
-    rewritten: entry.rewritten === true || original.toolResultDisposition === 'rewritten',
+    fields,
+    rewritten,
     argument: entry.argument,
     returned: entry.returned,
   });

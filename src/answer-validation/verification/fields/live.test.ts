@@ -50,6 +50,7 @@ describe('native tool result capture', () => {
     live.enter('sample', 'x', key, args);
     args.limit = 9;
     live.returned('sample', 'x', key, value);
+    live.beforeResultHooks('sample', 'x', key, value);
     value.count = 9;
     live.settle('sample', 'x', key, original.content, false);
     live.acceptRequest([original], [sent]);
@@ -88,6 +89,28 @@ describe('native tool result capture', () => {
     live.finish(calls);
   });
 
+  it('requires the tool at its own position between request-only notes', () => {
+    const { live, get, config } = liveGrant();
+    live.enter('sample', 'x', key, { limit: 0 });
+    live.settle('sample', 'x', key, original.content, false);
+    live.attach(calls, config);
+    const note = { role: 'user', content: 'Library note' } as const;
+    const wire = [note, sent, note];
+    live.acceptRequest([original], wire, [undefined, 0, undefined]);
+    expect(get()?.fields.count).toBe(0);
+    live.acceptRequest([original], wire, [undefined, 0]);
+    expect(get()).toBeUndefined();
+    live.acceptRequest([original], wire, [0, undefined, undefined]);
+    expect(get()).toBeUndefined();
+    live.acceptRequest(
+      [original],
+      [note, { ...sent, content: '{}' }, note],
+      [undefined, 0, undefined],
+    );
+    expect(get()).toBeUndefined();
+    live.finish(calls);
+  });
+
   it('never calls argument or return accessors and refuses oversized and ambiguous results', () => {
     const getter = vi.fn(() => 0);
     for (const text of [
@@ -106,9 +129,15 @@ describe('native tool result capture', () => {
           return getter();
         },
       });
+      live.beforeResultHooks('sample', 'x', key, {
+        get count() {
+          return getter();
+        },
+      });
       live.settle('sample', 'x', key, text, false);
       live.acceptRequest([{ ...original, content: text }], [{ ...sent, content: text }]);
       live.attach(calls, config);
+      expect(get()?.rewritten).not.toBe(true);
       expect(get()?.argument).toBeUndefined();
       expect(get()?.returned).toBeUndefined();
       expect(get()?.fields.count).toBe(text === original.content ? 0 : undefined);

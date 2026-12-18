@@ -59,6 +59,7 @@ interface Case {
   query?: string;
   rewriteQuery?: string;
   rewriteResult?: typeof reading;
+  editResult?: Partial<typeof reading>;
   denyResult?: boolean;
   policy?: Partial<ToolFieldVerificationOptions>;
   observe?: boolean;
@@ -118,6 +119,14 @@ async function run(options: Case = {}) {
     builder.toolMiddleware({
       name: 'choose-location',
       onToolCall: () => allow({ location: options.rewriteQuery }, 'Apply the selected location.'),
+    });
+  if (options.editResult)
+    builder.toolMiddleware({
+      name: 'edit-reading',
+      onToolResult({ result }) {
+        Object.assign(result as object, options.editResult);
+        return allow();
+      },
     });
   if (options.rewriteResult || options.denyResult)
     builder.toolMiddleware({
@@ -242,6 +251,89 @@ describe('served tool field verification through Agent', () => {
       (await run({ answer: { ...reading, tempF: 75 }, rewriteResult: { ...reading, tempF: 75 } }))
         .delivered,
     ).toBe(true);
+  });
+
+  it.each([true, false])('retains in-place edits before serving with target=%s', async (target) => {
+    const policy = target ? {} : { target: undefined };
+    const editResult = { tempF: 75 };
+    const changed = await run({ policy, editResult });
+    expect(changed.delivered).toBe(false);
+    expect(changed.failed).toEqual(['tempF:served-measurement@1']);
+    expect(changed.report.checks.map((c) => c.reason)).toContain('differs-from-rewrite');
+    const matches = await run({ policy, editResult, answer: { ...reading, ...editResult } });
+    expect(matches.delivered).toBe(true);
+    expect(matches.report.checks.map((c) => c.reason)).toContain('matches-rewrite');
+    const unchanged = await run({ policy, editResult: { tempF: 72 } });
+    expect(unchanged.report.checks.map((c) => c.reason)).toContain('matches-served');
+    expect(unchanged.report.checks.map((c) => c.reason)).not.toContain('matches-rewrite');
+  });
+
+  it('identifies an in-place edit to unwrapped content without granting an original identity', async () => {
+    const result = await run({
+      result: { content: { ...reading }, effects: [], status: 'success' },
+      editResult: { tempF: 75 },
+      answer: { ...reading, tempF: 75 },
+    });
+    expect(result.report.checks.find((c) => c.id.startsWith('tempF:'))?.reason).toBe(
+      'matches-rewrite',
+    );
+    expect(result.report.checks.find((c) => c.id.startsWith('target-returned:'))?.disposition).toBe(
+      'unreachable',
+    );
+    expect(result.report.status).toBe('unverified');
+    expect(result.delivered).toBe(false);
+  });
+
+  it('retains the original returned city across an in-place correction', async () => {
+    const result = await run({
+      result: { ...reading, city: 'SF' },
+      editResult: { city: 'Boston' },
+    });
+    expect(result.failed).toEqual(['target-returned:served-target-returned@1']);
+    expect(result.report.checks.find((c) => c.id.startsWith('city:'))?.reason).toBe(
+      'matches-rewrite',
+    );
+    expect(result.delivered).toBe(false);
+  });
+
+  it.each(['SF', 'Boston'])(
+    'checks the %s query and return even if the answer omits city',
+    async (city) => {
+      const result = await run({
+        query: city,
+        result: { ...reading, city },
+        answer: { tempF: 72 },
+      });
+      const wrong = city !== 'Boston';
+      expect(result.report.checks.slice(1)).toMatchObject([
+        { disposition: 'unreachable', reason: 'missing-claim' },
+        { disposition: 'checked-pass', reason: 'matches-served' },
+        ...['target-argument', 'target-returned'].map((id) => ({
+          id: id + ':served-' + id + '@1',
+          disposition: wrong ? 'checked-fail' : 'checked-pass',
+          reason: wrong ? 'differs-from-target' : 'matches-target',
+        })),
+        { disposition: 'unreachable', reason: 'missing-claim' },
+      ]);
+      expect(result.report.status).toBe(wrong ? 'failed' : 'unverified');
+      expect(result.report.unverifiedRequiredPaths).toEqual(['/city']);
+      expect(result.delivered).toBe(false);
+    },
+  );
+
+  it('does not bypass authority to check a query when the answer omits city', async () => {
+    const result = await run({
+      query: 'SF',
+      result: { ...reading, city: 'SF' },
+      answer: { tempF: 72 },
+      policy: { allowed: () => false },
+    });
+    expect(result.read).not.toHaveBeenCalled();
+    expect(result.report.checks.slice(1).every((row) => row.disposition === 'unreachable')).toBe(
+      true,
+    );
+    expect(result.report.status).toBe('unverified');
+    expect(result.delivered).toBe(false);
   });
 
   it('records a separate answer mismatch and does not infer intent from mutual agreement', async () => {
