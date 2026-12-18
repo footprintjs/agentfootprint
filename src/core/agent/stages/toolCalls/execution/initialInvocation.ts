@@ -1,6 +1,6 @@
 import { pausedScriptPrograms } from '../../../scripts/pausedScriptPrograms.js';
 import { openHostReport, takeHostReport } from '../../../scripts/hostReport.js';
-import { startInitialExecution } from './initialExecution.js';
+import { observeToolReturn, startInitialExecution } from './initialExecution.js';
 import type { PreparedInitialArgumentAdmission } from './initialArgumentAdmission.js';
 import type { buildCallStart } from './callStart.js';
 import type { buildDispatchContext } from '../batch/dispatchContext.js';
@@ -280,6 +280,7 @@ export async function invokeInitialTool(
       );
       frame.outcome.result = captured.result;
       declaredFailure = captured.declaredFailure;
+      if (!declaredFailure) observeToolReturn(scope, frame.tc, captured.result);
       frame.execution.resultFinalizer?.captureReturned?.(frame.outcome.result);
     } finally {
       // Keep the verdict of an admission already in flight before landing a result or pause.

@@ -5,7 +5,6 @@ import {
 } from './initialArgumentAdmission.js';
 import type { ToolArgs } from '../../../../../tools/runChain.js';
 import { isLibrarySkillReader } from '../../../../../injection-engine/skillTools.js';
-import { recordServedLimits } from '../../../honesty/libraryResultLimits.js';
 import { callOccurrenceField } from '../../../../../lib/callOccurrence.js';
 import type { ToolCallsHandlerDeps } from '../contracts/handlerDeps.js';
 import { prepareCallState } from '../access/callState.js';
@@ -25,7 +24,7 @@ import { invokeInitialTool } from './initialInvocation.js';
 import type { CallSkillRoute, CallDelivery } from '../contracts/callCells.js';
 import { applyReadSkillRoute } from '../routing/readSkillRoute.js';
 import { PRESENT_TOOL_NAME } from '../../../../../artifacts/present.js';
-import { recordCallSettlement } from '../observation/callSettlement.js';
+import { recordCallSettlement, recordServedBody } from '../observation/callSettlement.js';
 import { safeStringify } from '../../../validators.js';
 import { landCallResult } from './deliveredResult.js';
 import { judgeLanded } from '../evidence/judgeLanded.js';
@@ -433,6 +432,7 @@ export function buildCallDispatch(
         skillHop: false,
       };
       const listedSkillReader = deps.listedScopedTools !== undefined && isLibrarySkillReader(tool);
+      let frameworkResult = listedSkillReader;
       applyReadSkillRoute(scope, deps, {
         tc,
         listedSkillReader,
@@ -447,18 +447,14 @@ export function buildCallDispatch(
       });
 
       // ── skip_step bookkeeping (9.18.0) ─────────────────────────────
-      // Same block as the read_skill gate, same mechanism: the stage
-      // OVERWRITES the tool's placeholder with the authoritative sentence
-      // BEFORE the after-tool moment, so governance rules and the cap
-      // compose over what the model will actually read, on both channels.
-      // Postures never gate it — skipping is judgment inside a step, not
-      // routing. Zero-cost gate: `stepPlanFor` is undefined on every agent
-      // without a stepped skill.
+      // Replace framework placeholders before result rules and the cap.
+      // These replies cannot establish what the registered tool returned.
       if (
         operations.frameworkSkipStepAnswered(tc.name, tool) &&
         !outcome.error &&
         !execution.denied
       ) {
+        frameworkResult = true;
         outcome.result = operations.applySkipStep(scope, {
           args: callArguments.callArgs,
           toolCallId: tc.id,
@@ -467,12 +463,7 @@ export function buildCallDispatch(
       }
 
       // ── present bookkeeping (9.22.0) ───────────────────────────────
-      // Same mechanism as skip_step: the auto-attached placeholder ran;
-      // the stage overwrites its result with the description snapshot (or
-      // the teaching refusal) BEFORE the after-tool moment, so governance
-      // and the caps compose over what the model will actually read. A
-      // miss is an errored call: the model holds no presentation, and a
-      // procedure step whose tool presented nothing must not advance.
+      // A miss is an error. A step that presented nothing must not advance.
       if (
         operations.hasAutomaticPresent &&
         tc.name === PRESENT_TOOL_NAME &&
@@ -480,6 +471,7 @@ export function buildCallDispatch(
         !outcome.error &&
         !execution.denied
       ) {
+        frameworkResult = true;
         const presented = await operations.applyPresent(scope, {
           ...callOccurrenceField(tc.callOccurrenceKey),
           args: callArguments.callArgs,
@@ -490,18 +482,24 @@ export function buildCallDispatch(
         if (!presented.ok) outcome.error = true;
       }
 
-      const { capped, modelResult, modelResultCapped, toolResultDisposition, toolSkillBody } =
-        await finalizeCallResult(scope, operations, {
-          tool,
-          tc,
-          batch,
-          callArguments,
-          execution,
-          outcome,
-          skillRejected: skillRoute.skillRejected,
-          sourceEvidenceArmed: deps.sourceEvidenceConfig !== undefined,
-          libraryBody: listedSkillReader,
-        });
+      const {
+        capped,
+        modelResult,
+        modelResultCapped,
+        modelResultPlaced,
+        toolResultDisposition,
+        toolSkillBody,
+      } = await finalizeCallResult(scope, operations, {
+        tool,
+        tc,
+        batch,
+        callArguments,
+        execution,
+        outcome,
+        skillRejected: skillRoute.skillRejected,
+        sourceEvidenceArmed: deps.sourceEvidenceConfig !== undefined,
+        libraryBody: listedSkillReader,
+      });
 
       const durationMs = Date.now() - startMs;
       recordCallSettlement(scope, {
@@ -526,20 +524,15 @@ export function buildCallDispatch(
         toolResultDisposition,
         ...(toolSkillBody !== undefined && { toolSkillBody }),
       };
-      recordServedLimits(
-        scope,
-        { toolName: tc.name, toolCallId: tc.id, ...callOccurrenceField(tc.callOccurrenceKey) },
-        execution.toolResultExecution === 'returned' &&
-          !outcome.error &&
-          !execution.denied &&
-          !execution.ceilingRefused &&
-          !execution.haltContext &&
-          !skillRoute.skillRejected,
-        toolResultDisposition,
-        capped.cut,
+      recordServedBody(scope, {
+        tc,
         execution,
-        delivery.resultStr,
-      );
+        outcome,
+        capped,
+        delivery,
+        skillRejected: skillRoute.skillRejected,
+        substituted: frameworkResult || modelResultPlaced,
+      });
       landCallResult(scope, deps, {
         delivery,
         execution,

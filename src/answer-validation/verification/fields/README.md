@@ -1,21 +1,97 @@
-**Fold** — compare each required answer field against the host's reading of one scoped tool call.
+# Checking structured answers with STAND
 
-[The plan](index.ts) chooses an exact comparison from the host's field type
-before the answer arrives. The field key names a top-level JSON property and
-one recorded decision. Several keys can use the same comparator. A missing
-field stays required. The plan is closed: a top-level field that no requirement
-names and no base check compared leaves the report unverified
-(`undeclared-field`), whatever the caller's output schema admits.
+[The plan](index.ts) chooses an exact comparison for each declared top-level
+field before generation. Missing fields stay required. An extra answer field
+that neither the plan nor a base policy checked leaves the answer unverified.
+Use non-sensitive keys. Each key and decision is visible in the report.
 
-[The reader](source.ts) binds the source to this validation's tool calls.
-Only a complete history with one successful named occurrence qualifies.
-For a tool-free child, the host instead supplies the parent occurrence and
-holds the exact authorized projection. The comparison is with what the host's
-reader returns, never with the tool result the run recorded: the host answers
-for the two being the same, and in parent mode for the occurrence too. Missing
-or ambiguous evidence cannot become a match. The [runner](../run.ts) checks permission through admission
-and [the final stage](../../../core/agent/honesty/verifierStages.ts) records
-the resulting decisions in plan order.
+## Choose the evidence
 
-See the [runnable example](../../../../examples/features/140-tool-field-verification.ts)
-and [regression tests](../../../../test/answer-validation/verification/toolFields.test.ts).
+Read `agent.answerValidation()?.toolFieldSource` alongside `status` and
+`checks`. This label identifies the **requested source**. A missing or
+unreachable check supplies no proof. Older recordings lack the label.
+
+| Label | What a field pass means |
+| --- | --- |
+| `host-read` (default tool mode) | The answer matched the [host's reading](source.ts) for one successful named call. The host vouches for its contents. |
+| `parent-read` | A tool-free child compared the answer to a parent reading. The host vouches for the occurrence and its contents. |
+| `served` | The answer matched a field from the actual tool message submitted to the answering provider. A host-supplied value cannot fill a gap. |
+
+## Verify a trusted target
+
+Use a confirmed selection or another trusted request identifier. Ask for
+clarification when its meaning is ambiguous. Build a fresh plan for the run.
+Here `selectedCity` comes from that selection, and the host's `grant` belongs
+to this run, principal, call and data revision.
+
+```ts
+const plan = toolFieldVerification({
+  task: 'weather',
+  revision: grant.revision,
+  source: { mode: 'tool', name: 'weather' },
+  projection: 'served',
+  fields: [
+    { key: 'city', kind: 'text' },
+    { key: 'tempF', kind: 'measurement' },
+  ],
+  target: { field: 'city', argument: 'location', value: selectedCity },
+  allowed: (id) => grant.current() && (id === undefined || id === grant.toolCallId),
+  read: (occurrence) =>
+    grant.current() && occurrence === grant.toolCallId
+      ? { occurrence, revision: grant.revision, values: {} }
+      : undefined,
+});
+```
+
+Use `.answerVerification(plan)` to **observe**. This still delivers the
+answer. To **withhold** a failed or unverified answer use
+`.answerVerification({ ...plan, base: enforcingPolicy })` with a real
+`AnswerValidationOptions` policy in `enforce` mode. Its own comparisons
+must also pass. Keep the generated plan intact when adding the policy.
+This is an answer check after execution. Use a pre-execution control to
+prevent a tool from acting on an unauthorized request.
+
+The optional target adds three separate rows on the declared field. They
+compare the trusted value to the effective argument at entry to the
+registered tool, the identity it returned before result middleware, and the
+proposed answer. The regular field check still compares the proposal to the
+served identity. If the tool queried SF but both result and answer say
+Boston, the argument row fails for a Boston request. No part of this
+comparison interprets the user's prose or checks a downstream service.
+
+Supply up to 32 fields, or 29 with a target. The target reserves
+`target-argument`, `target-returned` and `target-answer` as check names.
+Use the same field key in the response and the result. The argument key
+can differ. Values are compared without conversion. The host must change
+revision when its data, target, or grant generation changes and must reject
+a retired grant even if the provider reuses an ID. Keep `allowed` synchronous
+and side-effect free. It runs through final admission. The receipt's
+`values` object is ignored in served mode.
+
+## What can be proved
+
+[Live capture](live.ts) keeps selected scalars private to a fresh native
+component. [Projection](projection.ts) requires one successful occurrence
+in a complete call list, its exact native address, and the committed tool
+body at the corresponding position in the accepted request. A changed
+request, missing call or ambiguous ID cannot substitute another reading.
+The check stops at the provider interface. An adapter's internal behavior
+and changes inside tool wrappers require separate evidence.
+
+Use a complete compact JSON object as produced by the library, at most
+128 KiB. Noncanonical strings, duplicate keys, incomplete results, opaque
+placement tickets, caps, hidden fields, redacted runs and unproven resume
+legs cannot establish the served fields. Target identity must be an own
+data property of the original result. Effect envelopes need their own
+identity proof. A host rewrite that reaches the provider is checked as
+served and uses `matches-rewrite` or `differs-from-rewrite`. The return
+check still addresses the original identity.
+
+[The final stage](../../../core/agent/honesty/verifierStages.ts) points to
+each decision in plan order. Reopening the recording reads the existing
+report without calling the tool or reader. The new checks store no raw
+target, argument, result or answer in their verdicts. Ordinary history and
+the host's own logging remain subject to their existing privacy controls.
+
+See [live Agent cases](../../../../test/answer-validation/verification/servedFields.test.ts)
+and the [host-reading example](../../../../examples/features/140-tool-field-verification.ts).

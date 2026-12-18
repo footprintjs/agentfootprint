@@ -347,6 +347,7 @@ describe('tool field verification', () => {
         final.treeContext.history.slice(1, 4).map((step: { stageId: string }) => step.stageId),
       ).toEqual(['final/stand-verifier-1', 'final/stand-verifier-2', 'final/stand-verifier-3']);
       expect(saved.snapshot.sharedState.answerValidation.status).toBe('passed');
+      expect(saved.snapshot.sharedState.answerValidation.toolFieldSource).toBe('parent-read');
       expect(read).toHaveBeenCalledTimes(1);
       await agent.run('What about now?');
       expect(agent.answerValidation()?.status).toBe('unverified');

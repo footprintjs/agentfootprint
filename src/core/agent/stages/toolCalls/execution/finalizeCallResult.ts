@@ -165,6 +165,7 @@ export async function finalizeCallResult(
   return {
     capped,
     modelResult,
+    modelResultPlaced: !Object.is(placedValues.modelResult, rawModelResult),
     modelResultCapped,
     toolResultDisposition: delivery?.toolResultDisposition,
     toolSkillBody:

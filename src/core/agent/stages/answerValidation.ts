@@ -7,6 +7,7 @@ import {
   type ResolvedAnswerValidation,
   type AnswerValidationReport,
 } from '../../../answer-validation/index.js';
+import { servedRun } from '../../../answer-validation/verification/fields/live.js';
 import { ledgerAtCheck } from '../../../answer-validation/toolLedger.js';
 import type { ArtifactStore } from '../../../artifacts/types.js';
 import {
@@ -198,6 +199,7 @@ export function withAnswerValidation(
       // detaches and freezes it before the check runs.
       ledgerAtCheck(scope.toolCallLedger, undispatchedCalls(scope)),
       agentRowsFor(scope, effectiveConfig, declaredClaims),
+      servedRun(scope),
     );
     if (negatives !== undefined) {
       const appAllows =

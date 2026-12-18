@@ -1,0 +1,1 @@
+| Check a structured answer against the tool message sent to the answering provider and compare a trusted target separately with the effective argument, returned identity and answer | `toolFieldVerification` | `src/answer-validation/verification/fields/index.ts` | unreleased |

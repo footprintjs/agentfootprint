@@ -2,7 +2,7 @@ import type { CallLLMStageDeps } from './types.js';
 import { captureFindingsRequest, type FindingsRequest } from '../../findings/admission.js';
 import { issuedTicketsOf } from '../../placedTickets.js';
 import { callObserved, observeCallRequests } from './servedRequest.js';
-import { trackRecallRequests } from './recallRequest.js';
+import { beginRequestProof, trackRecallRequests } from './recallRequest.js';
 import { trackCacheCommands } from './cacheCommands.js';
 import type { trackCallUsage } from '../../receipt/usage.js';
 import type { TypedScope } from 'footprintjs';
@@ -43,6 +43,7 @@ export async function executeCall(
   prepared: PreparedCall,
   usage?: ReturnType<typeof trackCallUsage>,
 ) {
+  const live = beginRequestProof(scope);
   const {
     peel,
     iteration,
@@ -98,7 +99,7 @@ export async function executeCall(
         ).prepareCatalogAttempt(scope, deps.catalog, prepared.catalogModel)
       : undefined;
   const recall =
-    deps.recallRequests === undefined
+    deps.recallRequests === undefined && live === undefined
       ? undefined
       : trackRecallRequests(
           systemPieces,
@@ -106,6 +107,7 @@ export async function executeCall(
           wireMessages,
           continuing?.historyPositions,
           systemPrompt,
+          live === undefined ? 'recall' : deps.recallRequests === undefined ? 'messages' : 'both',
         );
   let answeredBy = { provider: provider.name, model, native: false };
   let localFallback = false;
@@ -386,6 +388,9 @@ export async function executeCall(
   }
 
   cacheCommands?.accept(response);
+  if (live && !localFallback && !isTerminalIntervention(response) && recall?.acceptedMessages()) {
+    live.acceptRequest(committed, wireMessages, continuing?.historyPositions);
+  }
   return {
     response,
     answeredBy,

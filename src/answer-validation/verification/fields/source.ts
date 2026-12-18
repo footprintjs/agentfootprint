@@ -24,6 +24,8 @@ export interface Authority {
   allowed(occurrence?: string): boolean;
   /** Read the current call's projected values once per validation. Honor cancellation and
    * return undefined when unavailable. Keep the values within 128 KiB of JSON.
+   * With projection 'served', confirm the authorized occurrence and revision
+   * here. Pass an empty values object. The verifier ignores its contents.
    */
   read(
     occurrence: string,
@@ -31,7 +33,7 @@ export interface Authority {
   ): ToolFieldReceipt | undefined | Promise<ToolFieldReceipt | undefined>;
 }
 
-function occurrenceOf(source: Source, { complete, calls }: AnswerToolCallsView) {
+export function occurrenceOf(source: Source, { complete, calls }: AnswerToolCallsView) {
   if (!complete) return;
   if (source.mode === 'parent') return calls.length ? undefined : source.occurrence;
   const matches = calls.filter((call) => call.name === source.name);
@@ -88,5 +90,5 @@ export function fieldSource({ source: input, allowed, read, revision }: Authorit
     if (values && Object.hasOwn(values, id)) return { occurrence, revision, data: values[id] };
     return undefined;
   };
-  return { selector, witness };
+  return { source, selector, witness };
 }

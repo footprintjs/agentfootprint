@@ -1,4 +1,5 @@
 import type { AnswerValidationOptions, ResolvedAnswerValidation } from '../types.js';
+import { carryProjection } from './fields/enrollment.js';
 
 // Identity is carried by the callback through the existing validator resolution.
 // No public configuration key or executable checkpoint payload is needed.
@@ -21,6 +22,7 @@ export function pinValidation<T>(
   config: AnswerValidationOptions<T>,
   pin: string,
   bindings: readonly VerificationBinding[],
+  reader?: object,
 ): AnswerValidationOptions<T> {
   if (!/^[0-9a-f]{64}$/u.test(pin)) throw new Error('Invalid verification plan identity.');
   const validate = config.validate;
@@ -31,6 +33,7 @@ export function pinValidation<T>(
   if (pinned.limits) Object.freeze(pinned.limits);
   if (pinned.agentChecks) Object.freeze(pinned.agentChecks);
   if (pinned.requiredPaths) Object.freeze(pinned.requiredPaths);
+  if (reader) carryProjection(reader, pinned.validate);
   pins.set(pinned.validate, { pin, policy: pinned, bindings });
   return Object.freeze(pinned);
 }
@@ -47,6 +50,7 @@ export function carryVerificationPin(
   if (entry) {
     if (policies.some((key) => source[key] !== entry.policy[key]))
       throw new Error('A pinned verification policy cannot be changed.');
+    carryProjection(source.validate as object, resolved.validate);
     pins.set(resolved.validate, { ...entry, policy: resolved });
   }
   return resolved;

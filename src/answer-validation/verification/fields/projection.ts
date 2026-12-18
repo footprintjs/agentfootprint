@@ -1,0 +1,118 @@
+import { copyJson } from '../../../lib/boundedJson.js';
+import { readCallOccurrenceKey } from '../../../lib/callOccurrence.js';
+import { sha256Hex } from '../../../lib/sha256.js';
+import { toolBytesOf } from '../../../lib/toolBytes.js';
+import { utf8Length } from '../../../lib/utf8.js';
+import type { LLMMessage } from '../../../provider-contract/types.js';
+import { isPlaceholder } from '../../../redaction/marker.js';
+
+export interface Projection {
+  readonly name: string;
+  readonly fields: readonly string[];
+  readonly target?: { readonly argument: string; readonly field: string };
+  allowed(occurrence?: string): boolean;
+}
+
+export interface Entry {
+  readonly id: string;
+  readonly nativeKey: string;
+  readonly argument?: Scalar;
+  returned?: Scalar;
+  body?: string;
+  rewritten?: boolean;
+}
+
+type Scalar = string | number;
+const maxBytes = 128 * 1024;
+
+/** Read just one ordinary property, never an accessor or an inherited default. */
+export function scalar(object: unknown, key: string): Scalar | undefined {
+  try {
+    if (!object || typeof object !== 'object' || Array.isArray(object)) return;
+    const field = Object.getOwnPropertyDescriptor(object, key);
+    if (!field?.enumerable || !('value' in field)) return;
+    const value: unknown = field.value;
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+    if (
+      typeof value === 'string' &&
+      value.length <= maxBytes &&
+      !isPlaceholder(value) &&
+      utf8Length(value) <= maxBytes
+    )
+      return value;
+  } catch {
+    // A host object that cannot be read is never a reason to interrupt execution.
+  }
+  return;
+}
+
+export function bodyDigest(content: string) {
+  if (typeof content !== 'string' || content.length > maxBytes || utf8Length(content) > maxBytes)
+    return;
+  return sha256Hex(JSON.stringify(content));
+}
+
+/** Only accept a complete object in the library's compact JSON encoding.
+ * A duplicate member, a rounded number or a trailing second value cannot round-trip. */
+export function structured(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  try {
+    if (value.length > maxBytes || utf8Length(value) > maxBytes) return;
+    const data = copyJson(JSON.parse(value), maxBytes, true);
+    return JSON.stringify(data) === value ? data : undefined;
+  } catch {
+    return;
+  }
+}
+
+/** Pin one committed tool result to the accepted request at the same position.
+ * The provider copy deliberately lacks the recording-only occurrence address. */
+export function project(
+  plan: Projection,
+  entry: Entry,
+  committed: readonly LLMMessage[],
+  wire: readonly LLMMessage[],
+  positions?: readonly (number | undefined)[],
+) {
+  if (
+    !entry.body ||
+    committed.length > 512 ||
+    wire.length > 512 ||
+    (positions ? positions.length !== wire.length : committed.length !== wire.length)
+  )
+    return;
+  const belongs = (row: LLMMessage) => row.role === 'tool' && row.toolCallId === entry.id;
+  const matches = committed.filter(belongs);
+  if (matches.length !== 1 || wire.filter(belongs).length !== 1) return;
+  const original = matches[0];
+  const index = committed.indexOf(original);
+  const sent = wire[positions ? positions.indexOf(index) : index];
+  if (
+    !sent ||
+    !belongs(sent) ||
+    sent.toolName !== plan.name ||
+    original.toolName !== plan.name ||
+    readCallOccurrenceKey(original) !== entry.nativeKey ||
+    original.notDispatched ||
+    original.outcome ||
+    original.toolResultOrigin ||
+    original.toolResultDisposition === 'withheld' ||
+    (original.toolResultExecution !== undefined && original.toolResultExecution !== 'returned') ||
+    original.content !== sent.content
+  )
+    return;
+  const body = toolBytesOf(original);
+  if (bodyDigest(body) !== entry.body) return;
+  const data = structured(body);
+  const fields: Record<string, Scalar> = Object.create(null) as Record<string, Scalar>;
+  for (const key of plan.fields) {
+    const value = scalar(data, key);
+    if (value !== undefined) fields[key] = value;
+  }
+  return Object.freeze({
+    fields: Object.freeze(fields),
+    rewritten: entry.rewritten === true || original.toolResultDisposition === 'rewritten',
+    argument: entry.argument,
+    returned: entry.returned,
+  });
+}

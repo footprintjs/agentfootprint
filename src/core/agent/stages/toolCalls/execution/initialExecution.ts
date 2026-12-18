@@ -1,5 +1,7 @@
 import type { TypedScope } from 'footprintjs';
+import { servedRun } from '../../../../../answer-validation/verification/fields/live.js';
 import { throwIfAborted } from '../../../../../lib/abort.js';
+import { readCallOccurrenceKey } from '../../../../../lib/callOccurrence.js';
 import { nativeRuntimeStageId, retainedStateValue } from '../../../../../redaction/runRedaction.js';
 import { ARGUMENT_ADMISSION_UNAVAILABLE } from '../../../../../tools/initialArgumentConstraint.js';
 import type { ToolArgs } from '../../../../../tools/runChain.js';
@@ -121,8 +123,11 @@ export function startInitialExecution(
   const startedAt = Date.now();
   const startedMonotonic = performance.now();
 
-  if (admission === undefined)
+  const served = servedRun(scope);
+  if (admission === undefined) {
+    served?.enter(call.name, call.id, readCallOccurrenceKey(call) ?? undefined, args);
     return { result: tool.execute(args, context), dispatch, startedAt, startedMonotonic };
+  }
 
   const invoke = Reflect.apply;
   const { execute, receiver } = admission.registration;
@@ -130,6 +135,11 @@ export function startInitialExecution(
     admission.args,
     { ...context, identity: admission.receipt.identity },
   ] as const;
+  // Resolve the address before acknowledgement. Only the private synchronous
+  // snapshot of the already frozen entry arguments belongs after it.
+  const address = served
+    ? { name: call.name, id: call.id, key: readCallOccurrenceKey(call) ?? undefined }
+    : undefined;
   const refusal = refusalAtEntry(admission, scope, tool, args, context);
   const { runId, callOccurrenceKey, sourceId, argument, value, revision } = admission.receipt;
   if (refusal !== undefined) {
@@ -162,6 +172,7 @@ export function startInitialExecution(
   execution.executed = true;
   mark.entered = true;
   try {
+    if (address) served?.enter(address.name, address.id, address.key, parameters[0]);
     return { result: invoke(execute, receiver, parameters), dispatch, startedAt, startedMonotonic };
   } finally {
     recordEntry(scope, call, tool, context, true);
@@ -176,5 +187,21 @@ export function startInitialExecution(
       ...('member' in receipt ? { member: true as const } : { allowed: receipt.allowed }),
       digest: admission.digest,
     });
+  }
+}
+
+/**
+ * Capture one ordinary returned field before post-processing or cleanup.
+ * Possible effect envelopes have their own later admission. Leave that
+ * identity unavailable rather than reading the envelope twice.
+ */
+export function observeToolReturn(scope: object, call: DispatchCall, result: unknown): void {
+  const served = servedRun(scope);
+  if (!served?.plan.target || served.plan.name !== call.name) return;
+  try {
+    if (result && typeof result === 'object' && 'effects' in result && 'content' in result) return;
+    served.returned(call.name, call.id, readCallOccurrenceKey(call) ?? undefined, result);
+  } catch {
+    // An opaque return supplies no proof. Delivery continues.
   }
 }

@@ -1,3 +1,5 @@
+import { servedRun } from '../../../../answer-validation/verification/fields/live.js';
+import { ownData } from '../../../../lib/boundedJson.js';
 import { matchesPreparedData } from '../../../../lib/matchesPreparedData.js';
 import {
   observeRequestAttempts,
@@ -36,6 +38,7 @@ const requestFields = new Set<keyof LLMRequest>([
   'toolChoice',
   'outputFormat',
 ]);
+const messageRequestFields = [...requestFields, 'parallelToolCalls'];
 
 function isRecall(source: string | undefined): boolean {
   return source === 'memory' || source === 'rag';
@@ -168,6 +171,7 @@ function recallOf(
 interface Attempt {
   readonly parent?: symbol;
   proof: RequestProof;
+  messagesMatch: boolean;
   prepared: boolean;
   pendingChildren: number;
   hasChild: boolean;
@@ -177,6 +181,30 @@ interface Attempt {
   incomplete: boolean;
 }
 
+/** Unlike recall, verifying a served field requires the entire ordered message
+ * list to match at every boundary, even if a later preparation undoes an edit.
+ * Compare data descriptors without invoking accessors or trusting an iterator. */
+function matchesMessages(request: LLMRequest, wire: readonly LLMMessage[]): boolean {
+  try {
+    const { messages } = ownData(request, messageRequestFields);
+    return (
+      wire.length <= MAX_MESSAGES &&
+      Array.isArray(messages) &&
+      messages.length === wire.length &&
+      matchesPreparedData(wire, messages)
+    );
+  } catch {
+    return false;
+  }
+}
+
+// Invalidate the previous attempt before this iteration can take any fallback.
+export function beginRequestProof(scope: object) {
+  const live = servedRun(scope);
+  live?.resetRequest();
+  return live;
+}
+
 /** Scope evidence to this ReAct call. Neither prompt text nor attempt objects are committed. */
 export function trackRecallRequests(
   systemPieces: readonly SystemPiece[],
@@ -184,13 +212,18 @@ export function trackRecallRequests(
   wire: readonly LLMMessage[],
   historyPositions?: readonly (number | undefined)[],
   fullSystem?: string,
+  purpose: 'recall' | 'messages' | 'both' = 'recall',
 ) {
-  const proof = recallOf(systemPieces, history, wire, historyPositions, fullSystem);
+  const proof =
+    purpose === 'messages'
+      ? () => UNKNOWN
+      : recallOf(systemPieces, history, wire, historyPositions, fullSystem);
   const attempts = new Map<symbol, Attempt>();
   let observed = 0;
   let exposure: Recall = 'absent';
   let accepted = UNKNOWN;
   let committedProviderResponse = false;
+  let matched = false;
 
   function observe(event: RequestAttemptObservation): void {
     if (event.kind === 'start') {
@@ -211,6 +244,7 @@ export function trackRecallRequests(
       observed++;
       attempts.set(event.id, {
         parent: event.parent,
+        messagesMatch: purpose !== 'recall' && matchesMessages(event.request, wire),
         proof: proof(event.request, false),
         prepared: false,
         pendingChildren: 0,
@@ -225,6 +259,7 @@ export function trackRecallRequests(
     const attempt = attempts.get(event.id);
     if (attempt === undefined) return;
     if (event.kind === 'prepare') {
+      attempt.messagesMatch &&= matchesMessages(event.request, wire);
       const prepared = proof(event.request, true);
       attempt.proof = attempt.prepared ? agree(attempt.proof, prepared) : prepared;
       attempt.prepared = true;
@@ -236,6 +271,7 @@ export function trackRecallRequests(
     }
 
     attempts.delete(event.id);
+    attempt.messagesMatch &&= matchesMessages(event.request, wire);
     if (!attempt.hasChild && event.settlement !== 'not-dispatched') {
       // An in-place edit after observation can have happened on either side of
       // adapter I/O. Neither version proves a known effective request.
@@ -254,6 +290,7 @@ export function trackRecallRequests(
     const settled = attempt.hasChild ? attempt.childResponse : attempt.proof;
     if (attempt.parent === undefined) {
       committedProviderResponse = answered;
+      matched = answered && attempt.messagesMatch;
       accepted = answered ? settled : UNKNOWN;
       return;
     }
@@ -264,12 +301,16 @@ export function trackRecallRequests(
     if (answered) {
       parent.childResponses++;
       parent.childResponse = settled;
+      parent.messagesMatch &&= attempt.messagesMatch;
     } else if (event.settlement === 'response') {
       parent.incomplete = true;
     }
   }
 
   return {
+    acceptedMessages(): boolean {
+      return committedProviderResponse && matched && attempts.size === 0;
+    },
     hooks(hooks: LLMCallHooks): LLMCallHooks {
       return observeRequestAttempts(hooks, observe);
     },
