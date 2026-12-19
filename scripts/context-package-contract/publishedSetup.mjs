@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { assertRecord } from './protocol.mjs';
 
 const engineFloor = '14.11.0';
@@ -40,13 +41,15 @@ function freeze(value) {
   return value;
 }
 function selectedRecord(packages, name) {
-  const expected = COHORT[name];
   const paths = Object.keys(packages).filter((key) => key.endsWith(`node_modules/${name}`));
   requireThat(paths.length === 1 && paths[0] === `node_modules/${name}`, `${name} owner`);
-  const selected = record(packages[paths[0]], `${name} record`);
-  requireThat(selected.version === expected.version, `${name} version`);
+  return registryRecord(packages[paths[0]], name, COHORT[name].version);
+}
+function registryRecord(value, name, version) {
+  const selected = record(value, `${name} record`);
+  requireThat(selected.version === version, `${name} version`);
   requireThat(
-    selected.resolved === `https://registry.npmjs.org/${name}/-/${name}-${expected.version}.tgz`,
+    selected.resolved === `https://registry.npmjs.org/${name}/-/${name.split('/').at(-1)}-${version}.tgz`,
     `${name} registry`,
   );
   const integrity = selected.integrity;
@@ -59,6 +62,56 @@ function selectedRecord(packages, name) {
   requireThat(!Object.hasOwn(selected, 'link'), `${name} link`);
   requireThat(selected.name === undefined || selected.name === name, `${name} name`);
   return selected;
+}
+
+// The exact reviewed root overrides and their npm lock layout. The parents still
+// declare their original dependency ranges. Only the installed targets change.
+const DEV_OVERRIDES = {
+  eslint: { 'file-entry-cache@6': '8.0.0' },
+  '@typescript-eslint/typescript-estree@8.71.2': { minimatch: '11.0.19' },
+  typedoc: { 'minimatch@10': '6.2.3' },
+  'googleapis-common@8.0.3': { gaxios: '7.3.1' },
+};
+const DEV_LOCK = {
+  'node_modules/eslint': ['8.57.1', 'file-entry-cache', '^6.0.1'],
+  'node_modules/file-entry-cache': ['8.0.0'],
+  'node_modules/googleapis-common': ['8.0.3', 'gaxios', '7.1.3'],
+  'node_modules/gaxios': ['7.3.1'],
+  'node_modules/typedoc': ['0.28.20', 'minimatch', '^10.2.5'],
+  'node_modules/typedoc/node_modules/minimatch': ['6.2.3'],
+  'node_modules/@typescript-eslint/typescript-estree': ['8.71.2', 'minimatch', '^10.2.2'],
+  'node_modules/@typescript-eslint/typescript-estree/node_modules/minimatch': ['11.0.19'],
+  // ESLint uses the old callable API. Neither nested pin may replace this copy.
+  'node_modules/minimatch': ['3.1.5'],
+};
+const packageName = (path) => path.split('node_modules/').at(-1);
+const toolNames = new Set(Object.keys(DEV_LOCK).map(packageName));
+
+function rejectRuntimeEdges(owner) {
+  for (const field of ['dependencies', 'optionalDependencies', 'peerDependencies']) {
+    for (const [key, spec] of Object.entries(owner[field] ?? {})) {
+      const alias = typeof spec === 'string' && /^npm:((?:@[^/]+\/)?[^@]+)(?:@|$)/.exec(spec);
+      requireThat(!toolNames.has(key) && !toolNames.has(alias?.[1]), `${key} runtime tool edge`);
+    }
+  }
+}
+function checkDevOverrides(manifest, packages) {
+  requireThat(isDeepStrictEqual(manifest.overrides, DEV_OVERRIDES), 'overrides');
+  rejectRuntimeEdges(manifest);
+  for (const [path, row] of Object.entries(packages)) {
+    if (toolNames.has(packageName(path)) || toolNames.has(row.name)) {
+      requireThat(Object.hasOwn(DEV_LOCK, path), `${path} unexpected tool copy`);
+    }
+    // The engine is promoted to production even though the source marks it dev.
+    if (!path || row.dev !== true || row.devOptional || path === 'node_modules/footprintjs') {
+      rejectRuntimeEdges(row);
+    }
+  }
+  for (const [path, [version, child, range]] of Object.entries(DEV_LOCK)) {
+    const row = registryRecord(packages[path], packageName(path), version);
+    requireThat(row.dev === true && !row.devOptional && !row.optional && !row.peer, `${path} dev only`);
+    if (child) requireThat(row.dependencies?.[child] === range, `${path} ${child} declaration`);
+  }
 }
 
 function sourceVersion(version) {
@@ -91,10 +144,8 @@ export function getPublishedInputs(manifestText, lockText) {
     requireThat(!Object.hasOwn(manifest.optionalDependencies ?? {}, name), `${name} optional dependency`);
   }
   requireThat(manifest.peerDependenciesMeta?.footprintjs?.optional !== true, 'required engine peer');
-  // Existing unrelated constraints remain authored. A selected override/resolution is unsupported.
-  for (const field of ['overrides', 'resolutions']) {
-    requireThat(manifest[field] === undefined, field);
-  }
+  requireThat(manifest.resolutions === undefined, 'resolutions');
+  if (manifest.overrides !== undefined) checkDevOverrides(manifest, packages);
   const selected = Object.fromEntries(Object.keys(COHORT).map((name) => [name, selectedRecord(packages, name)]));
   requireThat(
     selected.footprintjs.peerDependencies?.foottrace === COHORT.footprintjs.foottracePeerRange,
@@ -137,7 +188,7 @@ export function packedEnginePairs(value) {
 /** A detached temporary manifest, never a replacement for either original source document. */
 export function sourceProductionManifest(value) {
   const held = inputs(value);
-  const { devDependencies: _dev, ...manifest } = structuredClone(held.manifest);
+  const { devDependencies: _dev, overrides: _overrides, ...manifest } = structuredClone(held.manifest);
   manifest.dependencies = {
     ...manifest.dependencies,
     footprintjs: held.selected.footprintjs.version,

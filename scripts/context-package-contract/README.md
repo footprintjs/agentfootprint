@@ -168,8 +168,21 @@ hashes. It performs no install, resolution or archive admission. Other cohorts,
 selected aliases/duplicates/overrides and malformed records refuse; this is no
 general SemVer implementation. Normal strict npm resolution remains mandatory.
 
+The source can omit npm overrides. If present, they must exactly match the
+reviewed development pins for ESLint’s file cache, TypeDoc’s and TypeScript
+ESTree’s nested matchers, and the Google APIs client’s gaxios dependency.
+TypeDoc 0.28.20 calls `Minimatch.matchOne` during entry point discovery.
+Its scoped 6.2.3 pin preserves that method. ESTree can use 11.0.19 and
+ESLint still needs the callable 3.x API. The Google client override also
+applies to its nested gcp-metadata client. Recheck both resolutions when
+updating that transport.
+`publishedSetup.mjs` checks the locked parent versions and declarations,
+the development-only registry records at their expected paths, and the
+separate legacy matcher used by ESLint. Extra copies, runtime edges and
+resolutions are refused. Changing this layout requires a fresh review.
+
 `sourceProductionManifest(inputs)` returns a detached temporary projection:
-it drops development dependencies, promotes the required engine peer to an
+it drops development dependencies and their overrides, promotes the required engine peer to an
 exact production dependency, pins Foottrace/context, and preserves the other
 authored production constraints and peers. This explicitly changes the setup
 documents, not the original source oracle: the source lock marks the engine
@@ -201,7 +214,7 @@ before decoding, and retains every member identity as data. It supplies only
 code-owned installers and guards to the existing four-case runner. No JSON
 supplies a command, executable, callback, expected result or policy override.
 
-The source-family temporary production projection drops development dependencies
+The source-family temporary production projection drops development dependencies and their overrides
 and explicitly promotes the required engine peer into exact production inputs;
 the original lock marks that engine as development-only. This projection is
 recorded separately from the immutable source documents. Each online family
