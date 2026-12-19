@@ -29,10 +29,90 @@ function fixture() {
 const admit = ({ manifest, lock }) => getPublishedInputs(JSON.stringify(manifest), JSON.stringify(lock));
 const artifact = () => ({ path: '/tmp/original source#15.tgz', sha256: 'a'.repeat(64), sourceVersion: '15.0.0-rc.0' });
 
+function withTooling() {
+  const { manifest, lock } = fixture();
+  const row = (name, version, dependencies) => ({
+    version, dev: true, dependencies,
+    resolved: `https://registry.npmjs.org/${name}/-/${name.split('/').at(-1)}-${version}.tgz`,
+    integrity: `sha512-${Buffer.alloc(64, 5).toString('base64')}`,
+  });
+  manifest.overrides = {
+    eslint: { 'file-entry-cache@6': '8.0.0' },
+    '@typescript-eslint/typescript-estree@8.71.2': { minimatch: '11.0.19' },
+    typedoc: { 'minimatch@10': '11.0.19' },
+    'googleapis-common@8.0.3': { gaxios: '7.3.1' },
+  };
+  Object.assign(lock.packages, {
+    'node_modules/eslint': row('eslint', '8.57.1', { 'file-entry-cache': '^6.0.1' }),
+    'node_modules/file-entry-cache': row('file-entry-cache', '8.0.0'),
+    'node_modules/googleapis-common': row('googleapis-common', '8.0.3', { gaxios: '7.1.3' }),
+    'node_modules/gaxios': row('gaxios', '7.3.1'),
+    'node_modules/typedoc': row('typedoc', '0.28.20', { minimatch: '^10.2.5' }),
+    'node_modules/typedoc/node_modules/minimatch': row('minimatch', '11.0.19'),
+    'node_modules/@typescript-eslint/typescript-estree': row('@typescript-eslint/typescript-estree', '8.71.2', { minimatch: '^10.2.2' }),
+    'node_modules/@typescript-eslint/typescript-estree/node_modules/minimatch': row('minimatch', '11.0.19'),
+    'node_modules/minimatch': row('minimatch', '3.1.5'),
+  });
+  return { manifest, lock };
+}
+
+test('retains the reviewed dev tool pins in the source oracle only, with the same published package identities', () => {
+  const f = withTooling(), held = admit(f), plain = admit(fixture());
+  assert.deepEqual(held.manifest.overrides, f.manifest.overrides);
+  assert.ok(Object.isFrozen(held.manifest.overrides.typedoc));
+  assert.notEqual(held.source.manifestSha256, plain.source.manifestSha256);
+  assert.deepEqual(held.selected, plain.selected);
+  assert.deepEqual(sourceProductionManifest(held), sourceProductionManifest(plain));
+  assert.deepEqual(consumerProductionManifest(held, artifact()), consumerProductionManifest(plain, artifact()));
+});
+
+for (const [name, mutate] of [
+  ['empty overrides', (m) => { m.overrides = {}; }],
+  ['partial overrides', (m) => { delete m.overrides.eslint; }],
+  ['additional resolution', (m) => { m.resolutions = { minimatch: '11.0.19' }; }],
+  ['extra engine pin', (m) => { m.overrides.footprintjs = '15.2.0'; }],
+  ['nested reader pin', (m) => { m.overrides.typedoc.foottrace = '4.0.0'; }],
+  ['context alias', (m) => { m.overrides['googleapis-common@8.0.3'].gaxios = 'npm:contextfootprint@0.1.1'; }],
+  ['range replacing a pin', (m) => { m.overrides.eslint['file-entry-cache@6'] = '^8.0.0'; }],
+  ['broader minimatch selection', (m) => { m.overrides.typedoc = { minimatch: '11.0.19' }; }],
+  ['optional runtime parent', (m) => { m.optionalDependencies.eslint = '8.57.1'; }],
+  ['transitive runtime parent', (_, p) => { p['node_modules/foottrace'].dependencies = { typedoc: '0.28.20' }; }],
+  ['promoted engine edge', (_, p) => { p['node_modules/footprintjs'].dependencies = { minimatch: '^3.1.5' }; }],
+  ['runtime peer alias', (m) => { m.peerDependencies.another = 'npm:gaxios@7.3.1'; }],
+  ['runtime target in lock root', (_, p) => { p[''].dependencies.gaxios = '7.3.1'; }],
+  ['non-dev parent', (_, p) => { delete p['node_modules/googleapis-common'].dev; }],
+  ['non-dev child', (_, p) => { p['node_modules/file-entry-cache'].dev = false; }],
+  ['dev and optional production child', (_, p) => { p['node_modules/gaxios'].devOptional = true; }],
+  ['missing reviewed parent', (_, p) => { delete p['node_modules/typedoc']; }],
+  ['different parent version', (_, p) => { p['node_modules/eslint'].version = '8.57.0'; }],
+  ['missing parent declaration', (_, p) => { delete p['node_modules/googleapis-common'].dependencies.gaxios; }],
+  ['changed parent declaration', (_, p) => { p['node_modules/typedoc'].dependencies.minimatch = '*'; }],
+  ['wrong nested target', (_, p) => { p['node_modules/typedoc/node_modules/minimatch'].version = '10.2.6'; }],
+  ['missing nested target', (_, p) => { delete p['node_modules/typedoc/node_modules/minimatch']; }],
+  ['nested matcher replacing the legacy root', (_, p) => {
+    p['node_modules/minimatch'] = p['node_modules/typedoc/node_modules/minimatch'];
+  }],
+  ['alias of reviewed target', (_, p) => { p['node_modules/another'] = { ...p['node_modules/gaxios'], name: 'gaxios' }; }],
+  ['shadowing nested target', (_, p) => {
+    p['node_modules/googleapis-common/node_modules/gaxios'] = { ...p['node_modules/gaxios'], version: '7.1.3' };
+  }],
+  ['nested parent copy', (_, p) => { p['node_modules/other/node_modules/eslint'] = p['node_modules/eslint']; }],
+  ['linked tool', (_, p) => { p['node_modules/gaxios'].link = true; }],
+  ['tool aliased to a selected package', (_, p) => { p['node_modules/file-entry-cache'].name = 'foottrace'; }],
+  ['non-registry tool source', (_, p) => { p['node_modules/typedoc'].resolved = 'file:other'; }],
+]) {
+  test(`refuses unreviewed development setup with ${name}`, () => {
+    const { manifest, lock } = withTooling();
+    mutate(manifest, lock.packages);
+    assert.throws(() => admit({ manifest, lock }), TypeError);
+  });
+}
+
 test('the packed consumers exercise the existing engine floor and the locked stable major', () => {
   const read = (path) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
   const inputs = getPublishedInputs(read('package.json'), read('package-lock.json'));
   const { manifest, selected } = inputs;
+  assert.equal(Object.hasOwn(sourceProductionManifest(inputs), 'overrides'), false);
   assert.equal(manifest.peerDependencies.footprintjs, '^14.11.0 || ^15.0.0');
   assert.equal(manifest.devDependencies.footprintjs, manifest.peerDependencies.footprintjs);
   assert.equal(selected.footprintjs.version, '15.2.0');
