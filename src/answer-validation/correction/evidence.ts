@@ -7,19 +7,19 @@ import type { ActionClaimInput } from './types.js';
 type Claim = NonNullable<ActionClaimInput['claim']>;
 type Prior = ActionClaimInput['prior'];
 type RecordView = NonNullable<ActionClaimInput['record']>;
-const valid = (value: unknown): value is string =>
+export const identifier = (value: unknown): value is string =>
   typeof value === 'string' && value.length <= 256 && !!value.trim() && !isPlaceholder(value);
 
 export function validPrior(prior: Prior): boolean {
   return (
-    valid(prior?.messageId) &&
-    valid(prior.runId) &&
+    identifier(prior?.messageId) &&
+    identifier(prior.runId) &&
     ['model', 'parser', 'app', 'renderer', 'framework', 'unknown'].includes(prior.author) &&
     ['displayed', 'intercepted', 'unknown'].includes(prior.delivery)
   );
 }
 
-function count(value: number): boolean {
+export function count(value: number): boolean {
   return Number.isSafeInteger(value) && value >= 0;
 }
 
@@ -29,13 +29,27 @@ export function validClaim(claim: Claim, prior: Prior): boolean {
   return (
     claim?.messageId === prior.messageId &&
     claim.runId === prior.runId &&
-    valid(claim.tool) &&
+    identifier(claim.tool) &&
     count(claim.calls) &&
     (claim.timeouts === undefined || (count(claim.timeouts) && claim.timeouts <= claim.calls)) &&
-    valid(claim.displayName) &&
+    identifier(claim.displayName) &&
     readDisplayName(claim.displayName) === claim.displayName &&
     /^[\p{L}\p{N}][\p{L}\p{N} -]*$/u.test(claim.displayName)
   );
+}
+
+interface Totals {
+  readonly ran: number;
+  readonly timeouts: number;
+  readonly unknown: number;
+}
+
+/** Every count comparison uses the same bounds, including replacement counts. */
+export function fieldVerdict(field: 'calls' | 'timeouts', value: number, counts?: Totals) {
+  if (!counts) return 'unverified';
+  if (field === 'calls') return value === counts.ran ? 'confirmed' : 'contradicted';
+  if (value < counts.timeouts || value > counts.timeouts + counts.unknown) return 'contradicted';
+  return counts.unknown ? 'unverified' : 'confirmed';
 }
 
 /** No absence from a partial view. A repeated ID cannot identify one failure.
@@ -47,7 +61,7 @@ export function compare(claim: Claim, record?: RecordView) {
   const calls = new Map(view.calls.map((call) => [call.callId, call]));
   if (
     calls.size !== view.calls.length ||
-    view.calls.some((call) => !valid(call.name) || !valid(call.callId))
+    view.calls.some((call) => !identifier(call.name) || !identifier(call.callId))
   )
     return;
 
@@ -82,9 +96,10 @@ export function compare(claim: Claim, record?: RecordView) {
     if (category === undefined || category === 'unknown') unknown++;
   }
   const asserted = claim.timeouts;
-  const wrongCalls = claim.calls !== ran;
+  const totals = { ran, timeouts, unknown };
+  const wrongCalls = fieldVerdict('calls', claim.calls, totals) === 'contradicted';
   const wrongTimeouts =
-    asserted !== undefined && (asserted < timeouts || asserted > timeouts + unknown);
+    asserted !== undefined && fieldVerdict('timeouts', asserted, totals) === 'contradicted';
   const verdict =
     wrongCalls || wrongTimeouts
       ? 'contradicted'

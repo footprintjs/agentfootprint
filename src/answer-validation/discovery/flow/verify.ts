@@ -1,0 +1,85 @@
+import { assessFinding } from '../policy/index.js';
+import type {
+  FindingReceipt,
+  FinderSelection,
+  FindingAssessment,
+  FindingRequest,
+} from '../policy/index.js';
+import type { FindingField, FindingStop } from '../types.js';
+import { permitted, type Attempt, type FindingTurn } from './dispatch.js';
+
+// Same-snapshot repairs are replacement scans. An unsuccessful repair cannot erase a
+// known partial, and a delta cannot pose as a complete replacement of that search.
+function reconcile(request: FindingRequest, attempts: Attempt[], now: number) {
+  const latest = new Map<string, FindingReceipt>();
+  let gap: FindingAssessment | undefined;
+  for (const { receipt: r } of attempts) {
+    const prior = latest.get(r.scope);
+    if (prior) {
+      const scoped = { ...request, scopes: [r.scope] };
+      const earlier = assessFinding(scoped, [prior], now);
+      const later = assessFinding(scoped, [r], now);
+      if (earlier.status === 'partial') {
+        const regressed =
+          r.outcome === 'returned' &&
+          r.identity === 'bound' &&
+          ((r.matches ?? Infinity) < (prior.matches ?? 0) ||
+            (r.examined ?? Infinity) < (prior.examined ?? 0) ||
+            (r.usable ?? Infinity) < (prior.usable ?? 0));
+        if (regressed || later.status === 'unknown') {
+          gap = {
+            status: 'partial',
+            reason: regressed ? 'conflicting-evidence' : later.reason,
+            recovery: 'stop',
+          };
+          continue;
+        }
+      }
+    }
+    latest.set(r.scope, r);
+  }
+  return { latest, decision: gap ?? assessFinding(request, [...latest.values()], now) };
+}
+
+export function check(
+  request: FindingRequest,
+  attempts: Attempt[],
+  now: number,
+): FindingAssessment {
+  return reconcile(request, attempts, now).decision;
+}
+
+export function verify(
+  turn: FindingTurn,
+  request: FindingRequest,
+  selected: FinderSelection,
+  attempts: Attempt[],
+  stopped?: FindingStop,
+): FindingField {
+  const id = request.id;
+  const unknown = (reason: FindingField['reason']): FindingField => ({
+    id,
+    status: 'unknown',
+    reason,
+    observations: [],
+  });
+  if (selected.kind !== 'selected') return unknown(selected.reason);
+  if (turn.invalid()) return unknown('invalid-result');
+  if (turn.signal?.aborted) return unknown('cancelled');
+  if (!attempts.every((a) => permitted(turn.host, a))) return unknown('denied');
+  if (!attempts.length) return unknown(stopped ?? 'unavailable');
+  const now = Date.now();
+  const {
+    latest: current,
+    decision: { status, reason },
+  } = reconcile(request, attempts, now);
+  const observations: FindingField['observations'][number][] = [];
+  if (status === 'found' || status === 'partial') {
+    for (const r of current.values()) {
+      const result = assessFinding({ ...request, scopes: [r.scope] }, [r], now);
+      if ((result.status === 'partial' || result.status === 'found') && r.matches !== undefined)
+        observations.push({ scope: r.scope, matches: r.matches, usable: r.usable ?? null });
+    }
+  }
+  return { id, status, reason, ...(stopped && { stopped }), observations };
+}

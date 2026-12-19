@@ -49,3 +49,51 @@ export {
   type ObservationVerificationOptions,
   type ServedFactVerificationOptions,
 } from './verification/observation/index.js';
+export {
+  bindActionClaim,
+  assessActionAcknowledgment,
+  type ActionAcknowledgment,
+  type ActionAcknowledgmentInput,
+  type ActionClaimBinding,
+  type ActionAcknowledgmentField,
+  type ActionCorrectionResponse,
+} from './correction/index.js';
+export { findEvidence } from './discovery/index.js';
+export {
+  chooseFinder,
+  assessFinding,
+  type FinderSelection,
+  type FinderSpec,
+  type FindingAssessment,
+  type FindingReason,
+  type FindingReceipt,
+  type FindingRequest,
+} from './discovery/policy/index.js';
+export type {
+  FindingAction,
+  FindingField,
+  FindingGrant,
+  FindingHost,
+  FindingPlan,
+  FindingRead,
+  FindingReport,
+  FindingStop,
+} from './discovery/types.js';
+export { readFindingProof } from './discovery/replay/read.js';
+export type {
+  FindingProofAccess,
+  FindingProofHost,
+  FindingProofLink,
+  FindingProofPin,
+  FindingProofReference,
+  FindingProofResult,
+  FindingProofStep,
+  SavedFindingProof,
+} from './discovery/replay/types.js';
+export {
+  OutputSchemaError,
+  applyOutputSchema,
+  type OutputSchemaParser,
+  type OutputSchemaOptions,
+  type OutputSchemaStrategy,
+} from './outputSchema.js';

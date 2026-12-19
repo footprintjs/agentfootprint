@@ -2,8 +2,9 @@
 title: Type Aliases
 ---
 
-170 exported from `agentfootprint`.
+176 exported from `agentfootprint`.
 
+- [`ActionAcknowledgment`](/docs/api/type-aliases/ActionAcknowledgment)
 - [`ActKey`](/docs/api/type-aliases/ActKey)
 - [`AgentCheckName`](/docs/api/type-aliases/AgentCheckName)
 - [`AgentOutput`](/docs/api/type-aliases/AgentOutput)
@@ -59,8 +60,13 @@ title: Type Aliases
 - [`EvidenceRecoveryInstruction`](/docs/api/type-aliases/EvidenceRecoveryInstruction)
 - [`Expect`](/docs/api/type-aliases/Expect)
 - [`ExternalGroundsProvider`](/docs/api/type-aliases/ExternalGroundsProvider)
+- [`FinderSelection`](/docs/api/type-aliases/FinderSelection)
+- [`FindingAction`](/docs/api/type-aliases/FindingAction)
+- [`FindingProofResult`](/docs/api/type-aliases/FindingProofResult)
+- [`FindingReason`](/docs/api/type-aliases/FindingReason)
 - [`FindingsLedger`](/docs/api/type-aliases/FindingsLedger)
 - [`FindingsRow`](/docs/api/type-aliases/FindingsRow)
+- [`FindingStop`](/docs/api/type-aliases/FindingStop)
 - [`FlowchartResultMapper`](/docs/api/type-aliases/FlowchartResultMapper)
 - [`FoldBasis`](/docs/api/type-aliases/FoldBasis)
 - [`GraphInput`](/docs/api/type-aliases/GraphInput)

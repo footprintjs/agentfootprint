@@ -2,7 +2,7 @@
 title: Functions
 ---
 
-171 exported from `agentfootprint`.
+178 exported from `agentfootprint`.
 
 - [`absenceSignalOf`](/docs/api/functions/absenceSignalOf)
 - [`absent`](/docs/api/functions/absent)
@@ -21,7 +21,10 @@ title: Functions
 - [`assertResultKind`](/docs/api/functions/assertResultKind)
 - [`assertToolWants`](/docs/api/functions/assertToolWants)
 - [`assertValidToolName`](/docs/api/functions/assertValidToolName)
+- [`assessActionAcknowledgment`](/docs/api/functions/assessActionAcknowledgment)
 - [`assessActionClaim`](/docs/api/functions/assessActionClaim)
+- [`assessFinding`](/docs/api/functions/assessFinding)
+- [`bindActionClaim`](/docs/api/functions/bindActionClaim)
 - [`bindArtifacts`](/docs/api/functions/bindArtifacts)
 - [`browserSessionId`](/docs/api/functions/browserSessionId)
 - [`buildAgentMessageApiChart`](/docs/api/functions/buildAgentMessageApiChart)
@@ -37,6 +40,7 @@ title: Functions
 - [`checkerGoverns`](/docs/api/functions/checkerGoverns)
 - [`checkInApproved`](/docs/api/functions/checkInApproved)
 - [`checkInDeclined`](/docs/api/functions/checkInDeclined)
+- [`chooseFinder`](/docs/api/functions/chooseFinder)
 - [`codeRunnerTool`](/docs/api/functions/codeRunnerTool)
 - [`codeRunsOf`](/docs/api/functions/codeRunsOf)
 - [`codeShape`](/docs/api/functions/codeShape)
@@ -54,12 +58,14 @@ title: Functions
 - [`englishTimeReader`](/docs/api/functions/englishTimeReader)
 - [`epochAt`](/docs/api/functions/epochAt)
 - [`epochLocations`](/docs/api/functions/epochLocations)
+- [`explainFindingTool`](/docs/api/functions/explainFindingTool)
 - [`explainRequestedFacts`](/docs/api/functions/explainRequestedFacts)
 - [`explainSemantics`](/docs/api/functions/explainSemantics)
 - [`explainStatusOnlyNearMiss`](/docs/api/functions/explainStatusOnlyNearMiss)
 - [`extractAgentName`](/docs/api/functions/extractAgentName)
 - [`extractCommentaryVars`](/docs/api/functions/extractCommentaryVars)
 - [`fileArtifacts`](/docs/api/functions/fileArtifacts)
+- [`findEvidence`](/docs/api/functions/findEvidence)
 - [`flowchartAsTool`](/docs/api/functions/flowchartAsTool)
 - [`foldedMessages`](/docs/api/functions/foldedMessages)
 - [`foldedSpanFor`](/docs/api/functions/foldedSpanFor)
@@ -124,6 +130,7 @@ title: Functions
 - [`readAskComponent`](/docs/api/functions/readAskComponent)
 - [`readCoverageLedger`](/docs/api/functions/readCoverageLedger)
 - [`readCoverageResult`](/docs/api/functions/readCoverageResult)
+- [`readFindingProof`](/docs/api/functions/readFindingProof)
 - [`readInvocationModelInput`](/docs/api/functions/readInvocationModelInput)
 - [`readRowset`](/docs/api/functions/readRowset)
 - [`readSemantics`](/docs/api/functions/readSemantics)

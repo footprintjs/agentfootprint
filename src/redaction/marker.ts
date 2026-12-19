@@ -19,7 +19,7 @@
  * The row is a recorder's, so the run's LIVE snapshot carries it too — true of
  * its commit log (footprintjs scrubs it as it is written), never of its live
  * state. The library's live readers fold that state as values and do not
- * consult the row (`Agent · assessment` → `assess.ts` · `assessLive`).
+ * consult the row (`Agent · assessment` → `src/core/agent/assessment/assess.ts` · `assessLive`).
  */
 
 import type { CombinedRecorder } from 'footprintjs';
