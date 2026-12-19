@@ -1,4 +1,9 @@
-import { openAIUsageReport, type OpenAIUsage } from './openAIUsage.js';
+import {
+  OPENAI_PROMPT_CACHING,
+  openAIUsageReport,
+  type OpenAIUsage,
+  type InputBilling,
+} from './openAIUsage.js';
 /**
  * OpenAIProvider — wraps the `openai` SDK as an `LLMProvider`.
  *
@@ -30,7 +35,6 @@ import type {
   LLMToolSchema,
   WireRole,
 } from '../../provider-contract/types.js';
-import type { PromptCaching } from '../../cache/types.js';
 import type { ThinkingHandler } from '../../thinking/types.js';
 import { openAIThinkingHandler } from '../../thinking/OpenAIThinkingHandler.js';
 import { lazyRequire } from '../../lib/lazyRequire.js';
@@ -282,20 +286,6 @@ export interface OpenAIProviderOptions {
 const CARRIES_IN_MESSAGES: readonly WireRole[] = Object.freeze(['system', 'user', 'assistant']);
 
 /**
- * What the OpenAI wire promises about prompt caching: OpenAI (and Azure
- * OpenAI) cache a repeated prefix on their own, so a breakpoint means nothing
- * here, and this adapter does not lift `prompt_tokens_details.cached_tokens`
- * onto the port usage — so the meter reports *not applicable*, never a zero.
- * Declared for the real endpoints only (the `carriesForcedToolChoice` signal):
- * what an OpenAI-COMPATIBLE server behind a custom `baseURL` caches is its own
- * business.
- */
-const OPENAI_PROMPT_CACHING: PromptCaching = Object.freeze({
-  mode: 'automatic',
-  reportsUsage: false,
-});
-
-/**
  * Build an `LLMProvider` backed by OpenAI's Chat Completions API.
  *
  * @example
@@ -349,7 +339,7 @@ export function openai(options: OpenAIProviderOptions = {}): LLMProvider {
       const params = buildParams(req, { ...cfg, stream: false });
       // The credential is asked for HERE, per request, so a token that expired
       // since the last call is a new token and not a 401.
-      const client = await untilAborted(connect(), req.signal);
+      const { client, billing } = await untilAborted(connect(), req.signal);
       throwIfAborted(req.signal);
       try {
         // The signal rides the SDK's request options, so an abort cancels the
@@ -358,7 +348,7 @@ export function openai(options: OpenAIProviderOptions = {}): LLMProvider {
           createUnder(client, params, req.signal),
           req.signal,
         )) as OpenAIChatCompletion;
-        openAIUsageReport(hooks, response.usage, params.model);
+        openAIUsageReport(hooks, response.usage, params.model, billing);
         return fromOpenAIResponse(response);
       } catch (err) {
         throw wrapError(err, req.signal);
@@ -367,7 +357,7 @@ export function openai(options: OpenAIProviderOptions = {}): LLMProvider {
     async *stream(req: LLMRequest, hooks?: LLMCallHooks): AsyncIterable<LLMChunk> {
       throwIfAborted(req.signal);
       const params = buildParams(req, { ...cfg, stream: true });
-      const client = await untilAborted(connect(), req.signal);
+      const { client, billing } = await untilAborted(connect(), req.signal);
       throwIfAborted(req.signal);
       let stream: AsyncIterable<OpenAIStreamChunk>;
       try {
@@ -435,7 +425,7 @@ export function openai(options: OpenAIProviderOptions = {}): LLMProvider {
           }
         }
 
-        openAIUsageReport(hooks, lastUsage, params.model);
+        openAIUsageReport(hooks, lastUsage, params.model, billing);
         const toolCalls = Array.from(toolCallsByIndex.values()).map((tc) => ({
           id: tc.id,
           name: tc.name,
@@ -837,6 +827,8 @@ export async function entraBearerToken(
 
 // ─── Internals ──────────────────────────────────────────────────────
 
+type Connection = { client: OpenAIClient; billing: InputBilling };
+
 /**
  * The client seam — one answer per request.
  *
@@ -854,10 +846,10 @@ export async function entraBearerToken(
  */
 function createClientResolver(
   options: OpenAIProviderOptions,
-): () => OpenAIClient | Promise<OpenAIClient> {
+): () => Connection | Promise<Connection> {
   const source = options.apiKey;
   if (options._client) {
-    const injected = options._client;
+    const injected: Connection = { client: options._client, billing: 'unknown' };
     // A double stands in for the SDK client, not for the credential: a
     // callback is still called per request, so the rotation is observable in a
     // test that never opens a socket.
@@ -872,7 +864,7 @@ function createClientResolver(
     return () => built;
   }
   let lastKey: string | undefined;
-  let built: OpenAIClient | undefined;
+  let built: Connection | undefined;
   return async () => {
     const answer = await requireKey(source);
     if (built === undefined || answer !== lastKey) {
@@ -898,8 +890,7 @@ async function requireKey(source: () => string | Promise<string>): Promise<strin
   );
 }
 
-function resolveClient(options: OpenAIProviderOptions): OpenAIClient {
-  if (options._client) return options._client;
+function resolveClient(options: OpenAIProviderOptions): Connection {
   let OpenAI: new (opts: { apiKey?: string; baseURL?: string }) => OpenAIClient;
   try {
     const mod = lazyRequire<{ default?: unknown; OpenAI?: unknown } | unknown>('openai') as {
@@ -922,7 +913,14 @@ function resolveClient(options: OpenAIProviderOptions): OpenAIClient {
   // stringified into an `Authorization` header by a future call site.
   const apiKey =
     (typeof options.apiKey === 'string' ? options.apiKey : undefined) ?? process.env.OPENAI_API_KEY;
-  return new OpenAI({ apiKey, ...(options.baseURL && { baseURL: options.baseURL }) });
+  const client: OpenAIClient & { baseURL?: string } = new OpenAI({
+    apiKey,
+    ...(options.baseURL && { baseURL: options.baseURL }),
+  });
+  // The SDK also resolves OPENAI_BASE_URL. Bind billing to this client, including
+  // on credential rotation. Neither the model nor the wire dialect proves it.
+  const direct = options.baseURL === undefined && client.baseURL === 'https://api.openai.com/v1';
+  return { client, billing: direct ? 'direct' : 'unknown' };
 }
 
 /**
