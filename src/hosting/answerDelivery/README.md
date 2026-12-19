@@ -1,3 +1,5 @@
+**Lens** — serve a single settled reply under the current display policy.
+
 # Delivering an answer
 
 Use [the chat example](../../../examples/features/153-settled-answer.ts) with a dedicated Agent. The host owns the invocation, access decisions, progress channel and delivery receipt. Give the reader one fresh run or resume. Reuse the handle on reconnect. For persistent retries, reserve the message ID atomically in your own store and record whether it was displayed.

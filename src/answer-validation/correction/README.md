@@ -1,3 +1,6 @@
+**Mixed** — correct a claim about earlier tool use.
+The Fold checks earlier assertions against completed calls. The Walker can ask for one correction and the Lens attributes the reply.
+
 # Correcting an earlier action claim
 
 These helpers compare an exact count of top-level executions of one named tool in one completed run. A claim can also give the exact number of those executions that timed out. No answer label, proposed call, provider retry, prose match or error message establishes a tool execution. The result concerns that earlier run. A later reading can answer the question separately.

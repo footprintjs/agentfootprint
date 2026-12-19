@@ -1,5 +1,5 @@
 import { copyJson, ownData } from '../../lib/boundedJson.js';
-import { decide, withheld } from './assess.js';
+import { decide, withheld } from './actionDecision.js';
 import type { ActionClaimAssessment, ActionClaimInput, ActionCorrectionPolicy } from './types.js';
 
 export type { ActionClaimAssessment, ActionClaimInput, ActionCorrectionPolicy } from './types.js';

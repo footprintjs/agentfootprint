@@ -1,3 +1,5 @@
+**Lens** — render authorized conclusions for the person reading a settled answer.
+
 # Rendering a settled answer
 
 These readers consume the final validation report and the exact canonical JSON

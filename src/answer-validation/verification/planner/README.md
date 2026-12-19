@@ -1,3 +1,5 @@
+**Map** — declare the trusted goals and the checks required before a draft exists.
+
 # Selecting a verification plan
 
 Run `planAnswerVerification` before asking for a draft. The app owns the goal identifiers, exact question shortcuts, comparisons, permissions and source revision. Declare mandatory comparisons on the base setup. A goal can add several checks to the same field. The builder rejects ambiguous routes and pins the selected checks on resume.
