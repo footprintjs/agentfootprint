@@ -48,6 +48,8 @@ export interface FindingProofLink {
 export interface FindingProofStep {
   readonly status: 'recorded';
   readonly id: string;
+  /** Native zero-based commit index in this finding run only. Absent from older proofs. */
+  readonly commitIdx?: number;
   readonly stage: string;
   readonly facts: Readonly<Record<string, string | boolean | number | null | readonly string[]>>;
   readonly parents: readonly FindingProofLink[];

@@ -1,4 +1,9 @@
 /** Explicit public answer-checking surface. Implementation helpers stay private. */
+export {
+  decodeStructuredAnswer,
+  compareStructuredAnswers,
+  orderedAnswerTuple,
+} from './structured/decode.js';
 export type { VerificationSetup as AnswerVerificationSetup } from './verification/types.js';
 export {
   toolFieldVerification,
@@ -97,3 +102,9 @@ export {
   type OutputSchemaOptions,
   type OutputSchemaStrategy,
 } from './outputSchema.js';
+
+export {
+  planRequestedFacts,
+  type RequestedFactPlan,
+  type RequestedFactCatalog,
+} from './requestedFacts/fromQuestion.js';

@@ -9,6 +9,10 @@ original commit log, read tree and control recorder. It starts at the final
 11 steps. The single authorized return to the gate adds seven. The record
 retains only the executed path and selected facts, bounded to 64 KiB.
 
+New records carry each stage's native zero-based `commitIdx`. Pair it with the
+finding run ID before moving a shared cursor. Earlier records retain navigable
+links but no index. Never infer one from traversal order or another run.
+
 Each read writes its own occurrence and a cumulative list. The projection joins
 by occurrence, verifies the selected scope and compares each previously seen
 observation. Array order has no meaning. A stopped dispatch can explain its

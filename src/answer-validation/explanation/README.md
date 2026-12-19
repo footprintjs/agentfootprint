@@ -90,3 +90,5 @@ it as plain text in full. A failed or unresolved search delivered under
 grant, altered statement or withheld answer yields neither text nor badge.
 **Established** applies to the specific statement within its stated limits.
 Neither reader changes the wire format, assessment, or delivery policy.
+
+A returned lookup proves only that the tool responded. A shared lookup can return one field while another is missing. For an omitted value the reader reports the verification gap without claiming that the source supplied or lacked that field.

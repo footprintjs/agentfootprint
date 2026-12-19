@@ -244,7 +244,7 @@ describe('explainRequestedFacts at the final delivery boundary', () => {
     const omitted = await trial({ outcomes: ['returned'], answer: 'omit' });
     expect(omitted.explanations?.[1]).toMatchObject({
       status: 'omitted',
-      text: 'I received a result for rain but left it out of my answer.',
+      text: 'The lookup returned a result. I have no verified value for rain in this answer.',
     });
     const known = await trial({ outcomes: ['returned'], answer: false });
     expect(known.standing).toBe('known');

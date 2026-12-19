@@ -58,9 +58,10 @@ function gap(item: RequestedFactResult, label: string): string {
     return `I couldn’t verify ${label} for the requested time.`;
   if (item.status === 'contradiction')
     return `The proposed answer for ${label} disagrees with the evidence.`;
+  // A shared tool can return a sibling value without reporting this field.
   if (item.lookup === 'returned')
     return item.status === 'omitted'
-      ? `I received a result for ${label} but left it out of my answer.`
+      ? `The lookup returned a result. I have no verified value for ${label} in this answer.`
       : `I received a result but couldn’t verify ${label}.`;
   return `I can’t verify ${label} from the available record.`;
 }

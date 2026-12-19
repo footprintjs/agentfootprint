@@ -34,6 +34,16 @@ Import `answerDelivery` from `agentfootprint/observe`. Supply a dedicated agent 
 
 Set the display policy in `AnswerDeliveryOptions`. The new channel defaults to human review for permitted gaps. Inspect the `kind` of the returned `AnswerDelivery` before rendering. Set `mode: 'strict'` to require the complete checked answer. Both modes honor enforcement. Only render the returned text as plain text. A refusal, pause or request for input has no answer bytes. Keep raw tokens, turn events and rejected drafts off the chat channel. Existing subscribers still receive diagnostic data. Consume either `.read()` or `.text()` once. Keep the same handle on reconnect and track actual delivery in your application across restarts.
 
+## Share the result across chat, summaries and handoffs
+
+Use `guardedTurn` from `agentfootprint/observe` for a single question with multiple destinations. The host binds the subject and time scope. The builder supplies the typed answer contract, tools and claims. The example has a real zero for wind. The unverified explanation about rain stays private.
+
+<CodeFile path="examples/features/guarded-turn.ts" region="guarded" />
+
+Import `planRequestedFacts` from `agentfootprint` to preview the plan. A `RequestedFactCatalog` binds each permitted phrase to a checked field. The resulting `RequestedFactPlan` either lists every required field or asks for clarification. A whole question must have exactly one interpretation in the trusted vocabulary. Unknown qualifiers and ambiguous lists produce `ask` before a lookup. Never let a model author the catalog.
+
+Use `GuardedTurnOptions` to authorize each recipient. Each `DeliverySurface` names one destination, either answer, summary or handoff. Call `.read(surface)` or consume `.text(surface)` once per destination. Each destination rechecks access. Summaries and handoffs reuse the settled text. A fresh paraphrase requires fresh verification. Pass `priorAction` with an authenticated record and a separate access check to include a correction about a previous run. Raw events and direct calls to `agent.run()` remain outside this protection.
+
 ## Explain gaps and correct earlier statements
 
 For replay, pass the matching report and exact delivered JSON to `explainRequestedFacts` through `ExplainRequestedFactsOptions`. Return a `RequestedFactDisplay` for each permitted field. A `RequestedFactExplanation` includes `valueShown` so the host can check whether the reading actually appeared.

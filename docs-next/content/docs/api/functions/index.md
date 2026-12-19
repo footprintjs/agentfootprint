@@ -2,7 +2,7 @@
 title: Functions
 ---
 
-178 exported from `agentfootprint`.
+182 exported from `agentfootprint`.
 
 - [`absenceSignalOf`](/docs/api/functions/absenceSignalOf)
 - [`absent`](/docs/api/functions/absent)
@@ -44,11 +44,13 @@ title: Functions
 - [`codeRunnerTool`](/docs/api/functions/codeRunnerTool)
 - [`codeRunsOf`](/docs/api/functions/codeRunsOf)
 - [`codeShape`](/docs/api/functions/codeShape)
+- [`compareStructuredAnswers`](/docs/api/functions/compareStructuredAnswers)
 - [`composeNotCovered`](/docs/api/functions/composeNotCovered)
 - [`contextEngineering`](/docs/api/functions/contextEngineering)
 - [`correctActionClaim`](/docs/api/functions/correctActionClaim)
 - [`coverage`](/docs/api/functions/coverage)
 - [`debate`](/docs/api/functions/debate)
+- [`decodeStructuredAnswer`](/docs/api/functions/decodeStructuredAnswer)
 - [`defineRAG`](/docs/api/functions/defineRAG)
 - [`defineTool`](/docs/api/functions/defineTool)
 - [`deny`](/docs/api/functions/deny)
@@ -118,11 +120,13 @@ title: Functions
 - [`mintArtifactRef`](/docs/api/functions/mintArtifactRef)
 - [`normaliseInstants`](/docs/api/functions/normaliseInstants)
 - [`observationVerification`](/docs/api/functions/observationVerification)
+- [`orderedAnswerTuple`](/docs/api/functions/orderedAnswerTuple)
 - [`pauseDemandsDecision`](/docs/api/functions/pauseDemandsDecision)
 - [`pauseHere`](/docs/api/functions/pauseHere)
 - [`periodVerdict`](/docs/api/functions/periodVerdict)
 - [`placedResultKind`](/docs/api/functions/placedResultKind)
 - [`planAnswerVerification`](/docs/api/functions/planAnswerVerification)
+- [`planRequestedFacts`](/docs/api/functions/planRequestedFacts)
 - [`probeDispatch`](/docs/api/functions/probeDispatch)
 - [`projectWalk`](/docs/api/functions/projectWalk)
 - [`providerFromEnv`](/docs/api/functions/providerFromEnv)

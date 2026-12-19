@@ -94,7 +94,13 @@ export function captureFindingProof({
       if (idx !== index || redactedPaths.length || !links.has(id)) throw Error('Incomplete step');
       const decision = selected.get(id);
       selected.delete(id);
-      return { id, stage, parents: links.get(id), ...facts(stage, overwrite, decision) };
+      return {
+        id,
+        commitIdx: idx,
+        stage,
+        parents: links.get(id),
+        ...facts(stage, overwrite, decision),
+      };
     });
     if (selected.size) return;
     const packet = copyJson({ version: 1, runId, rows }, MAX_RECORD, true, 8);

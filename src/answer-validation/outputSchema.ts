@@ -226,10 +226,10 @@ export function buildDefaultInstruction(parser: OutputSchemaParser<unknown>): st
 /** Remove one whole-answer JSON/unlabelled fence, never prose or JSON content.
  * A fence has its own opening and closing lines. Any nested or additional
  * wrapper remains in the body and is rejected by the strict JSON parser. */
-function jsonAnswerText(raw: string): string {
+export function jsonAnswerText(raw: string, requireLabel = false): string {
   const fenced =
-    /^[ \t\r\n]*```[ \t]*(?:json[ \t]*)?\r?\n([\s\S]*?)\r?\n[ \t]*```[ \t\r\n]*$/i.exec(raw);
-  return fenced?.[1] ?? raw;
+    /^[ \t\r\n]*```[ \t]*(?:(json)[ \t]*)?\r?\n([\s\S]*?)\r?\n[ \t]*```[ \t\r\n]*$/i.exec(raw);
+  return fenced && (!requireLabel || fenced[1]) ? fenced[2] : raw;
 }
 
 /**

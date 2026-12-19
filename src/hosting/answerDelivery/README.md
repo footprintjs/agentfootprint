@@ -7,3 +7,11 @@ Use [the chat example](../../../examples/features/153-settled-answer.ts) with a 
 The reader waits for settlement, compares the latest assistant message and retained validation with the live result, then checks permission again. Do not forward raw tokens, tool arguments, exceptions or turn-end content to chat. The typed return value remains available to the authorized host. Only the plain text of a verified or review decision belongs in the answer bubble. Keep review warnings visible. Authorized settled prose requires a separate explicit review callback. It never earns verified status.
 
 Use strict mode when every requested value must be supported and displayable. Both modes preserve validation refusals. Neither mode grants a lookup, bypasses redaction or infers which facts a person intended. Use the [delivery tests](../../../test/answer-validation/delivery) for aborted runs, stale messages, split drafts, redacted checks and ambiguous requests.
+
+## Reuse one answer across destinations
+
+[Guarded turn](../../../examples/features/guarded-turn.ts) installs a fresh plan before starting the model. Import `guardedTurn` from `agentfootprint/observe`. A trusted builder supplies the schema, claims and tools. The host supplies scoped comparisons and live permissions. A second requested-fact policy is rejected. Use a separate turn for a different question or a new paraphrase.
+
+Only `answer`, `summary` and `handoff` can read this handle. Each gets one use, including an aborted or denied attempt. Simultaneous readers share a single invocation. A summary here is a projection of the same checked facts. An optional `priorAction` carries one authenticated action claim and its own recipient grant. Earlier corrections and defenses retain their source. Unknown action history lowers the result to review or withholds it in strict mode. Permissions must be synchronous, repeatable and valid for the same subject, recipient and request revision.
+
+A raw run, event subscriber or custom renderer bypasses this surface. Expose only the guarded reader. Its text stream yields at most one final message. A status-only result yields no text. Use the existing single-reader adapter when the host must own pause and resume or a different preconfigured verification plan.

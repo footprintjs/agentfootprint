@@ -98,10 +98,12 @@ export function projectRecord(packet: unknown) {
   if (!named(factId) || !named(revision) || !Array.isArray(scopes)) return;
   const references: FindingProofReference[] = [];
   const steps = new Map<string, FindingProofStep>();
+  const indexed = Object.hasOwn(rows[0], 'commitIdx');
   let prior: Row | undefined;
   for (const row of rows) {
     const { id, stage, parents, facts, occurrence } = row;
     if (
+      (indexed ? row.commitIdx !== steps.size : Object.hasOwn(row, 'commitIdx')) ||
       !named(id) ||
       id.length > 128 ||
       id === 'answer' ||
@@ -138,7 +140,14 @@ export function projectRecord(packet: unknown) {
       const { scope, outcome } = prior.facts;
       steps.set(prior.id, { ...attempt, facts: { scope, outcome } });
     }
-    steps.set(id, { status: 'recorded', id, stage, facts, parents });
+    steps.set(id, {
+      status: 'recorded',
+      id,
+      ...(indexed && { commitIdx: row.commitIdx }),
+      stage,
+      facts,
+      parents,
+    });
     prior = row;
   }
   if (prior?.stage !== 'deliver') return;
