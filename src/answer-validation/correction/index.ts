@@ -66,3 +66,13 @@ export async function correctActionClaim(
     return withheld;
   }
 }
+
+export { bindActionClaim } from './binding.js';
+export { assessActionAcknowledgment } from './acknowledgment.js';
+export type {
+  ActionAcknowledgment,
+  ActionAcknowledgmentInput,
+  ActionClaimBinding,
+  ActionAcknowledgmentField,
+  ActionCorrectionResponse,
+} from './acknowledgmentTypes.js';

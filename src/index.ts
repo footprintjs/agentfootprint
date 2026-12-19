@@ -1303,3 +1303,4 @@ export type { DeliveredNegative, AnswerNegatives } from './core/agent/negativeCl
 export * from './answer-validation/public.js';
 
 export type { ArtifactPointer, PointerLiveness, PointerObservation } from './artifacts/pointers.js';
+export { explainFindingTool } from './trace-toolpack/explainFinding.js';

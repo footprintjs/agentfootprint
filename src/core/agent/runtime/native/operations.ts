@@ -95,7 +95,7 @@ export async function assessment(
   const paused = selected?.view.isPaused() === true;
   if (!paused && selected?.value.answer === undefined) return undefined;
   // Loaded on first use, off the default graph (the findings/peel.ts precedent).
-  // The live state, read as values — never as a served record (`assess.ts` · `assessLive`).
+  // The live state, read as values — never as a served record (`src/core/agent/assessment/assess.ts` · `assessLive`).
   const { assessLive } = await import('../../assessment/assess.js');
   let served: typeof snapshot.sharedState | undefined;
   const retained = () => (served ??= selected?.view.snapshot({ redact: true })?.sharedState);

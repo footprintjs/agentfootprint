@@ -4,7 +4,7 @@
 
 This is a read-only index of production TypeScript source declarations, selected by the repository tsconfig. It does not execute application code, build a configured agent, or run stages, tools, providers or lazy resolvers.
 
-Found **40 mount declaration sites** (40 compiler-resolved engine calls, 0 unresolved structural ports) and **207 chart/stage declaration sites**. These are source sites, not runtime placements; repeated IDs and repeated source placements are retained. No historical mount count is enforced.
+Found **40 mount declaration sites** (40 compiler-resolved engine calls, 0 unresolved structural ports) and **220 chart/stage declaration sites**. These are source sites, not runtime placements; repeated IDs and repeated source placements are retained. No historical mount count is enforced.
 
 Enclosing source conditions and loops are shown without deciding their outcome. Early returns, caller-supplied graphs, lazy expansion and runtime multiplicity remain unresolved. Expressions ending in “see source” are abbreviated display text; each row links to the complete source.
 
@@ -57,10 +57,23 @@ Descriptions below report source arguments only. “Not supplied” does not pro
 
 ## Chart and stage descriptions
 
-51 declarations have no explicit description argument/options property; 0 have an empty literal; 17 have a description expression whose runtime text is not inferred.
+64 declarations have no explicit description argument/options property; 0 have an empty literal; 17 have a description expression whose runtime text is not inferred.
 
 | Declaration | Builder/factory | Method | Declared ID | Name | Explicit description | Enclosing control | Origin |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · bind | runFact | flowChart | bind | Bind requested fact | Not supplied at this declaration | No recorded enclosing source control; caller execution is not inferred. | engine |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · plan | runFact | addFunction | plan | Select exact finder | Not supplied at this declaration | No recorded enclosing source control; caller execution is not inferred. | engine |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · gate | runFact | addFunction | gate | Authorize read and check shared budget | Not supplied at this declaration | No recorded enclosing source control; caller execution is not inferred. | engine |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · dispatch | runFact | addDeciderFunction | dispatch | May this read run? | Not supplied at this declaration | No recorded enclosing source control; caller execution is not inferred. | engine |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · read | runFact | addFunctionBranch | read | Read authorized scope | Not supplied at this declaration | No recorded enclosing source control; caller execution is not inferred. | engine |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · skip | runFact | addFunctionBranch | skip | Do not dispatch | Not supplied at this declaration | No recorded enclosing source control; caller execution is not inferred. | engine |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · assess | runFact | addFunction | assess | Assess identity, coverage and inputs | Not supplied at this declaration | No recorded enclosing source control; caller execution is not inferred. | engine |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · recover | runFact | addFunction | recover | Select authorized recovery | Not supplied at this declaration | No recorded enclosing source control; caller execution is not inferred. | engine |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · continue | runFact | addDeciderFunction | continue | Check another scope or repair the read? | Not supplied at this declaration | No recorded enclosing source control; caller execution is not inferred. | engine |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · again | runFact | addFunctionBranch | again | Return to authorization | Not supplied at this declaration | No recorded enclosing source control; caller execution is not inferred. | engine |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · finish | runFact | addFunctionBranch | finish | Close the search | Not supplied at this declaration | No recorded enclosing source control; caller execution is not inferred. | engine |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · verify | runFact | addFunction | verify | Verify finding against the request | Not supplied at this declaration | No recorded enclosing source control; caller execution is not inferred. | engine |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · deliver | runFact | addFunction | deliver | Select permitted finding | Not supplied at this declaration | No recorded enclosing source control; caller execution is not inferred. | engine |
 | [src/core-flow/Conditional.ts](../src/core-flow/Conditional.ts) · Conditional.buildChart · seed | Conditional.buildChart | flowChart | seed | Initialize | Expression: \`Conditional: ${branches.length}-branch routing\` | No recorded enclosing source control; caller execution is not inferred. | engine |
 | [src/core-flow/Conditional.ts](../src/core-flow/Conditional.ts) · Conditional.buildChart · route | Conditional.buildChart | addDeciderFunction | route | Route | Conditional branch selection | No recorded enclosing source control; caller execution is not inferred. | engine |
 | [src/core-flow/Conditional.ts](../src/core-flow/Conditional.ts) · Conditional.buildChart · finalize | Conditional.buildChart | addFunction | finalize | Finalize | Conditional finalize | No recorded enclosing source control; caller execution is not inferred. | engine |
@@ -275,6 +288,19 @@ These rows identify absent or empty source text for follow-up. They do not asser
 
 | Declaration | Builder/factory | Method | Declared ID | Source gap |
 | --- | --- | --- | --- | --- |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · bind | runFact | flowChart | bind | Not supplied at this declaration |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · plan | runFact | addFunction | plan | Not supplied at this declaration |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · gate | runFact | addFunction | gate | Not supplied at this declaration |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · dispatch | runFact | addDeciderFunction | dispatch | Not supplied at this declaration |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · read | runFact | addFunctionBranch | read | Not supplied at this declaration |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · skip | runFact | addFunctionBranch | skip | Not supplied at this declaration |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · assess | runFact | addFunction | assess | Not supplied at this declaration |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · recover | runFact | addFunction | recover | Not supplied at this declaration |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · continue | runFact | addDeciderFunction | continue | Not supplied at this declaration |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · again | runFact | addFunctionBranch | again | Not supplied at this declaration |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · finish | runFact | addFunctionBranch | finish | Not supplied at this declaration |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · verify | runFact | addFunction | verify | Not supplied at this declaration |
+| [src/answer-validation/discovery/flow/chart.ts](../src/answer-validation/discovery/flow/chart.ts) · runFact · deliver | runFact | addFunction | deliver | Not supplied at this declaration |
 | [src/core/agent/sourceEvidence/flow.ts](../src/core/agent/sourceEvidence/flow.ts) · runSourceEvidenceFlow · \[expression\] first.id | runSourceEvidenceFlow | flowChart | \[expression\] first.id | Not supplied at this declaration |
 | [src/core/agent/sourceEvidence/flow.ts](../src/core/agent/sourceEvidence/flow.ts) · runSourceEvidenceFlow · \[expression\] step.id | runSourceEvidenceFlow | addFunction | \[expression\] step.id | Not supplied at this declaration |
 | [src/llm-ledger/calls.ts](../src/llm-ledger/calls.ts) · chartOf · read-call | chartOf | flowChart | read-call | Not supplied at this declaration |

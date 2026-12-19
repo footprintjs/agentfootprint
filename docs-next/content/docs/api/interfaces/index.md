@@ -2,15 +2,19 @@
 title: Interfaces
 ---
 
-448 exported from `agentfootprint`.
+469 exported from `agentfootprint`.
 
 [Scope event payloads](/docs/api/interfaces/scope-events) · [Flow event payloads](/docs/api/interfaces/flow-events)
 
 - [`AbsenceAmongDeclaration`](/docs/api/interfaces/AbsenceAmongDeclaration)
 - [`AbsenceDeclaration`](/docs/api/interfaces/AbsenceDeclaration)
+- [`ActionAcknowledgmentField`](/docs/api/interfaces/ActionAcknowledgmentField)
+- [`ActionAcknowledgmentInput`](/docs/api/interfaces/ActionAcknowledgmentInput)
 - [`ActionClaimAssessment`](/docs/api/interfaces/ActionClaimAssessment)
+- [`ActionClaimBinding`](/docs/api/interfaces/ActionClaimBinding)
 - [`ActionClaimInput`](/docs/api/interfaces/ActionClaimInput)
 - [`ActionCorrectionPolicy`](/docs/api/interfaces/ActionCorrectionPolicy)
+- [`ActionCorrectionResponse`](/docs/api/interfaces/ActionCorrectionResponse)
 - [`ActOptions`](/docs/api/interfaces/ActOptions)
 - [`AgentArtifactsOptions`](/docs/api/interfaces/AgentArtifactsOptions)
 - [`AgentInput`](/docs/api/interfaces/AgentInput)
@@ -157,6 +161,22 @@ title: Interfaces
 - [`ExternalGround`](/docs/api/interfaces/ExternalGround)
 - [`ExternalGrounding`](/docs/api/interfaces/ExternalGrounding)
 - [`FileArtifactsOptions`](/docs/api/interfaces/FileArtifactsOptions)
+- [`FinderSpec`](/docs/api/interfaces/FinderSpec)
+- [`FindingAssessment`](/docs/api/interfaces/FindingAssessment)
+- [`FindingField`](/docs/api/interfaces/FindingField)
+- [`FindingGrant`](/docs/api/interfaces/FindingGrant)
+- [`FindingHost`](/docs/api/interfaces/FindingHost)
+- [`FindingPlan`](/docs/api/interfaces/FindingPlan)
+- [`FindingProofAccess`](/docs/api/interfaces/FindingProofAccess)
+- [`FindingProofHost`](/docs/api/interfaces/FindingProofHost)
+- [`FindingProofLink`](/docs/api/interfaces/FindingProofLink)
+- [`FindingProofPin`](/docs/api/interfaces/FindingProofPin)
+- [`FindingProofReference`](/docs/api/interfaces/FindingProofReference)
+- [`FindingProofStep`](/docs/api/interfaces/FindingProofStep)
+- [`FindingRead`](/docs/api/interfaces/FindingRead)
+- [`FindingReceipt`](/docs/api/interfaces/FindingReceipt)
+- [`FindingReport`](/docs/api/interfaces/FindingReport)
+- [`FindingRequest`](/docs/api/interfaces/FindingRequest)
 - [`FindingsDeclaration`](/docs/api/interfaces/FindingsDeclaration)
 - [`FlowBreakEvent`](/docs/api/interfaces/flow-events#interface-flowbreakevent)
 - [`FlowchartAsToolOptions`](/docs/api/interfaces/FlowchartAsToolOptions)
@@ -311,6 +331,7 @@ title: Interfaces
 - [`RunTime`](/docs/api/interfaces/RunTime)
 - [`RunTurn`](/docs/api/interfaces/RunTurn)
 - [`S3ArtifactsOptions`](/docs/api/interfaces/S3ArtifactsOptions)
+- [`SavedFindingProof`](/docs/api/interfaces/SavedFindingProof)
 - [`ScopeRecorder`](/docs/api/interfaces/ScopeRecorder)
 - [`ScriptRow`](/docs/api/interfaces/ScriptRow)
 - [`ScriptShownRow`](/docs/api/interfaces/ScriptShownRow)
