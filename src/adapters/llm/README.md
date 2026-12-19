@@ -82,6 +82,11 @@ decides whether a malformed streamed tool argument refuses the whole response:
 finite `argumentsFailure` with a non-executable placeholder. The shared
 `anthropicToolArguments` owner checks completed raw argument fragments at their
 original block index, before SDK partial-JSON repairs can authorize execution.
+A stream of zero-byte argument fragments can represent `{}` only for a unique
+tool whose object schema declares no properties and disallows additional ones.
+The observed input and final input must both be empty objects, every block must
+close before the final stop, and the stream and final message must agree on a `tool_use`
+stop. Whitespace and partial JSON still go through the normal parser.
 Failure history is an explicitly lossy text recovery projection, not an exact
 replay of empty input; active signed-thinking safety remains unchanged. Pinned by
 `test/adapters/unit/BrowserAnthropic.sharedWire.byte-identity.test.ts`.

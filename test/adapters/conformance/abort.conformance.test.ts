@@ -40,6 +40,7 @@ const NOT_ADAPTERS: Readonly<Record<string, string>> = {
 const HELPER_FILES: Readonly<Record<string, string>> = {
   'anthropicCacheWire.ts': 'cache-marker wire for the Anthropic body',
   'anthropicCitationOffer.ts': 'synchronous citation label projection into the Anthropic body',
+  'anthropicEmptyInput.ts': 'synchronous empty-object and schema checks with no I/O or provider',
   'anthropicMessageProjection.ts': 'messages-to-wire projection',
   'anthropicMessagesWire.ts': 'the shared Anthropic body and SSE assembly',
   'anthropicModels.ts': 'the Claude model-facts table',

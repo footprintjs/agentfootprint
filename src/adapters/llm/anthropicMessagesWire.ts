@@ -344,6 +344,7 @@ export interface MalformedToolArgs {
 }
 
 export interface StreamAssemblyOptions {
+  readonly toolArguments?: AnthropicToolArguments;
   /** Fires before handing back the terminal chunk. A reader can stop there. */
   readonly onTerminal?: () => void;
   readonly usageObserver?: {
@@ -392,7 +393,7 @@ export async function* assembleAnthropicStream(
   // A block completing early never moves it before an earlier response index.
   const contentByIndex = new Map<number, AnthropicContentBlock>();
   const openBlocks = new Set<number>();
-  const toolArguments = new AnthropicToolArguments();
+  const toolArguments = options.toolArguments ?? new AnthropicToolArguments();
   const textParts = new Map<number, string[]>();
   const thinkingParts = new Map<number, string[]>();
   const signatureParts = new Map<number, string[]>();
@@ -407,11 +408,7 @@ export async function* assembleAnthropicStream(
   let observedThinking = false;
 
   for await (const event of events) {
-    // The fetch framing owner already selected the canonical event name.
-    toolArguments.observe({
-      ...(typeof event.data === 'object' && event.data !== null ? event.data : {}),
-      type: event.event,
-    });
+    toolArguments.observeFrame(event.event, event.data);
     if (event.event === 'message_start') {
       const msg = (event.data as { message?: AnthropicMessage }).message;
       if (msg) {
@@ -504,7 +501,6 @@ export async function* assembleAnthropicStream(
       sawMessageStop = true;
     }
   }
-  toolArguments.assertTerminal();
   const entries = [...contentByIndex.entries()].sort(([a], [b]) => a - b);
   const argumentFailures = new Map<
     number,
@@ -517,6 +513,12 @@ export async function* assembleAnthropicStream(
     entries.some(([index], position) => index !== position)
   )
     completeLayout = false;
+  toolArguments.assertTerminal({
+    id: messageId,
+    stopReason,
+    blockCount: entries.length,
+    completeLayout,
+  });
   const binding = messageId ? options.bindingFactory?.(messageId) : undefined;
   options.usageObserver?.report(
     anthropicUsageReport(usage, options.usageObserver.model, sawMessageStop),
