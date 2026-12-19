@@ -90,3 +90,10 @@ export type {
   FindingProofStep,
   SavedFindingProof,
 } from './discovery/replay/types.js';
+export {
+  OutputSchemaError,
+  applyOutputSchema,
+  type OutputSchemaParser,
+  type OutputSchemaOptions,
+  type OutputSchemaStrategy,
+} from './outputSchema.js';
