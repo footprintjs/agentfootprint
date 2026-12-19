@@ -134,7 +134,8 @@ export function english(answer: string, binding: ActionClaimBinding, declared: b
     /(?:^|[\s:(])["“‘'`][^"”’'`]*\bi (?:made|was|invented|fabricated|never|did|retract|stand)\b/i.test(
       quoting,
     ) ||
-    /(?:^|\n)\s*>|\b(?:quote|example|script|you said|repeat after me)\s*:/i.test(answer)
+    // Limit indentation to the current line so blank lines are scanned only once.
+    /(?:^|\n)[^\S\n]*>|\b(?:quote|example|script|you said|repeat after me)\s*:/i.test(answer)
   )
     return [];
   const spans: Mention[] = [];

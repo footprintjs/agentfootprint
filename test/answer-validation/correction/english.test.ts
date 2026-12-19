@@ -3,6 +3,17 @@ import { input } from './fixture.js';
 import { attempts, linked, recorded } from './acknowledgmentFixture.js';
 
 describe('limited English fallback', () => {
+  it('distinguishes indented quotes from corrections after blank lines', () => {
+    const prefix = 'Earlier reply.\r\n\n \t\r\n\u00a0';
+    const admission = 'I invented those three timeouts';
+    const quoted = recorded(linked(prefix + '> ' + admission + '.'));
+    expect(quoted.fields.every((field) => field.finding === 'unrecognized')).toBe(true);
+    const answer = prefix + admission + '.';
+    const [, timeouts] = recorded(linked(answer)).fields;
+    expect(timeouts.finding).toBe('verified-retraction');
+    const [{ start, end }] = timeouts.spans;
+    expect(answer.slice(start, end).trim()).toBe(admission);
+  });
   it('tracks specific fields and private source offsets', () => {
     const answer =
       'I invented those three timeouts. I never contacted the rain service. I don’t know whether it rained.';
