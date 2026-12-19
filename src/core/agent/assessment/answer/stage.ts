@@ -1,3 +1,5 @@
+import { knownScope } from '../../../../answer-validation/scope/read.js';
+import { coversRequest } from '../../../../answer-validation/requestedFacts/record.js';
 import { fire, type Gathered } from '../gathered.js';
 import { statePointer } from '../pointer.js';
 import { isRecord, str } from '../recordValues.js';
@@ -74,7 +76,17 @@ export function readAnswerRows(
     if (typeof state.turnNumber === 'number' && row.turn !== state.turnNumber) return;
     fire(g, 'negative-prose-unverified', statePointer('findingsLedger', index, 'kind'));
   });
-  const report = state.answerValidation;
+  // Only the requested list needs its retained comparisons to establish
+  // coverage. Never credit privately visible rows missing from the record.
+  let report = state.answerValidation;
+  const requested = isRecord(report) && Object.hasOwn(report, 'requestedFacts');
+  if (requested) {
+    try {
+      report = retain('answerValidation', report);
+    } catch {
+      return;
+    }
+  }
   if (!isRecord(report) || typeof report.status !== 'string') return;
   const at = statePointer('answerValidation', 'status');
   g.checked.push({ layer: 4, check: 'answer-checks', ran: 1, of: 1, witness: [at] });
@@ -89,6 +101,8 @@ export function readAnswerRows(
     if (check.reason === 'declaration-overclaimed')
       fire(g, 'declaration-overclaimed', statePointer('answerValidation', 'checks', index));
   }
+  if (requested && report.status === 'passed' && !coversRequest(report))
+    fire(g, 'check-unreachable', statePointer('answerValidation', 'requestedFacts'));
   if (report.status === 'failed') fire(g, 'answer-check-failed', at);
   if (report.status === 'unverified') fire(g, 'check-unreachable', at);
   // A failed report can also hold checks that could not reach a verdict — a
@@ -104,7 +118,11 @@ export function readAnswerRows(
   const digest = str(report.candidateDigest);
   // The ONE tie check this version can read: a passed ENFORCE report that names its bytes.
   if (report.status === 'passed' && report.mode === 'enforce' && digest !== undefined) {
-    g.support = { kind: 'answer-validation', reportDigest: digest };
+    g.support = {
+      kind: 'answer-validation',
+      reportDigest: digest,
+      ...knownScope(requested ? report : retain('answerValidation', report), digest),
+    };
   }
 }
 

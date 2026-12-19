@@ -214,6 +214,7 @@ export function requestFactory(environment: RequestEnvironment) {
       integrityLedger: run.value.integrityLedger,
       ...(environment.configuration.reliabilityConfig !== undefined && {
         reliability: environment.configuration.reliabilityConfig,
+        ...(run.value.validationPrecheck && { validationPrecheck: run.value.validationPrecheck }),
       }),
       ...(environment.configuration.outputSchemaParser !== undefined && {
         outputSchemaParser: environment.configuration.outputSchemaParser,

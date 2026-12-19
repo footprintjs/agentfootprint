@@ -5,6 +5,8 @@ field before generation. Missing fields stay required. An extra answer field
 that neither the plan nor a base policy checked leaves the answer unverified.
 Use non-sensitive keys. Each key and decision is visible in the report.
 
+For an enforced pass, [inspect the fields that earned Known](../../scope/README.md) on the live or replayed assessment.
+
 ## Choose the evidence
 
 Read `agent.answerValidation()?.toolFieldSource` alongside `status` and

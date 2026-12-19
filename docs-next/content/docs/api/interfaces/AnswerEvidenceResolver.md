@@ -4,7 +4,7 @@ title: AnswerEvidenceResolver
 
 # Interface: AnswerEvidenceResolver
 
-Defined in: [src/answer-validation/types.ts:49](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L49)
+Defined in: [src/answer-validation/types.ts:54](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L54)
 
 Read-only, bounded, and pre-bound to the run's artifact scope.
 
@@ -14,7 +14,7 @@ Read-only, bounded, and pre-bound to the run's artifact scope.
 
 > **resolve**(`ref`, `options`): `Promise`\<`AnswerEvidenceResolution`\>
 
-Defined in: [src/answer-validation/types.ts:51](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L51)
+Defined in: [src/answer-validation/types.ts:56](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L56)
 
 Exact kind match, as with tool wants. No listing or automatic parent walk.
 

@@ -7,14 +7,13 @@ import {
   type ResolvedAnswerValidation,
   type AnswerValidationReport,
 } from '../../../answer-validation/index.js';
-import { validationParserFor } from './timeCandidate.js';
+import { validationRoute, type ValidationPrecheck } from './validationCandidate.js';
+import { parserHistory } from '../../../answer-validation/parserHistory.js';
+import { canRecordSourceLinkPath } from '../../../redaction/runRedaction.js';
 import { servedRun } from '../../../answer-validation/verification/fields/live.js';
 import { ledgerAtCheck } from '../../../answer-validation/toolLedger.js';
 import type { ArtifactStore } from '../../../artifacts/types.js';
-import {
-  applyOutputSchema,
-  type OutputSchemaParser,
-} from '../../../answer-validation/outputSchema.js';
+import type { OutputSchemaParser } from '../../../answer-validation/outputSchema.js';
 import type { DeclaredClaim } from '../../../integrity/unsupported-claim/check.js';
 import type { AgentState } from '../types.js';
 import {
@@ -58,6 +57,7 @@ export function withAnswerValidation(
     readonly runId: () => string;
     readonly phrases?: ResolvedNegativeClaimPhrases;
   },
+  precheck?: ValidationPrecheck,
 ): (scope: TypedScope<AgentState>) => Promise<RouteBranch> {
   if (parser === undefined) {
     throw new Error('Agent.answerValidation requires .outputSchema(parser).');
@@ -76,7 +76,13 @@ export function withAnswerValidation(
     // Even a provider that ignores the no-tools repair request cannot dispatch.
     if (negatives !== undefined && scope.toolsOffAfterRevision === true)
       scope.llmLatestToolCalls = [];
-    const branch = await decide(scope);
+    const { branch, draft } = await validationRoute(
+      scope,
+      parser,
+      config.limits.maxCandidateBytes,
+      precheck,
+      decide,
+    );
     if (branch !== 'final') return branch;
     // `strategy: 'native'` only (read only then, so other agents keep their
     // bytes): an answer whose attempt the Route decider failed on a provider
@@ -113,13 +119,16 @@ export function withAnswerValidation(
     }
     const before = scope.llmLatestContent;
     let raw = before;
-    let candidateParser = validationParserFor(scope, parser);
+    let parsed: { value: unknown; elapsed: number } | null | undefined = draft
+      ? { value: draft.result.value, elapsed: draft.result.elapsed }
+      : null;
     let prepared: ReturnType<typeof renderNegativeCandidate> | undefined;
     let declarations: readonly NegativeOverclaim[] | undefined;
     if (negatives !== undefined) {
       const record = negativeRecordOf(scope, negatives.runId());
       try {
-        const candidate = applyOutputSchema(raw, candidateParser);
+        if (!parsed) throw new Error('No admitted negative candidate.');
+        const candidate = parsed.value;
         prepared = renderNegativeCandidate(
           candidate,
           negatives.config,
@@ -169,22 +178,18 @@ export function withAnswerValidation(
           prepared.answer = { ...prepared.answer, delivery: 'recorded' };
         }
         raw = JSON.stringify(prepared.candidate);
-        candidateParser = { parse: (value: unknown) => value };
+        parsed = undefined;
         scope.answerNegatives = prepared.answer;
       } catch {
         announceHeld(scope);
         // The app's parser was already invoked once; do not repeat a stateful parser.
-        candidateParser = {
-          parse: () => {
-            throw new Error('Negative candidate could not be admitted.');
-          },
-        };
+        parsed = null;
       }
     }
     const identity = scope.runIdentity;
     const result = await executeAnswerValidation(
       raw,
-      candidateParser,
+      { parse: (value) => value },
       effectiveConfig,
       store,
       {
@@ -201,7 +206,26 @@ export function withAnswerValidation(
       ledgerAtCheck(scope.toolCallLedger, undispatchedCalls(scope)),
       agentRowsFor(scope, effectiveConfig, declaredClaims),
       servedRun(scope),
+      parsed,
     );
+    if (
+      draft &&
+      result.report.schemaAccepted &&
+      canRecordSourceLinkPath(scope, ['llmLatestContent']) &&
+      canRecordSourceLinkPath(scope, ['history']) &&
+      canRecordSourceLinkPath(scope, ['outputAttempts']) &&
+      canRecordSourceLinkPath(scope, ['answerValidation'])
+    ) {
+      const history = parserHistory(
+        draft.attempt,
+        draft.result.before,
+        draft.result.value,
+        result.report.checks,
+        config,
+        negatives?.config.field,
+      );
+      if (history) result.report = Object.freeze({ ...result.report, parserHistory: history });
+    }
     if (negatives !== undefined) {
       const appAllows =
         !negatives.applicationValidation ||

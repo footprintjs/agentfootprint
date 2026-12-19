@@ -7,7 +7,7 @@ import type {
   ResolvedAnswerValidation,
 } from '../types.js';
 import { resolveAnswerValidation } from '../validate.js';
-import { checkProjection } from './fields/enrollment.js';
+import { checkProjection, comparesToolEvidence, fieldSourceLabel } from './fields/enrollment.js';
 import { compile } from './plan.js';
 import { pinValidation, verificationPin } from './pin.js';
 import { runSlot } from './run.js';
@@ -110,6 +110,25 @@ export function routeVerification<T = unknown>(
   if ([allowed, read, admit].some((fn) => typeof fn !== 'function'))
     throw new Error('Missing verification authority.');
   const { slots, requiredPaths, pin } = compile(setup, base);
+  // Library field verifiers only compare scalars. A successful match says
+  // nothing about the time range represented by that measurement.
+  if (
+    base?.requestedFacts &&
+    fieldSourceLabel(read).toolFieldSource &&
+    slots.some(({ id }) => base.requestedFacts?.items.some((item) => item.time?.checkId === id))
+  )
+    throw new Error('requestedFacts requires a separate period comparison.');
+  // A tool's argument or its returned identity says nothing on its own
+  // about what the candidate states at the same path.
+  if (
+    base?.requestedFacts &&
+    slots.some(
+      ({ id, obligation }) =>
+        comparesToolEvidence(read, obligation.id) &&
+        base.requestedFacts?.items.some((item) => item.checkId === id || item.time?.checkId === id),
+    )
+  )
+    throw new Error('requestedFacts requires a comparison of the answer.');
   const host = Object.freeze({ allowed, read, admit, revision });
   const declared =
     setup.closed === true
@@ -124,6 +143,7 @@ export function routeVerification<T = unknown>(
       ...(base && {
         limits: { ...base.limits, maxChecks: base.limits.maxChecks + slots.length + 2 },
       }),
+      ...(base?.requestedFacts && { requestedFacts: base.requestedFacts }),
       ...(base?.agentChecks.length && { agentChecks: base.agentChecks }),
       async validate(answer, context) {
         const previous = base ? await original(base, answer, context) : [];
@@ -138,7 +158,15 @@ export function routeVerification<T = unknown>(
       },
     },
     pin,
-    Object.freeze(slots.map(({ id, obligation }) => Object.freeze({ id, path: obligation.path }))),
+    Object.freeze(
+      slots.map(({ id, obligation }) =>
+        Object.freeze({
+          id,
+          path: obligation.path,
+          ...(comparesToolEvidence(read, obligation.id) && { toolOnly: true as const }),
+        }),
+      ),
+    ),
     read,
   );
 }

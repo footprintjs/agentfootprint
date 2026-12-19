@@ -1,11 +1,16 @@
 /** Explicit, author-supplied validation of a schema-accepted JSON answer. */
 import type { ArtifactRecord, ArtifactRef } from '../artifacts/types.js';
+import type { RequestedFacts, RequestedFactsReport } from './requestedFacts/types.js';
 import type { Disposition } from '../integrity/disposition/types.js';
 
 /** One named obligation. Only checked-pass/checked-fail count as checks run. */
 export interface AnswerCheck {
   readonly id: string;
   readonly disposition: Disposition;
+  /** With requestedFacts only, the host positively attests a completed
+   * search found no matching record. Requires an exact not-applicable row
+   * for a named lookup. A missing result is not a no-match attestation. */
+  readonly lookup?: 'no-match';
   /** Short diagnostic data, never interpreted as an instruction. */
   readonly reason?: string;
   readonly path?: string;
@@ -152,6 +157,13 @@ export interface AnswerValidationOptions<T = unknown> {
    * Scope a projection before validation if unchecked fields should be discarded.
    */
   readonly requiredPaths?: readonly string[];
+  /** Coverage of this request's structured .claims() fields, independent of
+   * individual validation checks. Build a fresh policy for each request.
+   * Supply agentChecks: ['claims'] and compare each field by exact id and
+   * path. Only trusted whole lists can be covered. A gap labels the answer
+   * Not sure unless the host explicitly selects withhold in enforce mode.
+   * The host must display the report alongside separately rendered output. */
+  readonly requestedFacts?: RequestedFacts;
   /**
    * The agent's own answer checks that take part in this validation. Opt-in:
    * omitted, the report holds your checks alone, exactly as before.
@@ -270,6 +282,7 @@ export interface ResolvedAnswerValidation {
   readonly mode: 'enforce' | 'observe';
   readonly limits: Required<AnswerValidationLimits>;
   readonly requiredPaths?: readonly string[];
+  readonly requestedFacts?: RequestedFacts;
   /** The agent's own checks this validation lists; empty when none. Frozen. */
   readonly agentChecks: readonly AgentCheckName[];
   validate(
@@ -280,6 +293,23 @@ export interface ResolvedAnswerValidation {
 
 /** Cloneable decision record. It contains no candidate or artifact payload. */
 export interface AnswerValidationReport {
+  /**
+   * Diagnostic comparison between the schema input and parsed answer for
+   * this successful output attempt. Each zero-based index names a row of
+   * `checks`. No answer values are recorded. Missing history or a missing
+   * field leaves the comparison unknown, including on older recordings.
+   */
+  readonly parserHistory?: {
+    /** One-based attempt number in the run's outputAttempts. */
+    readonly attempt: number;
+    readonly fields: readonly {
+      readonly checkIndex: number;
+      readonly change: 'changed' | 'unchanged' | 'added' | 'removed' | 'unknown';
+    }[];
+  };
+  /** Independent of validator success. A partial or provisional report cannot
+   * earn Known even if every comparison made by the validator passed. */
+  readonly requestedFacts?: RequestedFactsReport;
   /** Source selected by toolFieldVerification. A host or parent reading is
    * host-attested. A served comparison requires the provider request.
    * Check the individual rows for outcomes. Older reports have no label. */
@@ -301,7 +331,10 @@ export interface AnswerValidationReport {
   readonly failed: number;
   readonly unreachable: number;
   readonly notApplicable: number;
-  readonly checks: readonly AnswerCheck[];
+  /** Only the library adds a support source, after a passing enforced field comparison. */
+  readonly checks: readonly (AnswerCheck & {
+    readonly supportSource?: import('./scope/fields.js').SupportSource;
+  })[];
   /** Why the report is `unverified`, or what a `failed` one could not reach as well. */
   readonly reason?: string;
   /** SHA-256 of the exact canonical JSON content considered for delivery. */

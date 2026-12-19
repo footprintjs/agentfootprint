@@ -5,6 +5,7 @@ type AgentConstructorInputs = Parameters<typeof configureAgent> extends [
 ]
   ? Inputs
   : never;
+import { ValidationPrecheck } from '../../stages/validationCandidate.js';
 import { openServedRun } from '../../../../answer-validation/verification/fields/live.js';
 import { configureAgent } from '../configuration/configure.js';
 import { hostedTurns } from '../../hostTurn.js';
@@ -82,6 +83,13 @@ export function initializeAgent(
           ? openServedRun(this.configuration.answerValidationConfig)
           : undefined;
       if (served) component.onFinalize(() => served.close());
+      const { reliabilityConfig, answerValidationConfig, evidenceGate } = this.configuration;
+      if (reliabilityConfig && answerValidationConfig && !evidenceGate?.timeClaim) {
+        const precheck = new ValidationPrecheck(answerValidationConfig.limits.maxCandidateBytes);
+        value.validationPrecheck = precheck;
+        // A failed or aborted call can settle without ever reaching Route.
+        component.onFinalize(() => precheck.reset());
+      }
       value.resources = componentResources(component, () => this.toolSessions());
       // The latest native view can outlive this leg. Retire both the reader and its pinned bytes.
       if (this.configuration.runConfigFn)

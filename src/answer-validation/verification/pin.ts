@@ -3,11 +3,21 @@ import { carryProjection } from './fields/enrollment.js';
 
 // Identity is carried by the callback through the existing validator resolution.
 // No public configuration key or executable checkpoint payload is needed.
-const policies = ['id', 'version', 'mode', 'limits', 'agentChecks', 'requiredPaths'] as const;
+const policies = [
+  'id',
+  'version',
+  'mode',
+  'limits',
+  'agentChecks',
+  'requiredPaths',
+  'requestedFacts',
+] as const;
 type Policy = Pick<AnswerValidationOptions, (typeof policies)[number]>;
 export interface VerificationBinding {
   readonly id: string;
   readonly path: string;
+  /** This obligation checks the tool's own argument or return. */
+  readonly toolOnly?: true;
 }
 const pins = new WeakMap<
   object,

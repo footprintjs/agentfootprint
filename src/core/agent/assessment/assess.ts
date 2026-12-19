@@ -46,6 +46,7 @@
  * account says the record shows no answer.
  */
 
+import { savedParserHistory } from '../../../answer-validation/parserHistory.js';
 import type { OmissionCheck } from '../honesty/sourceOmission.js';
 import { foldState } from './chart.js';
 import type { RetainedReasonState } from './reasonDetails.js';
@@ -101,7 +102,12 @@ function withReview(
   state: Readonly<Record<string, unknown>>,
 ): AnswerAssessment {
   const review = answerReviewRecordOf(state.answerReview);
-  return review === undefined ? assessed : { ...assessed, review };
+  const parserHistory = assessed.keptOut ? undefined : savedParserHistory(state);
+  return {
+    ...assessed,
+    ...(review !== undefined && { review }),
+    ...(parserHistory !== undefined && { parserHistory }),
+  };
 }
 
 /** Fold a saved record using the selection evidence supplied by its reader. */
