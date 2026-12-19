@@ -11,7 +11,7 @@
     "src/adapters/llm/GeminiProvider.ts": 904,
     "src/adapters/llm/InvokeModelGatewayProvider.ts": 928,
     "src/adapters/llm/OllamaProvider.ts": 974,
-    "src/adapters/llm/OpenAIProvider.ts": 1168,
+    "src/adapters/llm/OpenAIProvider.ts": 1166,
     "src/adapters/memory/memoryBank.ts": 1303,
     "src/adapters/memory/pgVector.ts": 1017,
     "src/adapters/memory/s3Vectors.ts": 1091,
