@@ -22,6 +22,9 @@ not in this table, search `src/index.ts` for the nearest noun before writing cod
 
 | If you are about to build… | It is | Where | Since |
 |---|---|---|---|
+| See which fields earned Known and inspect supporting checks in `support.scope` on a saved turn | `AnswerAssessment` | `src/core/agent/assessment/types.ts` | 21.10.0 |
+| See whether the output parser changed, added or removed a checked field on the final answer attempt, including on replay, without storing either value | `parserHistory` | `src/answer-validation/types.ts` | 21.10.0 |
+| Check whether a typed answer addresses each requested fact and flag omissions | `requestedFacts` | `src/answer-validation/types.ts` | 21.10.0 |
 | Check a structured answer against the tool message sent to the answering provider and compare a trusted target separately with the effective argument, returned identity and answer | `toolFieldVerification` | `src/answer-validation/verification/fields/index.ts` | 21.9.0 |
 | Compare the requested period, actual tool read, retention and sample coverage with one interval claimed by the answer | `timeClaim` | `src/core/agent/evidence/types.ts` | 21.9.0 |
 | Check an accepted nested effect from an authorized whole recording | `readApproval` | `src/hosting/durableApproval/types.ts` | 21.8.0 |
