@@ -77,12 +77,16 @@ function explain(
   const { status, lookup, checkIndex, field, time } = item;
   const check = checkIndex === undefined ? undefined : report.checks[checkIndex];
   const path = '/' + field;
-  // A missing witness is expected when no lookup ran. A denied witness
-  // cannot justify the same statement, even on a report in observe mode.
+  // A comparison cannot run after a failed or skipped lookup, or when
+  // the field was omitted. The complete call record can still explain it.
+  // A successful call without an authorized witness cannot supply a value.
+  const noReading = lookup === 'no-lookup' || lookup === 'failed' || lookup === 'not-run';
   const missing =
-    lookup === 'no-lookup' &&
     check?.disposition === 'unreachable' &&
-    check.reason === 'missing-evidence';
+    ((check.reason === 'missing-evidence' && noReading) ||
+      (check.reason === 'missing-claim' &&
+        status === 'omitted' &&
+        (noReading || lookup === 'returned')));
   const paired =
     lookup === 'returned' &&
     check?.id === field + ':observation@1' &&
