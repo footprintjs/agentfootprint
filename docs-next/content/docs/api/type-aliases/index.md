@@ -2,7 +2,7 @@
 title: Type Aliases
 ---
 
-168 exported from `agentfootprint`.
+170 exported from `agentfootprint`.
 
 - [`ActKey`](/docs/api/type-aliases/ActKey)
 - [`AgentCheckName`](/docs/api/type-aliases/AgentCheckName)
@@ -167,6 +167,8 @@ title: Type Aliases
 - [`ToolWants`](/docs/api/type-aliases/ToolWants)
 - [`UnmatchedReason`](/docs/api/type-aliases/UnmatchedReason)
 - [`UntilGuard`](/docs/api/type-aliases/UntilGuard)
+- [`VerificationPlan`](/docs/api/type-aliases/VerificationPlan)
+- [`VerificationRequest`](/docs/api/type-aliases/VerificationRequest)
 - [`Watcher`](/docs/api/type-aliases/Watcher)
 - [`WindowRefusalReason`](/docs/api/type-aliases/WindowRefusalReason)
 - [`WireRole`](/docs/api/type-aliases/WireRole)

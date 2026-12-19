@@ -1,4 +1,5 @@
 import type { AnswerValidationReport } from '../../types.js';
+import type { ObservationField } from '../observation/types.js';
 import type { VerificationSetup } from '../types.js';
 import type { ServedFieldPlan } from './projection.js';
 
@@ -6,10 +7,10 @@ type Setup = Omit<VerificationSetup, 'base'>;
 const sources = new WeakMap<object, NonNullable<AnswerValidationReport['toolFieldSource']>>();
 const projections = new WeakMap<object, ServedFieldPlan>();
 const issued = new WeakMap<object, Setup>();
+const observations = new WeakMap<object, readonly ObservationField[]>();
 
-/** Only an intact served plan can use its live capture. A host may add a
- * base validator, but a different reader must never inherit the source label. */
-export function enrollProjection<T>(setup: VerificationSetup<T>, projection: ServedFieldPlan) {
+/** The host can add a base validator. The slots and their source roles stay bound. */
+function seal(setup: Setup) {
   for (const row of setup.verifiers) Object.freeze(row.reasons);
   for (const list of [setup.obligations, setup.routes, setup.verifiers]) {
     for (const row of list) Object.freeze(row);
@@ -18,6 +19,23 @@ export function enrollProjection<T>(setup: VerificationSetup<T>, projection: Ser
   Object.freeze(setup);
   for (const part of [setup.read, setup.allowed, setup.admit, setup.verifiers])
     issued.set(part, setup);
+}
+
+export function enrollObservations<T>(
+  setup: VerificationSetup<T>,
+  fields: readonly ObservationField[],
+) {
+  seal(setup);
+  observations.set(setup.read, fields);
+  return setup;
+}
+
+export function observationsOf(key: object) {
+  return observations.get(key);
+}
+
+export function enrollProjection<T>(setup: VerificationSetup<T>, projection: ServedFieldPlan) {
+  seal(setup);
   sources.set(setup.read, 'served');
   projections.set(setup.read, projection);
   return setup;
@@ -33,7 +51,11 @@ export function checkProjection(setup: Setup) {
     original &&
     (Object.keys(original) as (keyof Setup)[]).some((key) => original[key] !== setup[key])
   )
-    throw new Error('A served verification plan cannot be changed.');
+    throw new Error(
+      observations.has(original.read)
+        ? 'An observation verification plan cannot be changed.'
+        : 'A served verification plan cannot be changed.',
+    );
 }
 
 // Only the two tool-side obligations issued with a target have no dependency
@@ -60,6 +82,8 @@ export function carryProjection(from: object, to: object) {
   if (source) sources.set(to, source);
   const plan = projections.get(from);
   if (plan) projections.set(to, plan);
+  const fields = observations.get(from);
+  if (fields) observations.set(to, fields);
 }
 
 export function projectionOf(key: object) {

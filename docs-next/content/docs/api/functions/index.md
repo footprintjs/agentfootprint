@@ -2,7 +2,7 @@
 title: Functions
 ---
 
-164 exported from `agentfootprint`.
+171 exported from `agentfootprint`.
 
 - [`absenceSignalOf`](/docs/api/functions/absenceSignalOf)
 - [`absent`](/docs/api/functions/absent)
@@ -21,6 +21,7 @@ title: Functions
 - [`assertResultKind`](/docs/api/functions/assertResultKind)
 - [`assertToolWants`](/docs/api/functions/assertToolWants)
 - [`assertValidToolName`](/docs/api/functions/assertValidToolName)
+- [`assessActionClaim`](/docs/api/functions/assessActionClaim)
 - [`bindArtifacts`](/docs/api/functions/bindArtifacts)
 - [`browserSessionId`](/docs/api/functions/browserSessionId)
 - [`buildAgentMessageApiChart`](/docs/api/functions/buildAgentMessageApiChart)
@@ -41,6 +42,7 @@ title: Functions
 - [`codeShape`](/docs/api/functions/codeShape)
 - [`composeNotCovered`](/docs/api/functions/composeNotCovered)
 - [`contextEngineering`](/docs/api/functions/contextEngineering)
+- [`correctActionClaim`](/docs/api/functions/correctActionClaim)
 - [`coverage`](/docs/api/functions/coverage)
 - [`debate`](/docs/api/functions/debate)
 - [`defineRAG`](/docs/api/functions/defineRAG)
@@ -52,6 +54,7 @@ title: Functions
 - [`englishTimeReader`](/docs/api/functions/englishTimeReader)
 - [`epochAt`](/docs/api/functions/epochAt)
 - [`epochLocations`](/docs/api/functions/epochLocations)
+- [`explainRequestedFacts`](/docs/api/functions/explainRequestedFacts)
 - [`explainSemantics`](/docs/api/functions/explainSemantics)
 - [`explainStatusOnlyNearMiss`](/docs/api/functions/explainStatusOnlyNearMiss)
 - [`extractAgentName`](/docs/api/functions/extractAgentName)
@@ -108,10 +111,12 @@ title: Functions
 - [`milestoneTagsFor`](/docs/api/functions/milestoneTagsFor)
 - [`mintArtifactRef`](/docs/api/functions/mintArtifactRef)
 - [`normaliseInstants`](/docs/api/functions/normaliseInstants)
+- [`observationVerification`](/docs/api/functions/observationVerification)
 - [`pauseDemandsDecision`](/docs/api/functions/pauseDemandsDecision)
 - [`pauseHere`](/docs/api/functions/pauseHere)
 - [`periodVerdict`](/docs/api/functions/periodVerdict)
 - [`placedResultKind`](/docs/api/functions/placedResultKind)
+- [`planAnswerVerification`](/docs/api/functions/planAnswerVerification)
 - [`probeDispatch`](/docs/api/functions/probeDispatch)
 - [`projectWalk`](/docs/api/functions/projectWalk)
 - [`providerFromEnv`](/docs/api/functions/providerFromEnv)
@@ -131,6 +136,7 @@ title: Functions
 - [`recordingPutInput`](/docs/api/functions/recordingPutInput)
 - [`reflection`](/docs/api/functions/reflection)
 - [`renderCommentary`](/docs/api/functions/renderCommentary)
+- [`renderNegativeClaim`](/docs/api/functions/renderNegativeClaim)
 - [`renderVerdictTable`](/docs/api/functions/renderVerdictTable)
 - [`reportScriptOutcome`](/docs/api/functions/reportScriptOutcome)
 - [`requestInput`](/docs/api/functions/requestInput)
@@ -144,6 +150,7 @@ title: Functions
 - [`selfConsistency`](/docs/api/functions/selfConsistency)
 - [`semanticsForModel`](/docs/api/functions/semanticsForModel)
 - [`servedAt`](/docs/api/functions/servedAt)
+- [`servedFactVerification`](/docs/api/functions/servedFactVerification)
 - [`servedViews`](/docs/api/functions/servedViews)
 - [`slidingWindow`](/docs/api/functions/slidingWindow)
 - [`sqliteArtifacts`](/docs/api/functions/sqliteArtifacts)
