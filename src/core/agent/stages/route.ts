@@ -4,7 +4,7 @@ import {
   timeRevisionAvailable,
   type TimeJudgement,
 } from './timeJudgement.js';
-import { judgeTimeCandidate } from './timeCandidate.js';
+import { acceptedBeforeChain, judgeTimeCandidate } from './timeCandidate.js';
 import { referenceRefusalRow } from '../findings/refusal.js';
 import { findingsReferenceRefusal } from '../findings/admission.js';
 import { honestyHistory } from '../skillContext/honestyView.js';
@@ -45,7 +45,6 @@ import type { DeclaredCoverage } from '../../../semantics/coverage/types.js';
 import type { FindingsLedger } from '../findings/types.js';
 import { HIDDEN_VALUE, TIME_WINDOW_SOURCE } from '../arguments/rows.js';
 import {
-  judgeAnswer,
   nativeStopFailure,
   recordOutputAttempt,
   type ResolvedOutputEnforcement,
@@ -1399,7 +1398,7 @@ function buildEnforcingDecider(
     const failure =
       (enforcement.outputFormat !== undefined && scope.llmLatestNativeOutput === true
         ? nativeStopFailure(enforcement, scope.llmLatestStopReason)
-        : undefined) ?? judgeTimeCandidate(scope, enforcement);
+        : undefined) ?? judgeTimeCandidate(scope, enforcement, attempt);
 
     if (failure === undefined) {
       recordOutputAttempt(scope, {
@@ -1480,7 +1479,7 @@ function buildEnforcingDecider(
     const brokenByChain =
       rewrittenBy !== undefined &&
       failure.stopReason === undefined &&
-      judgeAnswer(judgedPreChain, enforcement.parser) === undefined
+      acceptedBeforeChain(scope, judgedPreChain, enforcement.parser)
         ? rewrittenBy
         : undefined;
 

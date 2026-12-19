@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [21.10.1] - 2026-12-19
+
+### Fixed
+
+- **Keep gateway cost estimates incomplete when cache writes are unknown.** OpenAI-compatible endpoints can report cached reads and still charge for writes. Both streaming and ordinary replies retain their reported counts. Only a direct default OpenAI connection with a valid cached share implies zero cache writes. This applies to new recordings. Previously saved counts are unchanged.
+
+## [21.10.0] - 2026-12-19
+
+### Added
+
+- **See which fields earned Known.** For enforced typed answers, the live and replayed assessment can show the checked fields, evidence sources and comparison indexes in `support.scope`. Optional or unverified claims cannot earn a label. The typed reply is unchanged.
+
+- **See which checked fields the output parser changed.** Inspect `parserHistory` on the answer validation report and the live or reopened assessment. Each comparison names its output attempt and check by position and keeps neither value. An accepted candidate now goes through the app parser once for that attempt, even when reliability or a time check parsed it first. The existing validator and delivery policy still decide whether it passes.
+
+- **Show which requested facts a structured answer leaves out.** With `answerValidation.requestedFacts`, a passing check on one field can sit beside an omitted or unknown fact. STAND labels gaps **Not sure** by default. An enforcing host can opt into withholding. Lists proposed by a model stay provisional until the host can attest the whole list. Optional fields keep their existing behavior.
+
 ## [21.9.0] - 2026-12-18
 
 ### Added

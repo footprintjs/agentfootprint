@@ -22,6 +22,7 @@ export type RetainedReasonState = (
     | 'settledToolCalls'
     | 'sourceConsultation'
     | 'timeScope'
+    | 'answerValidation'
     | 'answerExecutionClaims',
   value: unknown,
 ) => unknown;

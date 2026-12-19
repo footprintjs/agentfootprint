@@ -50,16 +50,22 @@ export async function run(input: string): Promise<string> {
   const provider = mock({
     replies: [
       { toolCalls: [{ id: 'sample7', name: 'read_station', args: { station: 'A.1' } }] },
-      { content: '{"station":"A.1","samples":12,"depth_m":35}' },
+      { content: '{"station":"A.1","samples":"12","depth_m":35}' },
     ],
   });
   const agent = Agent.create({ model: 'offline', provider })
     .tool(read)
     .outputSchema({
       parse(value) {
-        const { station, samples, depth_m } = value as typeof values;
+        const {
+          station,
+          samples: count,
+          depth_m,
+        } = value as { station: string; samples: number | string; depth_m: number };
+        const samples = typeof count === 'string' && /^\d+$/.test(count) ? Number(count) : count;
         if (
           typeof station !== 'string' ||
+          typeof samples !== 'number' ||
           !Number.isSafeInteger(samples) ||
           !Number.isFinite(depth_m)
         )
@@ -72,7 +78,13 @@ export async function run(input: string): Promise<string> {
   try {
     const answer = await agent.run(input);
     const report = agent.answerValidation();
-    return report?.status === 'passed' ? String(answer) : JSON.stringify(report?.checks);
+    if (report?.status === 'passed') return String(answer);
+    const history = report?.parserHistory;
+    const fields = history?.fields.map(({ checkIndex, change }) => ({
+      path: report?.checks[checkIndex]?.path,
+      change,
+    }));
+    return JSON.stringify({ checks: report?.checks, attempt: history?.attempt, fields });
   } finally {
     await agent.shutdown();
   }

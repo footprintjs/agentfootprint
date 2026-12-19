@@ -4,7 +4,7 @@ title: AnswerToolCall
 
 # Interface: AnswerToolCall
 
-Defined in: [src/answer-validation/types.ts:59](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L59)
+Defined in: [src/answer-validation/types.ts:64](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L64)
 
 One tool call of THIS run, as the loop reported it on `stream.tool_end`.
 Names and ids only: arguments and results are never in it. The call's
@@ -16,7 +16,7 @@ result message carries the same `callId` (`LLMMessage.toolCallId`).
 
 > `readonly` **callId**: `string`
 
-Defined in: [src/answer-validation/types.ts:62](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L62)
+Defined in: [src/answer-validation/types.ts:67](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L67)
 
 ***
 
@@ -24,7 +24,7 @@ Defined in: [src/answer-validation/types.ts:62](https://github.com/footprintjs/a
 
 > `readonly` **name**: `string`
 
-Defined in: [src/answer-validation/types.ts:61](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L61)
+Defined in: [src/answer-validation/types.ts:66](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L66)
 
 The tool name the model called (a registered name, or an unknown one it made up).
 
@@ -32,9 +32,9 @@ The tool name the model called (a registered name, or an unknown one it made up)
 
 ### outcome
 
-> `readonly` **outcome**: `"error"` \| `"ok"` \| `"not-run"`
+> `readonly` **outcome**: `"error"` \| `"not-run"` \| `"ok"`
 
-Defined in: [src/answer-validation/types.ts:74](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L74)
+Defined in: [src/answer-validation/types.ts:79](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L79)
 
 `ok`: the tool ran and returned — including a call that paused for a
 person, whose answer on `resume()` is its result. `error`: the tool ran,

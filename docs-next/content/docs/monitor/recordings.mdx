@@ -716,9 +716,12 @@ add no individual gap count. Helpers include history summarizers, memory fact
 and beat extractors, and the constrained skill pick. An `incomplete` count
 of zero applies only to the observed calls.
 
-The OpenAI adapter reports input that includes its cached share. When the
-reply itemizes that share, fresh input is the remainder and no cache write is
-billed. When it does not, the split is unknown and the input is not priced.
+The OpenAI adapter reports total input including cached tokens. For the
+default OpenAI endpoint, a valid cached count establishes the remaining
+fresh input and zero cache writes. On custom endpoints (including an SDK
+environment override) and injected clients, the recording keeps the reported
+counts. Without a known write count the fresh input and full cost stay
+unknown. The estimate can still include the output charge.
 
 A custom provider publishes the latest cumulative counters for that attempt
 through `hooks?.onUsageReported?.(report)`. Forward the hooks when wrapping

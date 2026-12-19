@@ -1,3 +1,4 @@
+import { bindRequestedFacts } from '../../verificationPlan.js';
 import { type AroundTurn } from '../../aroundTurn/index.js';
 import { findingsContextBytes } from '../../findings/context.js';
 import type { CachePolicy, CacheStrategy } from '../../../../cache/types.js';
@@ -128,7 +129,8 @@ export function configureAgent(
     negativeClaimsConfig?.mode === 'typed' ? negativeClaimsConfig : undefined;
   config.applicationAnswerValidation = answerValidationConfig !== undefined;
   config.answerValidationConfig =
-    answerValidationConfig ??
+    (answerValidationConfig &&
+      bindRequestedFacts(answerValidationConfig, claimContract, opts.answerLayer !== false)) ??
     (config.typedNegativeClaimsConfig === undefined
       ? undefined
       : resolveAnswerValidation({

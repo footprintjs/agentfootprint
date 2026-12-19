@@ -1,3 +1,6 @@
+import { labelSupport } from './scope/fields.js';
+import { readRequestedFacts } from './requestedFacts/plan.js';
+import { requestedFactsReport, admittedLookup } from './requestedFacts/report.js';
 import { candidateAt, readRequiredPaths } from './paths.js';
 /** One explicit JSON-answer validation; the runner owns when to invoke it. */
 import { fieldSourceLabel } from './verification/fields/enrollment.js';
@@ -80,6 +83,7 @@ export function resolveAnswerValidation<T = unknown>(
     'limits',
     'agentChecks',
     'requiredPaths',
+    'requestedFacts',
     'validate',
   ]);
   const id = text(source.id, 128);
@@ -109,6 +113,7 @@ export function resolveAnswerValidation<T = unknown>(
       limits[key] = value;
     }
   }
+  const requestedFacts = readRequestedFacts(source.requestedFacts, { mode, agentChecks });
   const requiredPaths = readRequiredPaths(source.requiredPaths, limits.maxChecks);
   return carryVerificationPin(
     source,
@@ -116,6 +121,7 @@ export function resolveAnswerValidation<T = unknown>(
       id,
       version,
       mode,
+      ...(requestedFacts && { requestedFacts }),
       ...(requiredPaths !== undefined && { requiredPaths }),
       limits: Object.freeze(limits),
       agentChecks,
@@ -129,6 +135,7 @@ function readChecks(
   value: unknown,
   config: ResolvedAnswerValidation,
   resolved: readonly string[],
+  calls: AnswerToolCallsView,
 ): AnswerCheck[] {
   // Bound before copying. The copy rejects getters, class instances, cycles,
   // decorated arrays and values JSON would otherwise silently discard.
@@ -139,7 +146,15 @@ function readChecks(
   const ids = new Set<string>();
   const refs = new Set(resolved);
   return detached.map((raw) => {
-    const check = ownData(raw, ['id', 'disposition', 'reason', 'path', 'evidenceRefs']);
+    const check = ownData(raw, [
+      'id',
+      'disposition',
+      'reason',
+      'path',
+      'evidenceRefs',
+      ...(config.requestedFacts ? ['lookup'] : []),
+    ]);
+
     const id = text(check.id, 128);
     if (
       ids.has(id) ||
@@ -169,6 +184,7 @@ function readChecks(
     return Object.freeze({
       id,
       disposition: check.disposition as AnswerCheck['disposition'],
+      ...(check.lookup !== undefined && admittedLookup(check, config.requestedFacts, calls)),
       ...(reason !== undefined && { reason }),
       ...(path !== undefined && { path }),
       ...(evidenceRefs !== undefined && { evidenceRefs: Object.freeze(evidenceRefs) }),
@@ -199,6 +215,9 @@ export async function executeAnswerValidation(
    */
   buildAgentRows?: (candidate: unknown, canonical: string) => readonly AnswerCheck[],
   served?: ServedRun,
+  /** An earlier schema judgment for this exact candidate. Null means it
+   * failed. Only an absent judgment permits parsing here. */
+  parsed?: { readonly value: unknown; readonly elapsed: number } | null,
 ): Promise<{ report: AnswerValidationReport; content?: string }> {
   const controller = new AbortController();
   // Detached and frozen before the callback exists: the check reads a copy of
@@ -228,8 +247,9 @@ export async function executeAnswerValidation(
     controller.abort();
     stop?.();
   };
-  const deadline = Date.now() + config.limits.timeoutMs;
-  const timer = setTimeout(timedOut, config.limits.timeoutMs);
+  const remaining = Math.max(0, config.limits.timeoutMs - (parsed?.elapsed ?? 0));
+  const deadline = Date.now() + remaining;
+  const timer = setTimeout(timedOut, remaining);
   signal?.addEventListener('abort', abort, { once: true });
   if (signal?.aborted) abort();
   try {
@@ -248,7 +268,11 @@ export async function executeAnswerValidation(
           reason = 'candidate-limit';
           return;
         }
-        candidate = applyOutputSchema(raw, parser);
+        if (parsed === null) {
+          reason = 'schema-rejected';
+          return;
+        }
+        candidate = parsed ? parsed.value : applyOutputSchema(raw, parser);
       } catch {
         reason = 'schema-rejected';
         return;
@@ -304,7 +328,7 @@ export async function executeAnswerValidation(
           return;
         }
         try {
-          checks = readChecks(returned, config, evidence.resolvedRefs());
+          checks = readChecks(returned, config, evidence.resolvedRefs(), calls);
         } catch {
           reason = 'invalid-validator-result';
         }
@@ -352,14 +376,22 @@ export async function executeAnswerValidation(
     );
     if (missing.length > 0) unverifiedRequiredPaths = Object.freeze(missing);
   }
+  if (!reason && evidence.failureReason()) reason = `evidence-${evidence.failureReason()}`;
+  if (!reason && toolCallsRead && !calls.complete) reason = 'tool-calls-incomplete';
+  const requestedFacts = requestedFactsReport(
+    config,
+    detachedCandidate,
+    reason ? [] : checks,
+    agentRows,
+    calls,
+    candidateDigest,
+  );
   // Your checks first, then the agent's: one list, one count, one status rule.
   checks = [...checks, ...agentRows];
   const failed = checks.filter((check) => check.disposition === 'checked-fail').length;
   const checked = failed + checks.filter((check) => check.disposition === 'checked-pass').length;
   const unreachable = checks.filter((check) => check.disposition === 'unreachable').length;
   const notApplicable = checks.filter((check) => check.disposition === 'not-applicable').length;
-  if (!reason && evidence.failureReason()) reason = `evidence-${evidence.failureReason()}`;
-  if (!reason && toolCallsRead && !calls.complete) reason = 'tool-calls-incomplete';
   if (!reason && unverifiedRequiredPaths !== undefined) reason = 'required-paths-incomplete';
   if (!reason && checked === 0) reason = 'no-comparable-checks';
   if (!reason && unreachable > 0) reason = 'unreachable-checks';
@@ -371,7 +403,7 @@ export async function executeAnswerValidation(
   // under any other reason your check did not complete, so nothing it
   // returned is one.
   const agentFailed = agentRows.some((row) => row.disposition === 'checked-fail');
-  const status =
+  let status: AnswerValidationReport['status'] =
     agentFailed ||
     (failed > 0 &&
       (reason === undefined ||
@@ -381,8 +413,29 @@ export async function executeAnswerValidation(
       : reason !== undefined
       ? 'unverified'
       : 'passed';
+  // Advisory gaps affect standing only. Explicit strict coverage cannot
+  // replace a failure or turn an unavailable validation into a comparison.
+  if (
+    status === 'passed' &&
+    config.requestedFacts?.onGap === 'withhold' &&
+    requestedFacts?.status !== 'covered'
+  ) {
+    status = 'unverified';
+    reason = 'requested-facts-incomplete';
+  }
+  const source = fieldSourceLabel(config.validate);
+  if (status === 'passed' && config.mode === 'enforce') {
+    checks = labelSupport(
+      checks,
+      detachedCandidate,
+      verificationBindings(config),
+      source.toolFieldSource,
+      requestedFacts,
+    );
+  }
   const report: AnswerValidationReport = Object.freeze({
-    ...fieldSourceLabel(config.validate),
+    ...source,
+    ...(requestedFacts && { requestedFacts }),
     validatorId: config.id,
     validatorVersion: config.version,
     mode: config.mode,

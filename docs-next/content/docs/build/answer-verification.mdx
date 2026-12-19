@@ -23,7 +23,8 @@ Start recording before the run. Each enrolled field has a numbered stage in Fina
 ## Choose checks from a tool result
 
 A station reports a depth of 3.5 metres. The answer says 35. Here the model also
-reports a station name and sample count correctly. The saved run shows six decisions from
+reports the correct station and gives the sample count as the string `"12"`. The parser
+converts that count to a number. The saved run shows six decisions from
 one authorized read. Three compare field values. Three check the station identity.
 
 <CodeFile path="examples/features/140-tool-field-verification.ts" region="fields" />
@@ -75,6 +76,51 @@ A missing claim or invalid reference leaves a gap. A valid reference and
 a different value produce a failed comparison. By default the agent observes
 the result. Inspect it before displaying the answer, as above, or pass
 `{ ...plan, base: yourValidationPolicy }` to retain an enforcing policy.
+
+## Check that the answer covers the request
+
+A correct measurement can still leave a question unanswered. Declare possible
+fields once with `.claims()`. For the current turn, include `agentChecks: ['claims']`
+and `requestedFacts` in the validation policy. Use a fresh `requestId` for a
+different request, subject, period or permission. Each item names the field,
+its origin and the exact `checkId` that compares the value. A time check on the
+same field needs its own ID.
+
+Use `source: 'app'` for a structured task the application defines. Use
+`'user-confirmed'` when the person confirmed the whole list. A model suggestion
+stays `'model-proposed'` even when all its checks pass. The library cannot infer a
+missing requirement from a list that omits it.
+
+Read `agent.answerValidation()?.requestedFacts` for each item's status.
+An omitted field and an explicit unknown are different. Either leaves the
+request incomplete. The default keeps delivery unchanged and labels a gap
+**Not sure**. With enforcement, `onGap: 'withhold'` can block that answer.
+If the app renders a separate summary, check what that summary actually shows.
+
+For **Known**, `assessAnswer(recording).support?.scope` groups the checked
+fields by evidence source and links them to the report's comparison indexes.
+A missing source leaves the detail unavailable. A period check cannot replace
+a hidden measurement.
+
+## Find changes made by the output parser
+
+In the station example, the sample count passes its check after conversion.
+The depth fails even though the parser left it alone. To see the difference,
+read `agent.answerValidation()?.parserHistory`. Its `attempt` is the one-based
+output attempt number. Each `fields` entry gives the zero-based `checkIndex`
+in the same report's `checks` array and a `change`. The sample check reads
+`changed`. The depth check reads `unchanged`. A field supplied by a default
+reads `added` and one dropped by the parser reads `removed`.
+
+The comparison starts with the JSON the parser received, after any output
+middleware. Whitespace, JSON fences and object key order do not count as
+changes. The diagnostic records neither value. Tool rewrites have their
+own check reasons. The checks still judge the parsed answer and the same
+delivery rules apply.
+
+Read `assessAnswer(recording).parserHistory` to reopen the saved comparison.
+Treat `unknown` and missing history as inconclusive. A failed parse, private
+evidence or an older recording can leave no comparison to read.
 
 ## Recognize an exact retry
 

@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import * as loader from '../../src/lib/lazyRequire.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Agent, defineTool, epochAt, receiptAt } from '../../src/index.js';
 import { questionUsage, recordRun, type UsageRateCard } from '../../src/observe.js';
 import {
+  azureOpenai,
+  foundry,
   bedrock,
   openai,
   invokeModelGateway,
@@ -259,14 +262,38 @@ describe('question usage receipts', () => {
     expect(result.usd.incomplete).toBe(0);
   });
 
-  it('reads the grouped call and keeps OpenAI inclusive input and reasoning separate', async () => {
-    const provider = openai({
-      _client: {
-        chat: {
-          completions: {
-            create: async () => ({
-              id: 'fixture-call',
-              model: MODEL,
+  describe('price a saved OpenAI-compatible reply only under the resolved billing contract', () => {
+    let cached: number | undefined;
+    let usedStream: boolean | undefined;
+    // The SDK resolves the environment when constructing each client. A rotating
+    // credential can produce a different client on the very next request.
+    class LocalClient {
+      readonly baseURL: string;
+      constructor({ baseURL }: { baseURL?: string } = {}) {
+        this.baseURL = baseURL ?? process.env.OPENAI_BASE_URL ?? 'https://api.openai.com/v1';
+      }
+      chat = {
+        completions: {
+          async create({ stream }: { stream?: boolean }) {
+            usedStream = stream === true;
+            const usage = {
+              prompt_tokens: 100,
+              completion_tokens: 20,
+              prompt_tokens_details: { cached_tokens: cached },
+              completion_tokens_details: { reasoning_tokens: 3 },
+            };
+            const reply = { id: 'fixture-call', model: MODEL };
+            if (stream) {
+              return (async function* () {
+                yield {
+                  ...reply,
+                  choices: [{ index: 0, delta: { content: 'done' }, finish_reason: 'stop' }],
+                };
+                yield { ...reply, choices: [], usage };
+              })();
+            }
+            return {
+              ...reply,
               choices: [
                 {
                   index: 0,
@@ -274,60 +301,101 @@ describe('question usage receipts', () => {
                   finish_reason: 'stop',
                 },
               ],
-              usage: {
-                prompt_tokens: 100,
-                completion_tokens: 20,
-                prompt_tokens_details: { cached_tokens: 40 },
-                completion_tokens_details: { reasoning_tokens: 3 },
-              },
-            }),
+              usage,
+            };
           },
         },
-      },
-    });
-    const { saved } = await run({ ...provider, stream: undefined }, true, MODEL, 'dynamic-grouped');
-    const result = questionUsage([saved], { rateCardFor: () => RATE_CARD });
-    expect(result.calls).toHaveLength(1);
-    expect(result.tokens.inputTotal).toEqual({ known: 100, incomplete: 0 });
-    expect(result.tokens.cacheRead).toEqual({ known: 40, incomplete: 0 });
-    expect(result.tokens.thinking).toEqual({ known: 3, incomplete: 0 });
-    // 100 prompt tokens with 40 cached: 60 fresh, and this API bills no cache write.
-    expect(result.tokens.freshInput).toEqual({ known: 60, incomplete: 0 });
-    expect(result.tokens.cacheWrite).toEqual({ known: 0, incomplete: 0 });
-    expect(result.usd.known).toBeCloseTo((60 * 1 + 20 * 2 + 40 * 3) / 1e6);
-    expect(result.usd.incomplete).toBe(0);
-    expect(result.calls[0]!.attempts[0]!.estimate?.complete).toBe(true);
-  });
+      };
+    }
 
-  it('prices no OpenAI input when the reply does not itemize its cached share', async () => {
-    const provider = openai({
-      _client: {
-        chat: {
-          completions: {
-            create: async () => ({
-              id: 'fixture-call',
-              model: MODEL,
-              choices: [
-                {
-                  index: 0,
-                  message: { role: 'assistant', content: 'done' },
-                  finish_reason: 'stop',
-                },
-              ],
-              usage: { prompt_tokens: 100, completion_tokens: 20 },
-            }),
-          },
-        },
-      },
+    beforeEach(() => {
+      cached = 40;
+      vi.stubEnv('OPENAI_BASE_URL', undefined);
+      vi.spyOn(loader, 'lazyRequire').mockImplementation((name) => {
+        if (name !== 'openai') throw Error('Unexpected dependency ' + name);
+        return { OpenAI: LocalClient };
+      });
     });
-    const { saved } = await run({ ...provider, stream: undefined }, true, MODEL, 'dynamic-grouped');
-    const result = questionUsage([saved], { rateCardFor: () => RATE_CARD });
-    expect(result.tokens.inputTotal).toEqual({ known: 100, incomplete: 0 });
-    // Some of the 100 may be cached input at another rate. Unknown, never guessed as fresh.
-    expect(result.tokens.freshInput).toEqual({ known: null, incomplete: 1 });
-    expect(result.tokens.cacheWrite).toEqual({ known: null, incomplete: 1 });
-    expect(result.usd.known).toBeCloseTo(40 / 1e6);
-    expect(result.usd.incomplete).toBe(1);
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.unstubAllEnvs();
+    });
+
+    async function read(provider: LLMProvider, direct: boolean, stream = false) {
+      usedStream = undefined;
+      const { saved } = await run(
+        stream ? provider : { ...provider, stream: undefined },
+        true,
+        MODEL,
+        'dynamic-grouped',
+      );
+      expect(usedStream).toBe(stream);
+      const result = questionUsage([saved], { rateCardFor: () => RATE_CARD });
+      expect(result.calls).toHaveLength(1);
+      expect(result.tokens.inputTotal).toEqual({ known: 100, incomplete: 0 });
+      expect(result.tokens.thinking).toEqual({ known: 3, incomplete: 0 });
+      expect(result.tokens.output).toEqual({ known: 20, incomplete: 0 });
+      if (cached === 40 || cached === 0)
+        expect(result.tokens.cacheRead).toEqual({ known: cached, incomplete: 0 });
+      const unknown = { known: null, incomplete: 1 };
+      expect(result.tokens.freshInput).toEqual(
+        direct ? { known: 100 - cached!, incomplete: 0 } : unknown,
+      );
+      expect(result.tokens.cacheWrite).toEqual(direct ? { known: 0, incomplete: 0 } : unknown);
+      expect(result.usd.known).toBeCloseTo(
+        (40 + (direct ? 100 - cached! + 3 * cached! : 0)) / 1e6,
+        10,
+      );
+      expect(result.usd.incomplete).toBe(direct ? 0 : 1);
+      expect(result.calls[0]!.attempts[0]!.estimate?.complete).toBe(direct);
+    }
+
+    const baseURL = 'https://gateway.invalid/v1';
+    it.each([false, true])(
+      'distinguishes identical replies across routes, stream=%s',
+      async (stream) => {
+        await read(openai(), true, stream);
+        await read(openai({ baseURL, streamUsage: true }), false, stream);
+        await read(openai({ baseURL, legacyEndpoint: false }), false, stream);
+        await read(openai({ baseURL: 'https://api.openai.com/v1' }), false, stream);
+      },
+    );
+    it('rechecks the resolved endpoint when a changed credential rebuilds the client', async () => {
+      let rotation = 0;
+      const provider = openai({ apiKey: async () => String(++rotation) });
+      await read(provider, true);
+      vi.stubEnv('OPENAI_BASE_URL', baseURL);
+      await read(provider, false);
+      vi.stubEnv('OPENAI_BASE_URL', undefined);
+      await read(provider, true);
+    });
+    it('keeps the contract of the existing client when an environment override disappears', async () => {
+      vi.stubEnv('OPENAI_BASE_URL', baseURL);
+      const provider = openai();
+      vi.stubEnv('OPENAI_BASE_URL', undefined);
+      await read(provider, false);
+    });
+    it('does not trust an injected client, even with a familiar URL', async () => {
+      const _client = new LocalClient() as unknown as NonNullable<
+        Parameters<typeof openai>[0]
+      >['_client'];
+      await read(openai({ _client }), false);
+      await read(azureOpenai({ _client, deployment: MODEL }), false);
+      const projectEndpoint = 'https://acct.services.ai.azure.com/api/projects/proj-1';
+      await read(foundry({ _client, deployment: MODEL, projectEndpoint }), false);
+    });
+    it('allows zero reads without assuming zero writes for a gateway', async () => {
+      cached = 0;
+      await read(openai(), true);
+      await read(openai({ baseURL }), false);
+    });
+    it.each([undefined, -1, 0.5, 101])(
+      'refuses to infer writes from a missing or invalid cached share %s',
+      async (n) => {
+        cached = n;
+        await read(openai(), false);
+      },
+    );
   });
 
   it('keeps Bedrock SDK stream and complete fallback attempts distinct', async () => {

@@ -135,6 +135,7 @@ export async function executeCall(
       : [];
   let acceptedSystemSkillBodies: typeof skillRecords = [];
   const singleProviderCall: LLMCallFn = async (req, hooks): Promise<LLMResponse> => {
+    deps.validationPrecheck?.reset();
     let dataBinding: ReturnType<NonNullable<typeof prepared.turnData>['open']> | undefined;
     let exchange: ReturnType<typeof bindExchange> | undefined;
     let catalogBinding:
@@ -305,10 +306,10 @@ export async function executeCall(
         // (9.101.0): this runs BEFORE the route decider's own peel, and a
         // strict schema must see the answer the model meant, not the
         // envelope its standings rode in on. Unarmed: the content itself.
-        applyOutputSchema(
-          peel !== undefined ? peel.peelAnswerFindings(response.content).content : response.content,
-          parser,
-        );
+        const raw =
+          peel !== undefined ? peel.peelAnswerFindings(response.content).content : response.content;
+        if (deps.validationPrecheck) deps.validationPrecheck.check(raw, parser, iteration);
+        else applyOutputSchema(raw, parser);
       } catch (err) {
         // applyOutputSchema throws OutputSchemaError with
         // {stage, rawOutput, cause}. Convert to ValidationFailure for
@@ -363,6 +364,7 @@ export async function executeCall(
           return () => {
             // A local answer does not inherit the replaced provider's stop reason
             // or native generation. The callback may return arbitrary text.
+            deps.validationPrecheck?.reset();
             localFallback = true;
             acceptedSystemSkillBodies = [];
             acceptedFindingsRequest = witness;
