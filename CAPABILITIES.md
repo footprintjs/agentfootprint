@@ -22,6 +22,13 @@ not in this table, search `src/index.ts` for the nearest noun before writing cod
 
 | If you are about to build… | It is | Where | Since |
 |---|---|---|---|
+| Check a withdrawal or false confession against the original executions | `assessActionAcknowledgment` | `src/answer-validation/correction/acknowledgment.ts` | 21.12.0 |
+| Distinguish observed matches from an established absence | `assessFinding` | `src/answer-validation/discovery/policy/assess.ts` | 21.12.0 |
+| Bind a challenged assertion to one authenticated response | `bindActionClaim` | `src/answer-validation/correction/binding.ts` | 21.12.0 |
+| Choose a host-approved finder for an exact source contract | `chooseFinder` | `src/answer-validation/discovery/policy/select.ts` | 21.12.0 |
+| Give an agent a read-only tool for a saved search | `explainFindingTool` | `src/trace-toolpack/explainFinding.ts` | 21.12.0 |
+| Search for requested facts with bounded recovery | `findEvidence` | `src/answer-validation/discovery/index.ts` | 21.12.0 |
+| Reopen the authorized causes of one saved finding | `readFindingProof` | `src/answer-validation/discovery/replay/read.ts` | 21.12.0 |
 | Settle a chat answer before display or require complete verification | `answerDelivery` | `src/hosting/answerDelivery/index.ts` | 21.11.0 |
 | Check an earlier execution count against the completed run | `assessActionClaim` | `src/answer-validation/correction/index.ts` | 21.11.0 |
 | Correct a false count or timeout claim with explicit authorship | `correctActionClaim` | `src/answer-validation/correction/index.ts` | 21.11.0 |
