@@ -22,6 +22,14 @@ not in this table, search `src/index.ts` for the nearest noun before writing cod
 
 | If you are about to build… | It is | Where | Since |
 |---|---|---|---|
+| Settle a chat answer before display or require complete verification | `answerDelivery` | `src/hosting/answerDelivery/index.ts` | 21.11.0 |
+| Check an earlier execution count against the completed run | `assessActionClaim` | `src/answer-validation/correction/index.ts` | 21.11.0 |
+| Correct a false count or timeout claim with explicit authorship | `correctActionClaim` | `src/answer-validation/correction/index.ts` | 21.11.0 |
+| Show authorized readings and explain gaps without copying a draft | `explainRequestedFacts` | `src/answer-validation/explanation/facts.ts` | 21.11.0 |
+| Check measurement freshness, historical scope and disagreement between sources | `observationVerification` | `src/answer-validation/verification/observation/plan.ts` | 21.11.0 |
+| Select verification checks from an approved request before generation | `planAnswerVerification` | `src/answer-validation/verification/planner/index.ts` | 21.11.0 |
+| Distinguish an inconclusive search from confirmed absence | `renderNegativeClaim` | `src/answer-validation/explanation/negative.ts` | 21.11.0 |
+| Check a typed fact against the same row delivered to the model | `servedFactVerification` | `src/answer-validation/verification/observation/served.ts` | 21.11.0 |
 | See which fields earned Known and inspect supporting checks in `support.scope` on a saved turn | `AnswerAssessment` | `src/core/agent/assessment/types.ts` | 21.10.0 |
 | See whether the output parser changed, added or removed a checked field on the final answer attempt, including on replay, without storing either value | `parserHistory` | `src/answer-validation/types.ts` | 21.10.0 |
 | Check whether a typed answer addresses each requested fact and flag omissions | `requestedFacts` | `src/answer-validation/types.ts` | 21.10.0 |
