@@ -1,0 +1,162 @@
+import { describe, expect, it } from 'vitest';
+import { browserAnthropic } from '../../../src/adapters/llm/BrowserAnthropicProvider.js';
+import { invokeModelGateway } from '../../../src/adapters/llm/InvokeModelGatewayProvider.js';
+import {
+  type Fixture,
+  request,
+  fixture,
+  providerFor,
+  drain,
+  gateway,
+  wireResponse,
+  startTool,
+  fragment,
+  stopTool,
+} from './anthropicStreamFixture.js';
+
+const closed = { type: 'object', properties: {}, additionalProperties: false };
+const tool = { name: 'lookup', description: 'Static lookup.', inputSchema: closed };
+describe.each(['sdk', 'browser', 'gateway'] as const)('%s zero-byte tool arguments', (mode) => {
+  function call(value: Fixture, schema: Record<string, unknown> = closed) {
+    const stream = mode === 'gateway' ? gateway(value) : providerFor(mode, value);
+    return drain(stream.provider, {
+      ...request,
+      tools: [{ ...tool, inputSchema: schema }],
+    });
+  }
+  async function refused(value: Fixture, schema = closed as Record<string, unknown>) {
+    const result = call(value, schema);
+    if (mode === 'gateway') {
+      await expect(result).rejects.toMatchObject({ reason: 'malformed-tool-args' });
+    } else {
+      expect((await result).toolCalls[0]).toHaveProperty('argumentsFailure');
+    }
+  }
+
+  it('accepts zero bytes only for a completed declaration with no argument slots', async () => {
+    for (const parts of [[''], ['', ''], ['', '{', '}']]) {
+      const response = await call(fixture({ parts }));
+      expect(response.toolCalls).toStrictEqual([{ id: 'same-id', name: 'lookup', args: {} }]);
+      expect(response.replay?.lossy).not.toBe(true);
+    }
+  });
+
+  it('preserves refusal for open, optional, required or compound schemas', async () => {
+    for (const schema of [
+      { type: 'object' },
+      { ...closed, additionalProperties: true },
+      { ...closed, properties: { target: { type: 'string' } } },
+      { ...closed, required: ['target'] },
+      { ...closed, minProperties: 1 },
+    ]) {
+      await refused(fixture({ parts: [''] }), schema);
+    }
+  });
+
+  it('never discards actual bytes, an interrupted response or an initial value', async () => {
+    for (const parts of [[' '], ['{'], ['', '{bad'], ['[]']]) await refused(fixture({ parts }));
+    await refused(fixture({ parts: [''], closed: false }));
+    await refused(fixture({ parts: [''], reason: 'max_tokens' }));
+    await refused(fixture({ parts: [''], reason: 'end_turn' }));
+    await expect(call(fixture({ parts: [''], stopped: false }))).rejects.toThrow();
+    const initial = fixture({ parts: [''] });
+    initial.events[1]!.content_block = {
+      type: 'tool_use',
+      name: 'lookup',
+      id: 'same-id',
+      input: { target: 'changed' },
+    };
+    await refused(initial);
+  });
+
+  it('requires a complete message with every block present and closed', async () => {
+    const missing = fixture({ parts: [''] });
+    delete missing.events[0]!.message;
+    await refused(missing);
+    const shifted = fixture({ parts: [''] });
+    for (const event of shifted.events) if (event.index !== undefined) event.index = 2;
+    await refused(shifted);
+    const unclosed = fixture({ parts: [''] });
+    const text = { type: 'text' as const, text: '' };
+    unclosed.events.splice(-2, 0, { type: 'content_block_start', index: 1, content_block: text });
+    unclosed.final.content.push(text);
+    await refused(unclosed);
+    const conflict = fixture({ parts: [''] });
+    conflict.events.splice(-2, 0, { type: 'message_delta', delta: { stop_reason: 'max_tokens' } });
+    await refused(conflict);
+  });
+
+  it('keeps each declaration unambiguous even with multiple tools', async () => {
+    const value = fixture({ parts: [''] });
+    const stream = mode === 'gateway' ? gateway(value) : providerFor(mode, value);
+    const result = drain(stream.provider, { ...request, tools: [tool, tool] });
+    if (mode === 'gateway')
+      await expect(result).rejects.toMatchObject({ reason: 'malformed-tool-args' });
+    else expect((await result).toolCalls[0]).toHaveProperty('argumentsFailure');
+    await refused(value, { ...closed, properties: new Date(0) });
+  });
+
+  it('permits a ping and keeps interleaved calls in their original order', async () => {
+    const value = fixture({ parts: [''] });
+    value.events.splice(2, 0, startTool(1, 'second'), fragment(1, '{"x":1}'), stopTool(1), {
+      type: 'ping',
+    });
+    value.final.content.push({ type: 'tool_use', id: 'second', name: 'lookup', input: { x: 1 } });
+    expect((await call(value)).toolCalls).toStrictEqual([
+      { id: 'same-id', name: 'lookup', args: {} },
+      { id: 'second', name: 'lookup', args: { x: 1 } },
+    ]);
+  });
+});
+
+it('requires a matching SDK final message, tool identity and final input', async () => {
+  for (const change of [
+    { stop_reason: 'max_tokens' },
+    { id: 'other' },
+    { content: [{ type: 'tool_use' as const, id: 'same-id', name: 'lookup', input: { x: 1 } }] },
+    { content: [{ type: 'tool_use' as const, id: 'other', name: 'lookup', input: {} }] },
+  ]) {
+    const value = fixture({ parts: [''] });
+    Object.assign(value.final, change);
+    const response = await drain(providerFor('sdk', value).provider, { ...request, tools: [tool] });
+    expect(response.toolCalls[0]).toHaveProperty('argumentsFailure');
+  }
+});
+it('does not recover after a streamed error', async () => {
+  for (const mode of ['sdk', 'browser'] as const) {
+    const value = fixture({ parts: [''] });
+    value.events.splice(3, 0, { type: 'error' });
+    const response = await drain(providerFor(mode, value).provider, { ...request, tools: [tool] });
+    expect(response.toolCalls[0]).toHaveProperty('argumentsFailure');
+  }
+});
+describe.each(['browser', 'gateway'] as const)('%s frame integrity', (mode) => {
+  it.each(['null', '{', 'mismatch'])('rejects broken SSE data (%s)', async (damage) => {
+    const body = await wireResponse(fixture({ parts: [''] })).text();
+    const altered =
+      damage === 'mismatch'
+        ? body.replace(
+            'event: content_block_stop',
+            'event: ping\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{"}}\n\nevent: content_block_stop',
+          )
+        : body.replace('data: {"type":"message_stop"}', 'data: ' + damage);
+    expect(altered).not.toBe(body);
+    const fetch = async () =>
+      new Response(altered, { headers: { 'content-type': 'text/event-stream' } });
+    const provider =
+      mode === 'browser'
+        ? browserAnthropic({ apiKey: 'offline-placeholder', _fetch: fetch })
+        : invokeModelGateway({
+            baseUrl: 'https://gateway.example.test/bedrock',
+            apiKeyHeader: 'api-key',
+            apiKey: 'offline-placeholder',
+            fetch,
+          });
+    const result = drain(provider, { ...request, tools: [tool] });
+    if (mode === 'gateway')
+      await expect(result).rejects.toMatchObject({
+        reason: damage === '{' ? 'stream' : 'malformed-tool-args',
+      });
+    else expect((await result).toolCalls[0]).toHaveProperty('argumentsFailure');
+  });
+});

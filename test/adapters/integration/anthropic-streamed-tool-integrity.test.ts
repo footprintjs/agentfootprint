@@ -247,6 +247,35 @@ describe('official SDK streamed argument evidence', () => {
   });
 });
 
+describe('official SDK + public Agent closed tool declarations', () => {
+  it.each([false, true])('handles a zero-byte delta with required input %s', async (required) => {
+    const execute = vi.fn(() => 'Local fixture result.');
+    const s = setup([toolReply({ raw: '' }), finalReply()]);
+    const agent = Agent.create({ provider: s.provider, model: MODEL, maxIterations: 2 })
+      .tool(
+        defineTool({
+          name: 'lookup',
+          description: 'Static lookup.',
+          inputSchema: {
+            type: 'object',
+            properties: required ? { target: { type: 'string' } } : {},
+            required: required ? ['target'] : [],
+            additionalProperties: false,
+          },
+          execute,
+        }),
+      )
+      .build();
+    try {
+      await agent.run({ message: 'Check the static sample.' });
+      expect(execute).toHaveBeenCalledTimes(required ? 0 : 1);
+      expect(s.fetch).toHaveBeenCalledTimes(2);
+    } finally {
+      await agent.shutdown();
+    }
+  });
+});
+
 describe('official SDK + public Agent optional-argument recovery', () => {
   it('executes witnessed valid JSON despite an unknown additive tool delta', async () => {
     const reply = toolReply({ raw: '{"service":"checkout"}', id: 'future-delta-call' });

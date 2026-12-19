@@ -50,6 +50,7 @@ import {
   type AnthropicMessagesBody,
   type AnthropicStreamEvent,
 } from './anthropicMessagesWire.js';
+import { AnthropicToolArguments } from './anthropicToolArguments.js';
 import { toolManifestOf } from './wireManifest.js';
 
 const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages';
@@ -227,6 +228,7 @@ export function browserAnthropic(options: BrowserAnthropicProviderOptions): LLMP
         ),
         stream: true,
       };
+      const toolArguments = new AnthropicToolArguments(body.tools);
       const bindingFactory = thinkingReplayBinding(body, preparation.request, body.model);
       const serializedBody = JSON.stringify(body);
       if (preparation.omissions.length > 0) hooks?.onReplayPrepared?.(preparation);
@@ -253,6 +255,7 @@ export function browserAnthropic(options: BrowserAnthropicProviderOptions): LLMP
       // the body is cancelled on the way out (lib/abort.ts · bodyChunks).
       yield* assembleAnthropicStream(parseSSE(response.body, req.signal), {
         bindingFactory,
+        toolArguments,
         replayOmissions: preparation.omissions,
         wireManifest: toolManifestOf(body.tools, body.output_config),
         onMalformedToolArgs: () => ({}),
