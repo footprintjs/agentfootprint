@@ -1,1 +1,0 @@
-| See whether the output parser changed, added or removed a checked field on the final answer attempt, including on replay, without storing either value | `parserHistory` | `src/answer-validation/types.ts` | unreleased |
