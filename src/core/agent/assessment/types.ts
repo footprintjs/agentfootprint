@@ -344,6 +344,9 @@ export type AssessmentReasonSource =
  * bytes), and a membership pass never does.
  */
 export interface AnswerAssessment {
+  /** Field changes from the saved answer-validation report. An absent
+   * comparison is unknown. Parser changes do not establish a standing. */
+  readonly parserHistory?: import('../../../answer-validation/types.js').AnswerValidationReport['parserHistory'];
   readonly assessment: 'known' | 'unrefuted' | 'unknown' | 'not-applicable';
   /**
    * The owner's words for it, as data: `known`; `consistent` (checks ran, none
@@ -369,6 +372,8 @@ export interface AnswerAssessment {
     readonly kind: 'answer-validation';
     /** The report's `candidateDigest`: the exact bytes the passed checks judged. */
     readonly reportDigest: string;
+    /** Positive field comparisons only. Absence says nothing about request coverage. */
+    readonly scope?: import('../../../answer-validation/scope/read.js').KnownScope;
   };
   /** What actually ran this turn, printed verbatim — never a fixed list. */
   readonly checked: readonly {

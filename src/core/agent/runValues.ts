@@ -92,6 +92,7 @@ export interface AgentRunValues extends RunnerCoreValues {
   callLLM?: ReturnType<typeof buildCallLLMStage>;
   window?: ReturnType<typeof buildWindowStage>;
   toolCalls?: ReturnType<typeof buildToolCallsHandler>;
+  validationPrecheck?: import('./stages/validationCandidate.js').ValidationPrecheck;
   route?: ReturnType<typeof buildRouteDeciderStage>;
 }
 

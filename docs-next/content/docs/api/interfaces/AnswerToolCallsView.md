@@ -4,7 +4,7 @@ title: AnswerToolCallsView
 
 # Interface: AnswerToolCallsView
 
-Defined in: [src/answer-validation/types.ts:85](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L85)
+Defined in: [src/answer-validation/types.ts:90](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L90)
 
 The run's tool calls in landing order, frozen and detached from state: the
 MODEL's own calls, each closed by a `stream.tool_end` bracket. Calls a tool
@@ -19,7 +19,7 @@ leg inside its checkpoint, which the host must keep server-side (as
 
 > `readonly` **calls**: readonly [`AnswerToolCall`](/docs/api/interfaces/AnswerToolCall)[]
 
-Defined in: [src/answer-validation/types.ts:86](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L86)
+Defined in: [src/answer-validation/types.ts:91](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L91)
 
 ***
 
@@ -27,7 +27,7 @@ Defined in: [src/answer-validation/types.ts:86](https://github.com/footprintjs/a
 
 > `readonly` **complete**: `boolean`
 
-Defined in: [src/answer-validation/types.ts:100](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L100)
+Defined in: [src/answer-validation/types.ts:105](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L105)
 
 `false` when the list may disagree with what the run did: more than
 `limits.maxToolCalls`, an oversized name or id, a call still open (its

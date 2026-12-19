@@ -261,6 +261,7 @@ export interface CallLLMStageDeps {
   /** A typed time claim uses the single parsed value owned by Route. Keep
    *  the parser present so request preparation still treats this as typed. */
   readonly schemaAtRouteOnly?: true;
+  readonly validationPrecheck?: import('../validationCandidate.js').ValidationPrecheck;
   /**
    * The synthetic tool the `'tool-forced'` output strategy puts on the wire
    * (7.26). Present ONLY under that strategy; under `'instruct'` — the

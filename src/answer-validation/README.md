@@ -225,3 +225,28 @@ For user-visible prose composed from comparison results, use an output schema
 that projects only the fields the application checks. Render from those fields
 after the enforcing run completes and send that rendering through the host's
 reply channel. The agent's typed boundary continues to deliver canonical JSON.
+
+## Parser history
+
+Route owns the one application parse of each candidate under answer validation.
+When reliability has already parsed the same text with that parser on the same
+provider call, Route takes its result. A new invocation, a different response
+or an output middleware replacement cannot inherit it. Typed time checks keep
+their stricter admission rules. The accepted value is detached before handing
+control back to application code. A failed parse never reaches the validator.
+
+`parserHistory` links the final successful schema attempt to the report's
+existing check rows. Each `checkIndex` is zero-based. Use the linked row's
+`path` to identify the field. Only the comparison outcome is copied. No draft,
+candidate or additional field name enters the saved diagnostic. A library
+composition after parsing can make a field incomparable. A comparison with
+the tool's own argument or original return has no answer field to compare.
+
+The comparison is between the JSON input to the app parser (after output
+middleware and any reserved envelope removal) and its result. Formatting and
+object key order do not matter. Types do. Addition and removal refer to path
+presence, including when a present value is null. An ambiguous or lossy
+source, an unsupported path or absence on both sides yields `unknown`. Missing
+history also means unknown. `assessAnswer` reopens only the recorded outcomes
+with their attempt and row positions intact. These outcomes never supply
+support, change a standing or authorize delivery.

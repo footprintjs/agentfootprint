@@ -103,6 +103,7 @@ export function routeFactory(
                   applicationValidation: this.configuration.applicationAnswerValidation,
                   runId: () => run.context.runId,
                 },
+            run.value.validationPrecheck,
           );
     const routeDecider =
       this.configuration.negativeClaimsConfig?.mode === 'prose'
