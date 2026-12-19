@@ -1300,24 +1300,6 @@ export type {
 } from './core/agent/negativeClaims/config.js';
 export type { NegativeClaimPhraseExtensions } from './integrity/negative-claim/phrases.js';
 export type { DeliveredNegative, AnswerNegatives } from './core/agent/negativeClaims/delivery.js';
-export type { VerificationSetup as AnswerVerificationSetup } from './answer-validation/verification/types.js';
-export {
-  toolFieldVerification,
-  type ToolFieldVerificationOptions,
-} from './answer-validation/verification/fields/index.js';
-export {
-  AnswerValidationError,
-  type AnswerValidationOptions,
-  type AnswerValidationReport,
-  type AnswerCheck,
-  type AgentCheckName,
-  type AnswerEvidenceResolver,
-  type AnswerToolCall,
-  type AnswerToolCallsView,
-  type AnswerValidationContext,
-  checkClaimRequirements,
-  type ClaimRequirementPolicy,
-  type ClaimRequirementAssessment,
-} from './answer-validation/index.js';
+export * from './answer-validation/public.js';
 
 export type { ArtifactPointer, PointerLiveness, PointerObservation } from './artifacts/pointers.js';

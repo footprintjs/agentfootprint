@@ -5,8 +5,10 @@ import { toolBytesOf } from '../../../lib/toolBytes.js';
 import { utf8Length } from '../../../lib/utf8.js';
 import type { LLMMessage } from '../../../provider-contract/types.js';
 import { isPlaceholder } from '../../../redaction/marker.js';
+import { selectFact, type FactSelection } from '../observation/fact.js';
 
 export interface ServedFieldPlan {
+  readonly fact?: FactSelection;
   readonly name: string;
   readonly fields: readonly string[];
   readonly target?: { readonly argument: string; readonly field: string };
@@ -20,6 +22,7 @@ export interface Entry {
   returned?: Scalar;
   beforeHooks?: Readonly<Record<string, Scalar>>;
   body?: string;
+  factBody?: string;
   rewritten?: boolean;
 }
 
@@ -68,7 +71,8 @@ export function structured(value: unknown): unknown {
 
 /** Detached scalars only. The result itself can be edited in place by a later hook. */
 export function selectFields(plan: ServedFieldPlan, value: unknown) {
-  const data = structured(value);
+  const parsed = structured(value);
+  const data = plan.fact ? selectFact(plan.fact, parsed) : parsed;
   const fields: Record<string, Scalar> = Object.create(null) as Record<string, Scalar>;
   for (const key of plan.fields) {
     const field = scalar(data, key);
@@ -88,6 +92,7 @@ export function project(
 ) {
   if (
     !entry.body ||
+    (plan.fact && (!entry.beforeHooks || entry.factBody !== entry.body)) ||
     committed.length > 512 ||
     wire.length > 512 ||
     (positions ? positions.length !== wire.length : committed.length !== wire.length)

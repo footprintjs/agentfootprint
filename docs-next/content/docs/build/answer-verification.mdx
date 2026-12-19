@@ -16,6 +16,32 @@ Use `.outputSchema()` and `.answerVerification(setup)` together. The host declar
 - A setup allows up to 32 fields and 128 routes. Set each route deadline below the validation timeout. Honor cancellation in async comparisons. A deadline cannot interrupt synchronous code.
 - The default observes and delivers the answer even if a comparison fails. To enforce an existing [answer validation policy](/docs/build/output-schema), pass it as `setup.base` instead of also calling `.answerValidation()`. Its checks and delivery mode still apply. A new comparison cannot satisfy a missing base check.
 
+## Decide which checks to run
+
+Before generation, pass a host-owned `VerificationCatalog` and a `VerificationRequest` to `planAnswerVerification`. Inspect the returned `VerificationPlan` before starting the run. Register a complete question for each shortcut. A question about latest and peak latency can require both comparisons. Mandatory checks stay in every plan. Pass a ready plan's `setup` to `.answerVerification()`. If the result is `ask`, confirm the entire request. A model suggestion alone cannot select the checks. Use a fresh revision after a change of subject, date, permissions or source. Use `.inputsLayer({ argumentSources: true })` for an ask-ruled tool input.
+
+For `observationVerification`, declare one `ObservationField` per reading in `ObservationVerificationOptions`. Only return an `ObservationReceipt` for the authorized subject, unit, time window and occurrence. Use measurement time for freshness. Supply a trusted clock and age limit. Declare whether multiple sources must agree or one named source has priority. For `servedFactVerification`, use `ServedFactVerificationOptions` to bind a numeric column of a single typed fact to the model's actual tool message and to the same claim. Keep built-in plans intact.
+
+## Deliver a checked answer in chat
+
+The example offers three tasks at one station. Its single thermometer returns 72°F. The draft invents three timeouts for rain. Ask for both readings to see the supported temperature and an explanation that the rain check never ran.
+
+<CodeFile path="examples/features/153-settled-answer.ts" region="request" />
+
+Import `answerDelivery` from `agentfootprint/observe`. Supply a dedicated agent with a fresh request and a trusted list in `answerValidation.requestedFacts`. Grant each label and unit only while the caller may see the value and its lookup status. A complete authorized record is required to say a lookup never ran.
+
+<CodeFile path="examples/features/153-settled-answer.ts" region="delivery" />
+
+Set the display policy in `AnswerDeliveryOptions`. The new channel defaults to human review for permitted gaps. Inspect the `kind` of the returned `AnswerDelivery` before rendering. Set `mode: 'strict'` to require the complete checked answer. Both modes honor enforcement. Only render the returned text as plain text. A refusal, pause or request for input has no answer bytes. Keep raw tokens, turn events and rejected drafts off the chat channel. Existing subscribers still receive diagnostic data. Consume either `.read()` or `.text()` once. Keep the same handle on reconnect and track actual delivery in your application across restarts.
+
+## Explain gaps and correct earlier statements
+
+For replay, pass the matching report and exact delivered JSON to `explainRequestedFacts` through `ExplainRequestedFactsOptions`. Return a `RequestedFactDisplay` for each permitted field. A `RequestedFactExplanation` includes `valueShown` so the host can check whether the reading actually appeared.
+
+Use `renderNegativeClaim` with `RenderNegativeClaimOptions` to distinguish a completed search with established absence from a failed search. Display both the statement and the badge from `NegativeClaimDisplay` together. Keep the search limits visible.
+
+To correct an earlier statement about tool executions, bind the displayed assertion to its message, author and completed run in `ActionClaimInput`. Use `assessActionClaim` to read the saved evidence or pass an `ActionCorrectionPolicy` to `correctActionClaim` for at most one authorized correction attempt. The returned `ActionClaimAssessment` records who supplied the correction. Preserve whether a model responded to a challenge or to framework feedback. Attribute a framework correction to the framework. Missing delivery evidence cannot establish what someone saw.
+
 ## Replay a decision
 
 Start recording before the run. Each enrolled field has a numbered stage in Final. The stage points into that turn's saved check report. A missing or redacted report leaves the decision unavailable. Inspecting the recording never calls the verifier again.

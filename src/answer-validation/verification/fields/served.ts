@@ -1,6 +1,7 @@
 import { ownData } from '../../../lib/boundedJson.js';
 import { sha256Hex } from '../../../lib/sha256.js';
 import type { Comparison, Decision, VerificationSetup, Verifier } from '../types.js';
+import type { FactSelection } from '../observation/fact.js';
 import { enrollProjection } from './enrollment.js';
 import { servedSnapshot } from './live.js';
 import { scalar } from './projection.js';
@@ -42,6 +43,7 @@ export function servedFields<T>(
   source: Source,
   required: ReadonlyMap<string, string>,
   accepts: (field: string, value: unknown) => boolean,
+  fact?: FactSelection,
 ): VerificationSetup<T> {
   if (source.mode !== 'tool') throw new Error('Served verification requires a native tool.');
   const { task, revision, allowed, read } = plan;
@@ -58,7 +60,13 @@ export function servedFields<T>(
   // Bind the source and mapping. The target value stays private. The host
   // must change revision whenever the authorized task or target changes.
   const digest = sha256Hex(
-    JSON.stringify(['served', source.name, target?.field, target?.argument]),
+    JSON.stringify([
+      'served',
+      source.name,
+      target?.field,
+      target?.argument,
+      ...(fact ? [fact] : []),
+    ]),
   );
   const selector = {
     scope: 'source.' + digest.slice(0, 32),
@@ -163,6 +171,7 @@ export function servedFields<T>(
   return enrollProjection(setup, {
     name: source.name,
     fields: [...required.keys()],
+    ...(fact && { fact }),
     allowed,
     ...(target && { target: { field: target.field, argument: target.argument } }),
   });

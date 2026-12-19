@@ -1,3 +1,5 @@
+import { copyJson } from '../../../lib/boundedJson.js';
+import { originalFact } from '../observation/fact.js';
 import type { LLMMessage } from '../../../provider-contract/types.js';
 import type { AnswerToolCallsView, ResolvedAnswerValidation } from '../../types.js';
 import {
@@ -62,12 +64,33 @@ export class ServedRun {
 
   returned(name: string, id: string, nativeKey: string | undefined, result: unknown) {
     const call = this.current(name, id, nativeKey);
+    if (call && this.plan.fact) {
+      const original = originalFact(this.plan.fact, result);
+      if (original) {
+        call.returned = original.entity;
+        call.factBody = bodyDigest(original.body);
+      }
+      return;
+    }
     if (call && this.plan.target)
       call.returned = scalar(structured(result), this.plan.target.field);
   }
 
   beforeResultHooks(name: string, id: string, nativeKey: string | undefined, content: unknown) {
     const call = this.current(name, id, nativeKey);
+    if (call && this.plan.fact) {
+      // Confirm the framework actually projected the original declaration.
+      // A lookalike replacement before or after this boundary cannot qualify.
+      try {
+        const projected = copyJson(content, 128 * 1024, true);
+        if (!call.factBody || call.factBody !== bodyDigest(JSON.stringify(projected)))
+          return this.close();
+        call.beforeHooks = selectFields(this.plan, projected);
+      } catch {
+        this.close();
+      }
+      return;
+    }
     if (call) call.beforeHooks = selectFields(this.plan, content);
   }
 

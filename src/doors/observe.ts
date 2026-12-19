@@ -34,3 +34,8 @@ export * from '../status.js';
 export * from '../debug.js';
 export * from '../debug/finders.js';
 export * from '../locales/index.js';
+export {
+  answerDelivery,
+  type AnswerDelivery,
+  type AnswerDeliveryOptions,
+} from '../hosting/answerDelivery/index.js';

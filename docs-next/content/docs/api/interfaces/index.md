@@ -2,12 +2,15 @@
 title: Interfaces
 ---
 
-435 exported from `agentfootprint`.
+448 exported from `agentfootprint`.
 
 [Scope event payloads](/docs/api/interfaces/scope-events) · [Flow event payloads](/docs/api/interfaces/flow-events)
 
 - [`AbsenceAmongDeclaration`](/docs/api/interfaces/AbsenceAmongDeclaration)
 - [`AbsenceDeclaration`](/docs/api/interfaces/AbsenceDeclaration)
+- [`ActionClaimAssessment`](/docs/api/interfaces/ActionClaimAssessment)
+- [`ActionClaimInput`](/docs/api/interfaces/ActionClaimInput)
+- [`ActionCorrectionPolicy`](/docs/api/interfaces/ActionCorrectionPolicy)
 - [`ActOptions`](/docs/api/interfaces/ActOptions)
 - [`AgentArtifactsOptions`](/docs/api/interfaces/AgentArtifactsOptions)
 - [`AgentInput`](/docs/api/interfaces/AgentInput)
@@ -150,6 +153,7 @@ title: Interfaces
 - [`EvictionRecord`](/docs/api/interfaces/EvictionRecord)
 - [`EvidenceRecoveryContext`](/docs/api/interfaces/EvidenceRecoveryContext)
 - [`EvidenceShape`](/docs/api/interfaces/EvidenceShape)
+- [`ExplainRequestedFactsOptions`](/docs/api/interfaces/ExplainRequestedFactsOptions)
 - [`ExternalGround`](/docs/api/interfaces/ExternalGround)
 - [`ExternalGrounding`](/docs/api/interfaces/ExternalGrounding)
 - [`FileArtifactsOptions`](/docs/api/interfaces/FileArtifactsOptions)
@@ -227,8 +231,12 @@ title: Interfaces
 - [`Milestone`](/docs/api/interfaces/Milestone)
 - [`NamesAndNumbersOptions`](/docs/api/interfaces/NamesAndNumbersOptions)
 - [`NegativeClaimCitation`](/docs/api/interfaces/NegativeClaimCitation)
+- [`NegativeClaimDisplay`](/docs/api/interfaces/NegativeClaimDisplay)
 - [`NegativeClaimPhraseExtensions`](/docs/api/interfaces/NegativeClaimPhraseExtensions)
 - [`NormaliseOptions`](/docs/api/interfaces/NormaliseOptions)
+- [`ObservationField`](/docs/api/interfaces/ObservationField)
+- [`ObservationReceipt`](/docs/api/interfaces/ObservationReceipt)
+- [`ObservationVerificationOptions`](/docs/api/interfaces/ObservationVerificationOptions)
 - [`ObserverStats`](/docs/api/interfaces/ObserverStats)
 - [`OutputAttempt`](/docs/api/interfaces/OutputAttempt)
 - [`OutputFallbackOptions`](/docs/api/interfaces/OutputFallbackOptions)
@@ -271,7 +279,10 @@ title: Interfaces
 - [`ReflectionOptions`](/docs/api/interfaces/ReflectionOptions)
 - [`RemovalFacts`](/docs/api/interfaces/RemovalFacts)
 - [`RemovalPlan`](/docs/api/interfaces/RemovalPlan)
+- [`RenderNegativeClaimOptions`](/docs/api/interfaces/RenderNegativeClaimOptions)
 - [`ReportedUsage`](/docs/api/interfaces/ReportedUsage)
+- [`RequestedFactDisplay`](/docs/api/interfaces/RequestedFactDisplay)
+- [`RequestedFactExplanation`](/docs/api/interfaces/RequestedFactExplanation)
 - [`RequestJsonSize`](/docs/api/interfaces/RequestJsonSize)
 - [`RequireInstructionEffect`](/docs/api/interfaces/RequireInstructionEffect)
 - [`ResolvedWindow`](/docs/api/interfaces/ResolvedWindow)
@@ -319,6 +330,7 @@ title: Interfaces
 - [`SemanticSeriesPoint`](/docs/api/interfaces/SemanticSeriesPoint)
 - [`SequenceInput`](/docs/api/interfaces/SequenceInput)
 - [`SequenceOptions`](/docs/api/interfaces/SequenceOptions)
+- [`ServedFactVerificationOptions`](/docs/api/interfaces/ServedFactVerificationOptions)
 - [`ServedGap`](/docs/api/interfaces/ServedGap)
 - [`ServedPiece`](/docs/api/interfaces/ServedPiece)
 - [`ServedRequestOnly`](/docs/api/interfaces/ServedRequestOnly)
@@ -426,6 +438,7 @@ title: Interfaces
 - [`UnsupportedValue`](/docs/api/interfaces/UnsupportedValue)
 - [`UnsupportedValuesContext`](/docs/api/interfaces/UnsupportedValuesContext)
 - [`VerdictRow`](/docs/api/interfaces/VerdictRow)
+- [`VerificationCatalog`](/docs/api/interfaces/VerificationCatalog)
 - [`WalkDescriptor`](/docs/api/interfaces/WalkDescriptor)
 - [`WalkRow`](/docs/api/interfaces/WalkRow)
 - [`WindowEviction`](/docs/api/interfaces/WindowEviction)

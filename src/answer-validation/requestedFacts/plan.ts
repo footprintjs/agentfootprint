@@ -3,6 +3,7 @@ import { sha256Hex } from '../../lib/sha256.js';
 import { stableJson } from '../../lib/stableJson.js';
 import type { DeclaredClaim } from '../../integrity/unsupported-claim/check.js';
 import type { ResolvedAnswerValidation } from '../types.js';
+import { observationsOf, projectionOf } from '../verification/fields/enrollment.js';
 import type { RequestedFacts } from './types.js';
 
 const token = (v: unknown): v is string =>
@@ -70,6 +71,22 @@ export function requestedFactsPin(
 ) {
   const plan = config.requestedFacts;
   requirePlan(plan);
+  const projection = projectionOf(config.validate);
+  const fact = projection?.fact;
+  if (fact) {
+    const claim = claims.find((c) => c.answerField === fact.field);
+    requirePlan(
+      claim?.entity === fact.entity &&
+        claim.field === fact.field &&
+        plan.items.some(
+          (item) =>
+            item.field === fact.field &&
+            item.checkId === fact.field + ':served-measurement@1' &&
+            item.tool === projection.name,
+        ),
+    );
+  }
+  const observations = observationsOf(config.validate);
   const subjects = plan.items.map((item) => {
     const claim = claims.find((c) => c.answerField === item.field);
     requirePlan(
@@ -81,6 +98,19 @@ export function requestedFactsPin(
         claim.field.length > 0 &&
         claim.field.length <= 256,
     );
+    // A time pass can never stand in for the corresponding measurement.
+    const observation = observations?.find((row) => row.key === item.field);
+    if (observation) {
+      requirePlan(
+        observation.subject === claim.entity &&
+          observation.key === claim.field &&
+          item.checkId === observation.key + ':observation@1' &&
+          item.tool === (observation.historicalOccurrence ? undefined : observation.tool) &&
+          (!item.time || item.time.scope === observation.scope) &&
+          (!observation.freshness ||
+            item.time?.checkId === 'age.' + observation.key + ':freshness@1'),
+      );
+    }
     return [claim.entity, claim.field];
   });
   const encoded = stableJson({
