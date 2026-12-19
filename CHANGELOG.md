@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [21.10.2] - 2026-12-19
+
+### Changed
+
+- **Share one Foottrace reader with the host engine.** Applications can use the
+  new reader with a compatible FootPrintJS engine while older installations can
+  keep their previous reader. Check the resolved copy with `npm ls foottrace --all`.
+
 ## [21.10.1] - 2026-12-19
 
 ### Fixed
