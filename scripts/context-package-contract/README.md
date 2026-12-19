@@ -171,6 +171,11 @@ general SemVer implementation. Normal strict npm resolution remains mandatory.
 The source can omit npm overrides. If present, they must exactly match the
 reviewed development pins for ESLint’s file cache, TypeDoc’s and TypeScript
 ESTree’s nested matchers, and the Google APIs client’s gaxios dependency.
+TypeDoc 0.28.20 calls `Minimatch.matchOne` during entry point discovery.
+Its scoped 6.2.3 pin preserves that method. ESTree can use 11.0.19 and
+ESLint still needs the callable 3.x API. The Google client override also
+applies to its nested gcp-metadata client. Recheck both resolutions when
+updating that transport.
 `publishedSetup.mjs` checks the locked parent versions and declarations,
 the development-only registry records at their expected paths, and the
 separate legacy matcher used by ESLint. Extra copies, runtime edges and

@@ -69,7 +69,7 @@ function registryRecord(value, name, version) {
 const DEV_OVERRIDES = {
   eslint: { 'file-entry-cache@6': '8.0.0' },
   '@typescript-eslint/typescript-estree@8.71.2': { minimatch: '11.0.19' },
-  typedoc: { 'minimatch@10': '11.0.19' },
+  typedoc: { 'minimatch@10': '6.2.3' },
   'googleapis-common@8.0.3': { gaxios: '7.3.1' },
 };
 const DEV_LOCK = {
@@ -78,7 +78,7 @@ const DEV_LOCK = {
   'node_modules/googleapis-common': ['8.0.3', 'gaxios', '7.1.3'],
   'node_modules/gaxios': ['7.3.1'],
   'node_modules/typedoc': ['0.28.20', 'minimatch', '^10.2.5'],
-  'node_modules/typedoc/node_modules/minimatch': ['11.0.19'],
+  'node_modules/typedoc/node_modules/minimatch': ['6.2.3'],
   'node_modules/@typescript-eslint/typescript-estree': ['8.71.2', 'minimatch', '^10.2.2'],
   'node_modules/@typescript-eslint/typescript-estree/node_modules/minimatch': ['11.0.19'],
   // ESLint uses the old callable API. Neither nested pin may replace this copy.

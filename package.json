@@ -559,7 +559,7 @@
       "minimatch": "11.0.19"
     },
     "typedoc": {
-      "minimatch@10": "11.0.19"
+      "minimatch@10": "6.2.3"
     },
     "googleapis-common@8.0.3": {
       "gaxios": "7.3.1"

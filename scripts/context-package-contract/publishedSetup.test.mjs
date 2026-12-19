@@ -39,7 +39,7 @@ function withTooling() {
   manifest.overrides = {
     eslint: { 'file-entry-cache@6': '8.0.0' },
     '@typescript-eslint/typescript-estree@8.71.2': { minimatch: '11.0.19' },
-    typedoc: { 'minimatch@10': '11.0.19' },
+    typedoc: { 'minimatch@10': '6.2.3' },
     'googleapis-common@8.0.3': { gaxios: '7.3.1' },
   };
   Object.assign(lock.packages, {
@@ -48,7 +48,7 @@ function withTooling() {
     'node_modules/googleapis-common': row('googleapis-common', '8.0.3', { gaxios: '7.1.3' }),
     'node_modules/gaxios': row('gaxios', '7.3.1'),
     'node_modules/typedoc': row('typedoc', '0.28.20', { minimatch: '^10.2.5' }),
-    'node_modules/typedoc/node_modules/minimatch': row('minimatch', '11.0.19'),
+    'node_modules/typedoc/node_modules/minimatch': row('minimatch', '6.2.3'),
     'node_modules/@typescript-eslint/typescript-estree': row('@typescript-eslint/typescript-estree', '8.71.2', { minimatch: '^10.2.2' }),
     'node_modules/@typescript-eslint/typescript-estree/node_modules/minimatch': row('minimatch', '11.0.19'),
     'node_modules/minimatch': row('minimatch', '3.1.5'),
@@ -74,7 +74,7 @@ for (const [name, mutate] of [
   ['nested reader pin', (m) => { m.overrides.typedoc.foottrace = '4.0.0'; }],
   ['context alias', (m) => { m.overrides['googleapis-common@8.0.3'].gaxios = 'npm:contextfootprint@0.1.1'; }],
   ['range replacing a pin', (m) => { m.overrides.eslint['file-entry-cache@6'] = '^8.0.0'; }],
-  ['broader minimatch selection', (m) => { m.overrides.typedoc = { minimatch: '11.0.19' }; }],
+  ['broader minimatch selection', (m) => { m.overrides.typedoc = { minimatch: '6.2.3' }; }],
   ['optional runtime parent', (m) => { m.optionalDependencies.eslint = '8.57.1'; }],
   ['transitive runtime parent', (_, p) => { p['node_modules/foottrace'].dependencies = { typedoc: '0.28.20' }; }],
   ['promoted engine edge', (_, p) => { p['node_modules/footprintjs'].dependencies = { minimatch: '^3.1.5' }; }],
@@ -88,6 +88,10 @@ for (const [name, mutate] of [
   ['missing parent declaration', (_, p) => { delete p['node_modules/googleapis-common'].dependencies.gaxios; }],
   ['changed parent declaration', (_, p) => { p['node_modules/typedoc'].dependencies.minimatch = '*'; }],
   ['wrong nested target', (_, p) => { p['node_modules/typedoc/node_modules/minimatch'].version = '10.2.6'; }],
+  ['TypeDoc using the ESTree matcher without matchOne', (m, p) => {
+    m.overrides.typedoc['minimatch@10'] = '11.0.19';
+    p['node_modules/typedoc/node_modules/minimatch'].version = '11.0.19';
+  }],
   ['missing nested target', (_, p) => { delete p['node_modules/typedoc/node_modules/minimatch']; }],
   ['nested matcher replacing the legacy root', (_, p) => {
     p['node_modules/minimatch'] = p['node_modules/typedoc/node_modules/minimatch'];
