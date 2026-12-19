@@ -9,7 +9,7 @@
     "src/adapters/llm/BrowserOpenAIProvider.ts": 669,
     "src/adapters/llm/FoundryLocalProvider.ts": 1285,
     "src/adapters/llm/GeminiProvider.ts": 904,
-    "src/adapters/llm/InvokeModelGatewayProvider.ts": 928,
+    "src/adapters/llm/InvokeModelGatewayProvider.ts": 926,
     "src/adapters/llm/OllamaProvider.ts": 974,
     "src/adapters/llm/OpenAIProvider.ts": 1166,
     "src/adapters/memory/memoryBank.ts": 1303,

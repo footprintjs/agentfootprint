@@ -301,6 +301,7 @@ export function anthropic(options: AnthropicProviderOptions = {}): LLMProvider {
         thinkingKind = 'unclassified';
       }
       if (preparation.omissions.length > 0) hooks?.onReplayPrepared?.(preparation);
+      const toolArguments = new AnthropicToolArguments(params.tools);
       let stream: AnthropicStream;
       try {
         stream = req.signal
@@ -311,7 +312,6 @@ export function anthropic(options: AnthropicProviderOptions = {}): LLMProvider {
       }
       const opened = stream;
       let tokenIndex = 0;
-      const toolArguments = new AnthropicToolArguments();
       try {
         // An abort closes the SDK stream and ends this loop at once, even
         // when a read is still pending (lib/abort.ts, laws 2–3).
@@ -346,7 +346,12 @@ export function anthropic(options: AnthropicProviderOptions = {}): LLMProvider {
         }
         const final = await untilAborted(opened.finalMessage(), req.signal);
         hooks?.onUsageReported?.(anthropicUsageReport(final.usage, params.model));
-        toolArguments.assertTerminal(final.content.some((block) => block.type === 'tool_use'));
+        toolArguments.assertTerminal({
+          id: final.id,
+          stopReason: final.stop_reason,
+          blockCount: final.content.length,
+          hasTools: final.content.some((block) => block.type === 'tool_use'),
+        });
         const argumentFailures = new Map<
           number,
           NonNullable<LLMResponse['toolCalls'][number]['argumentsFailure']>

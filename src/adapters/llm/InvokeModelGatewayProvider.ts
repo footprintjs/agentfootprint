@@ -53,7 +53,7 @@ import {
   type StatedThinkingBinding,
 } from './anthropicModels.js';
 import { prepareAnthropicReplay, thinkingReplayBinding } from './anthropicThinkingReplay.js';
-import type { ReplayPreparation } from '../../thinking/replay.js';
+import { AnthropicToolArguments } from './anthropicToolArguments.js';
 import { anthropicThinkingHandler } from '../../thinking/AnthropicThinkingHandler.js';
 import type { ThinkingMode } from '../../thinking/types.js';
 import { retryAfterMsFromHeaders } from './retryAfter.js';
@@ -278,12 +278,7 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
     deadline: Deadline,
     exchange: ReturnType<typeof gatewayExchange>,
     hooks?: LLMCallHooks,
-  ): Promise<{
-    response: Response;
-    body: InvokeModelBody;
-    bindingFactory: ReturnType<typeof thinkingReplayBinding>;
-    omissions: ReplayPreparation['omissions'];
-  }> {
+  ) {
     const modelId = modelIdFor(req, options.model);
     // Refuse unsupported requests before reading the key or sending anything.
     const preparation = prepareAnthropicReplay(req, modelId, PROVIDER_NAME);
@@ -301,6 +296,8 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
     const turnData = gatewayTurnData(hooks, modelFor, req.model, modelId);
     if (turnData) body.messages.push(turnData.message);
     // Serialize before awaiting the key so nested caller edits cannot change the body.
+    const toolArguments =
+      operation === 'invoke' ? undefined : new AnthropicToolArguments(body.tools);
     const serializedBody = JSON.stringify(body);
     if (preparation.omissions.length > 0) hooks?.onReplayPrepared?.(preparation);
     // Cancellation while waiting for a key prevents the send (lib/abort.ts).
@@ -326,7 +323,7 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
       throw networkError(err, modelId, req.signal);
     }
     if (!response.ok) throw await deadline.within(statusError(response, modelId), 'the response');
-    return { response, body, bindingFactory, omissions: preparation.omissions };
+    return { response, body, bindingFactory, toolArguments, omissions: preparation.omissions };
   }
 
   const provider: LLMProvider = {
@@ -378,7 +375,7 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
       const deadline = deadlineFor(timeoutMs, req.signal, modelId);
       const exchange = gatewayExchange(hooks, true);
       try {
-        const { response, body, bindingFactory, omissions } = await post(
+        const { response, body, bindingFactory, toolArguments, omissions } = await post(
           req,
           'invoke-with-response-stream',
           deadline,
@@ -394,6 +391,7 @@ export function invokeModelGateway(options: InvokeModelGatewayOptions): LLMProvi
         }
         yield* assembleAnthropicStream(readGatewayEvents(response.body, modelId, deadline), {
           bindingFactory,
+          toolArguments,
           ...(exchange && { onTerminal: () => exchange.end('ok') }),
           ...(hooks?.onUsageReported && {
             usageObserver: { model: modelId, report: hooks.onUsageReported },

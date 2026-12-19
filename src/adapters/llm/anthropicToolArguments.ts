@@ -3,6 +3,7 @@
  * Consumes already-decoded events; it neither frames SSE nor assembles a
  * message. Original block positions, not provider IDs, associate evidence.
  */
+import { argumentlessTools, emptyObject } from './anthropicEmptyInput.js';
 import type { LLMResponse } from '../../provider-contract/types.js';
 
 type Failure = NonNullable<LLMResponse['toolCalls'][number]['argumentsFailure']>;
@@ -13,6 +14,7 @@ interface ArgumentsBlock {
   readonly initial: unknown;
   readonly parts: string[];
   closed: boolean;
+  emptyInput: boolean;
   invalid: boolean;
 }
 
@@ -22,16 +24,16 @@ function object(value: unknown): value is Record<string, unknown> {
 
 /** Parse once at the completed block boundary; schema validation remains upstream. */
 function completedArguments(
-  parts: readonly string[],
+  raw: string | undefined,
   initial: unknown,
 ): {
   input: Record<string, unknown>;
   failure?: Failure;
 } {
   let input: unknown = initial;
-  if (parts.length > 0) {
+  if (raw !== undefined) {
     try {
-      input = JSON.parse(parts.join(''));
+      input = JSON.parse(raw);
     } catch {
       return { input: {}, failure: { reason: 'invalid-json' } };
     }
@@ -43,14 +45,55 @@ function completedArguments(
 /** Per-response raw argument evidence, shared by SDK and fetch adapters. */
 export class AnthropicToolArguments {
   private readonly blocks = new Map<number, ArgumentsBlock>();
-  private readonly starts = new Map<number, 'thinking' | 'other'>();
+  private readonly starts = new Map<number, 'thinking' | 'other' | 'closed'>();
   private observedTool = false;
   private ended = false;
   private invalid = false;
+  private readonly argumentless: ReadonlySet<string>;
+  private messageId?: string;
+  private closedBlocks = 0;
+  private zeroByteState: 'start' | 'reading' | 'tool-use' | 'confirmed' | 'refused' = 'start';
+
+  constructor(tools?: readonly { name: string; input_schema: Record<string, unknown> }[]) {
+    this.argumentless = argumentlessTools(tools);
+  }
+
+  /** Fetch adapters select an SSE name independently of the decoded payload.
+   * Never recover missing bytes across a damaged or contradictory frame. */
+  observeFrame(type: string, data: unknown): void {
+    const payload = object(data) ? data : {};
+    if (payload.type !== type && !(type === 'ping' && payload.type === undefined)) {
+      this.zeroByteState = 'refused';
+    }
+    this.observe({ ...payload, type });
+  }
 
   /** Record the block lifetime for completed tool arguments and live thinking admission. */
   observe(event: unknown): void {
-    if (!object(event)) return;
+    // Only zero-byte recovery requires a fully ordered message. Ordinary
+    // JSON continues to use the original per-block integrity checks below.
+    if (!object(event) || event.type === 'error') {
+      this.zeroByteState = 'refused';
+      return;
+    }
+    if (event.type === 'message_start') {
+      const id = object(event.message) ? event.message.id : undefined;
+      if (this.zeroByteState === 'start' && typeof id === 'string' && id) {
+        this.messageId = id;
+        this.zeroByteState = 'reading';
+      } else this.zeroByteState = 'refused';
+      return;
+    }
+    if (event.type === 'message_delta') {
+      this.zeroByteState =
+        this.zeroByteState === 'reading' &&
+        !this.ended &&
+        object(event.delta) &&
+        event.delta.stop_reason === 'tool_use'
+          ? 'tool-use'
+          : 'refused';
+      return;
+    }
     if (event.type === 'message_stop') {
       if (this.ended) this.invalid = true;
       this.ended = true;
@@ -62,6 +105,7 @@ export class AnthropicToolArguments {
       )
     )
       return;
+    if (this.zeroByteState !== 'reading') this.zeroByteState = 'refused';
     if (
       event.type === 'content_block_start' &&
       object(event.content_block) &&
@@ -75,12 +119,14 @@ export class AnthropicToolArguments {
     }
     if (this.ended) this.invalid = true;
     if (event.type === 'content_block_start') {
+      if (index !== this.starts.size) this.zeroByteState = 'refused';
       if (this.starts.has(index)) {
         this.invalid = true;
         this.starts.set(index, 'other');
         return;
       }
       const block = event.content_block;
+      if (!object(block) || typeof block.type !== 'string') this.zeroByteState = 'refused';
       this.starts.set(index, object(block) && block.type === 'thinking' ? 'thinking' : 'other');
       if (
         object(block) &&
@@ -92,6 +138,7 @@ export class AnthropicToolArguments {
           id: block.id,
           name: block.name,
           initial: block.input,
+          emptyInput: emptyObject(block.input),
           parts: [],
           closed: false,
           invalid: false,
@@ -100,9 +147,12 @@ export class AnthropicToolArguments {
       return;
     }
     const block = this.blocks.get(index);
+    const state = this.starts.get(index);
+    if (state === undefined || state === 'closed') this.zeroByteState = 'refused';
     if (event.type === 'content_block_stop') {
-      if (!this.starts.has(index)) this.invalid = true;
-      this.starts.set(index, 'other');
+      this.closedBlocks++;
+      if (state === undefined) this.invalid = true;
+      this.starts.set(index, 'closed');
       if (block) {
         if (block.closed) block.invalid = true;
         block.closed = true;
@@ -110,6 +160,7 @@ export class AnthropicToolArguments {
       return;
     }
     const delta = event.delta;
+    if (block && (!object(delta) || delta.type !== 'input_json_delta')) block.emptyInput = false;
     if (object(delta) && delta.type === 'input_json_delta') {
       if (!block) {
         this.invalid = true;
@@ -133,11 +184,27 @@ export class AnthropicToolArguments {
   }
 
   /** EOF/abort is not a completed response, even if an SDK exposes a partial object. */
-  assertTerminal(hasFinalTools = false): void {
-    if (!this.ended && (hasFinalTools || this.observedTool))
+  assertTerminal(final: {
+    id: string;
+    stopReason: string | undefined;
+    blockCount: number;
+    hasTools?: boolean;
+    completeLayout?: boolean;
+  }): void {
+    if (!this.ended && (final.hasTools || this.observedTool))
       throw new Error(
         'Anthropic stream ended without message_stop; no completed response is available.',
       );
+    this.zeroByteState =
+      this.zeroByteState === 'tool-use' &&
+      this.ended &&
+      this.messageId === final.id &&
+      final.stopReason === 'tool_use' &&
+      final.completeLayout !== false &&
+      this.starts.size === this.closedBlocks &&
+      this.closedBlocks === final.blockCount
+        ? 'confirmed'
+        : 'refused';
   }
 
   /** A finite refusal, never an SDK's partial/repaired object, for unsafe input. */
@@ -157,6 +224,20 @@ export class AnthropicToolArguments {
     ) {
       return { input: {}, failure: { reason: 'incomplete-stream' }, raw };
     }
-    return { ...completedArguments(block.parts, block.initial), raw };
+    // A closed no-argument call can emit a zero-byte input_json_delta.
+    // Never trim actual bytes, parse the SDK's repaired object or infer a stop.
+    if (
+      block.parts.length > 0 &&
+      raw === '' &&
+      this.zeroByteState === 'confirmed' &&
+      block.id.length > 0 &&
+      this.argumentless.has(block.name) &&
+      block.emptyInput &&
+      emptyObject(block.initial) &&
+      emptyObject(tool.input)
+    ) {
+      return { input: {}, raw };
+    }
+    return { ...completedArguments(block.parts.length ? raw : undefined, block.initial), raw };
   }
 }
