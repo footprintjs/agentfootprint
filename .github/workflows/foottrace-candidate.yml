@@ -1,0 +1,14 @@
+name: Check Foottrace candidate
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    uses: footprintjs/footPrint/.github/workflows/foottrace-candidate.yml@d902a6833784913a2afecd8db42da4dd36d0421a
+    with:
+      runner: d902a6833784913a2afecd8db42da4dd36d0421a
+      reader: 4.0.0-rc.0
