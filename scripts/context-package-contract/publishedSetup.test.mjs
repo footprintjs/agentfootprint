@@ -90,7 +90,8 @@ for (const [name, mutate] of [
   ['wrong nested target', (_, p) => { p['node_modules/typedoc/node_modules/minimatch'].version = '10.2.6'; }],
   ['TypeDoc using the ESTree matcher without matchOne', (m, p) => {
     m.overrides.typedoc['minimatch@10'] = '11.0.19';
-    p['node_modules/typedoc/node_modules/minimatch'].version = '11.0.19';
+    p['node_modules/typedoc/node_modules/minimatch'] =
+      p['node_modules/@typescript-eslint/typescript-estree/node_modules/minimatch'];
   }],
   ['missing nested target', (_, p) => { delete p['node_modules/typedoc/node_modules/minimatch']; }],
   ['nested matcher replacing the legacy root', (_, p) => {
