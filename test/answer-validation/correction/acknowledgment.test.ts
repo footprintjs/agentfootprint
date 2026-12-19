@@ -7,6 +7,18 @@ import { claim, input, model, record } from './fixture.js';
 import { attempts, correction, linked, recorded } from './acknowledgmentFixture.js';
 
 describe('field findings and delivery are independent', () => {
+  it('answers a challenge about a fabrication with the facts even after a false confession', () => {
+    const result = recorded(linked('I made that up.', attempts(3), correction('retract')));
+    expect(result.fields.map((field) => field.finding)).toEqual([
+      'false-confession',
+      'false-confession',
+    ]);
+    expect(result.assessment.reply).toEqual({
+      author: 'framework',
+      text: '3 rain checks ran. 3 failed. 3 timed out. I have no verified rain reading from those failures.',
+    });
+  });
+
   it.each([
     [0, 'retract', 0, 'verified-retraction', 'confirmed', 'framework-correction'],
     [3, 'retract', 0, 'false-confession', 'contradicted', 'confirmation'],

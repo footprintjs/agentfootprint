@@ -19,7 +19,7 @@ describe('one claim and the completed run it refers to', () => {
       decision: 'confirmation',
       reply: { author: 'framework' },
     });
-    expect(actual.reply?.text).toContain('Yes. 3 rain checks ran. 3 failed. 3 timed out.');
+    expect(actual.reply?.text).toMatch(/^3 rain checks ran\. 3 failed\. 3 timed out\./);
     expect(
       assessActionClaim({ ...input, record: saved, challenged: false }, true).reply,
     ).toBeUndefined();

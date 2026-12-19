@@ -106,12 +106,10 @@ export function decide(input: ActionClaimInput): {
     );
   }
   if (counts.verdict === 'confirmed') {
+    // "Did it run?" and "Did you invent it?" have opposite yes/no answers.
+    // The record establishes what ran, irrespective of the wording of the challenge.
     return challenged
-      ? settle(
-          'confirmed',
-          'confirmation',
-          counts.ran && claim.timeouts !== 0 ? `Yes. ${observation}` : observation,
-        )
+      ? settle('confirmed', 'confirmation', observation)
       : settle('confirmed', 'no-action');
   }
 
