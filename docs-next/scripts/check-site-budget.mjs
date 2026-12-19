@@ -27,6 +27,20 @@ const ROUTES = [
     limits: { js: 225_000, css: 25_000, html: 45_000, requests: 21 },
   },
   {
+    name: 'how it works',
+    file: 'how-it-works/index.html',
+    // RAISED 2026-12-16 (CSS 33_300 -> 34_200, HTML 20_600 -> 20_800) for the clay
+    // floor (the 2D canvas film became a three.js scene in the vizfootprint style).
+    // three.js loads late, in the film's own chunk, so it is not on this row.
+    // EXPORT=true measured HTML 20.4 KB, modern JS 211.4 KB, CSS 33.5 KB (the step
+    // cards and the account rows), 19 critical requests. Each limit is about 2%
+    // over; one spare request. Every other route's limits hold.
+    // ADDED 2026-12-16 with the route (the scroll film over five recorded runs and
+    // its plain-text records). EXPORT=true measured HTML 20.2 KB, modern JS
+    // 210.1 KB, CSS 32.6 KB, 19 critical requests.
+    limits: { js: 214_500, css: 34_200, html: 20_800, requests: 20 },
+  },
+  {
     name: 'context story',
     file: 'context-engineering/index.html',
     // RAISED 2026-10-29 (context story modern JS gzip 225_000 -> 230_000), for the

@@ -18,6 +18,7 @@ export const SITE_NAV: readonly (NavPage | NavGroup)[] = [
   {
     label: 'Internals',
     children: [
+      { label: 'How it works', href: '/how-it-works', question: 'What does the record hold?' },
       { label: 'How it stands', href: '/how-it-stands', question: 'Can I trust this answer?' },
       { label: 'How we debug', href: '/how-we-debug', question: 'Why did it answer wrong?' },
     ],

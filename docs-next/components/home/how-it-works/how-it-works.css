@@ -1,0 +1,505 @@
+/* The How it works page: the clay floor's own pieces (scene/), and the records as text. */
+
+/* ── the floor: the vizfootprint clay world, by day or by night as the page is (scene/script.ts · DAY, SKY) ── */
+.hw-film {
+  --hw-sky: #cfe3ff;
+}
+.dark .hw-film {
+  --hw-sky: #1d1446;
+}
+.hw-film.is-live .sf-stage {
+  background: var(--hw-sky);
+}
+.hw-film.is-still .sf-cap-still {
+  background: var(--hw-sky);
+}
+
+/* Each step is a clay card, as on the vizfootprint floor: it waits turned away, then swings up beside the scene. */
+.hw-film .sf-cap[data-chapter='ask'] { --card: #ff8fab; --on-card: #18181b; }
+.hw-film .sf-cap[data-chapter='context'] { --card: #2b5fd6; --on-card: #ffffff; }
+.hw-film .sf-cap[data-chapter='model'] { --card: #4f4a6b; --on-card: #ffffff; }
+.hw-film .sf-cap[data-chapter='tool'] { --card: #0b7d71; --on-card: #ffffff; }
+.hw-film .sf-cap[data-chapter='answer'] { --card: #4f4a6b; --on-card: #ffffff; }
+.hw-film .sf-cap[data-chapter='plan'] { --card: #6747cb; --on-card: #ffffff; }
+.hw-film .sf-cap[data-chapter='check'] { --card: #ffc700; --on-card: #18181b; }
+.hw-film .sf-cap[data-chapter='account'] { --card: #ffffff; --on-card: #18181b; }
+.hw-film .sf-cap[data-chapter='limits'] { --card: #ff8a5c; --on-card: #18181b; }
+.hw-film.is-live .sf-cap {
+  padding: clamp(16px, 1.6vw, 26px) clamp(18px, 1.8vw, 28px);
+  border-radius: 26px;
+  background: var(--card);
+  color: var(--on-card);
+  box-shadow: 0 30px 60px -28px rgb(30 15 80 / 45%);
+  transform: perspective(900px) translateY(60px) rotateX(-26deg) rotateZ(-3deg) scale(0.88);
+  transform-origin: 0 100%;
+  transition:
+    opacity 0.22s,
+    visibility 0.22s,
+    transform 0.3s ease-in;
+}
+.hw-film.is-live .sf-cap.on {
+  transform: none;
+  transition:
+    opacity 0.2s,
+    visibility 0.2s,
+    transform 0.75s cubic-bezier(0.2, 1.35, 0.35, 1);
+}
+.hw-film.is-live .sf-stage:not(.is-portrait) .sf-cap {
+  top: calc(var(--head) + 14px);
+  max-height: calc(100% - var(--head) - 54px - 28px);
+  overflow: auto;
+}
+.hw-film.is-live .sf-cap > p {
+  color: inherit;
+}
+.hw-film.is-live .sf-cap .sf-badge {
+  background: rgb(255 255 255 / 92%);
+  color: #18181b;
+}
+.hw-film.is-live .sf-cap[data-chapter='account'] .sf-badge {
+  background: var(--yellow);
+}
+.hw-film.is-live .sf-cap .v2-button-quiet {
+  border-color: currentColor;
+  background: transparent;
+  color: inherit;
+}
+/* The rail sits on the sky in a dark pill, as the vizfootprint floor's line of stops does. */
+.hw-film.is-live .sf-rail {
+  bottom: 8px;
+  height: 46px;
+  padding-inline: 10px 16px;
+  border-radius: 999px;
+  background: rgb(24 18 44 / 74%);
+  backdrop-filter: blur(14px);
+  color: #ffffff;
+}
+.hw-film.is-live .sf-rail .sf-play {
+  border-color: rgb(255 255 255 / 30%);
+  background: transparent;
+  color: #ffffff;
+}
+.hw-film.is-live .sf-rail .sf-skip {
+  color: rgb(255 255 255 / 85%);
+}
+.hw-film.is-live .sf-rail .sf-track-line {
+  background: rgb(255 255 255 / 30%);
+}
+.hw-film.is-live .sf-rail .sf-stop.is-letter:not(.on):not(.past) > span {
+  border-color: rgb(255 255 255 / 55%);
+  background: rgb(24 18 44 / 60%);
+  color: #ffffff;
+}
+.hw-film.is-live .sf-rail .sf-stop.is-letter.past:not(.on) > span {
+  color: #18181b;
+}
+.hw-film.is-live .sf-rail :focus-visible {
+  outline: 3px solid #ffc700;
+  outline-offset: 2px;
+}
+
+/* No WebGL: the page stays in reading order, the steps as plain text (boot.ts · flat). */
+.sf-js .sf.hw-film.is-flat:not(.is-live):not(.is-still) {
+  height: auto;
+  padding-top: 40px;
+  overflow: visible;
+}
+.sf-js .sf.hw-film.is-flat:not(.is-live):not(.is-still) .sf-stage {
+  position: static;
+  height: auto;
+}
+.sf-js .sf.hw-film.is-flat:not(.is-live):not(.is-still) .sf-hero {
+  position: static;
+  transform: none;
+}
+.sf-js .sf.hw-film.is-flat:not(.is-live):not(.is-still) .sf-caps {
+  display: block;
+}
+.sf-js .sf.hw-film.is-flat:not(.is-still) .sf-hint {
+  display: none;
+}
+
+/* ── stop 8: the account's rows, each with who vouches for it ─────────────── */
+.hw-acct {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.hw-acct li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 6px;
+  padding-top: 5px;
+  border-top: 1px solid color-mix(in oklab, currentColor 16%, transparent);
+}
+.hw-acct b {
+  font-weight: 760;
+}
+.hw-acct span {
+  flex-basis: 100%;
+  overflow: hidden;
+  opacity: 0.8;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hw-acct .hw-voucher {
+  margin-left: 0;
+  border-color: color-mix(in oklab, currentColor 40%, transparent);
+  color: inherit;
+}
+.hw-film.is-live .sf-stage.is-portrait .hw-acct {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 11.5px;
+}
+.hw-film.is-live .sf-stage.is-portrait .hw-acct li {
+  padding: 0;
+  border: 0;
+}
+.hw-film.is-live .sf-stage.is-portrait .hw-acct :is(span, .hw-voucher + .hw-voucher) {
+  display: none;
+}
+
+/* ── the hero: smaller than the home title, with the five runs to pick from ── */
+.hw-film .sf-hero h1 {
+  font-size: min(6.4vw, 8.4svh, 66px);
+}
+.hw-film .sf-lede {
+  font-size: clamp(15px, 1.2vw, 18px);
+}
+.hw-picks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 900px;
+  margin: 18px auto 0;
+}
+.hw-picks button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px 7px 7px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg-elev);
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: border-color 0.18s, background 0.18s;
+}
+.hw-picks button:hover {
+  border-color: var(--yellow-dark);
+}
+.hw-picks button.on {
+  border-color: var(--yellow-dark);
+  background: color-mix(in oklab, var(--yellow) 26%, var(--bg-elev));
+}
+.hw-picks b {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--fg);
+  color: var(--bg);
+  font-family: var(--v2-mono);
+  font-size: 12px;
+}
+.hw-picks i,
+.hw-standing {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.hw-picks button:focus-visible,
+.hw-runs button:focus-visible,
+.hw-run summary:focus-visible,
+.hw-table-wrap:focus-visible {
+  outline: 3px solid var(--yellow-ink);
+  outline-offset: 2px;
+}
+[data-standing='known'] {
+  background: color-mix(in oklab, var(--s-green, #15803d) 18%, transparent);
+  color: var(--s-green, #15803d);
+}
+[data-standing='not-sure'] {
+  background: color-mix(in oklab, var(--s-amber, #c2670a) 18%, transparent);
+  color: var(--s-amber, #c2670a);
+}
+[data-standing='consistent'],
+[data-standing='ask'] {
+  background: color-mix(in oklab, var(--s-blue, #2563eb) 16%, transparent);
+  color: var(--s-blue, #2563eb);
+}
+[data-standing='not-assessed'] {
+  background: color-mix(in oklab, var(--fg-muted) 14%, transparent);
+  color: var(--fg-muted);
+}
+.hw-records {
+  --s-green: #15803d;
+  --s-amber: #a3540a;
+  --s-blue: #2563eb;
+}
+.dark .hw-records {
+  --s-green: #4ade80;
+  --s-amber: #fbbf24;
+  --s-blue: #60a5fa;
+}
+
+/* ── the run switch on the stage ──────────────────────────────────────────── */
+.hw-film .hw-runs button {
+  font-family: var(--v2-mono);
+}
+.hw-film .sf-stage.is-portrait .hw-run-name,
+.hw-film .sf-views-stage .hw-run-name {
+  display: none;
+}
+.hw-film .sf-views-stage button.on .hw-run-name {
+  display: inline;
+  font-family: var(--fd-font-sans, system-ui, sans-serif);
+}
+.hw-film .sf-stage.is-portrait .sf-views-stage button.on .hw-run-name {
+  display: none;
+}
+
+/* ── the line that heads the film ─────────────────────────────────────────── */
+.hw-film .sf-stage.is-portrait .hw-line {
+  font-size: 12px;
+}
+
+/* ── captions: long on phones, so a little smaller ────────────────────────── */
+.hw-film.is-live .sf-stage.is-portrait .sf-cap > p {
+  font-size: 12.5px;
+  line-height: 1.34;
+}
+.hw-film.is-live .sf-stage.is-portrait .sf-cap h2 {
+  font-size: clamp(19px, 5.4vw, 26px);
+}
+.hw-film.is-live .sf-stage.is-portrait .sf-badge {
+  width: 26px;
+  height: 26px;
+  font-size: 15px;
+}
+.hw-film.is-live .sf-cap > p {
+  font-size: clamp(14.5px, 1.1vw, 17px);
+}
+
+/* ── the records, as text ─────────────────────────────────────────────────── */
+.hw-records {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: clamp(56px, 9vh, 96px) var(--v2-pad) 24px;
+}
+.hw-records > header {
+  max-width: 720px;
+  margin-bottom: 22px;
+}
+.hw-records h2 {
+  margin: 8px 0 0;
+  font-size: clamp(28px, 3.4vw, 44px);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.06;
+}
+.hw-records header p:not(.v2-kicker) {
+  margin: 12px 0 0;
+  color: var(--fg-muted);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.hw-records header a {
+  color: var(--fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.hw-run {
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-elev);
+}
+.hw-run > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.hw-run > summary b {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--fg);
+  color: var(--bg);
+  font-family: var(--v2-mono);
+  font-size: 13px;
+}
+.hw-run > :not(summary) {
+  margin-inline: 16px;
+}
+.hw-run > :last-child {
+  margin-bottom: 18px;
+}
+.hw-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin-top: 0;
+  font-size: 14.5px;
+}
+.hw-facts dt {
+  color: var(--fg-muted);
+  font-weight: 650;
+}
+.hw-facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hw-pre {
+  white-space: pre-wrap;
+}
+.hw-records code {
+  font-family: var(--v2-mono);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+.hw-table-wrap {
+  margin-top: 14px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.hw-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.hw-table caption {
+  padding: 9px 12px;
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.hw-table th,
+.hw-table td {
+  padding: 7px 12px;
+  border-top: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.hw-table thead th {
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.hw-table tbody th {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.hw-table td:nth-child(4) {
+  min-width: 260px;
+}
+.hw-table tr[data-from='model'] {
+  color: var(--fg-muted);
+  font-style: italic;
+}
+.hw-small {
+  color: var(--fg-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.hw-run h4 {
+  margin-top: 18px;
+  margin-bottom: 0;
+  font-size: 15px;
+  font-weight: 750;
+}
+.hw-list {
+  margin-top: 6px;
+  padding-left: 20px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.hw-account {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 14px;
+}
+.hw-account > div {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 2px 14px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.hw-account dt {
+  grid-row: span 9;
+  font-weight: 750;
+}
+.hw-account dd {
+  grid-column: 2;
+  margin: 0;
+  line-height: 1.45;
+}
+.hw-account dd.is-item {
+  padding-left: 16px;
+}
+.hw-account dd[data-status='not-applicable'],
+.hw-account dd[data-status='not-recorded'] {
+  color: var(--fg-muted);
+}
+.hw-voucher {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 7px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--fg-muted);
+  font-family: var(--v2-mono);
+  font-size: 11px;
+  font-style: normal;
+  white-space: nowrap;
+}
+@media (max-width: 620px) {
+  .hw-account > div {
+    grid-template-columns: 1fr;
+  }
+  .hw-account dt,
+  .hw-account dd {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .hw-facts {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .hw-facts dd {
+    margin-bottom: 8px;
+  }
+}
+.hw-page .hs-next {
+  padding-top: 32px;
+}
