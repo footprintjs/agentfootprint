@@ -7,8 +7,8 @@ import { assertRecord } from './protocol.mjs';
 const engineFloor = '14.11.0';
 const readerFloor = '3.4.0';
 const COHORT = Object.freeze({
-  footprintjs: Object.freeze({ version: '15.0.0', range: '^' + engineFloor + ' || ^15.0.0', foottracePeerRange: '^3.1.0' }),
-  foottrace: Object.freeze({ version: readerFloor, range: '^' + readerFloor }),
+  footprintjs: Object.freeze({ version: '15.2.0', range: '^' + engineFloor + ' || ^15.0.0', foottracePeerRange: '^3.1.0 || ^4.0.0' }),
+  foottrace: Object.freeze({ version: '4.0.0', range: '^' + readerFloor + ' || ^4.0.0' }),
   contextfootprint: Object.freeze({ version: '0.1.1', range: '0.1.1' }),
 });
 const sha256 = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
@@ -125,10 +125,13 @@ function inputs(value) {
 /** Separate public hosts for the very same pack. Neither changes the ordinary source install. */
 export function packedEnginePairs(value) {
   const { selected } = inputs(value);
-  return [
+  const pairs = [
     { footprintjs: engineFloor, foottrace: readerFloor },
+    { footprintjs: '15.0.0', foottrace: readerFloor },
     { footprintjs: selected.footprintjs.version, foottrace: selected.foottrace.version },
   ];
+  // Exercise strict npm resolution without an app-provided reader as well.
+  return [...pairs, ...pairs.map(({ footprintjs }) => ({ footprintjs }))];
 }
 
 /** A detached temporary manifest, never a replacement for either original source document. */

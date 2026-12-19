@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import type { RuntimeSnapshot } from 'footprintjs';
 import type { CauseGraph } from 'foottrace/cause';
 import { createRecordGraph } from 'foottrace/cause';
@@ -488,8 +490,34 @@ const LEGACY_MEMORY_BYTES = {
     '{"tool":"impact","mode":"recorded-evidence","finding":{"nodes":[],"edges":[],"confidence":"incomplete","gaps":[{"code":"invalid-data","evidence":[]},{"code":"not-collected","nodeId":"symptom","evidence":[]}]},"capture":{"status":"incomplete","reason":"missing-attestation","scope":"root-log","persistence":"memory-only","readSources":"not-collected"},"interpretation":"Not sure of the full impact, because the returned gaps limit the recorded forward slice. Snapshot-only records have no engine-written capture/end attestation. This reader cannot prove a root cause from them, even after a normally finished run."}',
 } as const;
 
+// Foottrace 3.5 added a witness for this graph's single input. Select the exact
+// fixture from the installed manifest, independently of the reply under test.
+function expectedCauseBytes(version: string) {
+  const [major, minor] = version.split('.').map(Number);
+  if (major === 3 && minor === 4) return LEGACY_CAUSE_BYTES;
+  if (major !== 4 && !(major === 3 && minor >= 5)) {
+    throw new Error(`No saved-cause fixture for Foottrace ${version}`);
+  }
+  const root = JSON.parse(LEGACY_CAUSE_BYTES.root_cause);
+  root.finding.candidateEvidence = [{ nodeId: 'root', support: 'only-read' }];
+  return { ...LEGACY_CAUSE_BYTES, root_cause: JSON.stringify(root) };
+}
+
 describe('saved cause: unchanged ordinary hosts', () => {
-  it('retains the exact prior custom-graph and native-missing bytes', async () => {
+  it('pins the evidence boundary for both the installed floor and the candidate', () => {
+    expect(expectedCauseBytes('3.4.0')).toBe(LEGACY_CAUSE_BYTES);
+    const current = expectedCauseBytes('3.5.0');
+    expect(JSON.parse(current.root_cause).finding.candidateEvidence).toEqual([
+      { nodeId: 'root', support: 'only-read' },
+    ]);
+    expect(expectedCauseBytes('4.0.0-rc.0')).toEqual(current);
+    expect(expectedCauseBytes('4.0.0')).toEqual(current);
+    expect(() => expectedCauseBytes('5.0.0')).toThrow('No saved-cause fixture');
+  });
+
+  it('retains the exact custom-graph and native-missing bytes for the installed reader', async () => {
+    const manifest = createRequire(import.meta.url).resolve('foottrace/package.json');
+    const expected = expectedCauseBytes(JSON.parse(readFileSync(manifest, 'utf8')).version);
     const edge = (nodeId: string) => ({
       nodeId,
       kind: 'data' as const,
@@ -518,8 +546,8 @@ describe('saved cause: unchanged ordinary hosts', () => {
     const graphOnly = traceCauseTools({ graph });
     for (const operation of OPERATIONS) {
       const args = operation === 'attention_list' ? {} : { nodeId: 'symptom' };
-      expect(await callTraceTool(legacy, operation, args)).toBe(LEGACY_CAUSE_BYTES[operation]);
-      expect(await callTraceTool(graphOnly, operation, args)).toBe(LEGACY_CAUSE_BYTES[operation]);
+      expect(await callTraceTool(legacy, operation, args)).toBe(expected[operation]);
+      expect(await callTraceTool(graphOnly, operation, args)).toBe(expected[operation]);
       expect(await callTraceTool(ordinary, operation, args)).toBe(LEGACY_MEMORY_BYTES[operation]);
     }
   });

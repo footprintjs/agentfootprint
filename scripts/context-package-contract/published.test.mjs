@@ -86,8 +86,8 @@ test('four strict fresh roots, independent caches, real graph guards and exact o
     assert.deepEqual(handle.receipt.proofRefs.source, ports.producerProofRefs.source);
     const metadata = readJson(join(request.rootRealPath, 'package.json'));
     assert(!Object.hasOwn(metadata, 'devDependencies'));
-    assert.equal(metadata.dependencies.footprintjs, '15.0.0');
-    assert.equal(metadata.dependencies.foottrace, '3.4.0');
+    assert.equal(metadata.dependencies.footprintjs, '15.2.0');
+    assert.equal(metadata.dependencies.foottrace, '4.0.0');
     if (caseId.startsWith('source-'))
       assert.deepEqual(metadata.peerDependencies, f.manifest.peerDependencies);
     else assert.equal(metadata.name, 'agentfootprint-context-package-consumer');

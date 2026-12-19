@@ -549,6 +549,6 @@
   },
   "dependencies": {
     "contextfootprint": "0.1.1",
-    "foottrace": "^3.4.0"
+    "foottrace": "^3.4.0 || ^4.0.0"
   }
 }

@@ -110,10 +110,12 @@ exclusive capabilities or measured superiority in answer accuracy.
 npm install agentfootprint footprintjs
 ```
 
-AgentFootprint accepts FootPrintJS `^14.11.0 || ^15.0.0` as a peer and installs Foottrace
-`^3.4.0` as a dependency. If your app also reads records, align its Foottrace
-dependency and run `npm ls foottrace --all` to check that the engine and agent
-share one physical copy. Unsupported evidence stays unknown.
+AgentFootprint accepts FootPrintJS `^14.11.0 || ^15.0.0` as a peer and Foottrace
+`^3.4.0 || ^4.0.0` as a dependency. Use FootPrintJS 15.2 or later in the 15.x
+line with Foottrace 4. Keep Foottrace 3 with older engines. If the app reads
+records directly, choose a reader that also satisfies the engine's peer range.
+Run `npm ls foottrace --all` to confirm one shared copy. Unsupported evidence
+stays unknown.
 
 ```typescript
 import { Agent, defineTool } from 'agentfootprint';
