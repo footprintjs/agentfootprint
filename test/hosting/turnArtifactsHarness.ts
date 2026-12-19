@@ -15,12 +15,7 @@ import type { ArtifactMeta } from '../../src/index.js';
 import type { AgentfootprintEvent } from '../../src/events.js';
 import { mock } from '../../src/llm-providers.js';
 import { askHuman } from '../../src/core/pause.js';
-import {
-  HostClosedError,
-  IdentityNotVerifiedError,
-  memorySessions,
-  standingAgent,
-} from '../../src/hosting/index.js';
+import { HostClosedError, memorySessions, standingAgent } from '../../src/hosting/index.js';
 import type {
   AgentHost,
   ArtifactWireRequest,
@@ -28,36 +23,18 @@ import type {
   HostHandle,
   HostHandler,
   HostReply,
-  IdentityVerifier,
   PendingAsk,
   SessionLifecycle,
   SessionWireRequest,
   StandingAgentOptions,
   TurnArtifacts,
-  VerifiedIdentity,
 } from '../../src/hosting/index.js';
+import { verifier } from './testIdentity.js';
 
-export const ALICE = { authorization: 'Bearer tok-alice' } as const;
-export const BOB = { authorization: 'Bearer tok-bob' } as const;
+export { ALICE, BOB, verifier } from './testIdentity.js';
 
 /** A WELL-FORMED ref (`art_` + 22) that was never minted — "not found", not "malformed". */
 export const NEVER_MINTED = `art_${'N'.repeat(22)}`;
-
-/** Accepts two tokens; refuses everything else by class. */
-export function verifier(): IdentityVerifier {
-  const accepted: Record<string, VerifiedIdentity> = {
-    'tok-alice': { userId: 'alice' },
-    'tok-bob': { userId: 'bob' },
-  };
-  return {
-    verify(token: string): Promise<VerifiedIdentity> {
-      const found = accepted[token];
-      return found === undefined
-        ? Promise.reject(new IdentityNotVerifiedError('unverifiable', false))
-        : Promise.resolve(found);
-    },
-  };
-}
 
 /** Everything a caller can observe about one delivered request. */
 export interface Delivered {

@@ -14,7 +14,7 @@ import {
   type NodeHostHandle,
 } from '../../../src/hosting/index.js';
 import { inProcessHost, type DeliveredReply } from '../testHost.js';
-import { ALICE, BOB, verifier } from '../turnArtifactsHarness.js';
+import { ALICE, BOB, verifier } from '../testIdentity.js';
 import { financeChart, lookupVip } from '../../core/nestedToolApprovals/finance.js';
 import { registerFinance } from '../../core/nestedToolApprovals/financeGuide.js';
 
