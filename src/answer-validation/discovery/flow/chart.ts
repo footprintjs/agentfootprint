@@ -8,7 +8,7 @@ import {
 } from '../policy/index.js';
 import type { FindingGrant, FindingField, FindingRead, FindingStop } from '../types.js';
 import { captureFindingProof } from '../replay/capture.js';
-import type { Turn, Attempt } from './dispatch.js';
+import type { FindingTurn, Attempt } from './dispatch.js';
 import { propose } from './recover.js';
 import { check, verify } from './verify.js';
 
@@ -48,7 +48,7 @@ interface State {
 }
 
 /** The graph carries approved facts. Capabilities and complete receipts remain in the host. */
-export async function runFact(turn: Turn, request: FindingRequest) {
+export async function runFact(turn: FindingTurn, request: FindingRequest) {
   const attempts: Attempt[] = [];
   let selected: FinderSelection;
   let next: FindingRead | undefined;

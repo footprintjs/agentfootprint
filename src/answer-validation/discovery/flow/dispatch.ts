@@ -102,4 +102,4 @@ export function turn(plan: FindingPlan, host: FindingHost, signal?: AbortSignal)
   }
   return { spent, guard, execute, host, plan, signal, invalid: () => invalid };
 }
-export type Turn = ReturnType<typeof turn>;
+export type FindingTurn = ReturnType<typeof turn>;

@@ -6,7 +6,7 @@ import type {
   FindingRequest,
 } from '../policy/index.js';
 import type { FindingField, FindingStop } from '../types.js';
-import { permitted, type Attempt, type Turn } from './dispatch.js';
+import { permitted, type Attempt, type FindingTurn } from './dispatch.js';
 
 // Same-snapshot repairs are replacement scans. An unsuccessful repair cannot erase a
 // known partial, and a delta cannot pose as a complete replacement of that search.
@@ -50,7 +50,7 @@ export function check(
 }
 
 export function verify(
-  turn: Turn,
+  turn: FindingTurn,
   request: FindingRequest,
   selected: FinderSelection,
   attempts: Attempt[],
