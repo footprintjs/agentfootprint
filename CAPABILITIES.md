@@ -22,6 +22,7 @@ not in this table, search `src/index.ts` for the nearest noun before writing cod
 
 | If you are about to build… | It is | Where | Since |
 |---|---|---|---|
+| Explain a withheld finding and replay the original and replacement decisions | `FindingReviewRecord` | `src/answer-validation/discovery/investigation/types.ts` | 22.1.0 |
 | Show optional What was checked notes for an authorized reply without rerunning the agent | `answerDelivery` | `src/hosting/answerDelivery/index.ts` | 22.0.0 |
 | Deliver one settled turn to independently authorized chat, summary and handoff readers | `guardedTurn` | `src/hosting/answerDelivery/guarded.ts` | 22.0.0 |
 | Trace a disputed finding to its context and review one replacement without repeating a lookup | `FindingInvestigation` | `src/answer-validation/discovery/investigation/types.ts` | 22.0.0 |
