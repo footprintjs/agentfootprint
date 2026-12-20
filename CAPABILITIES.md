@@ -22,6 +22,11 @@ not in this table, search `src/index.ts` for the nearest noun before writing cod
 
 | If you are about to build… | It is | Where | Since |
 |---|---|---|---|
+| Show optional What was checked notes for an authorized reply without rerunning the agent | `answerDelivery` | `src/hosting/answerDelivery/index.ts` | 22.0.0 |
+| Deliver one settled turn to independently authorized chat, summary and handoff readers | `guardedTurn` | `src/hosting/answerDelivery/guarded.ts` | 22.0.0 |
+| Choose among recovery strategies or pin a policy for a requested fact | `findEvidence` | `src/answer-validation/discovery/index.ts` | 22.0.0 |
+| Resolve a whole request to a unique set of required facts from an application vocabulary | `planRequestedFacts` | `src/answer-validation/requestedFacts/fromQuestion.ts` | 22.0.0 |
+| Decode structured answers, compare JSON formatting and values, and replay exact object fields in a declared order | `decodeStructuredAnswer` | `src/answer-validation/structured/decode.ts` | 22.0.0 |
 | Check a withdrawal or false confession against the original executions | `assessActionAcknowledgment` | `src/answer-validation/correction/acknowledgment.ts` | 21.12.0 |
 | Distinguish observed matches from an established absence | `assessFinding` | `src/answer-validation/discovery/policy/assess.ts` | 21.12.0 |
 | Bind a challenged assertion to one authenticated response | `bindActionClaim` | `src/answer-validation/correction/binding.ts` | 21.12.0 |
