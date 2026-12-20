@@ -15,6 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   **Optional What was checked notes** give each authorized destination a separate view of the checks. Warnings stay in the reply even when the notes are off.
 
+- **Native Anthropic structured output requires a complete turn.** A stream missing its terminal event or a tool call with a mismatched stop reason now fails even if the text parses. A refusal ends the attempt without a retry or tool call. A parser or rewrite cannot rescue ambiguous JSON such as duplicate keys.
+
+  **To migrate**, handle an incomplete turn as a terminal provider error. Expect a single JSON value with unique keys and numbers that retain their precision. A complete turn with invalid JSON can still receive a schema retry within the configured limits.
+
+- **Schema retries now respect the remaining budget.** The `retries` option on `.outputSchema()` sets a maximum. Even an ordinary schema failure stops requesting corrections at the iteration limit, after wrap-up or when the cost budget triggers `halt`. A cost warning alone still allows a retry.
+
+  **To migrate**, budget an iteration for each correction and handle `OutputSchemaError` if the agent runs out of attempts. Time checks and enforced negative claims still prevent a further schema retry once they have spent their shared repair. The builder continues to reject combining `.answerReview()` with `.outputSchema()`.
+
 ### Added
 
 - **Share a checked answer across chat, summaries and handoffs.** A trusted vocabulary can now select the full set of requested facts before execution. Each destination rechecks access and receives a settled projection. New finding proofs carry the original commit positions for replay. Earlier proofs remain readable without a cursor position.
@@ -23,7 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   An omitted field from a successful shared lookup is now reported as unverified. The explanation no longer claims that the tool returned that field.
 
-- **Review a proposed finding against the same scoped search.** An optional investigation policy binds context before the first read, attaches a test to an authorized recovery and checks a replacement draft without another lookup. Incomplete searches and stale references can no longer establish absence. Typed Anthropic responses reject ambiguous JSON, incomplete turns and attempts to reverse a failed parse.
+- **Review a proposed finding against the same scoped search.** An optional investigation policy binds context before the first read, attaches a test to an authorized recovery and checks a replacement draft without another lookup. Incomplete searches and stale references can no longer establish absence.
 
   Separate the declaration, observation and verdict in a native chart. A checked boolean distinguishes false from missing data. An unsupported assertion is excluded from copyable findings on a guarded revision while the original declaration remains available for review.
 
