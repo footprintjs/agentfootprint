@@ -21,7 +21,7 @@
  *   announceHeld(scope, { chosen: 'negative-recheck', rationale, reasons })
  *
  * Keyed by the stage's own scope object (the per-invocation channel
- * `prepareFinal.ts` · `RAILS_REFUSED` uses), so no state is written and an
+ * `prepareFinal/capture.ts` · `RAILS_REFUSED` uses), so no state is written and an
  * agent without such a wrapper never holds anything.
  */
 
