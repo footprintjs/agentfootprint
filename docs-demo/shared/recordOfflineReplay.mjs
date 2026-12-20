@@ -1,7 +1,7 @@
 import { deepStrictEqual, ok } from 'node:assert/strict';
 import { weatherAnswer, weatherInput } from '../scripts/quick-start-weather.mjs';
 
-export function assertOfflineReplayTrace(trace) {
+export function assertOfflineReplayTrace(trace, { settled = false } = {}) {
   deepStrictEqual(trace.version, 1);
   deepStrictEqual(trace.redaction, 'pii');
   ok(trace.structure && typeof trace.structure === 'object', 'Replay needs the serialized chart');
@@ -19,22 +19,25 @@ export function assertOfflineReplayTrace(trace) {
   deepStrictEqual(tools[0].toolName, 'weather');
   deepStrictEqual(tools[0].args, '[redacted]');
   deepStrictEqual(tools[1].result, '[redacted]');
+  // The published demo pins the earlier call-text contract. The current
+  // library holds draft content at both call boundaries.
+  const finalCall = settled ? '[0 chars]' : `[${weatherAnswer.length} chars]`;
   const replies = events.filter(({ type }) => type === 'llm.end');
   deepStrictEqual(replies.map(({ content, toolCallCount }) => [content, toolCallCount]), [
     ['[0 chars]', 1],
-    [`[${weatherAnswer.length} chars]`, 0],
+    [finalCall, 0],
   ]);
   ok(events.some(({ type, target }) => type === 'loop.iteration' && target === 'LLM'));
 }
 
 // Current and published libraries each supply their own redactor and serializer.
-export async function recordOfflineReplay(agent, { redactContent, stringifySnapshot }) {
+export async function recordOfflineReplay(agent, { redactContent, stringifySnapshot, settled = false }) {
   const dev = agent.enable.localObservability({ redact: redactContent });
   try {
     deepStrictEqual(await agent.run({ message: weatherInput }), weatherAnswer);
     const bytes = stringifySnapshot(dev.getTrace());
     const trace = JSON.parse(bytes);
-    assertOfflineReplayTrace(trace);
+    assertOfflineReplayTrace(trace, { settled });
     return { trace, bytes };
   } finally {
     dev.unsubscribe();

@@ -11,3 +11,5 @@ declaration for the final answer. It loads the established formatter only under
 the time layer. No interpretation or persisted display copy is introduced.
 Tests: `test/time/viewer-display-run.test.ts` and
 `test/time/viewer-display-continuity.test.ts`.
+
+`capture.ts` keeps the shared payload writer with its refusal and script wrappers. Private per-scope state stays in that module. The facade chooses the composer and the time of release.
