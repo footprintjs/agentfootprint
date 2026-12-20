@@ -327,7 +327,11 @@ describe('ordinary lexical correction respects the remaining budget', () => {
         const run = agent.run({ message: question });
         if (!allowed && posture === 'rails')
           await expect(run).rejects.toThrow(UnsupportedValuesError);
-        else await expect(run).resolves.toBe(allowed ? clarification : draft);
+        else if (allowed) await expect(run).resolves.toBe(clarification);
+        else
+          await expect(run).resolves.toBe(
+            `${draft}\n\n---\n\nNot sure — names or numbers in the answer appear in no tool result.`,
+          );
         expect(requests).toHaveLength(allowed ? 2 : 1);
         const checks = events.filter((e) => e.name === 'agentfootprint.agent.evidence_checked');
         expect(checks.map((e) => e.payload.action)).toEqual(

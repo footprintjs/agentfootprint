@@ -2,6 +2,7 @@ import {
   failedTimeCandidate,
   timeJudgementOf,
   revisionAvailable,
+  revisionBudgetAvailable,
   type TimeJudgement,
 } from './timeJudgement.js';
 import { acceptedBeforeChain, judgeTimeCandidate } from './timeCandidate.js';
@@ -670,10 +671,8 @@ function judgeEvidence(
     return undefined;
   }
 
-  // A revision is worth asking for only when the posture allows one, the turn
-  // has not already spent it, and no LIMIT just refused to run another turn
-  // (a correction would spend an iteration the limit denied — the step
-  // nudge's `cut-short` reasoning).
+  // The library can request one revision within the existing turn and cost
+  // limits. A time claim also shares the answer review allowance.
   const mayRevise =
     gate.posture !== 'assist' &&
     !afterRevision &&
@@ -682,7 +681,7 @@ function judgeEvidence(
     // on one would be an accusation from a half-read corpus, so a truncated
     // index downgrades every posture to record-only.
     (overclaim || !verdict.evidenceTruncated) &&
-    revisionAvailable(scope);
+    (decision === undefined ? revisionBudgetAvailable(scope) : revisionAvailable(scope));
 
   if (mayRevise) {
     // The revised draft keeps today's filing: its recency and contingent rows
@@ -701,6 +700,7 @@ function judgeEvidence(
             ...new Set(turnScripts.current.map((row) => row.tool)),
           ]);
     scope.evidenceUnsupported = {
+      ...(overclaim && !verdict.evidenceTruncated && !values.length && { timeOnly: true as const }),
       values,
       candidates: verdict.candidates,
       lookedUp: verdict.lookedUp,

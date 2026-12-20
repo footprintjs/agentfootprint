@@ -35,13 +35,18 @@ export async function timeJudgementOf(
 }
 
 /** A plain final answer can exhaust the budget without triggering a tool stop. */
-export function revisionAvailable(scope: Scope): boolean {
+export function revisionBudgetAvailable(scope: Scope): boolean {
   return (
     scope.iteration < scope.maxIterations &&
     scope.wrapUpAsked !== true &&
-    scope.answerReviewSpent !== true &&
     !(scope.costBudgetHit === true && scope.costBudgetOnExceed === 'halt')
   );
+}
+
+/* Time and schema repair share the review opportunity. The ordinary
+ * names-and-numbers check has its own once-per-turn latch. */
+export function revisionAvailable(scope: Scope): boolean {
+  return revisionBudgetAvailable(scope) && scope.answerReviewSpent !== true;
 }
 
 /** A rejected schema gives the projector no canonical value. Preserve

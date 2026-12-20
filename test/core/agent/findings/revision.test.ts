@@ -124,10 +124,10 @@ describe('revision view of model declarations', () => {
     const frame = findingsContext([result], row('0xEF0101'), undefined, review);
     expect(frame).not.toContain('0xEF0101');
   });
-  it('withholds notes on the live request when the carrier has been masked', () => {
+  function liveFrame(evidenceUnsupported: unknown) {
     const scope = {
       evidenceRecovery: { instruction: EVIDENCE_RECOVERY_PREFIX + 'test', iteration: 4 },
-      evidenceUnsupported: 'REDACTED',
+      evidenceUnsupported,
     };
     const request = requestOnlyMessages(
       scope as unknown as Parameters<typeof requestOnlyMessages>[0],
@@ -143,9 +143,23 @@ describe('revision view of model declarations', () => {
         withheld: null,
       },
     );
-    const frame = request[0]!.message.content;
-    expect(parse(frame).review.status).toBe('unavailable');
-    expect(frame).not.toContain('75');
+    return request[0]!.message.content;
+  }
+  it('requires explicit time-only feedback before treating an empty list as complete', () => {
+    const get = vi.fn(() => []);
+    for (const carrier of [
+      'REDACTED',
+      { values: [] },
+      Object.defineProperty({}, 'values', { get }),
+    ]) {
+      const frame = liveFrame(carrier);
+      expect(parse(frame).review.status).toBe('unavailable');
+      expect(frame).not.toContain('75');
+    }
+    expect(get).not.toHaveBeenCalled();
+    expect(parse(liveFrame({ timeOnly: true, values: [] })).data.facts[0].assertions[0].value).toBe(
+      75,
+    );
   });
   it('fails closed when flags or ledger are unavailable, without invoking hooks', () => {
     const get = vi.fn(() => 'hidden');

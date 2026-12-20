@@ -14,6 +14,14 @@ export interface FindingsRevision {
   readonly unsupported: unknown;
 }
 
+/** A clipped checkpoint can resemble an empty lexical check. Require the explicit reason. */
+export function timeOnlyRevision(carrier: unknown): boolean {
+  if (!carrier || typeof carrier !== 'object') return false;
+  const marker = Object.getOwnPropertyDescriptor(carrier, 'timeOnly')?.value;
+  const values = Object.getOwnPropertyDescriptor(carrier, 'values')?.value;
+  return marker === true && Array.isArray(values) && values.length === 0;
+}
+
 /** Read only the bounded guard verdict. Never parse a draft, tool result or host instructions. */
 export function revisionFilter({ unsupported }: FindingsRevision) {
   // A checkpoint or saved record may be masked. Read no neighbouring
