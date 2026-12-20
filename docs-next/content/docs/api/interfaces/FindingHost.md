@@ -4,15 +4,23 @@ title: FindingHost
 
 # Interface: FindingHost
 
-Defined in: [src/answer-validation/discovery/types.ts:79](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L79)
+Defined in: [src/answer-validation/discovery/types.ts:81](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L81)
 
 ## Properties
+
+### investigation?
+
+> `readonly` `optional` **investigation?**: [`FindingInvestigation`](/docs/api/interfaces/FindingInvestigation)
+
+Defined in: [src/answer-validation/discovery/types.ts:82](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L82)
+
+***
 
 ### recoveryStrategies?
 
 > `readonly` `optional` **recoveryStrategies?**: readonly [`RecoveryStrategy`](/docs/api/interfaces/RecoveryStrategy)[]
 
-Defined in: [src/answer-validation/discovery/types.ts:81](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L81)
+Defined in: [src/answer-validation/discovery/types.ts:84](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L84)
 
 Optional host-only code. Registration does not grant a read.
 
@@ -22,7 +30,7 @@ Optional host-only code. Registration does not grant a read.
 
 > **authorize**(`read`): [`FindingGrant`](/docs/api/interfaces/FindingGrant) \| `undefined`
 
-Defined in: [src/answer-validation/discovery/types.ts:83](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L83)
+Defined in: [src/answer-validation/discovery/types.ts:86](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L86)
 
 Recheck caller, scope, binding, operation, source revision and charge synchronously.
 
@@ -42,7 +50,7 @@ Recheck caller, scope, binding, operation, source revision and charge synchronou
 
 > **canUse**(`read`, `occurrence`): `boolean`
 
-Defined in: [src/answer-validation/discovery/types.ts:95](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L95)
+Defined in: [src/answer-validation/discovery/types.ts:98](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L98)
 
 Current permission to interpret and release a result. Never inferred from dispatch.
 
@@ -66,7 +74,7 @@ Current permission to interpret and release a result. Never inferred from dispat
 
 > **dispatch**(`read`, `grant`, `signal?`): `Promise`\<\{ `inputId`: `string`; `receipt`: [`FindingReceipt`](/docs/api/interfaces/FindingReceipt); `resultId`: `string`; \}\>
 
-Defined in: [src/answer-validation/discovery/types.ts:85](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L85)
+Defined in: [src/answer-validation/discovery/types.ts:88](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L88)
 
 Normal host tool dispatch. Return the projected receipt of this exact served result.
 

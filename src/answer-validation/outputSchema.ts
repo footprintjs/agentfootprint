@@ -110,7 +110,11 @@ export interface OutputSchemaParser<T> {
  *     express is refused at build. The parser still judges every answer
  *     against the full contract, and a `stop_reason` of `'refusal'`,
  *     `'max_tokens'` or `'model_context_window_exceeded'` fails the attempt by
- *     name even when the text parses (a refusal is not re-asked).
+ *     name even when the text parses (a refusal is not re-asked). The same
+ *     checks apply when `'auto'` actually uses native output. The completed
+ *     response must contain one bare JSON value with unique object keys and
+ *     lossless numbers, up to 1 MiB and depth 100. Use `runTyped()` to enforce
+ *     admission at delivery. Stream tokens are drafts.
  */
 export type OutputSchemaStrategy = 'auto' | 'instruct' | 'tool-forced' | 'native';
 

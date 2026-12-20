@@ -4,7 +4,7 @@ title: FindingPlan
 
 # Interface: FindingPlan
 
-Defined in: [src/answer-validation/discovery/types.ts:98](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L98)
+Defined in: [src/answer-validation/discovery/types.ts:101](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L101)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/answer-validation/discovery/types.ts:98](https://github.com/foo
 
 > `readonly` **budget**: `object`
 
-Defined in: [src/answer-validation/discovery/types.ts:101](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L101)
+Defined in: [src/answer-validation/discovery/types.ts:104](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L104)
 
 #### cost
 
@@ -32,7 +32,7 @@ Defined in: [src/answer-validation/discovery/types.ts:101](https://github.com/fo
 
 > `readonly` `optional` **delivery?**: `"review"` \| `"strict"`
 
-Defined in: [src/answer-validation/discovery/types.ts:106](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L106)
+Defined in: [src/answer-validation/discovery/types.ts:109](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L109)
 
 Review retains safe partials. Strict withholds all fields on any unresolved fact.
 
@@ -42,7 +42,7 @@ Review retains safe partials. Strict withholds all fields on any unresolved fact
 
 > `readonly` **finders**: readonly [`FinderSpec`](/docs/api/interfaces/FinderSpec)[]
 
-Defined in: [src/answer-validation/discovery/types.ts:100](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L100)
+Defined in: [src/answer-validation/discovery/types.ts:103](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L103)
 
 ***
 
@@ -50,7 +50,7 @@ Defined in: [src/answer-validation/discovery/types.ts:100](https://github.com/fo
 
 > `readonly` `optional` **recovery?**: readonly [`FindingAction`](/docs/api/type-aliases/FindingAction)[]
 
-Defined in: [src/answer-validation/discovery/types.ts:103](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L103)
+Defined in: [src/answer-validation/discovery/types.ts:106](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L106)
 
 No extra reads by default. At most one approved follow-up per requested fact.
 
@@ -60,7 +60,7 @@ No extra reads by default. At most one approved follow-up per requested fact.
 
 > `readonly` `optional` **recoveryOverrides?**: readonly [`RecoveryOverride`](/docs/api/interfaces/RecoveryOverride)[]
 
-Defined in: [src/answer-validation/discovery/types.ts:104](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L104)
+Defined in: [src/answer-validation/discovery/types.ts:107](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L107)
 
 ***
 
@@ -68,4 +68,4 @@ Defined in: [src/answer-validation/discovery/types.ts:104](https://github.com/fo
 
 > `readonly` **requests**: readonly [`FindingRequest`](/docs/api/interfaces/FindingRequest)[]
 
-Defined in: [src/answer-validation/discovery/types.ts:99](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L99)
+Defined in: [src/answer-validation/discovery/types.ts:102](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L102)

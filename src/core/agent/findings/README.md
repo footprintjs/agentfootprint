@@ -40,6 +40,31 @@ legs with a new host configuration. Replay reads these call facts, uses the
 same composer, reads compatible absent-discriminator records with the legacy formatter,
 and reports unsupported or affected legacy layouts/bounds as `findings-layout`.
 
+### Guarded revision
+
+With `guard` or `rails` and `quote-facts`, the fixed instruction directs the
+model to the available tool results. The model's standing remains a declaration.
+An unsupported lexical token in the rejected answer selects
+`late-v2-guarded` on the existing correction. Its separate `review` describes
+a missing match. It cannot establish a contradictory observation, a verified
+field or a diagnosis. Those claims require an independently bound comparison.
+
+`revision.ts` removes a matching assertion as a unit, including compound
+values, and preserves unrelated siblings. Only whole tokens and the ordinary
+quantity spellings are compared. The comparison has no field, unit or scope
+binding. Two model notes with the same unsupported spelling can both be
+withheld. The original ledger and the result messages retain their normal
+history and visibility rules. A collapsed ticket remains a ticket. The frame
+never fetches hidden evidence or copies a result body. Signed historical
+prefixes stay intact. The latest frame governs the revision.
+
+The same bounded projection is used on replay. Unavailable, clipped, saturated or
+masked flags yield an unknown view, including a crash resume that restores
+the pending instruction without the structured flags. A departed or ambiguous
+result cannot contribute its note on the correction. Older layouts retain
+their recorded meaning. This adds no turn, changes no delivery verdict and
+does not validate prose negation.
+
 The sections "Served (step 3)", "The offer (packet 6)", and "The answer-turn
 ask (packet 7)" retain the legacy system piece, schema enum, and `FINDINGS_ANSWER_ASK`
 for replay. Live requests use DATA, `collapseJudged`, and the `quote-facts` sentence

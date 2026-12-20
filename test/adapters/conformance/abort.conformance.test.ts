@@ -44,6 +44,7 @@ const HELPER_FILES: Readonly<Record<string, string>> = {
   'anthropicMessageProjection.ts': 'messages-to-wire projection',
   'anthropicMessagesWire.ts': 'the shared Anthropic body and SSE assembly',
   'anthropicModels.ts': 'the Claude model-facts table',
+  'anthropicNativeTurn.ts': 'synchronous stop reason and tool block check without a transport',
   'anthropicReplayLayout.ts': 'thinking-replay content layout',
   'anthropicThinkingReplay.ts': 'thinking-replay preparation',
   'anthropicThinkingWire.ts': 'thinking request shapes per model',

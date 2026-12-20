@@ -6,7 +6,7 @@ title: isSchemaCheckMessage
 
 > **isSchemaCheckMessage**(`msg`): `boolean`
 
-Defined in: [src/core/agent/outputEnforcement.ts:244](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/outputEnforcement.ts#L244)
+Defined in: [src/core/agent/outputEnforcement.ts:251](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/outputEnforcement.ts#L251)
 
 True when this message is a correction a previous attempt wrote.
 

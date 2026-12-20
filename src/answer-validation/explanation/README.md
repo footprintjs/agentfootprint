@@ -92,3 +92,12 @@ grant, altered statement or withheld answer yields neither text nor badge.
 Neither reader changes the wire format, assessment, or delivery policy.
 
 A returned lookup proves only that the tool responded. A shared lookup can return one field while another is missing. For an omitted value the reader reports the verification gap without claiming that the source supplied or lacked that field.
+
+### Reopening absence evidence
+
+A scoped no-match carries a digest of the candidate and the ordered comparison
+roles. An established negative carries a digest of its full result occurrences.
+This prevents another check at the same index or another run at the same ordinal
+from silently replacing the original evidence. Older reports without those
+bindings cannot reopen a no-match or an Established badge. The host must still
+authenticate the records and authorize display.

@@ -6,4 +6,4 @@ title: AnswerNegatives
 
 > **AnswerNegatives** = `AnswerNegativesPayload`
 
-Defined in: [src/core/agent/negativeClaims/delivery.ts:51](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/negativeClaims/delivery.ts#L51)
+Defined in: [src/core/agent/negativeClaims/delivery.ts:52](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/negativeClaims/delivery.ts#L52)

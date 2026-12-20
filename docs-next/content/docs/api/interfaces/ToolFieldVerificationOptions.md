@@ -26,7 +26,7 @@ The synchronous grant check runs before reading and through final admission.
 Defined in: [src/answer-validation/verification/fields/index.ts:35](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/index.ts#L35)
 
 One to 32 distinct non-sensitive top-level keys in replay order.
-Name each requirement with a key and its kind, 'text', 'count' or 'measurement'.
+Name each requirement with a key and its kind, 'boolean', 'text', 'count' or 'measurement'.
 
 ***
 

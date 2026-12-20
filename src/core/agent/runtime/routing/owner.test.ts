@@ -211,6 +211,15 @@ for (const mode of MODES) {
     });
 
     it('native truncation gets only one no-tools shape correction', async () => {
+      const f = fixture(mode, [{ content: GOOD, stopReason: 'max_tokens' }, GOOD], 3, true);
+      const answer = await f.agent.run(INPUT);
+      expect(String(answer)).toContain('record-composed');
+      expect(f.requests).toHaveLength(4);
+      expect(f.requests[3]?.tools ?? []).toEqual([]);
+      expect(f.write).toHaveBeenCalledTimes(1);
+    });
+
+    it('withholds the correction if the model requests a tool despite the no-tools rule', async () => {
       const f = fixture(
         mode,
         [
@@ -221,11 +230,12 @@ for (const mode of MODES) {
         3,
         true,
       );
-      const answer = await f.agent.run(INPUT);
-      expect(String(answer)).toContain('record-composed');
+      await expect(f.agent.run(INPUT)).rejects.toBeInstanceOf(AnswerValidationError);
+      expect(f.agent.outputContractUnmet()?.error).toContain('tool_use');
       expect(f.requests).toHaveLength(4);
       expect(f.requests[3]?.tools ?? []).toEqual([]);
       expect(f.write).toHaveBeenCalledTimes(1);
+      expect(await assistantMemory(f.store)).toEqual([]);
     });
   });
 }

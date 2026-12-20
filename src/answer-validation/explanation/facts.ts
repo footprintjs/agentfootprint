@@ -1,7 +1,12 @@
 import { claimShapeOf } from '../../integrity/unsupported-claim/evaluate.js';
 import { isPlaceholder } from '../../redaction/marker.js';
 import { candidateAt } from '../paths.js';
-import { bindingDigest, coversRequest } from '../requestedFacts/record.js';
+import {
+  bindingDigest,
+  coversRequest,
+  noMatchDigest,
+  scopedNoMatch,
+} from '../requestedFacts/record.js';
 import type { RequestedFactResult, RequestedFactsReport } from '../requestedFacts/types.js';
 import { displayField } from '../scope/fields.js';
 import { knownScope, type KnownScope } from '../scope/read.js';
@@ -126,7 +131,8 @@ function explain(
           !incomparable &&
           !['checked-pass', 'not-applicable', 'checked-fail'].includes(check.disposition)))) ||
     (lookup === 'no-match' &&
-      (check?.lookup !== 'no-match' || check.disposition !== 'not-applicable'))
+      (!scopedNoMatch(report.checks, path, check, time, item.timeCheckIndex) ||
+        item.noMatchDigest !== noMatchDigest(item, report.checks, report.candidateDigest)))
   )
     return uncertainty(label);
 

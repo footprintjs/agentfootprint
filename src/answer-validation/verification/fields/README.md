@@ -109,3 +109,7 @@ the host's own logging remain subject to their existing privacy controls.
 
 See [live Agent cases](../../../../test/answer-validation/verification/servedFields.test.ts)
 and the [served-field example](../../../../examples/features/140-tool-field-verification.ts).
+
+## Boolean observations
+
+Declare an explicit `{ key: 'active', kind: 'boolean' }` field. Both true and false are evidence. A string, number, missing observation or expired grant cannot stand in for either. A negative sentence in arbitrary prose still requires a typed declaration. Render the claim from the verified field.

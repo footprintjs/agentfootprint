@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { absent, absentWest, empty, read } from './policy/fixture.js';
+import { walk } from './replay/fixture.js';
 import { fact, pin, plugin, recovery, setup, source, type Strategy } from './strategies.fixture.js';
 
 describe('recovery strategy selection', () => {
@@ -125,6 +126,47 @@ it.each([true, false])(
   },
 );
 
+it.each([
+  ['review', 1, 'review'],
+  ['strict', 1, 'withheld'],
+  ['review', 97, 'verified'],
+] as const)(
+  'requires a replacement that covers the earlier empty scan (%s, %i)',
+  async (delivery, examined, expected) => {
+    const scopes = ['east'];
+    const x = setup([], {
+      requests: [{ ...fact, scopes }],
+      finders: [{ ...source, scopes }],
+      recovery: ['read-missing-portion'],
+      delivery,
+    });
+    x.host.dispatch = async ({ scope, action }, { inputId }) => {
+      const receipt =
+        action === 'initial'
+          ? { ...empty, examined: 96, gaps: true, complete: false }
+          : { ...absentWest, scope, examined };
+      return {
+        inputId,
+        resultId: receipt.occurrence,
+        receipt: { ...receipt, observedAt: Date.now() },
+      };
+    };
+    const report = await x.run();
+    expect(report).toMatchObject({ reads: 2, delivery: expected });
+    if (expected === 'withheld') {
+      expect(report).toMatchObject({ fields: [], proofs: [] });
+      return;
+    }
+    const status = expected === 'review' ? 'unknown' : 'absent-in-scope';
+    const reason = expected === 'review' ? 'conflicting-evidence' : 'established';
+    expect(report.fields[0]).toMatchObject({ status, reason, observations: [] });
+    const { record, pin } = report.proofs[0];
+    const steps = await walk({ pin, read: () => record, authorize: () => true });
+    expect(steps[0].facts).toEqual({ answer: status });
+    expect(steps.find((s) => s.stage === 'verify')?.facts).toEqual({ verdict: status, reason });
+  },
+);
+
 it('binds the plugin and the pinned choice before the first await', async () => {
   const choice = { ...plugin };
   const selected = { ...pin };
@@ -235,3 +277,32 @@ describe('built-in recovery with no matching plugin', () => {
     });
   });
 });
+
+it.each([
+  ['existence', 1, 'verified'],
+  ['measurement', 1, 'withheld'],
+  ['measurement', 97, 'verified'],
+] as const)(
+  'checks replacement coverage for %s with %i examined rows',
+  async (intent, examined, delivery) => {
+    const scopes = ['east'];
+    const x = setup(
+      [],
+      {
+        requests: [{ ...fact, scopes, intent }],
+        finders: [{ ...source, scopes, intent }],
+        delivery: 'strict',
+        recovery: ['read-missing-portion'],
+      },
+      { examined: 96, complete: false, gaps: true },
+    );
+    const dispatch = x.host.dispatch;
+    x.host.dispatch = async (attempt, grant) => {
+      const result = await dispatch(attempt, grant);
+      if (attempt.action !== 'initial')
+        Object.assign(result.receipt, { examined, matches: 1, usable: 1 });
+      return result;
+    };
+    expect(await x.run()).toMatchObject({ reads: 2, delivery });
+  },
+);

@@ -2,8 +2,9 @@ import type { TypedScope } from 'footprintjs';
 import type { LLMMessage, LLMToolSchema } from '../../../../provider-contract/types.js';
 import { NATIVE_RECOVERY_FRAME_PREFIX } from '../../../../lib/saidByPerson.js';
 import type { ToolsWithheld } from '../../composeRequest.js';
-import { evidenceConclusionLine } from '../../evidence/recovery.js';
+import { EVIDENCE_RECOVERY_PREFIX, evidenceConclusionLine } from '../../evidence/recovery.js';
 import { FINDINGS_LAYOUT, findingsContext, findingsContextBytes } from '../../findings/context.js';
+import { GUARDED_FINDINGS_LAYOUT } from '../../findings/revision.js';
 import type { FindingsLedger } from '../../findings/types.js';
 import type { RequestOnlyMessage } from '../../requestTurn/replayPrefix.js';
 import type { AgentState } from '../../types.js';
@@ -97,11 +98,21 @@ export function requestOnlyMessages(
   if (deps.hasFindingsLedger === true) {
     // A resumed leg can have a different host configuration from its checkpoint.
     // Record the layout actually used by THIS call; replay reads its commit.
-    scope.findingsLayout = FINDINGS_LAYOUT;
+    // A crash checkpoint keeps the recovery but may lack the structured
+    // flags. In that case withhold notes rather than revive a disputed value.
+    const recovery = deps.hasEvidenceRecovery === true ? scope.evidenceRecovery : undefined;
+    const lexical =
+      recovery?.iteration === iteration &&
+      scope.evidenceRecoveryUsed !== true &&
+      recovery.instruction?.startsWith(EVIDENCE_RECOVERY_PREFIX);
+    const carrier = lexical ? scope.evidenceUnsupported : undefined;
+    const timeOnly = Array.isArray(carrier?.values) && carrier.values.length === 0;
+    const review = lexical && !timeOnly ? { unsupported: carrier } : undefined;
+    scope.findingsLayout = review === undefined ? FINDINGS_LAYOUT : GUARDED_FINDINGS_LAYOUT;
     scope.findingsContextBytes = findingsContextBytes(deps.findingsContextBytes);
     const line: LLMMessage = {
       role: 'user',
-      content: findingsContext(committed, ledger, deps.findingsContextBytes),
+      content: findingsContext(committed, ledger, deps.findingsContextBytes, review),
     };
     requestOnly.push({ message: line, reason: 'findings-data' });
   }

@@ -120,6 +120,15 @@ async function search(sequence: Read[], unestablished: 'withhold' | 'state-searc
 }
 
 describe('a negative statement and its badge describe the same authorized verdict', () => {
+  it('rejects an equal ordinal from a different search occurrence', async () => {
+    const a = await search(['absent'], 'withhold');
+    const b = await search(['absent'], 'withhold');
+    expect(a.display?.badge).toBe('Established');
+    expect(b.display?.badge).toBe('Established');
+    expect(a.input.negatives.checks[0].results).not.toEqual(b.input.negatives.checks[0].results);
+    expect(renderNegativeClaim({ ...a.input, negatives: b.input.negatives })).toBeUndefined();
+  });
+
   it('shows the established scope and limits even though an agent check alone cannot pass validation', async () => {
     const { input, display } = await search(['absent'], 'withhold');
     expect(input.report.status).toBe('unverified');
@@ -177,6 +186,21 @@ describe('a negative statement and its badge describe the same authorized verdic
         if (field === 'tools') Object.assign(report.checks[0], { tools: [masked] });
         expect(renderNegativeClaim({ ...input, report, negatives })).toBeUndefined();
       }
+    }
+  });
+
+  it('rejects a stale citation, a handle presented as evidence or a mismatched read on replay', async () => {
+    const { input } = await search(['absent'], 'withhold');
+    const { negatives } = input;
+    const row = negatives.checks[0];
+    for (const changed of [
+      { staleSince: { turn: 1 } },
+      { results: ['r1'] },
+      { results: [row.results[0].replace(/\/1$/u, '/2')] },
+      { results: [...row.results, ...row.results] },
+    ]) {
+      const replay = { ...negatives, checks: [{ ...row, ...changed }] };
+      expect(renderNegativeClaim({ ...input, negatives: replay })).toBeUndefined();
     }
   });
 

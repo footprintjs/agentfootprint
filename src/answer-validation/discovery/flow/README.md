@@ -7,6 +7,10 @@ The host binds a complete plan before the first await. Every fact runs a native 
 
 The initial scope is first in request order. Recovery is opt-in. The same effective input can run again only after a recorded transient failure. For other repairs, the host maps an approved action to a distinct read within the same obligation and supplies a replacement receipt covering the full effective scope. Results from separate attempts are never summed.
 
+An incomplete scan with zero matches still establishes how many records were examined. A replacement that examines fewer records cannot establish absence for the full scope. The host must attest the actual coverage even when counts agree.
+
+When the source revision stays fixed, `refresh`, `find-inputs` and `read-missing-portion` must cover the earlier measurement scan. Expiry makes the earlier readings unusable for the answer. The counts still set the minimum coverage for a replacement with the same revision. A smaller replacement leaves the measurement unresolved.
+
 The graph records the finding decision. The turn checks access and freshness again before releasing any fields. Strict delivery suppresses every field and every proof if one fact remains open. Missing proof disables explanation. It cannot establish absence.
 
 ## Selecting recovery

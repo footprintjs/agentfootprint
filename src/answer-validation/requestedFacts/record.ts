@@ -2,7 +2,68 @@ import { copyJson } from '../../lib/boundedJson.js';
 import { sha256Hex } from '../../lib/sha256.js';
 import { stableJson } from '../../lib/stableJson.js';
 import { isPlaceholder } from '../../redaction/marker.js';
-import type { RequestedFactsReport } from './types.js';
+import type { AnswerCheck } from '../types.js';
+import type { RequestedFactResult, RequestedFactsReport } from './types.js';
+
+export function blockedPath(checks: readonly AnswerCheck[], path: string) {
+  return checks.some(
+    (row) =>
+      row.path === path &&
+      (row.disposition === 'checked-fail' || row.disposition === 'unreachable'),
+  );
+}
+
+/** Absence has the same scope requirements as a reading. A partial report
+ * has no whole-list digest, so recheck the period role on reopen. */
+export function scopedNoMatch(
+  checks: readonly AnswerCheck[],
+  path: string,
+  check: AnswerCheck | undefined,
+  time: RequestedFactResult['time'],
+  timeCheckIndex: number | undefined,
+) {
+  if (
+    check?.lookup !== 'no-match' ||
+    check.disposition !== 'not-applicable' ||
+    blockedPath(checks, path)
+  )
+    return false;
+  if (time === undefined) return timeCheckIndex === undefined;
+  if (time !== 'supported' || timeCheckIndex === undefined || !Number.isSafeInteger(timeCheckIndex))
+    return false;
+  const row = checks[timeCheckIndex];
+  return (
+    row?.path === path &&
+    row.disposition === 'checked-pass' &&
+    !!row.id &&
+    row.id !== check.id &&
+    !row.id.startsWith('agent:') &&
+    !isPlaceholder(row.id) &&
+    !isPlaceholder(row.reason)
+  );
+}
+
+// Partial reports lack a whole-list digest. Bind both roles to the original
+// candidate without storing additional identifiers or search terms.
+export function noMatchDigest(
+  item: RequestedFactResult,
+  checks: readonly AnswerCheck[],
+  candidateDigest: string | undefined,
+): string {
+  const { field, checkIndex, timeCheckIndex, time } = item;
+  const idAt = (index: number | undefined) => (index === undefined ? null : checks[index]?.id);
+  return sha256Hex(
+    JSON.stringify([
+      candidateDigest,
+      field,
+      checkIndex,
+      idAt(checkIndex),
+      time,
+      timeCheckIndex,
+      idAt(timeCheckIndex),
+    ]),
+  );
+}
 
 function data(row: unknown, key: string | number): unknown {
   return row !== null && typeof row === 'object'

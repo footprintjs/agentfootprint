@@ -3,8 +3,10 @@
  * This advisory context grants no authority: admission still reads actual tool results.
  */
 import type { LLMMessage } from '../../../provider-contract/types.js';
+import { readCallOccurrenceKey } from '../../../lib/callOccurrence.js';
 import { copyJson } from '../../../lib/boundedJson.js';
 import { FINDINGS_DATA_FRAME_PREFIX } from '../../../lib/saidByPerson.js';
+import { GUARDED_FINDINGS_LAYOUT, revisionFilter, type FindingsRevision } from './revision.js';
 import { foldLedger } from './ledger.js';
 import { isResultMessage, offeredResultIds, servedToolCallIds, undeclaredIds } from './offer.js';
 import { FINDINGS_OFFER_CAP } from './reserved.js';
@@ -51,28 +53,41 @@ function declaration(row: StandingRow) {
 function bucketsOf(
   messages: readonly LLMMessage[],
   ledger: FindingsLedger,
+  reviewing = false,
 ): Record<string, readonly unknown[]> {
   const fold = foldLedger(ledger);
   // Context membership is advisory, never the final request's citation authority.
   // Count every tool occurrence: a notice sharing an ID makes that ID ambiguous too.
-  const currentResults = new Map<string, boolean>();
+  const currentResults = new Map<string, LLMMessage | undefined>();
   for (const message of messages) {
     const id = message.toolCallId;
     if (message.role !== 'tool' || typeof id !== 'string' || id.length === 0) continue;
-    currentResults.set(id, !currentResults.has(id) && isResultMessage(message));
+    currentResults.set(
+      id,
+      !currentResults.has(id) && isResultMessage(message) ? message : undefined,
+    );
   }
   const standings = [...fold.standingOf.values()];
+  // A conflict repeats full assertions with no source IDs. When any
+  // contributor left the window we cannot safely attribute those values.
+  const visible = (row: { readonly toolCallId: string }) => {
+    const result = currentResults.get(row.toolCallId);
+    if (!result) return false;
+    if (!reviewing) return true;
+    const bound = readCallOccurrenceKey(row);
+    return bound !== null && bound === readCallOccurrenceKey(result);
+  };
+  const missingContributor =
+    reviewing &&
+    standings.some((row) => row.standing === 'fact' && (row.unknownId === true || !visible(row)));
   const noise = standings.filter((row) => row.standing === 'noise').map((row) => row.toolCallId);
   const propositions = new Map<string, string>();
   for (const row of ledger)
-    if (row.kind === 'basis' && row.proposition !== undefined)
+    if (row.kind === 'basis' && row.proposition !== undefined && (!reviewing || visible(row)))
       propositions.set(row.toolCallId, row.proposition);
   const proposed = (row: StandingRow) => ({
     ...declaration(row),
-    referenceStatus:
-      currentResults.get(row.toolCallId) === true
-        ? 'current-context-result'
-        : 'not-current-context-result',
+    referenceStatus: visible(row) ? 'current-context-result' : 'not-current-context-result',
     ...(propositions.has(row.toolCallId) && { proposition: propositions.get(row.toolCallId)! }),
   });
   return {
@@ -80,38 +95,46 @@ function bucketsOf(
     facts: standings.filter((row) => row.standing === 'fact').map(proposed),
     evidenceRefs: standings.filter((row) => row.standing === 'open').map(proposed),
     limitations: standings.filter((row) => row.standing === 'ruled-out').map(proposed),
-    conflicts: fold.conflicts,
+    conflicts: missingContributor ? fold.conflicts.map(() => undefined) : fold.conflicts,
     contingent: ledger.flatMap((row) =>
       row.kind === 'contingent'
         ? [
-            {
-              declaredOn:
-                row.declaredOn === 'answer' ? 'answer' : { toolCallId: row.declaredOn.toolCallId },
-              value: row.value,
-              carriers: row.carriers.map((carrier) => ({
-                toolCallId: carrier.toolCallId,
-                standing: carrier.standing,
-              })),
-            },
+            reviewing && !row.carriers.every(visible)
+              ? undefined
+              : {
+                  declaredOn:
+                    row.declaredOn === 'answer'
+                      ? 'answer'
+                      : { toolCallId: row.declaredOn.toolCallId },
+                  value: row.value,
+                  carriers: row.carriers.map((carrier) => ({
+                    toolCallId: carrier.toolCallId,
+                    standing: carrier.standing,
+                  })),
+                },
           ]
         : [],
     ),
-    unsettledByAbsence: [...fold.unsettled.values()].map((row) => ({
-      toolCallId: row.toolCallId,
-      ...(row.notChecked !== undefined && {
-        notChecked: row.notChecked.map((item) => ({
-          what: item.what,
-          ...(item.why !== undefined && { why: item.why }),
-        })),
-      }),
-      ...(row.cannotCover !== undefined && {
-        cannotCover: row.cannotCover.map((item) => ({
-          what: item.what,
-          ...(item.why !== undefined && { why: item.why }),
-        })),
-      }),
-      ...(row.tryInstead !== undefined && { tryInstead: row.tryInstead }),
-    })),
+    unsettledByAbsence: [...fold.unsettled.values()].map((row) =>
+      reviewing && !visible(row)
+        ? undefined
+        : {
+            toolCallId: row.toolCallId,
+            ...(row.notChecked !== undefined && {
+              notChecked: row.notChecked.map((item) => ({
+                what: item.what,
+                ...(item.why !== undefined && { why: item.why }),
+              })),
+            }),
+            ...(row.cannotCover !== undefined && {
+              cannotCover: row.cannotCover.map((item) => ({
+                what: item.what,
+                ...(item.why !== undefined && { why: item.why }),
+              })),
+            }),
+            ...(row.tryInstead !== undefined && { tryInstead: row.tryInstead }),
+          },
+    ),
     noise,
     undeclaredResultIds: undeclaredIds(servedToolCallIds(messages), fold.standingOf),
   };
@@ -122,6 +145,7 @@ export function findingsContext(
   messages: readonly LLMMessage[],
   rows: FindingsLedger | undefined,
   maxBytes = DEFAULT_FINDINGS_CONTEXT_BYTES,
+  review?: FindingsRevision,
 ): string {
   const limit = findingsContextBytes(maxBytes);
   // The record may come from a checkpoint. Admit plain bounded data before
@@ -129,8 +153,10 @@ export function findingsContext(
   // If the source cannot be admitted, withhold its reading as a whole: using
   // an older surviving row would revive a superseded assertion.
   let sourceUnknown = false;
+  let filter: ReturnType<typeof revisionFilter> | undefined;
   let buckets: Record<string, readonly unknown[]>;
   try {
+    if (review !== undefined) filter = revisionFilter(review);
     const admitted = copyJson(rows === undefined ? [] : rows, 8_388_608, false);
     if (
       !Array.isArray(admitted) ||
@@ -145,7 +171,7 @@ export function findingsContext(
       throw new Error('Expected an array of structured findings rows.');
     // Build the projection before admitting any of it. Malformed declarations
     // or unreadable rows must not leave an older, apparently current fact.
-    buckets = bucketsOf(messages, admitted as FindingsLedger);
+    buckets = bucketsOf(messages, admitted as FindingsLedger, filter !== undefined);
   } catch {
     sourceUnknown = true;
     buckets = bucketsOf([], []);
@@ -158,7 +184,15 @@ export function findingsContext(
   }
   const encode = () =>
     `${FINDINGS_DATA_FRAME_PREFIX}\n${JSON.stringify({
-      layout: FINDINGS_LAYOUT,
+      layout: review === undefined ? FINDINGS_LAYOUT : GUARDED_FINDINGS_LAYOUT,
+      ...(review !== undefined && {
+        review: {
+          source: 'lexical-check',
+          status: filter === undefined ? 'unavailable' : 'unsupported',
+          guidance:
+            'A missing match does not prove a contradiction. Recheck the original visible results. Never copy disputed values from earlier notes.',
+        },
+      }),
       ledgerStatus: sourceUnknown ? 'unknown' : 'captured',
       // Rejected sources have no trusted row count. Never inspect them again.
       sourceRowsOmitted: sourceUnknown ? null : 0,
@@ -178,9 +212,14 @@ export function findingsContext(
         ? FINDINGS_OFFER_CAP
         : FINDINGS_PIECE_LIMITS.bucketLines;
     for (const entry of entries.slice(0, cap)) {
+      if (entry === undefined) continue;
       let value: unknown;
       try {
         value = copyJson(entry, limit, false);
+        if (filter !== undefined) {
+          value = filter(key, value);
+          if (value === undefined) continue;
+        }
       } catch {
         continue;
       } // Unrepresentable or oversized data is counted, never coerced.

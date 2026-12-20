@@ -1,3 +1,4 @@
+import { prepare } from './investigation/index.js';
 import { knownAction } from './policy/recovery.js';
 import { copyJson } from '../../lib/boundedJson.js';
 import { bindStrategies } from './strategy.js';
@@ -34,9 +35,13 @@ export async function findEvidence(
 ): Promise<FindingReport> {
   const plan = bind(input);
   const strategies = bindStrategies(plan, host);
+  const policy = host.investigation;
+  const review = policy === undefined ? undefined : prepare(plan, host, policy, signal);
+  if (review && !review.current())
+    return { delivery: 'withheld', fields: [], proofs: [], reads: 0, cost: 0 };
   const { turn } = await import('./flow/dispatch.js');
   const { runFact } = await import('./flow/chart.js');
-  const shared = turn(plan, host, signal, strategies);
+  const shared = turn(plan, review?.guarded ?? host, signal, strategies);
   const results: Awaited<ReturnType<typeof runFact>>[] = [];
   for (const request of plan.requests) results.push(await runFact(shared, request));
   // A later lookup may change access, invalidate a reused occurrence or age an earlier result.
@@ -52,5 +57,6 @@ export async function findEvidence(
   const partial = fields.some((field) => field.status === 'unknown' || field.status === 'partial');
   const proofs = results.flatMap(({ proof }) => (proof ? [proof] : []));
   if (partial && plan.delivery === 'strict') return withheld;
+  if (review && !review.release(results)) return withheld;
   return { delivery: partial ? 'review' : 'verified', fields, proofs, ...shared.spent };
 }

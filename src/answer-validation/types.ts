@@ -333,6 +333,8 @@ export interface AnswerValidationReport {
   readonly notApplicable: number;
   /** Only the library adds a support source, after a passing enforced field comparison. */
   readonly checks: readonly (AnswerCheck & {
+    /** Binds the complete ordered result occurrences of an established negative. */
+    readonly resultOccurrencesDigest?: string;
     readonly supportSource?: import('./scope/fields.js').SupportSource;
   })[];
   /** Why the report is `unverified`, or what a `failed` one could not reach as well. */

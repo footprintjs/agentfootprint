@@ -13,10 +13,11 @@
  *   `LLMMessage.content` is `string`. The adapter accepts text-only.
  *   May extend in a future release the message shape; this provider will be updated
  *   in lockstep.
- * • `responseFormat` (JSON-Schema-coerced output) NOT exposed
- *   — consumers can pass schema instructions via `systemPrompt`.
+ * • `outputFormat` sends native JSON Schema via `output_config.format`.
+ *   The typed Agent checks the completed answer against the host parser.
  */
 
+import { automaticReplayForbidden } from '../../provider-contract/replaySafety.js';
 import { markNativeToolExecution } from '../../provider-contract/nativeToolExecution.js';
 import type {
   LLMCallHooks,
@@ -43,6 +44,7 @@ import type { ThinkingBinding } from '../../provider-contract/thinkingBinding.js
 import { prepareAnthropicReplay, thinkingReplayBinding } from './anthropicThinkingReplay.js';
 import { toolManifestOf } from './wireManifest.js';
 import { AnthropicToolArguments } from './anthropicToolArguments.js';
+import { AnthropicNativeStream, IncompleteNativeTurn } from './anthropicNativeTurn.js';
 import { anthropicThinkingHandler } from '../../thinking/AnthropicThinkingHandler.js';
 import type { ThinkingMode } from '../../thinking/types.js';
 import { anthropicCitationProjection } from './anthropicCitationOffer.js';
@@ -276,7 +278,12 @@ export function anthropic(options: AnthropicProviderOptions = {}): LLMProvider {
         // not what the request intended (wireManifest.ts).
         hooks?.onUsageReported?.(anthropicUsageReport(message.usage, params.model));
         const response: LLMResponse = {
-          ...fromAnthropicResponse(message, message.id ? bindingFactory(message.id) : undefined),
+          ...fromAnthropicResponse(
+            message,
+            message.id ? bindingFactory(message.id) : undefined,
+            undefined,
+            params.output_config !== undefined,
+          ),
           wireManifest: toolManifestOf(params.tools, params.output_config),
           ...(preparation.omissions.length > 0 && { replayOmissions: preparation.omissions }),
         };
@@ -311,11 +318,14 @@ export function anthropic(options: AnthropicProviderOptions = {}): LLMProvider {
         throw wrapError(err, req.signal);
       }
       const opened = stream;
+      const native = params.output_config ? new AnthropicNativeStream() : undefined;
       let tokenIndex = 0;
+      let receiving = true;
       try {
         // An abort closes the SDK stream and ends this loop at once, even
         // when a read is still pending (lib/abort.ts, laws 2–3).
         for await (const event of abortableIterable(opened, req.signal, () => opened.abort?.())) {
+          native?.observe(event.type, event);
           toolArguments.observe(event);
           if (
             event.type === 'content_block_delta' &&
@@ -345,6 +355,17 @@ export function anthropic(options: AnthropicProviderOptions = {}): LLMProvider {
           }
         }
         const final = await untilAborted(opened.finalMessage(), req.signal);
+        if (native && (native.sawRefusal || final?.stop_reason === 'refusal')) {
+          const usage = final?.stop_reason === 'refusal' ? final.usage : undefined;
+          const response = {
+            ...native.refusal(usage),
+            wireManifest: toolManifestOf(params.tools, params.output_config),
+          };
+          if (usage) hooks?.onUsageReported?.(anthropicUsageReport(usage, params.model));
+          yield { tokenIndex, content: '', done: true, response };
+          return;
+        }
+        receiving = false;
         hooks?.onUsageReported?.(anthropicUsageReport(final.usage, params.model));
         toolArguments.assertTerminal({
           id: final.id,
@@ -370,6 +391,7 @@ export function anthropic(options: AnthropicProviderOptions = {}): LLMProvider {
             checkedMessage,
             final.id ? bindingFactory(final.id) : undefined,
             argumentFailures,
+            native,
           ),
           wireManifest: toolManifestOf(params.tools, params.output_config),
           ...(preparation.omissions.length > 0 && { replayOmissions: preparation.omissions }),
@@ -377,6 +399,15 @@ export function anthropic(options: AnthropicProviderOptions = {}): LLMProvider {
         if (offer !== undefined && !req.signal?.aborted) offer.accept(response);
         yield { tokenIndex, content: '', done: true, response };
       } catch (err) {
+        if (receiving && native?.sawRefusal) {
+          const response = native.interrupted(
+            err,
+            req.signal,
+            toolManifestOf(params.tools, params.output_config),
+          );
+          yield { tokenIndex, content: '', done: true, response };
+          return;
+        }
         throw wrapError(err, req.signal);
       }
     },
@@ -467,6 +498,11 @@ function wrapError(err: unknown, signal?: AbortSignal): Error {
   if (signal?.aborted) return abortErrorOf(signal);
   // See OpenAIProvider.wrapError — one shared detector, one typed error, so
   // "prompt is too long" reads the same whichever vendor said it.
+  if (
+    err instanceof IncompleteNativeTurn ||
+    (err instanceof Error && automaticReplayForbidden(err))
+  )
+    return err;
   const tooBig = asContextWindowExceeded(err, { provider: 'anthropic' });
   if (tooBig) return tooBig;
   if (err instanceof Error) {

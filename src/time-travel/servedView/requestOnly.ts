@@ -1,6 +1,7 @@
 import type { LLMMessage, LLMToolSchema } from '../../provider-contract/types.js';
 import type { toolsWithheld } from '../../core/agent/composeRequest.js';
-import { findingsContext } from '../../core/agent/findings/context.js';
+import { GUARDED_FINDINGS_LAYOUT } from '../../core/agent/findings/revision.js';
+import { FINDINGS_LAYOUT, findingsContext } from '../../core/agent/findings/context.js';
 import type { FindingsLedger } from '../../core/agent/findings/types.js';
 import { findStagedRefs, stagedRefsNudgeLine } from '../../core/agent/stagedRefs.js';
 import { RECORDED_BEFORE_RECEIPT } from '../../core/agent/placedTickets.js';
@@ -32,7 +33,7 @@ export function requestOnlyAt(
   withheld: ReturnType<typeof toolsWithheld>,
   iteration: number,
   committed: readonly LLMMessage[],
-  lateLayout: boolean,
+  lateLayout: false | typeof FINDINGS_LAYOUT | typeof GUARDED_FINDINGS_LAYOUT,
   recordedBound: unknown,
   layoutUnknown: boolean,
 ): readonly [requestOnly: ServedRequestOnly[], layoutUnknown: boolean] {
@@ -98,6 +99,9 @@ export function requestOnlyAt(
           committed,
           foldAtCall(location, 'findingsLedger') as FindingsLedger | undefined,
           recordedBound as number,
+          lateLayout === GUARDED_FINDINGS_LAYOUT
+            ? { unsupported: foldAtCall(location, 'evidenceUnsupported') }
+            : undefined,
         ),
         reason: 'findings-data',
       });

@@ -1,3 +1,4 @@
+import { testFor } from '../investigation/challenge/test.js';
 import { resolveEvidenceNeed } from '../../../lib/context-contract/evidence-navigation.js';
 import type { FindingAssessment } from '../policy/index.js';
 import type { FindingAction, FindingRead } from '../types.js';
@@ -29,6 +30,7 @@ export function propose(turn: FindingTurn, decision: FindingAssessment, previous
     scope,
     action: recovery,
     previous: previous.receipt.occurrence,
+    ...(turn.host.investigation ? { challenge: testFor(recovery) } : {}),
   });
   return selectRecovery(
     turn,

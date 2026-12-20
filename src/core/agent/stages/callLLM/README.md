@@ -87,3 +87,9 @@ into success between the capability guard and native admission.
 terminal completed responses. A terminal assessment emits one empty `llm_end`
 and the ordinary cost tick before native break; receiving and billing a response
 does not authorize tools, replay, final content or a final-memory write.
+
+
+For a request carrying a native output format, `executeCall.ts` admits tool
+requests only with a matching `tool_use` stop. This also applies to custom
+providers. A refusal drops any attached proposals before the reliability policy
+can retry or the route can dispatch them. The typed caller retains the refusal.

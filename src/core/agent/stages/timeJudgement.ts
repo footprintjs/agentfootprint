@@ -35,7 +35,7 @@ export async function timeJudgementOf(
 }
 
 /** A plain final answer can exhaust the budget without triggering a tool stop. */
-export function timeRevisionAvailable(scope: Scope): boolean {
+export function revisionAvailable(scope: Scope): boolean {
   return (
     scope.iteration < scope.maxIterations &&
     scope.wrapUpAsked !== true &&

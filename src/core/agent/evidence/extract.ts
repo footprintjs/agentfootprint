@@ -52,6 +52,7 @@ import {
   normalizeToken,
   tokenize,
 } from '../../../lib/normalize.js';
+import { NUMBER_WITH_TAIL } from './quantity.js';
 import { numericCommaItems } from './numericCommaItems.js';
 import { splitNumericRange } from './numericRanges.js';
 import { decimalsOf, scientificDecimalOf } from './numberPrecision.js';
@@ -77,14 +78,6 @@ const STRUCTURAL = /[:_\-/.]/;
 
 /** At least one ASCII letter. */
 const HAS_LETTER = /[a-z]/;
-
-/**
- * `<number><short tail>` — a quantity with its unit or its adjective stuck to
- * it. The tail is capped at 5 letters because real units are short (`mbps`,
- * `gbps`, `hours`) while an identifier's alphabetic run is usually not, and an
- * optional `/word` covers `20/month` and `100mb/s`.
- */
-const NUMBER_WITH_TAIL = /^([-+]?\d+(?:\.\d+)?)[-/]?[a-z]{1,5}(?:\/[a-z]{1,5})?$/;
 
 /** A plain number, already canonicalised by `normalizeToken`. */
 const BARE_NUMBER = /^[-+]?\d+(?:\.\d+)?$/;

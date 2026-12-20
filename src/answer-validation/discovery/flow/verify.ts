@@ -13,13 +13,25 @@ import { permitted, type Attempt, type FindingTurn } from './dispatch.js';
 function reconcile(request: FindingRequest, attempts: Attempt[], now: number) {
   const latest = new Map<string, FindingReceipt>();
   let gap: FindingAssessment | undefined;
-  for (const { receipt: r } of attempts) {
+  for (const { read, receipt: r } of attempts) {
     const prior = latest.get(r.scope);
     if (prior) {
       const scoped = { ...request, scopes: [r.scope] };
       const earlier = assessFinding(scoped, [prior], now);
       const later = assessFinding(scoped, [r], now);
-      if (earlier.status === 'partial') {
+      // The recovery action pins why this same-scope read was authorized.
+      // Expiry can retire the old values but cannot shrink the coverage owed.
+      // A direct match still answers an existential question.
+      const replacement =
+        read.action === 'read-missing-portion' ||
+        read.action === 'find-inputs' ||
+        read.action === 'refresh';
+      const needsCoverage =
+        replacement &&
+        (later.status === 'absent-in-scope' ||
+          (request.intent === 'measurement' &&
+            (later.status === 'found' || later.status === 'partial')));
+      if (earlier.status === 'partial' || needsCoverage) {
         const regressed =
           r.outcome === 'returned' &&
           r.identity === 'bound' &&
@@ -28,7 +40,7 @@ function reconcile(request: FindingRequest, attempts: Attempt[], now: number) {
             (r.usable ?? Infinity) < (prior.usable ?? 0));
         if (regressed || later.status === 'unknown') {
           gap = {
-            status: 'partial',
+            status: earlier.status === 'partial' ? 'partial' : 'unknown',
             reason: regressed ? 'conflicting-evidence' : later.reason,
             recovery: 'stop',
           };

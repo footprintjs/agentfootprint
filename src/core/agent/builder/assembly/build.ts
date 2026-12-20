@@ -217,6 +217,7 @@ export function assembleAgent<TAgent extends ConstructedAgent>(
       self.injectionList[at] = findingsInstruction(
         true,
         self.findingsValue.answerAsk === 'quote-facts',
+        self.evidenceGate.posture !== 'assist',
       );
     }
   }

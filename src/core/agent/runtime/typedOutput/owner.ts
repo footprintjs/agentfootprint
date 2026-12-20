@@ -102,7 +102,7 @@ export function retriesSpent(invocation: RunnerInvocation<AgentRunValues>): numb
     | Pick<AgentState, 'outputAttempts'>
     | undefined;
   if (state === undefined) return undefined;
-  return Math.max(0, (state.outputAttempts?.length ?? 1) - 1);
+  return (state.outputAttempts ?? []).filter((row) => row.outcome === 'retried').length;
 }
 
 /** What `runTyped` makes of the answer: inside the turn, so a wrapper's context reaches it. */
@@ -117,16 +117,20 @@ export async function typedOutcome<T>(
         'Use agent.run() + agent.parseOutput(...) after resume.',
     );
   }
-  // `strategy: 'native'`: an answer whose last attempt failed on a refusal
-  // or truncation stop is refused here even when its text parses — the
-  // format did not hold for it (outputEnforcement.ts · nativeStopFailure).
+  // Route judged this native attempt. A second parse could erase duplicate
+  // keys, round values or reverse a stateful parser's rejection.
   // FIRST, before any delivery path. It takes the same path a parse failure
   // takes, `.outputFallback()` included.
   const stopped =
     this.configuration.outputEnforcement?.outputFormat !== undefined
       ? this.runner.outputContractUnmet()
       : undefined;
-  if (stopped?.stopReason !== undefined) {
+  if (
+    stopped?.stopReason !== undefined ||
+    (stopped !== undefined &&
+      (invocation.view.snapshot()?.sharedState as Partial<AgentState> | undefined)
+        ?.llmLatestNativeOutput === true)
+  ) {
     return this.settleTypedFailure<T>(
       out,
       new OutputSchemaError(stopped.error, { rawOutput: out, stage: stopped.stage }),

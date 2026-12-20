@@ -50,6 +50,7 @@ import {
   type AnthropicMessagesBody,
   type AnthropicStreamEvent,
 } from './anthropicMessagesWire.js';
+import { AnthropicNativeStream } from './anthropicNativeTurn.js';
 import { AnthropicToolArguments } from './anthropicToolArguments.js';
 import { toolManifestOf } from './wireManifest.js';
 
@@ -206,7 +207,12 @@ export function browserAnthropic(options: BrowserAnthropicProviderOptions): LLMP
       // Manifest read from the FINAL body — the very object JSON.stringify
       // sent — after every transform (wireManifest.ts).
       return {
-        ...fromAnthropicResponse(json, json.id ? bindingFactory(json.id) : undefined),
+        ...fromAnthropicResponse(
+          json,
+          json.id ? bindingFactory(json.id) : undefined,
+          undefined,
+          body.output_config !== undefined,
+        ),
         wireManifest: toolManifestOf(body.tools, body.output_config),
         ...(preparation.omissions.length > 0 && { replayOmissions: preparation.omissions }),
       };
@@ -253,13 +259,27 @@ export function browserAnthropic(options: BrowserAnthropicProviderOptions): LLMP
       // behaviour since it shipped (the gateway adapter refuses instead).
       // The signal rides INTO the parser: each read is raced against it, and
       // the body is cancelled on the way out (lib/abort.ts · bodyChunks).
-      yield* assembleAnthropicStream(parseSSE(response.body, req.signal), {
+      const native = body.output_config ? new AnthropicNativeStream() : undefined;
+      const wireManifest = toolManifestOf(body.tools, body.output_config);
+      const chunks = assembleAnthropicStream(parseSSE(response.body, req.signal), {
+        native,
+        wireManifest,
         bindingFactory,
         toolArguments,
         replayOmissions: preparation.omissions,
-        wireManifest: toolManifestOf(body.tools, body.output_config),
         onMalformedToolArgs: () => ({}),
       });
+      if (!native) return yield* chunks;
+      let tokenIndex = 0;
+      try {
+        for await (const chunk of chunks) {
+          tokenIndex = chunk.tokenIndex + 1;
+          yield chunk;
+        }
+      } catch (error) {
+        const refused = native.interrupted(error, req.signal, wireManifest);
+        yield { tokenIndex, content: '', done: true, response: refused };
+      }
     },
   };
   return provider;
@@ -345,33 +365,40 @@ async function* parseSSE(
 ): AsyncIterable<AnthropicStreamEvent> {
   const decoder = new TextDecoder();
   let buf = '';
+  let previousCR = false;
   for await (const value of bodyChunks(body, signal)) {
-    buf += decoder.decode(value, { stream: true });
+    let chunk = decoder.decode(value, { stream: true });
+    if (!chunk.length) continue;
+    // Normalize SSE line endings across byte reads. A CR is a complete
+    // terminator even if the connection ends before the following LF.
+    if (previousCR && chunk.startsWith('\n')) chunk = chunk.slice(1);
+    previousCR = chunk.endsWith('\r');
+    let offset = Math.max(0, buf.length - 1);
+    buf += chunk.replace(/\r\n?/gu, '\n');
     let idx;
-    // Events are separated by \n\n.
-    while ((idx = buf.indexOf('\n\n')) >= 0) {
+    while ((idx = buf.indexOf('\n\n', offset)) >= 0) {
       throwIfAborted(signal);
       const raw = buf.slice(0, idx);
       buf = buf.slice(idx + 2);
-      let event = 'message';
+      offset = 0;
+      let event = '';
       const dataLines: string[] = [];
       for (const line of raw.split('\n')) {
         if (line.startsWith('event:')) event = line.slice(6).trim();
         else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
       }
-      // Belt-and-suspenders: a malformed SSE chunk should not throw out of
-      // the async generator and tear down the whole stream. v1 wrapped
-      // this; an upstream proxy or a partial flush could in principle
-      // produce a non-JSON `data:` line.
-      let data: unknown = {};
-      if (dataLines.length > 0) {
-        try {
-          data = JSON.parse(dataLines.join('\n'));
-        } catch {
-          data = {};
-        }
+      // Keep-alives and control-only frames dispatch no SSE event.
+      if (!dataLines.length) continue;
+      let data: unknown;
+      try {
+        data = JSON.parse(dataLines.join('\n'));
+      } catch {
+        data = {};
       }
-      yield { event, data };
+      // A relay may omit the optional event name. Never overwrite an
+      // explicit name with a contradictory payload type.
+      const type = (data as { type?: unknown } | null)?.type;
+      yield { event: event || (typeof type === 'string' ? type : 'message'), data };
     }
   }
 }

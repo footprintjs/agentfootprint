@@ -152,6 +152,12 @@ describe("strategy: 'native'", () => {
           sent.push(params);
           return {
             async *[Symbol.asyncIterator]() {
+              yield { type: 'message_start', message: { id: message.id } };
+              yield {
+                type: 'content_block_start',
+                index: 0,
+                content_block: { type: 'text', text: '' },
+              };
               for (const text of pieces) {
                 yield {
                   type: 'content_block_delta',
@@ -159,6 +165,9 @@ describe("strategy: 'native'", () => {
                   delta: { type: 'text_delta', text },
                 };
               }
+              yield { type: 'content_block_stop', index: 0 };
+              yield { type: 'message_delta', delta: { stop_reason: message.stop_reason } };
+              yield { type: 'message_stop' };
             },
             finalMessage: async () => message,
           };

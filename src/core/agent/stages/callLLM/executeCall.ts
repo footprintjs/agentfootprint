@@ -20,7 +20,8 @@ import { throwIfAborted } from '../../../../lib/abort.js';
 import { tagThinkingResponse } from '../../../../thinking/dispatch.js';
 import { applyOutputSchema } from '../../../../answer-validation/outputSchema.js';
 import { sameReplayProjection } from '../../requestTurn/state.js';
-import { readSchemaToolAnswer } from '../../outputEnforcement.js';
+import { nativeStopFailure, readSchemaToolAnswer } from '../../outputEnforcement.js';
+import { nativeJsonFailure } from '../../nativeAnswer.js';
 import {
   executeWithReliability,
   ValidationFailure,
@@ -247,6 +248,14 @@ export async function executeCall(
         cacheCommands?.preserve(observedResponse, result);
         return result;
       }
+      // A native refusal stays terminal under retry policies, including for
+      // custom providers. Never dispatch calls attached to a different stop.
+      if (dispatch.native && resp.toolCalls.length && resp.stopReason !== 'tool_use') {
+        if (resp.stopReason !== 'refusal') {
+          throw new Error('Native structured output received a tool without a tool_use stop.');
+        }
+        resp = { ...resp, content: '', toolCalls: [], replay: undefined, rawThinking: undefined };
+      }
       // `'tool-forced'`: the answer arrived as the synthetic tool's ARGUMENTS,
       // so it is moved into `content` and the call is taken off the list here,
       // at the single seam every later reader goes through. Everything
@@ -301,6 +310,20 @@ export async function executeCall(
   if (deps.outputSchemaParser !== undefined && !deps.schemaAtRouteOnly) {
     const parser = deps.outputSchemaParser;
     postValidate = (response) => {
+      if (deps.outputFormat && answeredBy.native) {
+        // Explicit reliability rules can recover a cutoff or bad JSON. With
+        // no such rules, preserve the failure for Route's own retry policy.
+        const failure =
+          nativeStopFailure(deps, response.stopReason) ?? nativeJsonFailure(response.content);
+        if (failure) {
+          if (!deps.reliability?.postDecide?.length) return;
+          throw new ValidationFailure({
+            message: failure.error,
+            stage: failure.stage,
+            rawOutput: response.content,
+          });
+        }
+      }
       try {
         // Judged with the reserved answer key peeled under the arm
         // (9.101.0): this runs BEFORE the route decider's own peel, and a

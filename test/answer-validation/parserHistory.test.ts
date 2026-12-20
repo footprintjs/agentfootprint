@@ -111,6 +111,9 @@ describe('parser history alongside served field checks', () => {
   it('the station example keeps the converted sample and unconverted depth distinct', async () => {
     const example = await import('../../examples/features/140-tool-field-verification.js');
     const report = JSON.parse(await example.run(example.meta.defaultInput ?? 'Read.'));
+    expect(report.checks).toContainEqual(
+      expect.objectContaining({ path: '/flooded', disposition: 'checked-fail' }),
+    );
     expect(report.fields).toContainEqual({ path: '/samples', change: 'changed' });
     expect(report.fields).toContainEqual({ path: '/depth_m', change: 'unchanged' });
     expect(report.checks).toContainEqual(

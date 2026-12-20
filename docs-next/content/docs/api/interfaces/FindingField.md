@@ -4,7 +4,7 @@ title: FindingField
 
 # Interface: FindingField
 
-Defined in: [src/answer-validation/discovery/types.ts:117](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L117)
+Defined in: [src/answer-validation/discovery/types.ts:120](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L120)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/answer-validation/discovery/types.ts:117](https://github.com/fo
 
 > `readonly` **id**: `string`
 
-Defined in: [src/answer-validation/discovery/types.ts:118](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L118)
+Defined in: [src/answer-validation/discovery/types.ts:121](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L121)
 
 ***
 
@@ -20,7 +20,7 @@ Defined in: [src/answer-validation/discovery/types.ts:118](https://github.com/fo
 
 > `readonly` **observations**: readonly `object`[]
 
-Defined in: [src/answer-validation/discovery/types.ts:125](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L125)
+Defined in: [src/answer-validation/discovery/types.ts:128](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L128)
 
 Observed counts only. This never asserts a computed measurement.
 
@@ -30,7 +30,7 @@ Observed counts only. This never asserts a computed measurement.
 
 > `readonly` **reason**: `"exact-match"` \| `"invalid-catalog"` \| `"missing-finder"` \| `"ambiguous-finder"` \| [`FindingReason`](/docs/api/type-aliases/FindingReason) \| [`FindingStop`](/docs/api/type-aliases/FindingStop)
 
-Defined in: [src/answer-validation/discovery/types.ts:120](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L120)
+Defined in: [src/answer-validation/discovery/types.ts:123](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L123)
 
 ***
 
@@ -38,7 +38,7 @@ Defined in: [src/answer-validation/discovery/types.ts:120](https://github.com/fo
 
 > `readonly` `optional` **recoveryDecision?**: [`RecoveryDecision`](/docs/api/interfaces/RecoveryDecision)
 
-Defined in: [src/answer-validation/discovery/types.ts:123](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L123)
+Defined in: [src/answer-validation/discovery/types.ts:126](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L126)
 
 Available for configured strategies when an eligible recovery was considered.
 
@@ -48,7 +48,7 @@ Available for configured strategies when an eligible recovery was considered.
 
 > `readonly` **status**: `"unknown"` \| `"partial"` \| `"found"` \| `"absent-in-scope"`
 
-Defined in: [src/answer-validation/discovery/types.ts:119](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L119)
+Defined in: [src/answer-validation/discovery/types.ts:122](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L122)
 
 ***
 
@@ -56,4 +56,4 @@ Defined in: [src/answer-validation/discovery/types.ts:119](https://github.com/fo
 
 > `readonly` `optional` **stopped?**: [`FindingStop`](/docs/api/type-aliases/FindingStop)
 
-Defined in: [src/answer-validation/discovery/types.ts:121](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L121)
+Defined in: [src/answer-validation/discovery/types.ts:124](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L124)

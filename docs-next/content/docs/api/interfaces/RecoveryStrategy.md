@@ -4,7 +4,7 @@ title: RecoveryStrategy
 
 # Interface: RecoveryStrategy
 
-Defined in: [src/answer-validation/discovery/types.ts:28](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L28)
+Defined in: [src/answer-validation/discovery/types.ts:29](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L29)
 
 Trusted, synchronous policy. Use stable, non-sensitive labels in saved decisions.
 
@@ -14,7 +14,7 @@ Trusted, synchronous policy. Use stable, non-sensitive labels in saved decisions
 
 > `readonly` **choose**: (`context`) => [`RecoveryChoice`](/docs/api/type-aliases/RecoveryChoice)
 
-Defined in: [src/answer-validation/discovery/types.ts:33](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L33)
+Defined in: [src/answer-validation/discovery/types.ts:34](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L34)
 
 #### Parameters
 
@@ -32,7 +32,7 @@ Defined in: [src/answer-validation/discovery/types.ts:33](https://github.com/foo
 
 > `readonly` **id**: `string`
 
-Defined in: [src/answer-validation/discovery/types.ts:29](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L29)
+Defined in: [src/answer-validation/discovery/types.ts:30](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L30)
 
 ***
 
@@ -40,7 +40,7 @@ Defined in: [src/answer-validation/discovery/types.ts:29](https://github.com/foo
 
 > `readonly` **matches**: (`context`) => `boolean`
 
-Defined in: [src/answer-validation/discovery/types.ts:32](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L32)
+Defined in: [src/answer-validation/discovery/types.ts:33](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L33)
 
 #### Parameters
 
@@ -58,7 +58,7 @@ Defined in: [src/answer-validation/discovery/types.ts:32](https://github.com/foo
 
 > `readonly` **priority**: `number`
 
-Defined in: [src/answer-validation/discovery/types.ts:31](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L31)
+Defined in: [src/answer-validation/discovery/types.ts:32](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L32)
 
 ***
 
@@ -66,4 +66,4 @@ Defined in: [src/answer-validation/discovery/types.ts:31](https://github.com/foo
 
 > `readonly` **version**: `string`
 
-Defined in: [src/answer-validation/discovery/types.ts:30](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L30)
+Defined in: [src/answer-validation/discovery/types.ts:31](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L31)

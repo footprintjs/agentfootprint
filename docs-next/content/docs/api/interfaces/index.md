@@ -2,7 +2,7 @@
 title: Interfaces
 ---
 
-474 exported from `agentfootprint`.
+481 exported from `agentfootprint`.
 
 [Scope event payloads](/docs/api/interfaces/scope-events) · [Flow event payloads](/docs/api/interfaces/flow-events)
 
@@ -163,9 +163,11 @@ title: Interfaces
 - [`FileArtifactsOptions`](/docs/api/interfaces/FileArtifactsOptions)
 - [`FinderSpec`](/docs/api/interfaces/FinderSpec)
 - [`FindingAssessment`](/docs/api/interfaces/FindingAssessment)
+- [`FindingDraft`](/docs/api/interfaces/FindingDraft)
 - [`FindingField`](/docs/api/interfaces/FindingField)
 - [`FindingGrant`](/docs/api/interfaces/FindingGrant)
 - [`FindingHost`](/docs/api/interfaces/FindingHost)
+- [`FindingInvestigation`](/docs/api/interfaces/FindingInvestigation)
 - [`FindingPlan`](/docs/api/interfaces/FindingPlan)
 - [`FindingProofAccess`](/docs/api/interfaces/FindingProofAccess)
 - [`FindingProofHost`](/docs/api/interfaces/FindingProofHost)
@@ -177,6 +179,7 @@ title: Interfaces
 - [`FindingReceipt`](/docs/api/interfaces/FindingReceipt)
 - [`FindingReport`](/docs/api/interfaces/FindingReport)
 - [`FindingRequest`](/docs/api/interfaces/FindingRequest)
+- [`FindingReview`](/docs/api/interfaces/FindingReview)
 - [`FindingsDeclaration`](/docs/api/interfaces/FindingsDeclaration)
 - [`FlowBreakEvent`](/docs/api/interfaces/flow-events#interface-flowbreakevent)
 - [`FlowchartAsToolOptions`](/docs/api/interfaces/FlowchartAsToolOptions)
@@ -220,6 +223,10 @@ title: Interfaces
 - [`InputResponse`](/docs/api/interfaces/InputResponse)
 - [`InputResponseResult`](/docs/api/interfaces/InputResponseResult)
 - [`InstructionLease`](/docs/api/interfaces/InstructionLease)
+- [`InvestigationBasis`](/docs/api/interfaces/InvestigationBasis)
+- [`InvestigationSource`](/docs/api/interfaces/InvestigationSource)
+- [`InvestigationTest`](/docs/api/interfaces/InvestigationTest)
+- [`InvestigationTrace`](/docs/api/interfaces/InvestigationTrace)
 - [`JudgmentErrorRow`](/docs/api/interfaces/JudgmentErrorRow)
 - [`JudgmentRow`](/docs/api/interfaces/JudgmentRow)
 - [`KeyedFold`](/docs/api/interfaces/KeyedFold)

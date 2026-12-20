@@ -265,3 +265,20 @@ invokeModelGateway({ baseUrl, apiKeyHeader: 'api-key', apiKey, model, timeoutMs:
 `bedrockModels.ts` was verified on 2026-10-19 against [AWS’s caching guide](https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html) and model-card Programmatic access lists. To add a model, verify its exact ID, checkpoint fields, maximum points, minimum prefix, TTLs and each allowed geography profile in those official sources; update the one table and its tests together. Unlisted IDs and unverified profiles fail closed. Do not infer support from a family prefix or suppress checkpoints using a token estimate.
 
 For `outputSchema`'s default `strategy: 'auto'`, Anthropic and browser Anthropic expose `supportsAutoNativeOutputSchema(model)` using the existing strict model-family lookup. Unknown or opaque aliases return false, and supported default-model shorthands are resolved before lookup. Explicit `strategy: 'native'` keeps the existing unknown-model policy; use `strategy: 'instruct'` to retain the previous generation strategy. No HTTP error retries a request without its format.
+
+For native structured output, both `anthropic()` and `browserAnthropic()`
+check the provider's stop against the content blocks. Only `tool_use` can
+authorize a tool turn. A refusal discards all content and attached calls, even malformed blocks, and remains
+terminal even when the host retries errors. A cutoff remains visible to the
+typed Agent. If a transport fails after the refusal, observed counters can
+accompany that refusal without a final usage attestation. Missing counters
+block automatic replay and leave usage unknown. Cancellation still wins.
+Streams must witness the message start, closed blocks, a matching
+stop reason and the terminal event. A preview or a repaired SDK reply alone
+cannot establish completion. Native text must be a string before assembly.
+The browser accepts CR, LF and CRLF separators across reads, skips comment
+frames and uses the payload type when a relay omits an event name.
+
+Direct adapter callers should validate JSON and the field contract before using
+a `stop` response with no tools. For automatic typed delivery see
+[native structured answers](../../core/agent/runtime/typedOutput/README.md).
