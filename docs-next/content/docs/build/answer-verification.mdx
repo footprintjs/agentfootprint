@@ -49,6 +49,29 @@ fact stays open even if the replacement correctly acknowledges uncertainty.
 A withheld decision supplies no permission to display the claim. Check specific
 values, units and other assertions separately.
 
+### Explain why a finding was withheld
+
+Set the absolute `budget.deadlineMs` for the entire investigation. For a
+five-second lookup followed by up to ten seconds of drafting and review,
+allow at least fifteen seconds plus scheduling margin. Review stops at the
+deadline, including when a replacement is still pending.
+
+Use the optional `checkWithRecord` method **instead of** `check` when you
+need an audit record. The two methods share one replacement. Each
+`FindingReviewRecord` separates the decision from its display projection.
+Each `FindingReviewAttempt` records the draft claim, observation category,
+executed branch and route. A withheld reply also carries a host-only
+`FindingReviewReason` in `reason`, such as `deadline`, `access-revoked`
+or `replacement-exhausted`. A revision note of `unavailable` means the
+search yielded no usable observation. Partial coverage has its own note.
+
+<CodeFile path="examples/features/154-finding.ts" region="review" />
+
+Store the result with the trusted pin. Recheck the binding and viewer access
+before sharing only `replay`. It names the branches that ran. An interrupted
+review can withhold the details entirely. Keep the pin, the host reason and
+the original record out of model messages and viewer payloads.
+
 ## Deliver a checked answer in chat
 
 The example offers three tasks at one station. Its single thermometer returns 72°F. The draft invents three timeouts for rain. Ask for both readings to see the supported temperature and an explanation that the rain check never ran.

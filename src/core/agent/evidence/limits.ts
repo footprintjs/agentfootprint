@@ -9,3 +9,5 @@
 
 /** Most values named in one message, one event payload or one error. */
 export const MAX_REPORTED_VALUES = 12;
+/** Longest a single value is quoted at. */
+export const MAX_VALUE_CHARS = 64;

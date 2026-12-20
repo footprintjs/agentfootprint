@@ -38,6 +38,21 @@ history and visibility rules. A collapsed ticket remains a ticket. The frame
 never fetches hidden evidence or copies a result body. Signed historical
 prefixes stay intact. The latest frame governs the revision.
 
+The correction instruction is sent once. Its mask remains active on every
+later call in that request, including calls after another tool has run. A
+new observation can support a new answer without changing the original
+declaration. A lexical flag cannot name a replacement value.
+
+A private checkpoint retains the bounded flagged spellings and counts
+under `evidenceRecovery`, with a consistency check against the run and
+recorded rows. Protect the checkpoint like the conversation itself.
+`resumeOnError` restores this mask even after the correction was spent.
+An intervening host that cannot supply the mask preserves the spent
+allowance. The next findings view then withholds uncertain notes.
+Upgrade checkpoint readers before writers. Older readers reject a new
+checkpoint carrying the optional findings review.
+A new human turn starts with its own check and repair allowance.
+
 The same bounded projection is used on replay. Unavailable, clipped, saturated or
 masked flags yield an unknown view, including a crash resume that restores
 the pending instruction without the structured flags. A departed or ambiguous

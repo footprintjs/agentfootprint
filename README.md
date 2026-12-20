@@ -71,7 +71,7 @@ is true. Withholding an answer does not undo tool actions already performed.
 
 ### How a disputed finding gets reviewed
 
-The [Honesty flowchart](src/answer-validation/discovery/investigation/honesty/README.md)
+The [Finding review flowchart](src/answer-validation/discovery/investigation/honesty/README.md)
 separates **Declaration** (what the model claims), **Observation** (what the
 authorized search found) and **Verdict** (what that evidence supports).
 If a search covers only part of the request, an empty result leaves the question

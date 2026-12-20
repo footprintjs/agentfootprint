@@ -11,7 +11,7 @@ export function buildReview(
   remaining: number,
 ) {
   return flowChart(
-    'Honesty',
+    'Finding review',
     (s) => {
       s.$setValue('remaining', remaining);
     },

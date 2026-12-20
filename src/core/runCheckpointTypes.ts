@@ -15,6 +15,14 @@ export const AGENT_CHECKPOINT_VERSION = 2;
  * Restored only when retrying the same failed request, never on a new turn. */
 export interface EvidenceRecoveryCheckpoint {
   readonly revisionSpent: true;
+  /** Bounded private lexical flags for the current request's findings view.
+   * Never a new recovery instruction or a source of evidence. */
+  readonly findingsReview?: {
+    readonly binding: string;
+    readonly candidates: number;
+    readonly lookedUp: number;
+    readonly values: readonly { readonly value: string; readonly shape: string }[];
+  };
   /** Present only when the request carrying this instruction did not complete. */
   readonly pending?: {
     readonly instruction: string;

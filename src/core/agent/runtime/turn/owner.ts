@@ -326,7 +326,7 @@ export async function runLeg(
         // …and the same graph cursor (SG-C), from the same snapshot reader —
         // one reader, two carriers, so neither can lose what the other keeps.
         this.continuityCursorOf(state),
-        evidenceRecoveryOf(state),
+        evidenceRecoveryOf(state, tracker.runId),
         // …and the findings ledger (9.101.0), from the same snapshot reader
         // `checkpoint()` uses — one reader, two carriers.
         findingsLedgerOf(state),

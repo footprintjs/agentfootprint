@@ -159,14 +159,13 @@ export function seedFactory(environment: SeedEnvironment) {
           return review;
         },
       }),
-      ...(environment.configuration.evidenceGate !== undefined &&
-        environment.configuration.evidenceGate.posture !== 'assist' && {
-          consumePendingEvidenceRecovery: () => {
-            const recovery = run.value.pendingEvidenceRecovery;
-            run.value.pendingEvidenceRecovery = undefined;
-            return recovery;
-          },
-        }),
+      // The allowance belongs to the interrupted request. A host without
+      // its own findings prompt can still carry that request forward.
+      consumePendingEvidenceRecovery: () => {
+        const recovery = run.value.pendingEvidenceRecovery;
+        run.value.pendingEvidenceRecovery = undefined;
+        return recovery;
+      },
       consumePendingResumeFolded: () => {
         const f = run.value.pendingResumeFolded;
         run.value.pendingResumeFolded = undefined;
