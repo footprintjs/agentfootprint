@@ -1,3 +1,5 @@
+**Walker** — coordinate the three review stages for an admitted claim and at most one replacement.
+
 # Honesty
 
 This chart reviews one declaration against the existing finding. The session checks the host's authority and proof before the chart runs and again before returning a decision. It accepts one distinct replacement after a revision request. The review has no tool or provider access.
