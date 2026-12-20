@@ -65,6 +65,7 @@ import {
 import type { MemoryIdentity } from '../memory/identity/types.js';
 import type { FoldedSpan } from './agent/window/types.js';
 import type { FindingsLedger } from './agent/findings/types.js';
+import { validCheckpointReview } from './agent/findings/dispute.js';
 import { MAX_EVIDENCE_RECOVERY_CHARS } from './agent/evidence/recovery.js';
 import { checkpointWithCarriers } from './agent/sourceEvidence/checkpointValidation.js';
 import { checkpointNegatives, citationSourcesOf } from './agent/citations/checkpoint.js';
@@ -525,7 +526,10 @@ export function validateCheckpoint(value: unknown): AgentRunCheckpoint {
       typeof recovery !== 'object' ||
       Array.isArray(recovery) ||
       recovery.revisionSpent !== true ||
-      Object.keys(recovery).some((key) => key !== 'revisionSpent' && key !== 'pending') ||
+      Object.keys(recovery).some(
+        (key) => key !== 'revisionSpent' && key !== 'pending' && key !== 'findingsReview',
+      ) ||
+      !validCheckpointReview(recovery, c.runId, c.findingsLedger) ||
       (pending !== undefined &&
         (pending === null ||
           typeof pending !== 'object' ||
@@ -540,7 +544,7 @@ export function validateCheckpoint(value: unknown): AgentRunCheckpoint {
           pending.instruction.length > MAX_EVIDENCE_RECOVERY_CHARS))
     ) {
       throw new TypeError(
-        '[resumeOnError] checkpoint evidenceRecovery must carry a spent revision and optional bounded instruction.',
+        '[resumeOnError] checkpoint evidenceRecovery must carry a spent revision, optional bounded instruction and valid findings flags when present.',
       );
     }
   }

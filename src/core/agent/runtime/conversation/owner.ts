@@ -130,7 +130,7 @@ export function checkpointFor(
   const folded = foldedSpansOf(state);
   const owner = this.conversationOwner(selected!.value);
   const skillCursor = this.continuityCursorOf(state);
-  const evidenceRecovery = evidenceRecoveryOf(state);
+  const evidenceRecovery = evidenceRecoveryOf(state, selected?.context.runId);
   // Only an armed agent serves the field: a stale mode left in a state
   // another agent wrote is not this agent's to carry.
   const answerReview =

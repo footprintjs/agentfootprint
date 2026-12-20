@@ -1,7 +1,7 @@
 import { bindBasis } from './context/bindBasis.js';
 import { session, type NativeFact } from './honesty/session.js';
 import type { FindingHost, FindingPlan } from '../types.js';
-import type { FindingInvestigation, InvestigationBasis } from './types.js';
+import type { FindingInvestigation, FindingReviewReason, InvestigationBasis } from './types.js';
 
 function synchronous<T>(result: T): T {
   if (result && typeof (result as { then?: unknown }).then === 'function') {
@@ -20,7 +20,7 @@ export function prepare(
   signal?: AbortSignal,
 ) {
   let released = false;
-  let expired = false;
+  let retired: FindingReviewReason | undefined;
   const bases: InvestigationBasis[] = [];
   let current = () => false;
   let guarded: FindingHost = host;
@@ -36,17 +36,25 @@ export function prepare(
       if (!basis) throw new TypeError('Unbound investigation');
       bases.push(basis);
     }
-    const allowed = () => !signal?.aborted && Date.now() < plan.budget.deadlineMs;
+    // Retire the capability on the first observed failure, even if the clock
+    // moves back or the host later re-enables a previously revoked grant.
+    const invalid = (): FindingReviewReason | undefined => {
+      if (signal?.aborted) return 'cancelled';
+      if (Date.now() >= plan.budget.deadlineMs) return 'deadline';
+      return;
+    };
     current = () => {
-      if (expired) return false;
+      if (retired) return false;
       try {
-        if (allowed() && bases.every((b) => synchronous(check(b)) === true) && allowed())
-          return true;
+        retired = invalid();
+        if (!retired) {
+          const authorized = bases.every((b) => synchronous(check(b)) === true);
+          retired ??= invalid() ?? (authorized ? undefined : 'access-revoked');
+        }
       } catch {
-        /* deny */
+        retired = 'review-failed';
       }
-      expired = true;
-      return false;
+      return !retired;
     };
     guarded = {
       investigation: policy,
@@ -60,7 +68,16 @@ export function prepare(
         return dispatch(read, grant, abort);
       },
       canUse(read, occurrence) {
-        return current() && canUse(read, occurrence) === true && current();
+        if (!current()) return false;
+        try {
+          const allowed = synchronous(canUse(read, occurrence)) === true;
+          if (!current()) return false;
+          if (!allowed && released) retired = 'access-revoked';
+          return allowed;
+        } catch {
+          if (released) retired = 'review-failed';
+          return false;
+        }
       },
     };
     return {
@@ -72,7 +89,9 @@ export function prepare(
           if (retain) {
             for (const [index, result] of results.entries()) {
               if (!current()) return false;
-              const review = session(result, bases[index], () => released && current());
+              const review = session(result, bases[index], () =>
+                released && current() ? undefined : retired ?? 'not-released',
+              );
               if (review) synchronous(retain(review));
             }
           }

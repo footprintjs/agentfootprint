@@ -4,6 +4,8 @@ import {
   bindActionClaim,
   findEvidence,
   readFindingProof,
+  type FindingReview,
+  type FindingInvestigation,
   type RecoveryStrategy,
   type RecoveryOverride,
 } from '../../src/index.js';
@@ -23,6 +25,7 @@ export const meta: ExampleMeta = {
 async function search(
   recoveryStrategies: readonly RecoveryStrategy[] = [],
   recoveryOverrides: readonly RecoveryOverride[] = [],
+  investigation?: FindingInvestigation,
 ) {
   const contract = {
     task: 'meter',
@@ -57,6 +60,7 @@ async function search(
       recoveryOverrides,
     },
     {
+      investigation,
       recoveryStrategies,
       authorize: ({ scope }) =>
         permitted.has(scope)
@@ -97,6 +101,38 @@ async function search(
   );
 }
 // #endregion search
+
+// #region review
+export async function reviewMeter() {
+  const reviews: FindingReview[] = [];
+  await search([], [], {
+    bind: ({ id, revision }) => ({
+      factId: id,
+      revision,
+      call: 'meter-request',
+      sources: (['goal', 'target', 'coverage'] as const).map((role) => ({
+        id: role,
+        role,
+        occurrence: 'request',
+        kind: 'user',
+        active: true,
+        supplied: true,
+      })),
+    }),
+    // Synthetic example. Recheck real access to this revision at every use.
+    current: (basis) => basis.revision === 'snapshot',
+    retain: (review) => reviews.push(review),
+  });
+  const [review] = reviews;
+  if (!review?.checkWithRecord) return;
+  const { factId, revision, runId } = review.pin;
+  const link = { factId, revision, runId };
+  const first = await review.checkWithRecord({ ...link, candidate: 'a', claim: 'absent' });
+  if (first.decision.route !== 'revise') return first;
+  // This scripted replacement uses the same search.
+  return review.checkWithRecord({ ...link, candidate: 'b', claim: 'present' });
+}
+// #endregion review
 
 // #region strategies
 export async function comparePolicies() {

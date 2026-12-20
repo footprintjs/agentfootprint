@@ -1,3 +1,4 @@
+import { checkpointReview } from '../../findings/dispute.js';
 import type { AgentState } from '../../types.js';
 import type { FoldedSpan } from '../../window/types.js';
 import type { FindingsLedger } from '../../findings/types.js';
@@ -79,11 +80,14 @@ export function sourceEvidenceOf(state?: {
 /** Both checkpoint doors keep the repair budget separately from conversation text. */
 export function evidenceRecoveryOf(
   state?: Partial<AgentState>,
+  runId?: string,
 ): EvidenceRecoveryCheckpoint | undefined {
   if (state?.evidenceRevisionSpent !== true) return undefined;
   const pending = state.evidenceRecovery;
+  const findingsReview = checkpointReview(state, runId);
   return {
     revisionSpent: true,
+    ...(findingsReview && { findingsReview }),
     // The shared slot may hold the review's carrier: that one rides the
     // review's own field (`answerReviewCheckpointOf`), never this one.
     ...(pending !== undefined &&

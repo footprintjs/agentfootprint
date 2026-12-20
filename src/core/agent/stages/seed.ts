@@ -4,6 +4,7 @@ import { withoutEarlierScriptText } from '../scripts/rows.js';
 import { seedStagedRefs } from './stagedRefsNudge.js';
 import { loadRuleDecoration, seedToolSchemas, type RuleDecoration } from './seedToolSchemas.js';
 import { createNegativeRuntimeState } from '../negativeClaims/capture.js';
+import { restoredReview } from '../findings/dispute.js';
 import { FINDINGS_LAYOUT, findingsContextBytes } from '../findings/context.js';
 /**
  * Seed the agent's mutable state from the consumer's input.
@@ -705,12 +706,16 @@ function seedFrom(
     scope.skillRefusalsThisTurn = 0;
     scope.skillEscalated = false;
   }
-  // The evidence gate's one bounded revision (9.35.0) — a per-TURN budget,
-  // so it is spent fresh here. Written only when the posture can revise, so
-  // an `'assist'` agent (and every agent without the gate) commits exactly
-  // the keys it always did.
+  // On fresh turns only a revising gate needs the one-repair budget.
+  // A resumed request must carry a spent repair through any host.
+  const recovery = mounted ? undefined : deps.consumePendingEvidenceRecovery?.();
+  if (recovery?.revisionSpent) {
+    const review = deps.findings === true ? restoredReview(recovery) : undefined;
+    if (review) scope.evidenceUnsupported = review;
+    // An intervening non-revising host cannot replenish a spent allowance.
+    if (deps.hasEvidenceRevision !== true) scope.evidenceRevisionSpent = true;
+  }
   if (deps.hasEvidenceRevision === true) {
-    const recovery = mounted ? undefined : deps.consumePendingEvidenceRecovery?.();
     scope.evidenceRevisionSpent = recovery?.revisionSpent === true;
     if (deps.toolsOffAfterRevision === true && recovery?.revisionSpent === true) {
       scope.toolsOffAfterRevision = true;

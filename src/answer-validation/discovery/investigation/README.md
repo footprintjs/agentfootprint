@@ -34,4 +34,6 @@ Keep the host, review, basis, pins and saved bytes internal. Store the basis bes
 
 The only claims here are present, absent and unknown for a specific request. Values, units and arbitrary prose need their own checks. A model citation is a declaration. Host records establish what was supplied. Establishing causal influence requires a separate controlled experiment.
 
-The [Honesty chart](honesty/README.md) runs Declaration, Observation and Verdict as separate FootPrintJS subflows for each admitted draft.
+The [Finding review chart](honesty/README.md) runs Declaration, Observation and Verdict as separate FootPrintJS subflows for each admitted draft.
+
+The budget deadline is an absolute timestamp in milliseconds. It covers the search, the time spent drafting, both review attempts and their final permission checks. At the deadline the review expires. Allow time for a possible replacement when setting the deadline. A later clock change cannot reactivate a review that has observed expiry. Use the [finding review record](honesty/README.md#retaining-an-authorized-review) to distinguish a deadline from denied access or an exhausted replacement.

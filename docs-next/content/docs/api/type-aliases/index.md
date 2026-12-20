@@ -2,7 +2,7 @@
 title: Type Aliases
 ---
 
-178 exported from `agentfootprint`.
+179 exported from `agentfootprint`.
 
 - [`ActionAcknowledgment`](/docs/api/type-aliases/ActionAcknowledgment)
 - [`ActKey`](/docs/api/type-aliases/ActKey)
@@ -64,6 +64,7 @@ title: Type Aliases
 - [`FindingAction`](/docs/api/type-aliases/FindingAction)
 - [`FindingProofResult`](/docs/api/type-aliases/FindingProofResult)
 - [`FindingReason`](/docs/api/type-aliases/FindingReason)
+- [`FindingReviewReason`](/docs/api/type-aliases/FindingReviewReason)
 - [`FindingsLedger`](/docs/api/type-aliases/FindingsLedger)
 - [`FindingsRow`](/docs/api/type-aliases/FindingsRow)
 - [`FindingStop`](/docs/api/type-aliases/FindingStop)

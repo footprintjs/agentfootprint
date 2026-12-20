@@ -4,7 +4,7 @@ title: FindingInvestigation
 
 # Interface: FindingInvestigation
 
-Defined in: [src/answer-validation/discovery/investigation/types.ts:57](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/investigation/types.ts#L57)
+Defined in: [src/answer-validation/discovery/investigation/types.ts:97](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/investigation/types.ts#L97)
 
 ## Methods
 
@@ -12,7 +12,7 @@ Defined in: [src/answer-validation/discovery/investigation/types.ts:57](https://
 
 > **bind**(`request`): [`InvestigationBasis`](/docs/api/interfaces/InvestigationBasis)
 
-Defined in: [src/answer-validation/discovery/investigation/types.ts:59](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/investigation/types.ts#L59)
+Defined in: [src/answer-validation/discovery/investigation/types.ts:99](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/investigation/types.ts#L99)
 
 Supply approved roles and opaque occurrences before the first read.
 
@@ -32,7 +32,7 @@ Supply approved roles and opaque occurrences before the first read.
 
 > **current**(`basis`): `boolean`
 
-Defined in: [src/answer-validation/discovery/investigation/types.ts:61](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/investigation/types.ts#L61)
+Defined in: [src/answer-validation/discovery/investigation/types.ts:101](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/investigation/types.ts#L101)
 
 Check access and revision at use time. Must be synchronous.
 
@@ -52,7 +52,7 @@ Check access and revision at use time. Must be synchronous.
 
 > `optional` **retain**(`review`): `void`
 
-Defined in: [src/answer-validation/discovery/investigation/types.ts:63](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/investigation/types.ts#L63)
+Defined in: [src/answer-validation/discovery/investigation/types.ts:103](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/investigation/types.ts#L103)
 
 Host-only, per invocation. Never pass this capability to the model.
 

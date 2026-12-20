@@ -1,14 +1,14 @@
-import type { FindingDraft, FindingReview, InvestigationTrace } from '../../types.js';
+import type { FindingDraft, FindingReviewRecord, InvestigationTrace } from '../../types.js';
 import type { FindingField } from '../../../types.js';
 
-export type Outcome = Awaited<ReturnType<FindingReview['check']>>;
+export type Outcome = FindingReviewRecord['decision'];
 export const withheld = (): Outcome => ({ route: 'withheld' });
 
 const rules = {
   match: ['present', 'match-recorded'],
   'scoped-absence': ['absent', 'complete-negative'],
   incomplete: ['unknown', 'incomplete-coverage'],
-  unavailable: ['unknown', 'incomplete-coverage'],
+  unavailable: ['unknown', 'unavailable'],
 } as const satisfies Record<
   InvestigationTrace['evidence'],
   readonly [FindingDraft['claim'], Outcome['note']]

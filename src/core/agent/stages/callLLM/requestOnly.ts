@@ -101,13 +101,12 @@ export function requestOnlyMessages(
     // A crash checkpoint keeps the recovery but may lack the structured
     // flags. In that case withhold notes rather than revive a disputed value.
     const recovery = deps.hasEvidenceRecovery === true ? scope.evidenceRecovery : undefined;
+    // Consuming the instruction spends the one correction. It does not
+    // resolve a disputed declaration when the model calls another tool.
+    const carrier = scope.evidenceUnsupported;
     const lexical =
-      recovery?.iteration === iteration &&
-      scope.evidenceRecoveryUsed !== true &&
-      recovery.instruction?.startsWith(EVIDENCE_RECOVERY_PREFIX);
-    const carrier = lexical ? scope.evidenceUnsupported : undefined;
-    const timeOnly = timeOnlyRevision(carrier);
-    const review = lexical && !timeOnly ? { unsupported: carrier } : undefined;
+      carrier !== undefined || recovery?.instruction?.startsWith(EVIDENCE_RECOVERY_PREFIX);
+    const review = lexical && !timeOnlyRevision(carrier) ? { unsupported: carrier } : undefined;
     scope.findingsLayout = review === undefined ? FINDINGS_LAYOUT : GUARDED_FINDINGS_LAYOUT;
     scope.findingsContextBytes = findingsContextBytes(deps.findingsContextBytes);
     const line: LLMMessage = {

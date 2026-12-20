@@ -1,6 +1,6 @@
 **Walker** — coordinate the three review stages for an admitted claim and at most one replacement.
 
-# Honesty
+# Finding review
 
 This chart reviews one declaration against the existing finding. The session checks the host's authority and proof before the chart runs and again before returning a decision. It accepts one distinct replacement after a revision request. The review has no tool or provider access.
 
@@ -22,3 +22,9 @@ The agent loop owns execution. The [parent chart](flowchart.ts) can run again fo
 - The verdict identifies the role to revisit. The caller keeps the original verdict, makes at most one replacement and checks it again. Delivery remains subject to the host's access and verification policies.
 
 For example, an incomplete search can contradict a claim of absence. A revised declaration of uncertainty resolves the disagreement while leaving the requested fact unresolved.
+
+## Retaining an authorized review
+
+The host can use `checkWithRecord` in place of `check`. The two methods share the original proof, the deadline and the single replacement. Keep the returned record alongside the trusted pin, under the same access checks as the proof. The reason is for host diagnostics only. Failed access, invalid input or an incomplete execution cannot disclose an earlier attempt. An unavailable observation alone says nothing about how many calls ran.
+
+The replay contains only typed claims, evidence categories, the executed branch and its route. A replacement follows the recorded repair in the same session. The reader checks the verdict subflow's last commit against the route. It never derives a missing branch from the output. A stop before a decision discloses only its phase. Bind the stored bytes to the host's authenticated occurrence and invalidate the view on access loss. The replay has no authority of its own.

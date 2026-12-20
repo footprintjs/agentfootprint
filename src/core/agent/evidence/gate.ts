@@ -60,7 +60,7 @@
  */
 
 import { validateTimeClaim } from './timeClaimOptions.js';
-import { MAX_REPORTED_VALUES } from './limits.js';
+import { MAX_REPORTED_VALUES, MAX_VALUE_CHARS } from './limits.js';
 import { validateRecoveryInstruction } from './recovery.js';
 import type { StagedRefsMatch } from '../stagedRefs.js';
 import { stagedRefsTeachingClause } from '../stagedRefs.js';
@@ -92,9 +92,6 @@ export { EVIDENCE_CHECK_FRAME_PREFIX };
 // The cap lives in the leaf `limits.ts` (a post-hoc reader needs the number,
 // not the extractor); re-exported here so every import keeps working.
 export { MAX_REPORTED_VALUES };
-
-/** Longest a single value is quoted at. */
-const MAX_VALUE_CHARS = 64;
 
 /** Clip a value for display without letting it pretend to be complete — the
  *  spelling every verdict reports a value under (`UnsupportedValue.value`). */

@@ -41,10 +41,50 @@ export interface FindingDraft {
   readonly candidate: string;
   readonly claim: 'present' | 'absent' | 'unknown';
 }
+export type FindingReviewReason =
+  | 'closed'
+  | 'busy'
+  | 'invalid-draft'
+  | 'repeated-draft'
+  | 'access-revoked'
+  | 'cancelled'
+  | 'deadline'
+  | 'not-released'
+  | 'proof-unavailable'
+  | 'proof-mismatch'
+  | 'replacement-exhausted'
+  | 'review-failed';
+
+/** One executed branch of a scoped finding review. No free text or identifiers. */
+export interface FindingReviewAttempt {
+  readonly claim: FindingDraft['claim'];
+  readonly evidence: InvestigationTrace['evidence'];
+  readonly branch: 'accept' | 'gap' | 'repair' | 'block';
+  readonly route: 'supported' | 'unresolved' | 'revise' | 'withheld';
+}
+
+/** Keep this reply beside the original trusted pin. Only replay may be shared with an authorized viewer. */
+export interface FindingReviewRecord {
+  readonly decision: {
+    readonly route: FindingReviewAttempt['route'];
+    readonly note?: 'match-recorded' | 'complete-negative' | 'incomplete-coverage' | 'unavailable';
+    readonly revisit?: 'target' | 'coverage' | 'goal' | 'result';
+    readonly investigation?: InvestigationTrace;
+  };
+  /** Host diagnostic only. Never forward this to the model. */
+  readonly reason?: FindingReviewReason;
+  readonly replay: {
+    readonly version: 1;
+    readonly attempts: readonly FindingReviewAttempt[];
+    readonly stopped?: 'before-review' | 'during-review';
+  };
+}
 export interface FindingReview {
   /** Only a pin. The associated proof remains in the host store. */
   readonly pin: FindingProofPin;
   readonly basis: InvestigationBasis;
+  /** Alternative to check. Both methods share the same single replacement and deadline. */
+  checkWithRecord?(draft: FindingDraft): Promise<FindingReviewRecord>;
   /** One initial draft and at most one distinct replacement. No business reads. */
   check(draft: FindingDraft): Promise<{
     readonly route: 'supported' | 'revise' | 'unresolved' | 'withheld';
