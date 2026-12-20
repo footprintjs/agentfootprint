@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   An omitted field from a successful shared lookup is now reported as unverified. The explanation no longer claims that the tool returned that field.
 
+- **Review a proposed finding against the same scoped search.** An optional investigation policy binds context before the first read, attaches a test to an authorized recovery and checks a replacement draft without another lookup. Incomplete searches and stale references can no longer establish absence. Typed Anthropic responses reject ambiguous JSON, incomplete turns and attempts to reverse a failed parse.
+
+  Separate the declaration, observation and verdict in a native chart. A checked boolean distinguishes false from missing data. An unsupported assertion is excluded from copyable findings on a guarded revision while the original declaration remains available for review.
+
 - **Choose a recovery policy for each missing fact.** Register synchronous strategies with `findEvidence` and let priority choose among applicable policies, or pin a version for one fact. The existing read limits and access checks still apply. Saved decisions distinguish a proposed follow-up from a completed read. Existing callers keep the built-in behavior.
 
   Upgrade proof readers first when the writer and reader run separately. Readers that require exactly two recovery fields cannot open the enriched step. This reader also accepts earlier proofs.

@@ -24,6 +24,7 @@ not in this table, search `src/index.ts` for the nearest noun before writing cod
 |---|---|---|---|
 | Show optional What was checked notes for an authorized reply without rerunning the agent | `answerDelivery` | `src/hosting/answerDelivery/index.ts` | 22.0.0 |
 | Deliver one settled turn to independently authorized chat, summary and handoff readers | `guardedTurn` | `src/hosting/answerDelivery/guarded.ts` | 22.0.0 |
+| Trace a disputed finding to its context and review one replacement without repeating a lookup | `FindingInvestigation` | `src/answer-validation/discovery/investigation/types.ts` | 22.0.0 |
 | Choose among recovery strategies or pin a policy for a requested fact | `findEvidence` | `src/answer-validation/discovery/index.ts` | 22.0.0 |
 | Resolve a whole request to a unique set of required facts from an application vocabulary | `planRequestedFacts` | `src/answer-validation/requestedFacts/fromQuestion.ts` | 22.0.0 |
 | Decode structured answers, compare JSON formatting and values, and replay exact object fields in a declared order | `decodeStructuredAnswer` | `src/answer-validation/structured/decode.ts` | 22.0.0 |
