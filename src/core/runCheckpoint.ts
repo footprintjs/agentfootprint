@@ -65,8 +65,7 @@ import {
 import type { MemoryIdentity } from '../memory/identity/types.js';
 import type { FoldedSpan } from './agent/window/types.js';
 import type { FindingsLedger } from './agent/findings/types.js';
-import { validCheckpointReview } from './agent/findings/dispute.js';
-import { MAX_EVIDENCE_RECOVERY_CHARS } from './agent/evidence/recovery.js';
+import { validateEvidenceRecovery } from './agent/evidence/checkpoint.js';
 import { checkpointWithCarriers } from './agent/sourceEvidence/checkpointValidation.js';
 import { checkpointNegatives, citationSourcesOf } from './agent/citations/checkpoint.js';
 import { verificationCheckpointOf } from './agent/findings/verificationCheckpoint.js';
@@ -518,36 +517,7 @@ export function validateCheckpoint(value: unknown): AgentRunCheckpoint {
         `continuity: 'conversation' and names the node the stored turn ended on.`,
     );
   }
-  if (c.evidenceRecovery !== undefined) {
-    const recovery = c.evidenceRecovery;
-    const pending = recovery?.pending;
-    if (
-      recovery === null ||
-      typeof recovery !== 'object' ||
-      Array.isArray(recovery) ||
-      recovery.revisionSpent !== true ||
-      Object.keys(recovery).some(
-        (key) => key !== 'revisionSpent' && key !== 'pending' && key !== 'findingsReview',
-      ) ||
-      !validCheckpointReview(recovery, c.runId, c.findingsLedger) ||
-      (pending !== undefined &&
-        (pending === null ||
-          typeof pending !== 'object' ||
-          Array.isArray(pending) ||
-          Object.keys(pending).some((key) => key !== 'instruction' && key !== 'conclusion') ||
-          (pending.conclusion !== undefined &&
-            (typeof pending.conclusion !== 'string' ||
-              pending.conclusion.length === 0 ||
-              pending.conclusion.length > MAX_EVIDENCE_RECOVERY_CHARS)) ||
-          typeof pending.instruction !== 'string' ||
-          pending.instruction.length === 0 ||
-          pending.instruction.length > MAX_EVIDENCE_RECOVERY_CHARS))
-    ) {
-      throw new TypeError(
-        '[resumeOnError] checkpoint evidenceRecovery must carry a spent revision, optional bounded instruction and valid findings flags when present.',
-      );
-    }
-  }
+  validateEvidenceRecovery(c);
   validateCheckpointLedger(c);
   // The two checkpoint carriers use one admission rule. Only a present opted-in
   // carrier is copied/validated; every old checkpoint keeps its return identity.

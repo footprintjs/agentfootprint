@@ -4,7 +4,7 @@ import { withoutEarlierScriptText } from '../scripts/rows.js';
 import { seedStagedRefs } from './stagedRefsNudge.js';
 import { loadRuleDecoration, seedToolSchemas, type RuleDecoration } from './seedToolSchemas.js';
 import { createNegativeRuntimeState } from '../negativeClaims/capture.js';
-import { restoredReview } from '../findings/dispute.js';
+import { seedEvidenceRevision } from './seedEvidenceRevision.js';
 import { FINDINGS_LAYOUT, findingsContextBytes } from '../findings/context.js';
 /**
  * Seed the agent's mutable state from the consumer's input.
@@ -706,31 +706,7 @@ function seedFrom(
     scope.skillRefusalsThisTurn = 0;
     scope.skillEscalated = false;
   }
-  // On fresh turns only a revising gate needs the one-repair budget.
-  // A resumed request must carry a spent repair through any host.
-  const recovery = mounted ? undefined : deps.consumePendingEvidenceRecovery?.();
-  if (recovery?.revisionSpent) {
-    const review = deps.findings === true ? restoredReview(recovery) : undefined;
-    if (review) scope.evidenceUnsupported = review;
-    // An intervening non-revising host cannot replenish a spent allowance.
-    if (deps.hasEvidenceRevision !== true) scope.evidenceRevisionSpent = true;
-  }
-  if (deps.hasEvidenceRevision === true) {
-    scope.evidenceRevisionSpent = recovery?.revisionSpent === true;
-    if (deps.toolsOffAfterRevision === true && recovery?.revisionSpent === true) {
-      scope.toolsOffAfterRevision = true;
-    }
-    if (recovery?.pending !== undefined) {
-      scope.evidenceRecovery = {
-        instruction: recovery.pending.instruction,
-        iteration: 1,
-        ...(recovery.pending.conclusion !== undefined && {
-          conclusion: recovery.pending.conclusion,
-        }),
-      };
-      scope.evidenceRecoveryUsed = false;
-    }
-  }
+  seedEvidenceRevision(scope, deps, mounted);
 
   // `.answerReview()` — the request's mode, chosen ONCE per request and
   // committed as a string, and the review's own one-per-turn latch, reset
