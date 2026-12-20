@@ -79,6 +79,10 @@ export async function run(input: string): Promise<string> {
     },
     // Local fixture. Production hosts recheck the recipient and each field.
     allowed: () => true,
+    whatWasChecked: {
+      allow: (surface) => surface === 'answer',
+      sourceLabel: (field) => (field === 'wind' ? 'Station instrument' : undefined),
+    },
     allowSurface: (surface) => surface === 'answer' || surface === 'handoff',
     authorizeField: (field) =>
       field === 'wind'
@@ -89,8 +93,12 @@ export async function run(input: string): Promise<string> {
   });
   const first = await turn.read();
   const next = await turn.read('handoff');
+  const lines = turn.notes('answer');
+  // The handoff received the same answer with no grant to see extra details.
+  if (turn.notes('handoff')) throw new Error('Unexpected handoff details.');
   // #endregion guarded
-  return [first, next].map((reply) => ('text' in reply ? reply.text : reply.kind)).join('\n');
+  const messages = [first, next].map((reply) => ('text' in reply ? reply.text : reply.kind));
+  return [...messages, ...(lines ? ['What was checked', ...lines] : [])].join('\n');
 }
 if (isCliEntry(import.meta.url))
   run(meta.defaultInput ?? '').then(printResult, (error: unknown) => {

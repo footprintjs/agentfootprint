@@ -215,7 +215,7 @@ describe('toSSE — a failed composition closes the default stream', () => {
     expect(fatal.payload.error).toBe(`The run failed: ${failure.structuredError.message}`);
     expect(observed.events.filter((event) => event.type === TURN_END)).toHaveLength(1);
     expect(observed.full.closed).toBe(true);
-    expect(observed.text).toEqual({ closed: true, chunks: ['First ', 'answer.'] });
+    expect(observed.text).toEqual({ closed: true, chunks: ['First answer.'] });
   });
 
   const brokenGetter = {

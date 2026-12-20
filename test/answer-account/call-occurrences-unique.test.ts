@@ -198,6 +198,40 @@ function digest(value: unknown, runs: ReadonlyMap<string, string>): string {
   return createHash('sha256').update(canonical).digest('hex');
 }
 
+/** Check the live addresses first. The old mock emitted one token per word
+ * before the route. Its replacement emits one settled token after assessment.
+ * Only pointers to that leg's turn_end move, by exactly one or two slots. */
+function priorTurnEnd(recording: Recording, result: unknown, followUp: boolean) {
+  const { events } = recording;
+  const account = structuredClone(accountForAnswer(recording));
+  const tokens = events.filter((event) => event.type === 'agentfootprint.stream.token');
+  if (typeof result !== 'string') {
+    expect(tokens).toHaveLength(0);
+    return account;
+  }
+  const end = events.findIndex((event) => event.type === 'agentfootprint.agent.turn_end');
+  expect(events[end]).toMatchObject({ payload: { finalContent: result } });
+  expect(tokens).toHaveLength(1);
+  expect(tokens[0]).toMatchObject({
+    payload: { tokenIndex: 0, content: result },
+    meta: { runtimeStageId: events[end].meta.runtimeStageId },
+  });
+  expect(events.indexOf(tokens[0])).toBe(end - 2);
+  expect(events[end - 3].type).toBe('agentfootprint.answer.assessed');
+  const pointers = [
+    ...account.answer.pointers,
+    ...account.facts.limitsBlock.pointers,
+    ...account.rows.flatMap((row) => row.lines.flatMap((line) => line.pointers)),
+  ];
+  const oldChunkCount = followUp ? 3 : 2;
+  for (const pointer of new Set(pointers)) {
+    if (pointer.kind !== 'event' || pointer.type !== 'agentfootprint.agent.turn_end') continue;
+    expect(pointer.index).toBe(end);
+    Object.assign(pointer, { index: end + oldChunkCount - 1 });
+  }
+  return account;
+}
+
 function priorWarning(text: string | null, owners: GapOwners | null | undefined): string | null {
   if (owners == null) return text;
   if (text === null) throw new Error('Expected a rendered warning.');
@@ -260,7 +294,7 @@ it.each(SEEDS)(
         for (const { meta } of recording.events) {
           if (!runs.has(meta.runId)) runs.set(meta.runId, `recorded-run-${runs.size + 1}`);
         }
-        const account = accountForAnswer(recording);
+        const account = priorTurnEnd(recording, result, followUp && captures.length === 1);
         // Check the current vocabulary stamp and compare every old sentence
         // and pointer against the pinned version-18 account.
         expect(account.templates).toEqual({

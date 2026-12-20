@@ -150,6 +150,7 @@ export function routeFactory(
           )
         : terminalRouteDecider;
     const assessedRouteDecider = withExecutionClaimAssessment(citationRouteDecider, {
+      observeOperations: environment.answerArmed,
       structured: this.configuration.outputSchemaParser !== undefined,
       hasOutstandingConsent,
       captureSpans: () => run.value.captureExecutionClaimSpans === true,

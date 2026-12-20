@@ -401,7 +401,7 @@ describe('a hosted agent: the reply and the session store are the caller’s', (
     expect(leaksIn(filtered)).toEqual([]);
   });
 
-  it('toSSE "text": the same reply, token for token, with and without a policy, inline and deferred', async () => {
+  it('toSSE "text" keeps the same reply with and without a policy, inline and deferred', async () => {
     // Each token's text is matched to its served twin by its address (stage,
     // iteration, index), never by arrival order: a filter that drops tokens,
     // or a served token that never arrives, cannot shift the ones after it.
@@ -409,6 +409,7 @@ describe('a hosted agent: the reply and the session store are the caller’s', (
       redact: RedactionPolicy | undefined,
       observerDelivery: 'inline' | 'deferred',
       keep: (event: AgentfootprintEvent) => boolean,
+      raw: boolean,
     ) => {
       const agent = Agent.create({
         provider: mock({
@@ -418,6 +419,7 @@ describe('a hosted agent: the reply and the session store are the caller’s', (
         model: 'mock',
         maxIterations: 2,
         observerDelivery,
+        ...(raw && { answerLayer: false }),
         ...(redact !== undefined && { redact }),
       }).build();
       const chunks: string[] = [];
@@ -433,11 +435,14 @@ describe('a hosted agent: the reply and the session store are the caller’s', (
     const evenTokens = (event: AgentfootprintEvent) =>
       event.type !== 'agentfootprint.stream.token' ||
       ((event.payload as { tokenIndex: number }).tokenIndex ?? 0) % 2 === 0;
-    for (const keep of [everyToken, evenTokens]) {
-      const control = await replyOf(undefined, 'inline', keep);
-      expect(control.length).toBeGreaterThan(2);
-      for (const delivery of ['inline', 'deferred'] as const) {
-        expect(await replyOf(conversationPolicy(), delivery, keep)).toEqual(control);
+    for (const raw of [false, true]) {
+      for (const keep of [everyToken, evenTokens]) {
+        const control = await replyOf(undefined, 'inline', keep, raw);
+        if (raw) expect(control.length).toBeGreaterThan(2);
+        else expect(control).toEqual([`Here it is: ${SECRET.answer}, and that is all.`]);
+        for (const delivery of ['inline', 'deferred'] as const) {
+          expect(await replyOf(conversationPolicy(), delivery, keep, raw)).toEqual(control);
+        }
       }
     }
   });

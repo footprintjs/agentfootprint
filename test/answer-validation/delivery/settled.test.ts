@@ -169,7 +169,9 @@ describe('final answer delivery', () => {
         reviewProse: () => true,
       });
       const observed = await chunks(channel.text());
-      expect(drafts.join('')).toContain('75');
+      expect(drafts.join('')).not.toContain('75');
+      if (final === 75) expect(drafts).toEqual([]);
+      else expect(drafts.join('')).toContain('72 degrees');
       expect(observed.join('')).not.toContain('75');
       if (final === 75) expect(observed).toEqual([]);
       else expect(observed).toEqual([expect.stringContaining('72 degrees')]);
@@ -387,3 +389,24 @@ it.each(['read', 'text'] as const)(
     }
   },
 );
+
+it('binds the optional details to the same agent run even when a later answer has identical bytes', async () => {
+  const agent = readings();
+  const invoke = () => agent.run('Peak latency and CPU?');
+  try {
+    const channel = answerDelivery(agent, invoke, {
+      ...config,
+      whatWasChecked: { allow: () => true },
+    });
+    expect(channel.notes()).toBeUndefined();
+    expect((await channel.read()).kind).toBe('review');
+    expect(channel.notes()?.join(' ')).toMatch(/peak latency.*CPU/s);
+    const saved = agent.checkpoint()!;
+    const original = agent.checkpoint.bind(agent);
+    agent.checkpoint = () => ({ ...saved, runId: saved.runId + '-different' });
+    expect(channel.notes()).toBeUndefined();
+    agent.checkpoint = original;
+  } finally {
+    await agent.shutdown();
+  }
+});

@@ -25,6 +25,46 @@ import { describe, expect, it } from 'vitest';
 import { normalizeCallOccurrences } from '../helpers/normalizeCallOccurrences.js';
 import { noPolicyStream } from './noPolicyStream.scenario.js';
 
+/** Check the exact settled deliveries before reconstructing the provider
+ * chunks for the historical pin. No other event or metadata may move. */
+function priorTokens(events: { type: string; payload: Record<string, unknown>; meta: unknown }[]) {
+  const token = 'agentfootprint.stream.token';
+  const end = 'agentfootprint.stream.llm_end';
+  const positions = (type: string) => events.flatMap((e, i) => (e.type === type ? [i] : []));
+  expect(positions(token)).toEqual([96, 112]);
+  expect(positions(end)).toEqual([11, 27, 45, 66, 93, 110]);
+  for (const i of positions(end)) {
+    expect(events[i].payload).toMatchObject({ content: '', contentWithheld: true });
+    delete events[i].payload.contentWithheld;
+  }
+  // Restore from the end so the first leg's positions stay fixed.
+  for (const [providerEnd, settled, chunks] of [
+    [110, 112, ['step ', 'one']],
+    [93, 96, ['All ', 'checked.']],
+  ] as const) {
+    const { meta, payload } = events[providerEnd];
+    const turn = events[settled + 2];
+    expect(turn.type).toBe('agentfootprint.agent.turn_end');
+    expect(events[settled].payload).toEqual({
+      iteration: payload.iteration,
+      tokenIndex: 0,
+      content: turn.payload.finalContent,
+    });
+    events.splice(settled, 1);
+    payload.content = chunks.join('');
+    events.splice(
+      providerEnd,
+      0,
+      ...chunks.map((content, tokenIndex) => ({
+        type: token,
+        payload: { iteration: payload.iteration, tokenIndex, content },
+        meta,
+      })),
+    );
+  }
+  return events;
+}
+
 describe('no policy preserves the whole stream with native run identity', () => {
   it('matches the historical stream with the named metadata and observation additions', async () => {
     const golden = readFileSync(join(__dirname, 'fixtures/no-policy-stream.main.json'), 'utf8');
@@ -139,7 +179,11 @@ describe('no policy preserves the whole stream with native run identity', () => 
 
   it('pins the whole stream with the default answer assessment', async () => {
     const observed = normalizeCallOccurrences(JSON.parse(await noPolicyStream(false)));
-    const stream = JSON.stringify(observed, null, 1);
+    const settled = JSON.stringify(observed, null, 1);
+    expect(createHash('sha256').update(settled).digest('hex')).toBe(
+      '9a33e2d0a9578a2157bc762b371e9870a9e5463e26eb782c489d28c08c3b7606',
+    );
+    const stream = JSON.stringify(priorTokens(JSON.parse(settled)), null, 1);
     expect(createHash('sha256').update(stream).digest('hex')).toBe(
       '1981bb0a46cc2abc9c43c7705cbe6e39314fa958794607b098fe73bf0821738d',
     );

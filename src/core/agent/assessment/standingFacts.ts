@@ -39,6 +39,8 @@ export interface StandingNames {
   readonly submittedSourcesConflict?: true;
   readonly executionClaimContradiction?: true;
   readonly executionClaimUnverified?: true;
+  readonly activityUnverified?: true;
+  readonly absenceUnverified?: true;
   readonly timeScopeLine?: string;
   readonly timeClauses?: ReadonlyMap<AssessmentReason, string>;
 }
@@ -117,8 +119,14 @@ export function standingFactsOf(
   const unreachable = assessment.reasons.find((r) => r.reason === 'check-unreachable')?.witness;
   const gaps = unreachable === undefined ? undefined : unreachableWitnessGroups(unreachable);
   const unsupported = assessment.reasons.find((r) => r.reason === 'unsupported-claim')?.witness;
+  const operational = (path: string) =>
+    unreachable?.some(
+      (p) => p.kind === 'state' && p.key === 'answerExecutionClaims' && p.path === path,
+    );
   const timeScopeLine = assessment.timeScope?.at(-1)?.line;
   return {
+    ...(operational('/operational/activity') && { activityUnverified: true as const }),
+    ...(operational('/operational/absence') && { absenceUnverified: true as const }),
     ...(assessment.timeScope && { timeClauses: timeClausesOf(assessment) }),
     ...(timeScopeLine !== undefined && { timeScopeLine }),
     ...(libraryLimits !== undefined && { libraryLimits }),

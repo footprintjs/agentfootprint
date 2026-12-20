@@ -148,10 +148,37 @@ for (const reactMode of ['classic', 'dynamic', 'dynamic-grouped'] as const) {
       });
     }
 
-    it('preserves the ungoverned answer and its original llm-end stage', async () => {
+    it('records an ordinary answer at delivery after holding the model draft by default', async () => {
+      const recorder = agentThinkingTrace();
+      const llmEnds: unknown[] = [];
+      let llmAt: string | undefined;
+      let deliveredAt: string | undefined;
+      const agent = Agent.create({ provider: mock({ reply: DELIVERED }), model: 'mock', reactMode })
+        .watch(recorder)
+        .build();
+      agent.on('agentfootprint.stream.llm_end', (e) => {
+        llmAt = e.meta.runtimeStageId;
+        llmEnds.push(e.payload);
+      });
+      agent.on('agentfootprint.agent.turn_end', (e) => {
+        deliveredAt = e.meta.runtimeStageId;
+      });
+      expect(await agent.run({ message: 'Triage.' })).toBe(DELIVERED);
+      expect(llmEnds).toEqual([expect.objectContaining({ content: '', contentWithheld: true })]);
+      expect(deliveredAt).toBeDefined();
+      expect(deliveredAt).not.toBe(llmAt);
+      const trace = recorder.getTrace();
+      expect(trace.at?.[trace.steps.findIndex((step) => step.kind === 'answer')]).toBe(deliveredAt);
+      expect(answers(recorder)).toEqual([
+        expect.objectContaining({ answer: { headline: DELIVERED, text: DELIVERED } }),
+      ]);
+    });
+
+    it('preserves the original llm-end stage with explicit raw delivery', async () => {
       const recorder = agentThinkingTrace();
       let llmAt: string | undefined;
       const agent = Agent.create({ provider: mock({ reply: DELIVERED }), model: 'mock', reactMode })
+        .answerLayer(false)
         .watch(recorder)
         .build();
       agent.on('agentfootprint.stream.llm_end', (e) => {

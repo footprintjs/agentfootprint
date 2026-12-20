@@ -1,87 +1,8 @@
 import { it, expect, vi } from 'vitest';
-import { Agent, defineTool, describedResult } from '../../../src/index.js';
-import { mock } from '../../../src/doors/providers.js';
-import { guardedTurn, type GuardedTurnOptions } from '../../../src/doors/observe.js';
+import { guardedTurn } from '../../../src/doors/observe.js';
 import { input, error, failure } from '../correction/fixture.js';
+import { fixture, current, question, chunks, priorAction } from './turnFixture.js';
 
-const question = 'temperature and rain';
-const current = 'temperature';
-const priorAction = { input: { ...input, challenged: false }, allowed: () => true };
-function fixture(value = 72) {
-  const execute = vi.fn(() =>
-    describedResult({
-      facts: [{ entity: 'station', tempF: 72 }],
-      provenance: { source: 'thermometer', measuredAt: '2026-12-18T12:00:00Z' },
-    }),
-  );
-  const create = vi.fn(() =>
-    Agent.create({
-      model: 'fixture',
-      provider: mock({
-        thinkingMs: 0,
-        chunkDelayMs: 0,
-        replies: [
-          { toolCalls: [{ name: 'thermometer', id: 'sample', args: {} }] },
-          JSON.stringify({ tempF: value, reason: 'UNSAFE fabricated tool history' }),
-        ],
-      }),
-    })
-      .tool(
-        defineTool({
-          name: 'thermometer',
-          description: 'Current reading',
-          inputSchema: { type: 'object', properties: {} },
-          execute,
-        }),
-      )
-      .claims({
-        tempF: { entity: 'station', field: 'tempF' },
-        rain: { entity: 'station', field: 'rain' },
-      })
-      .outputSchema({ parse: (v) => v }),
-  );
-  const options: GuardedTurnOptions = {
-    catalog: {
-      requestId: 'today',
-      fields: [
-        {
-          names: ['temperature'],
-          fact: { field: 'tempF', checkId: 'temperature', tool: 'thermometer' },
-        },
-        { names: ['rain'], fact: { field: 'rain', checkId: 'rain', tool: 'rain_sensor' } },
-      ],
-    },
-    create,
-    allowed: () => true,
-    allowSurface: () => true,
-    authorizeField: (field) => ({
-      label: field === 'tempF' ? 'temperature' : 'rain',
-      scoped: true,
-    }),
-    validation: {
-      id: 'weather',
-      version: '1',
-      validate(v) {
-        return {
-          checks: [
-            {
-              id: 'temperature',
-              path: '/tempF',
-              disposition:
-                (v as { tempF?: unknown })?.tempF === 72 ? 'checked-pass' : 'checked-fail',
-            },
-          ],
-        };
-      },
-    },
-  };
-  return { options, execute, create };
-}
-async function chunks(s: AsyncIterable<string>) {
-  const all = [];
-  for await (const text of s) all.push(text);
-  return all;
-}
 it('settles a single run before publishing any of the three projections', async () => {
   const { options, execute, create } = fixture();
   const turn = guardedTurn(current, options);

@@ -118,9 +118,18 @@ describe('1 — the default composition is byte-identical', () => {
   });
 
   it('pins the complete wire with the default answer assessment', async () => {
-    const wire = JSON.stringify(await defaultWire(false));
+    const replies = await defaultWire(false);
+    const turn = replies.find((reply) => reply.label === 'turn')!;
+    expect(turn.body).not.toContain('Let me check.');
+    const deltas = turn.body
+      .split('\n')
+      .filter((line) => line.startsWith('data: {'))
+      .map((line) => JSON.parse(line.slice(6)) as { type: string; delta?: string })
+      .filter((event) => event.type === 'TEXT_MESSAGE_CONTENT');
+    expect(deltas.map((event) => event.delta)).toEqual(['It is sunny in Paris.']);
+    const wire = JSON.stringify(replies);
     expect(createHash('sha256').update(wire).digest('hex')).toBe(
-      'dbe0cd9c8181968a585b1a6640334723115a562368c6609dca3436d144b67a7a',
+      'f2c1a7245382f724d892180d5f08257d6c2b1536294c1ae7ddd52fe65188d870',
     );
   });
 

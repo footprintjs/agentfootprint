@@ -321,7 +321,7 @@ describe('findings admission boundary and lifetime controls', () => {
     });
     expect(output).not.toHaveBeenCalled();
   });
-  it('already emitted stream drafts stay drafts when final settlement is refused', async () => {
+  it('no draft reaches the stream when final settlement is refused', async () => {
     const f = fixture([
       JSON.stringify({ answer: 'DRAFT-ONLY', _findings: { previous: [previous('ghost')] } }),
     ]);
@@ -331,7 +331,7 @@ describe('findings admission boundary and lifetime controls', () => {
     await expect(agent.run({ message: 'read' })).rejects.toMatchObject({
       name: 'MessageDeniedError',
     });
-    expect(tokens.join('')).toContain('DRAFT-ONLY');
+    expect(tokens).toEqual([]);
     expect(tokens.join('')).not.toContain('_findings');
     expect(f.requests).toHaveLength(1);
   });

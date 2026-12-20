@@ -1,3 +1,4 @@
+import { fieldGrants, type checkNotes } from './notes.js';
 import { stableJson } from '../../lib/stableJson.js';
 import type { AnswerValidationReport } from '../../answer-validation/types.js';
 import type { Agent } from '../../core/Agent.js';
@@ -13,6 +14,7 @@ export function prepareDelivery(
   agent: Agent,
   invoke: () => ReturnType<Agent['run']>,
   options: AnswerDeliveryOptions,
+  capture?: ReturnType<typeof checkNotes>['capture'],
 ) {
   const policy = Object.freeze({ ...options });
   if (policy.mode !== undefined && policy.mode !== 'strict' && policy.mode !== 'review')
@@ -51,28 +53,34 @@ export function prepareDelivery(
         return withheld;
       const retained = state.answerValidation as AnswerValidationReport | undefined;
       const live = agent.answerValidation();
+      const snapshot = retained && stableJson(retained);
       if (live || retained) {
-        if (
-          !retained ||
-          !live ||
-          !retained.candidateDigest ||
-          stableJson(retained) !== stableJson(live)
-        )
+        if (!retained || !live || !retained.candidateDigest || snapshot !== stableJson(live))
           return withheld;
       } else if (state.answerGuarantee !== 'none') return withheld;
-      const render = () => decideDelivery(outcome, assessment, retained, policy);
-      const decision = render();
+      const render = () => {
+        const grants = fieldGrants(policy.authorizeField);
+        const result = decideDelivery(
+          outcome,
+          assessment,
+          retained,
+          grants ? { ...policy, authorizeField: grants.read } : policy,
+        );
+        return { result, grants };
+      };
+      const { result: decision, grants } = render();
       if (!('text' in decision)) return decision;
       // Cross the async boundary before checking the complete grant again.
       // A sibling field or a queued authorization change can revoke an
       // earlier permission while composing even a single message.
-      return () => {
+      const release = (): AnswerDelivery => {
         try {
           if (stopped()) return cancelled;
           if (policy.allowed() !== true) return withheld;
-          const current = render();
+          const { result: current, grants: now } = render();
           if (
             current.kind !== decision.kind ||
+            grants?.signature() !== now?.signature() ||
             !('text' in current) ||
             current.text !== decision.text ||
             policy.allowed() !== true
@@ -83,6 +91,33 @@ export function prepareDelivery(
           return withheld;
         }
       };
+      if (capture && retained && grants?.shown.size) {
+        capture({
+          grant: (field) => grants.shown.get(field),
+          content: outcome,
+          report: retained,
+          current() {
+            if (!('text' in release())) return false;
+            const latest = agent.checkpoint();
+            const last = latest?.history.at(-1);
+            const saved = agent.getLastSnapshot()?.sharedState;
+            const current = agent.answerValidation();
+            return (
+              !!saved &&
+              !saved.answerValidationBlocked &&
+              !agent.outputContractUnmet() &&
+              latest?.runId === checkpoint.runId &&
+              last?.role === 'assistant' &&
+              last.content === outcome &&
+              !!current &&
+              stableJson(current) === snapshot &&
+              !!saved.answerValidation &&
+              stableJson(saved.answerValidation) === snapshot
+            );
+          },
+        });
+      }
+      return release;
     } catch {
       // Authorization and execution errors have no answer payload. Never
       // reconstruct a candidate from a token, thrown message or turn_end.

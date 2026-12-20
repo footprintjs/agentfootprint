@@ -15,3 +15,9 @@ Use strict mode when every requested value must be supported and displayable. Bo
 Only `answer`, `summary` and `handoff` can read this handle. Each gets one use, including an aborted or denied attempt. Simultaneous readers share a single invocation. A summary here is a projection of the same checked facts. An optional `priorAction` carries one authenticated action claim and its own recipient grant. Earlier corrections and defenses retain their source. Unknown action history lowers the result to review or withholds it in strict mode. Permissions must be synchronous, repeatable and valid for the same subject, recipient and request revision.
 
 A raw run, event subscriber or custom renderer bypasses this surface. Expose only the guarded reader. Its text stream yields at most one final message. A status-only result yields no text. Use the existing single-reader adapter when the host must own pause and resume or a different preconfigured verification plan.
+
+## What was checked
+
+Add `whatWasChecked: { allow, sourceLabel }` to either handle. After delivery, use `channel.notes()` or `turn.notes(surface)`. These return read-only plain-text lines, or `undefined` when hidden. The host supplies a synchronous `allow(surface)` for extra detail and may supply public source names with `sourceLabel(field, surface)`. Only label sources authenticated for this turn. Recheck all grants whenever the panel opens.
+
+No extra call is needed. The same run, answer bytes, validation report, visible fields and recipient access must still agree. A primary match under dispute requires review even when the comparison is private. Strict mode withholds it. The recipient may copy the answer alone without losing its qualification. See [the guarded example](../../../examples/features/guarded-turn.ts) and [permission tests](../../../test/answer-validation/delivery/notes.test.ts).

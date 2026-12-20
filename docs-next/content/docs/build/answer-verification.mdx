@@ -44,6 +44,14 @@ Import `planRequestedFacts` from `agentfootprint` to preview the plan. A `Reques
 
 Use `GuardedTurnOptions` to authorize each recipient. Each `DeliverySurface` names one destination, either answer, summary or handoff. Call `.read(surface)` or consume `.text(surface)` once per destination. Each destination rechecks access. Summaries and handoffs reuse the settled text. A fresh paraphrase requires fresh verification. Pass `priorAction` with an authenticated record and a separate access check to include a correction about a previous run. Raw events and direct calls to `agent.run()` remain outside this protection.
 
+## Offer What was checked
+
+The example grants extra details to chat alone. After a successful read or text delivery, call `turn.notes(surface)`. A single-reader `answerDelivery` handle offers `.notes()`. Render the returned plain-text lines under **What was checked**. Hide the panel on `undefined`. Omitting `whatWasChecked` keeps the notes off. The notes never change the answer, its status, the original typed bytes or the number of calls.
+
+The host authorizes each surface separately with `whatWasChecked.allow`. Its optional `sourceLabel` can supply an approved public name for the source of a checked field. Use a label bound to this request and revision. The reader rechecks permissions, field identity and the completed run. Discard previously displayed notes when permission changes. Keep the primary answer and its warnings together.
+
+A match to a designated primary reading supports attribution to that source. If a second reading disputes it or cannot corroborate it, the answer requires human review. Set `discloseComparison` on the authorized field to explain the comparison. Otherwise the limitation stays generic. Strict mode withholds the disputed answer. Matching a record alone cannot establish real-world accuracy.
+
 ## Explain gaps and correct earlier statements
 
 For replay, pass the matching report and exact delivered JSON to `explainRequestedFacts` through `ExplainRequestedFactsOptions`. Return a `RequestedFactDisplay` for each permitted field. A `RequestedFactExplanation` includes `valueShown` so the host can check whether the reading actually appeared.

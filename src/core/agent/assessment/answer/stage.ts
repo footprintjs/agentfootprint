@@ -1,5 +1,7 @@
 import { knownScope } from '../../../../answer-validation/scope/read.js';
 import { coversRequest } from '../../../../answer-validation/requestedFacts/record.js';
+import { observationSupport } from '../../../../answer-validation/verification/observation/support.js';
+import { isPlaceholder } from '../../../../redaction/marker.js';
 import { fire, type Gathered } from '../gathered.js';
 import { statePointer } from '../pointer.js';
 import { isRecord, str } from '../recordValues.js';
@@ -76,13 +78,15 @@ export function readAnswerRows(
     if (typeof state.turnNumber === 'number' && row.turn !== state.turnNumber) return;
     fire(g, 'negative-prose-unverified', statePointer('findingsLedger', index, 'kind'));
   });
-  // Only the requested list needs its retained comparisons to establish
-  // coverage. Never credit privately visible rows missing from the record.
+  // Both a requested list and a scalar match depend on retained comparisons.
+  // Never credit a privately visible comparison missing from the record.
   let report = state.answerValidation;
   const requested = isRecord(report) && Object.hasOwn(report, 'requestedFacts');
-  if (requested) {
+  let retained: unknown;
+  if (requested || (isRecord(report) && report.status === 'passed')) {
     try {
-      report = retain('answerValidation', report);
+      retained = retain('answerValidation', report);
+      if (requested || retained !== undefined) report = retained;
     } catch {
       return;
     }
@@ -92,8 +96,15 @@ export function readAnswerRows(
   g.checked.push({ layer: 4, check: 'answer-checks', ran: 1, of: 1, witness: [at] });
   // By index over the list's own length — never its iterator or its own `entries`.
   const checks: readonly unknown[] = Array.isArray(report.checks) ? report.checks : [];
+  if (report.status === 'passed' && isPlaceholder(report.checks))
+    fire(g, 'check-unreachable', statePointer('answerValidation', 'checks'));
   for (let index = 0; index < checks.length; index++) {
     const check: unknown = Object.getOwnPropertyDescriptor(checks, String(index))?.value;
+    if (report.status === 'passed') {
+      const support = isRecord(check) && observationSupport(check);
+      if (support === 'attributed' || support === 'unknown' || isPlaceholder(check))
+        fire(g, 'check-unreachable', statePointer('answerValidation', 'checks', index));
+    }
     if (!isRecord(check) || typeof check.id !== 'string') continue;
     if (!check.id.startsWith('agent:negative-claims:')) continue;
     if (check.disposition === 'checked-fail')
@@ -121,7 +132,7 @@ export function readAnswerRows(
     g.support = {
       kind: 'answer-validation',
       reportDigest: digest,
-      ...knownScope(requested ? report : retain('answerValidation', report), digest),
+      ...knownScope(retained, digest),
     };
   }
 }

@@ -353,23 +353,28 @@ describe('Azure door — BUG 2: a streamed turn against the real SDK', () => {
     expect(terminal?.usage).toEqual({ input: PROMPT_TOKENS, output: COMPLETION_TOKENS });
   });
 
-  it('drives a whole agent turn — tokens arrive one at a time, answer is the wire text', async () => {
-    setConsumerEnv('OPENAI_BASE_URL');
-    const { provider, model } = providerFromEnv();
-    const agent = Agent.create({ provider, model }).system('be brief').build();
-    const tokens: string[] = [];
-    agent.on('agentfootprint.stream.token', (e) => {
-      tokens.push((e.payload as { content: string }).content);
-    });
-    const answer = await agent.run({ message: 'say hello' });
-    // One event per wire chunk — not one blob at the end.
-    expect(tokens).toEqual([...STREAM_PIECES]);
-    expect(answer).toBe(STREAM_TEXT);
-    // And the deployment, not a kind label, is what went on the wire.
-    const posted = server.requests.at(-1)!;
-    expect(posted.body.model).toBe(DEPLOYMENT);
-    expect(posted.body.stream).toBe(true);
-  });
+  it.each(['default', 'raw'] as const)(
+    'streams from Azure and delivers the wire text (%s)',
+    async (mode) => {
+      setConsumerEnv('OPENAI_BASE_URL');
+      const { provider, model } = providerFromEnv();
+      const agent = Agent.create({ provider, model, ...(mode === 'raw' && { answerLayer: false }) })
+        .system('be brief')
+        .build();
+      const tokens: string[] = [];
+      agent.on('agentfootprint.stream.token', (e) => {
+        tokens.push((e.payload as { content: string }).content);
+      });
+      const answer = await agent.run({ message: 'say hello' });
+      // The provider streams in both modes. Only the opt-out exposes wire chunks.
+      expect(tokens).toEqual(mode === 'raw' ? [...STREAM_PIECES] : [STREAM_TEXT]);
+      expect(answer).toBe(STREAM_TEXT);
+      // And the deployment, not a kind label, is what went on the wire.
+      const posted = server.requests.at(-1)!;
+      expect(posted.body.model).toBe(DEPLOYMENT);
+      expect(posted.body.stream).toBe(true);
+    },
+  );
 
   it('asks Azure for the usage chunk (stream_options.include_usage)', async () => {
     setConsumerEnv('AZURE_OPENAI_ENDPOINT');

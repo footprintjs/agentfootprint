@@ -51,6 +51,7 @@ import {
 import type { ResolvedScriptTravel, ScriptRow, TurnEndScripts } from '../scripts/types.js';
 import type { FinalStageArms, DisplayNameOf, FinalTurn } from './finalStageContract.js';
 import { capturedAnswerOf, emitCapturedAnswer } from './prepareFinal/capturedAnswer.js';
+import { reviewOperationalAnswer } from '../assessment/answer/receipt/check/operations.js';
 import { finalStandingOf, type StandingLineEvidence } from './prepareFinal/standing.js';
 export type { FinalStageArms, DisplayNameOf } from './finalStageContract.js';
 
@@ -654,6 +655,14 @@ export function prepareFinalWithAnswerLayerStage(
       return;
     }
     const { line, standing } = finalStandingOf(scope, o.standingLine);
+    // Unbound operational claims cannot be salvaged by appending a
+    // disclaimer. Withhold the whole free-form draft, retaining the exact
+    // candidate only in the run record. Typed and validated bytes have
+    // their own delivery contracts above.
+    const prose =
+      'answerExecutionClaims' in scope && scope.answerExecutionClaims?.operational !== undefined
+        ? reviewOperationalAnswer(scope.answerExecutionClaims.operational, line !== '')
+        : scope.llmLatestContent;
     const declared = o.limits ? scope.coverageDeclared ?? [] : [];
     let assumed = '';
     // The "Assumed" block when no line names the assumed values: the line arm is
@@ -675,7 +684,7 @@ export function prepareFinalWithAnswerLayerStage(
     const answer =
       declared.length > 0 || assumed !== '' || line !== '' || time !== undefined || scripts !== ''
         ? composeAnswerWithCoverage(
-            scope.llmLatestContent,
+            prose,
             declared,
             assumed,
             line,
@@ -686,7 +695,7 @@ export function prepareFinalWithAnswerLayerStage(
             o.displayNameOf,
             scripts,
           )
-        : scope.llmLatestContent;
+        : prose;
     captureTurnPayload(scope, answer, false, undefined, assessed, turn, standing);
   };
 }

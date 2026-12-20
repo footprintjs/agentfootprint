@@ -97,11 +97,13 @@ throw Object.assign(new Error('rate limited'), { status: 429, retryAfterMs: 4000
 
 A stream that fails before it has produced anything — a `429` at connect, a bare `500`, a connection reset during the handshake — is exactly as safe to re-open as a `complete()` is to re-send: the caller has seen nothing yet. So `withRetry` re-opens `stream()` under the same policy (`maxAttempts`, `shouldRetry`, backoff, `req.signal`), and reports it the same way — `error.retried` for each retry, `error.recovered` once the stream's first chunk arrives.
 
-Once that first chunk is in hand the stream is committed. A failure after it surfaces exactly as it always did: re-opening would replay tokens the caller has already shown. This is structural, not a flag — the retry loop only ever covers opening the stream and waiting for its first chunk, and returns *with* that chunk; the rest is handed straight through with nothing around it that could retry.
+The first provider chunk commits the attempt. A later failure ends the stream even if the Agent is still holding the answer for assessment. By default, listeners receive the settled answer in one `stream.token` event. A reset during generation releases no draft.
+
+Run `sceneStreamRetry()` for that default and `sceneStreamRetry(true)` to inspect the individual chunks from the synthetic provider. The second call explicitly disables the answer layer. It exposes the partial text `Back` before the reset.
 
 <CodeFile path="examples/features/35-resilience-visibility.ts" region="stream-retry" title="examples/features/35-resilience-visibility.ts (region: stream-retry)" />
 
-A healthy stream is delivered chunk for chunk as the inner provider yields it, and a consumer that stops reading still closes the inner stream.
+The retry decorator forwards each provider chunk to its caller. Stopping the reader closes the inner stream.
 
 ## Observability: automatic inside a run
 
@@ -152,7 +154,7 @@ Two fallbacks because there really were two billed primary calls — not a dupli
 
 ## Runnable example
 
-`examples/features/35-resilience-visibility.ts` walks all four cases offline — no API key, no network, hand-written providers that fail on purpose — and exits non-zero if any of them stops behaving as documented:
+`examples/features/35-resilience-visibility.ts` runs five cases offline using scripted providers. The process exits with a failure if any case behaves unexpectedly.
 
 ```bash
 npm run example examples/features/35-resilience-visibility.ts
@@ -182,6 +184,14 @@ npm run example examples/features/35-resilience-visibility.ts
    onFallback: acme 503: gateway timeout
    onRetry: attempt 2 in 1ms
    a call that passes its OWN LLMCallHooks sees: fell-back: acme-llm → backup-llm
+
+5. A retry is possible only before the provider sends a chunk
+   Default delivery  error.retried → error.recovered → stream.token
+   After retry  ["Back online."]
+   After reset  []
+   Raw delivery  error.retried → error.recovered → stream.token → stream.token
+   After retry  ["Back"," online."]
+   After reset  ["Back"]
 ```
 
 `call-llm#18` is the stage id footprintjs stamped, and `run-…-1` the run — the point of emitting from inside the traversal rather than from a consumer callback, which would land the same facts under a synthetic `consumer-emit#0` / `consumer-scope` and correlate with nothing.

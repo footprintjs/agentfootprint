@@ -98,9 +98,9 @@ for (const mode of ['classic', 'dynamic', 'dynamic-grouped'] as const) {
     }
 
     for (const governed of [true, false]) {
-      it(`a draft that fails the output schema ${
-        governed ? 'stays off' : 'rides'
-      } the public stream (${governed ? 'governed' : 'ungoverned'})`, async () => {
+      it(`a draft that fails the output schema stays off the public stream (${
+        governed ? 'middleware' : 'default'
+      })`, async () => {
         // A non-JSON draft: JSON.parse's own message quotes its first bytes,
         // so the parser's MESSAGE carries the draft as well as `rawOutput`.
         const replies = [draft, '{"ok":true}'];
@@ -137,17 +137,11 @@ for (const mode of ['classic', 'dynamic', 'dynamic-grouped'] as const) {
         expect(failed).toHaveLength(1);
         const retried = events.filter((e) => e.type === 'agentfootprint.reliability.retried');
         expect(retried).toHaveLength(1);
-        if (governed) {
-          expect(JSON.stringify(events)).not.toContain(draft.slice(0, 8));
-          expect(failed[0]!.payload).toMatchObject({ stage: 'json-parse', draftWithheld: true });
-          expect(failed[0]!.payload).not.toHaveProperty('rawOutput');
-          expect(retried[0]!.payload).toMatchObject({ errorKind: 'schema-fail' });
-          expect(retried[0]!.payload).not.toHaveProperty('errorMessage');
-        } else {
-          expect(failed[0]!.payload).toMatchObject({ stage: 'json-parse', rawOutput: draft });
-          expect(failed[0]!.payload).not.toHaveProperty('draftWithheld');
-          expect(retried[0]!.payload).toHaveProperty('errorMessage');
-        }
+        expect(JSON.stringify(events)).not.toContain(draft.slice(0, 8));
+        expect(failed[0]!.payload).toMatchObject({ stage: 'json-parse', draftWithheld: true });
+        expect(failed[0]!.payload).not.toHaveProperty('rawOutput');
+        expect(retried[0]!.payload).toMatchObject({ errorKind: 'schema-fail' });
+        expect(retried[0]!.payload).not.toHaveProperty('errorMessage');
       });
     }
 
@@ -250,9 +244,9 @@ for (const mode of ['classic', 'dynamic', 'dynamic-grouped'] as const) {
     for (const inputOnly of [false, true]) {
       it(`${
         inputOnly ? 'declared input-only' : 'no message policy'
-      } keeps immediate provider streaming`, async () => {
+      } holds provider drafts until the default assessment`, async () => {
         const builder = Agent.create({
-          provider: provider(() => expect(seen.tokens).toEqual([draft])),
+          provider: provider(() => expect(seen.tokens).toEqual([])),
           model: 'mock',
           reactMode: mode,
         });
@@ -261,8 +255,7 @@ for (const mode of ['classic', 'dynamic', 'dynamic-grouped'] as const) {
         const seen = observe(agent);
         expect(await agent.run('hello')).toBe(draft);
         expect(seen.tokens).toEqual([draft]);
-        expect(seen.ends[0]).toMatchObject({ content: draft });
-        expect(seen.ends[0]).not.toHaveProperty('contentWithheld');
+        expect(seen.ends[0]).toMatchObject({ content: '', contentWithheld: true });
       });
     }
   });

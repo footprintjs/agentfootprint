@@ -900,7 +900,7 @@ describe('.findings() — the stream carries what stands, piece by piece (9.114.
       expect(answer).toBe(JSON.stringify({ down: 'p1' }));
       expect(tokens.join('')).toBe(answer);
       for (const t of tokens) expect(t).not.toMatch(/_fin|ndings|ruled|p2 was/);
-      expect(ends[ends.length - 1]).toBe(answer);
+      expect(ends[ends.length - 1]).toBe('');
       expect(ledgerOf(agent)!.map((r) => r.kind)).toEqual(['basis', 'standing']);
     }
   });
@@ -988,7 +988,7 @@ describe('.findings() — the stream carries what stands, piece by piece (9.114.
       /mid-stream failure not retryable/,
     );
     expect(call).toBe(2);
-    expect(tokens.join('')).toBe('{"down":"p1"');
+    expect(tokens).toEqual([]);
     for (const t of tokens) expect(t).not.toMatch(/_fin|,/);
   });
 
@@ -996,6 +996,7 @@ describe('.findings() — the stream carries what stands, piece by piece (9.114.
     const sent: string[][] = [];
     const agent = Agent.create({
       provider: chunked(3, sent, CALL_ONE, { content: DECLARED }),
+      answerLayer: false,
       model: 'm',
     })
       .tool(look as never)

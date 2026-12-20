@@ -1,3 +1,4 @@
+import { checkNotes } from './notes.js';
 import type { Agent } from '../../core/Agent.js';
 import type { AnswerDelivery, AnswerDeliveryOptions } from './decision.js';
 import { prepareDelivery } from './settle.js';
@@ -16,17 +17,30 @@ export function answerDelivery(
   invoke: () => ReturnType<Agent['run']>,
   options: AnswerDeliveryOptions,
 ) {
-  const settle = prepareDelivery(agent, invoke, options);
+  const { whatWasChecked, authorizeField, allowed, signal } = options;
+  const notes = checkNotes(
+    whatWasChecked,
+    authorizeField,
+    () => !signal?.aborted && allowed() === true,
+  );
+  const settle = prepareDelivery(agent, invoke, options, notes.capture);
   return {
+    /** Optional, separately authorized What was checked lines, only after release. */
+    notes: () => notes.read('answer'),
     async read(): Promise<AnswerDelivery> {
       const pending = await settle();
-      return typeof pending === 'function' ? pending() : pending;
+      const result = typeof pending === 'function' ? pending() : pending;
+      if ('text' in result) notes.delivered('answer');
+      return result;
     },
     async *text(): AsyncIterable<string> {
       const pending = await settle();
       if (typeof pending !== 'function') return;
       const result = pending();
-      if ('text' in result) yield result.text;
+      if ('text' in result) {
+        notes.delivered('answer');
+        yield result.text;
+      }
     },
   };
 }

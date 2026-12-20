@@ -1,3 +1,4 @@
+import { checkNotes } from './notes.js';
 import { resolveAnswerValidation } from '../../answer-validation/validate.js';
 import { copyJson, ownData } from '../../lib/boundedJson.js';
 import type { AgentBuilder } from '../../core/Agent.js';
@@ -54,9 +55,10 @@ function actionNote(prior: ActionClaimInput | undefined) {
     )
       return {
         kind: 'unknown',
+        author: result.reply.author,
         text: text + ' I couldn’t verify the earlier timeout count.',
       } as const;
-    return { kind: 'note', text } as const;
+    return { kind: 'note', text, author: result.reply.author } as const;
   }
   return result.verdict === 'confirmed' ? ({ kind: 'clear' } as const) : withheld;
 }
@@ -108,6 +110,12 @@ export function guardedTurn<T = unknown>(question: string, options: GuardedTurnO
     (prior === undefined || grantHistory?.(surface) === true) &&
     allowed() === true;
 
+  const notes = checkNotes(
+    options.whatWasChecked,
+    authorizeField,
+    (surface) => !stopped() && granted(surface),
+  );
+
   async function run(): Promise<AnswerDelivery | (() => AnswerDelivery)> {
     if (stopped()) return cancelled;
     if (planned.kind === 'ask') return { kind: 'ask' };
@@ -118,12 +126,17 @@ export function guardedTurn<T = unknown>(question: string, options: GuardedTurnO
       .answerValidation({ ...policy, requestedFacts })
       .build();
     try {
-      const settle = prepareDelivery(agent, () => agent.run(question, { signal }), {
-        mode,
-        allowed,
-        authorizeField,
-        signal,
-      });
+      const settle = prepareDelivery(
+        agent,
+        () => agent.run(question, { signal }),
+        {
+          mode,
+          allowed,
+          authorizeField,
+          signal,
+        },
+        notes.capture,
+      );
       return await settle();
     } finally {
       await agent.shutdown();
@@ -170,6 +183,7 @@ export function guardedTurn<T = unknown>(question: string, options: GuardedTurnO
       if (note.kind === 'withheld') return withheld;
       if (note.kind === 'unknown') {
         if (mode === 'strict') return withheld;
+        notes.delivered(surface, note.author);
         return {
           kind: 'review',
           text:
@@ -179,6 +193,7 @@ export function guardedTurn<T = unknown>(question: string, options: GuardedTurnO
             note.text,
         };
       }
+      notes.delivered(surface, note.kind === 'note' ? note.author : undefined);
       return note.kind === 'note'
         ? { kind: answer.kind, text: answer.text + ' ' + note.text }
         : answer;
@@ -187,6 +202,8 @@ export function guardedTurn<T = unknown>(question: string, options: GuardedTurnO
     }
   }
   return {
+    /** Read optional What was checked lines for a recipient who received this answer. */
+    notes: (surface: DeliverySurface = 'answer') => notes.read(surface),
     async read(surface: DeliverySurface = 'answer'): Promise<AnswerDelivery> {
       return finish(surface, await prepare(surface));
     },

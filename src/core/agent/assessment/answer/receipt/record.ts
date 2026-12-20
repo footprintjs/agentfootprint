@@ -36,6 +36,11 @@ export function readExecutionClaimRows(
     const recorded = dataAt(state, key);
     if (recorded === undefined) return;
     const report = retain(key, recorded);
+    const operational = dataAt(report, 'operational');
+    for (const gap of ['activity', 'absence', 'unavailable'] as const) {
+      if (dataAt(operational, gap) === 'unverified')
+        fire(gathered, 'check-unreachable', statePointer(key, 'operational', gap));
+    }
     if (dataAt(report, 'complete') !== true) return;
     const list = readOwnList(dataAt(report, 'findings'), MAX_EXECUTION_CLAIM_FINDINGS);
     if (list === undefined || list.unread !== 0) return;

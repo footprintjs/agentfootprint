@@ -109,8 +109,7 @@ describe('declared message phases', () => {
       expect(phases).toEqual(['input']);
       expect(seen.tokens).toEqual([answer]);
       expect(seen.turns).toEqual([answer]);
-      expect(seen.ends).toEqual([expect.objectContaining({ content: answer })]);
-      expect(seen.ends[0]).not.toHaveProperty('contentWithheld');
+      expect(seen.ends).toEqual([expect.objectContaining({ content: '', contentWithheld: true })]);
     });
   }
 

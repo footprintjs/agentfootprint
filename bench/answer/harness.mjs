@@ -165,13 +165,13 @@ export function eventsByTurn(events) {
 }
 
 /** What one turn's events say: the model's last text, the in-run standing(s), turn_end's copy. */
-export function readTurnEvents(events) {
+export function readTurnEvents(events, recordedCandidate) {
   const llmEnds = events.filter((e) => e.type === LLM_END);
   const lastText = [...llmEnds].reverse().find((e) => (e.payload?.toolCallCount ?? 0) === 0);
   const assessed = events.filter((e) => e.type === ASSESSED);
   const turnEnd = events.find((e) => e.type === TURN_END);
   return {
-    modelText: lastText?.payload?.content,
+    modelText: lastText?.payload?.contentWithheld ? recordedCandidate : lastText?.payload?.content,
     assessedCount: assessed.length,
     inRunEvent: projectStanding(assessed[assessed.length - 1]?.payload),
     inRunTurnEnd: projectStanding(turnEnd?.payload?.answerAssessment),
@@ -218,6 +218,9 @@ export async function runCase(opts) {
 
   const agent = buildAgent(doors, { provider, model, arm, tools, temperature: opts.temperature });
   const recorder = doors.recordRun(agent);
+  // This private benchmark compares model bytes with settled bytes. Read the
+  // retained candidate before the next turn. Public events suppress drafts.
+  const candidates = [];
   const turns = [];
   const started = Date.now();
   for (let i = 0; i < caseDef.turns.length; i += 1) {
@@ -231,6 +234,7 @@ export async function runCase(opts) {
         turns.push({ message, paused: true });
         break;
       }
+      candidates[i] = agent.getLastSnapshot()?.sharedState?.llmLatestContent;
       turns.push({ message, answer: out });
     } catch (err) {
       turns.push({ message, error: String(err?.message ?? err) });
@@ -243,7 +247,7 @@ export async function runCase(opts) {
 
   // The in-run reading, turn by turn, off the recorded events.
   const byTurn = eventsByTurn(recording.events ?? []);
-  turns.forEach((t, i) => Object.assign(t, readTurnEvents(byTurn[i] ?? [])));
+  turns.forEach((t, i) => Object.assign(t, readTurnEvents(byTurn[i] ?? [], candidates[i])));
 
   // The read-after readings of the last turn: the pure fold over the recording (no app
   // declarations — the in-run fold takes none), and the agent's own reader.

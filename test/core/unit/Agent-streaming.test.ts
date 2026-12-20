@@ -6,7 +6,7 @@
  *
  *   S1  Streaming providers are preferred — Agent calls `stream()` when
  *       the optional method exists, NOT `complete()`.
- *   S2  Each non-terminal chunk emits `agentfootprint.stream.token`
+ *   S2  With STAND off each non-terminal chunk emits `agentfootprint.stream.token`
  *       carrying the token + index + accumulated content length.
  *   S3  Token stream concatenates exactly to the final response.content
  *       (no lost characters across chunk boundaries).
@@ -110,7 +110,7 @@ describe('Agent streaming — S2: stream.token events', () => {
     const response = makeResponse({ content: 'one two three' });
     const chunks = chunksFor('one two three', response);
     const provider = streamingProvider({ chunks });
-    const agent = Agent.create({ provider, model: 'm' }).system('').build();
+    const agent = Agent.create({ provider, model: 'm', answerLayer: false }).system('').build();
 
     const tokens: unknown[] = [];
     agent.on('agentfootprint.stream.token', (e) => tokens.push(e.payload));

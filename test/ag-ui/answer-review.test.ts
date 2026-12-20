@@ -98,7 +98,8 @@ describe('answer review through the ordinary AG-UI host', () => {
           part
             .flatMap((event) => (event.type === 'TEXT_MESSAGE_CONTENT' ? [event.delta] : []))
             .join('');
-        expect(textOf(events.slice(0, start))).toBe(draft);
+        expect(textOf(events.slice(0, start))).toBe('');
+        expect(JSON.stringify(events)).not.toContain(draft);
         expect(textOf(events.slice(start + 1))).toContain(reviewed);
       }
     },

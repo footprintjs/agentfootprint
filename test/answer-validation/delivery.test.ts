@@ -346,7 +346,7 @@ describe('answer validation — unverified is not a pass', () => {
     ).toThrow(/limitsTravelWithTheAnswer/);
   });
 
-  it('without the option, existing streamed bytes and schema behavior stay unchanged', async () => {
+  it('without validation, stream the original schema bytes once on settlement', async () => {
     const source = streaming(RAW);
     const agent = Agent.create({ provider: source.provider, model: 'mock' })
       .outputSchema(capacityParser)
@@ -354,7 +354,7 @@ describe('answer validation — unverified is not a pass', () => {
     const delivered = deliveries(agent);
     expect(await agent.run({ message: 'ordinary schema run' })).toBe(RAW);
     expect(delivered.tokens.join('')).toBe(RAW);
-    expect(delivered.tokens).toHaveLength(2);
+    expect(delivered.tokens).toEqual([RAW]);
     expect(delivered.ends).toEqual([RAW]);
     expect(agent.answerValidation()).toBeUndefined();
     expect(Object.hasOwn(agent.getLastSnapshot()?.sharedState ?? {}, 'answerValidation')).toBe(

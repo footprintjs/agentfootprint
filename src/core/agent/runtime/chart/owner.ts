@@ -57,6 +57,16 @@ export function buildChart(
     ThisParameterType<typeof routeFactory>,
 ): FlowChart {
   const readOntologyTools = () => this.ontologyTools;
+  // STAND settles on the final branch. A live draft (including a tool
+  // preamble, retry or refused answer) can never carry that verdict. Use
+  // the same single release point as output middleware and typed checks.
+  // Explicit answerLayer(false) permits raw streaming only when no other
+  // policy can still withhold or revise this answer.
+  const holdDraft =
+    this.configuration.answerLayerOption !== undefined ||
+    this.configuration.outputSchemaParser !== undefined ||
+    (this.configuration.evidenceGate !== undefined &&
+      this.configuration.evidenceGate.posture !== 'assist');
   const governsOutput =
     this.configuration.evidenceGate?.timeClaim !== undefined ||
     hasOutputMiddleware(this.configuration.messageMiddleware) ||
@@ -358,7 +368,7 @@ export function buildChart(
     registrations: { registryByName, toolClaimants },
     configuration: this.configuration,
     argumentSources,
-    governsOutput,
+    governsOutput: governsOutput || holdDraft,
     provider,
     model,
     temperature,
@@ -572,7 +582,9 @@ export function buildChart(
     canCallTools,
     displayNameOfFor,
     limitsAsData,
-    governsOutput,
+    // A complete()-only agent has no token stream to resume. Its owning
+    // turn_end already carries the answer and its nested calls stay private.
+    governsOutput: governsOutput || (holdDraft && provider.stream !== undefined),
     hasWrapUp,
     injectionEngineSubflow,
     openForReachable,

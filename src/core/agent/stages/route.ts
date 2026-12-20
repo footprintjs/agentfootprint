@@ -5,6 +5,7 @@ import {
   type TimeJudgement,
 } from './timeJudgement.js';
 import { acceptedBeforeChain, judgeTimeCandidate } from './timeCandidate.js';
+import { operationalGaps } from '../assessment/answer/receipt/check/operations.js';
 import { referenceRefusalRow } from '../findings/refusal.js';
 import { findingsReferenceRefusal } from '../findings/admission.js';
 import { honestyHistory } from '../skillContext/honestyView.js';
@@ -699,6 +700,11 @@ function judgeEvidence(
   noteAnswerEvidence(scope, judge, checked, checkedIn, afterRevision);
 
   if (verdict.unsupported.length === 0 && !overclaim) {
+    // A lexical pass cannot establish what was checked or that a search
+    // ruled out all data. The terminal receipt retains the reason.
+    const unverified =
+      decision?.status === 'not-checked' ||
+      (answerLayer === true && typedAnswer !== true && operationalGaps(answer) !== undefined);
     file(filing, () => {
       fileTimeDerived(scope, verdict.derived, iteration);
       typedEmit(scope, 'agentfootprint.agent.evidence_checked', {
@@ -707,7 +713,7 @@ function judgeEvidence(
         candidates: verdict.candidates,
         lookedUp: verdict.lookedUp,
         unsupported: [],
-        action: decision?.status === 'not-checked' ? 'flagged' : 'grounded',
+        action: unverified ? 'flagged' : 'grounded',
         ...(decision !== undefined && { timeClaim: decision }),
         afterRevision,
         ...(carriedBy !== undefined && { carriedBy }),
@@ -719,7 +725,7 @@ function judgeEvidence(
       fileScriptsShown();
       // The answer layer's witness (honesty layer 4): the clean verdict, on the
       // record — a flagged or refused one is committed already (below).
-      if (answerLayer === true && decision?.status !== 'not-checked') {
+      if (answerLayer === true && !unverified) {
         recordFindings(scope, [
           groundedRowFrom({
             turn: scope.turnNumber as number,

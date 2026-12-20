@@ -5,7 +5,7 @@ import wire from './fixtures/viewer-display-pre-feature-wire.json';
 import older from './fixtures/viewer-display-released-checkpoint.json';
 
 it.each(['classic', 'dynamic', 'dynamic-grouped'] as const)(
-  'keeps feature-off %s requests, events and answers byte-identical to pre-feature main',
+  'keeps the feature-off %s wire intact except for default draft suppression',
   async (mode) => {
     let id = 0;
     const clocks = [
@@ -38,8 +38,19 @@ it.each(['classic', 'dynamic', 'dynamic-grouped'] as const)(
         events,
       };
       await f.agent.shutdown();
-      // Whole messages and event envelopes: no omitted-field normalizer.
-      expect(JSON.stringify(actual)).toBe(JSON.stringify(wire[mode]));
+      // Change the two declared draft payloads on the expected side only.
+      // The whole event order, metadata, requests and final answer stay pinned.
+      const original = wire[mode];
+      const expected = {
+        ...original,
+        events: original.events.map((event) => {
+          if (event.type !== 'agentfootprint.stream.llm_end') return event;
+          const { iteration, content, ...rest } = event.payload;
+          expect(content).toBe(iteration === 1 ? '' : 'Done.');
+          return { ...event, payload: { iteration, content: '', contentWithheld: true, ...rest } };
+        }),
+      };
+      expect(JSON.stringify(actual)).toBe(JSON.stringify(expected));
     } finally {
       await f.agent.shutdown();
       for (const clock of clocks) clock.mockRestore();

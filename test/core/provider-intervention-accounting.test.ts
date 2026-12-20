@@ -96,7 +96,8 @@ describe('provider interventions retain response accounting without answer deliv
         expect(complete).toHaveBeenCalledTimes(1);
         expect(end).toHaveBeenCalledTimes(1);
         expect(end.mock.calls[0]?.[0].payload).toMatchObject({
-          content: outcome === 'masked' ? 'Returned [EMAIL].' : '',
+          content: '',
+          contentWithheld: true,
           toolCallCount: 0,
           usage,
         });

@@ -43,11 +43,16 @@ export function assistantReplayFields(
  * on a stage's scope asking is a recorded read even of an unset key, so only
  * an agent built with `hostEndedTurns: true` (the one writer of the key) asks. */
 export function settledModelReply(
-  state: Parameters<typeof assistantReplayFields>[0] & Pick<Partial<AgentState>, 'modelReplyRunId'>,
+  state: Parameters<typeof assistantReplayFields>[0] &
+    Pick<Partial<AgentState>, 'modelReplyRunId' | 'answerExecutionClaims'>,
   content: string,
   asksOrigin: boolean,
   thinkingBlocks?: LLMMessage['thinkingBlocks'],
 ): LLMMessage {
+  // A framework replacement is neither a model reply nor a host-ended
+  // turn. Never reuse the model's signed content or thoughts on that text.
+  if ('answerExecutionClaims' in state && state.answerExecutionClaims?.operational)
+    return { role: 'assistant', content };
   const runId = asksOrigin && 'modelReplyRunId' in state ? state.modelReplyRunId : undefined;
   return {
     role: 'assistant',

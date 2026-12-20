@@ -669,8 +669,7 @@ describe('streamHandler — the stream', () => {
     expect(res.headers.get('content-type')).toBe('text/event-stream');
     expect(res.headers.get('cache-control')).toContain('no-cache');
     expect(await frames(res)).toEqual([
-      { kind: 'token', text: 'hello ' },
-      { kind: 'token', text: 'there' },
+      { kind: 'token', text: 'hello there' },
       { kind: 'finished' },
     ]);
   });

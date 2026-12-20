@@ -116,7 +116,7 @@ it('preserves full fold and served warning bytes from before the stage move', as
     expect(delivered).toEqual([{ text: answer, assessment: assessmentDataOf(offline) }]);
     expect(live).toEqual(offline);
     const account = accountForAnswer(saved);
-    actual['resumed answer'] = hash({
+    const resumed = {
       answer,
       assessed,
       delivered,
@@ -125,6 +125,22 @@ it('preserves full fold and served warning bytes from before the stage move', as
         standing: account.facts.standing,
         warning: account.facts.limitsBlock,
         howSure: account.rows.find(({ id }) => id === 'how-sure'),
+      },
+    };
+    // Four unchecked stream fragments became one settled token. Verify
+    // the new event address and then compare the entire historical shape
+    // at its former address. No answer, warning, source or other pointer
+    // in this recording may drift.
+    const { warning } = resumed.account;
+    expect(warning.pointers).toEqual([
+      expect.objectContaining({ kind: 'event', type: 'agentfootprint.agent.turn_end', index: 56 }),
+    ]);
+    expect(hash(resumed)).toBe('234575c6ef24a2e34dddf26fe4e6f7af70d57bedcbe1240232190bf4a0286fb3');
+    actual['resumed answer'] = hash({
+      ...resumed,
+      account: {
+        ...resumed.account,
+        warning: { ...warning, pointers: [{ ...warning.pointers[0], index: 59 }] },
       },
     });
   } finally {

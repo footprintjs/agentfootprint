@@ -77,8 +77,9 @@ export {
  * 12: the missing column on a cited source.
  * 13: an accepted request left out a declared source holder.
  * 14: the retained scope of a declared time claim.
+ * 15: operational and absence claims without a bound check.
  */
-export const STANDING_LINE_VERSION = 14;
+export const STANDING_LINE_VERSION = 15;
 
 /**
  * WHEN the line is said — `.answerLayer({ standingLine: { when } })`:
@@ -419,6 +420,14 @@ function reasonClause(
     return 'two results sent to the model disagree';
   if (reason === 'unsupported-claim' && names?.executionClaimContradiction)
     return 'a claim about running code disagrees with the recorded evidence';
+  if (reason === 'check-unreachable' && (names?.activityUnverified || names?.absenceUnverified)) {
+    const causes = [];
+    if (names.activityUnverified)
+      causes.push('the recorded evidence does not verify the reported checks');
+    if (names.absenceUnverified)
+      causes.push('the recorded evidence does not establish that data was absent');
+    return causes.join('; ');
+  }
   if (reason === 'check-unreachable' && names?.executionClaimUnverified)
     return 'the recorded evidence could not verify whether code ran';
   const named = NAMED_REASON_WORDS[reason];

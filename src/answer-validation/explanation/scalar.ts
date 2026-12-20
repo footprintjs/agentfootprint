@@ -1,4 +1,5 @@
 import { isPlaceholder } from '../../redaction/marker.js';
+import { observationSupport } from '../verification/observation/support.js';
 import type { RequestedFactResult } from '../requestedFacts/types.js';
 import type { AnswerCheck } from '../types.js';
 
@@ -15,14 +16,6 @@ export interface RequestedFactDisplay {
   readonly discloseComparison?: boolean;
 }
 
-const observationPass = new Set([
-  'matches-current',
-  'matches-history',
-  'sources-agree',
-  'primary-disputed',
-  'primary-uncorroborated',
-]);
-
 /** The caller checks the admitted comparison and its scope. A positive
  * observation without a classification might hide a disputed primary. */
 export function renderAuthorizedScalar(
@@ -36,18 +29,17 @@ export function renderAuthorizedScalar(
   const { label, unit = '' } = display;
   let primary = false;
   if (check?.id === field + ':observation@1') {
+    const support = observationSupport(check);
     if (
-      check.path !== '/' + field ||
-      check.disposition !== 'checked-pass' ||
-      !check.reason ||
-      !observationPass.has(check.reason) ||
+      !support ||
+      support === 'unknown' ||
       (request &&
         (check.reason === 'matches-history'
           ? request.lookup !== undefined
           : request.lookup !== 'returned'))
     )
       return;
-    primary = check.reason === 'primary-disputed' || check.reason === 'primary-uncorroborated';
+    primary = support === 'attributed';
   }
   const compact = !request && !primary;
   let text: string;
@@ -59,10 +51,13 @@ export function renderAuthorizedScalar(
     text = compact
       ? label + ' ' + value + unit
       : `The ${primary ? 'primary ' : ''}reading for ${label} was ${value}${unit}.`;
-  } else return { text: `The check for ${label} passed.`, valueShown: false };
-  if (primary && display.discloseComparison === true)
+  } else if (primary) return;
+  else return { text: `The check for ${label} passed.`, valueShown: false };
+  if (primary)
     text +=
-      check?.reason === 'primary-disputed'
+      display.discloseComparison !== true
+        ? ' I couldn’t verify it independently.'
+        : check?.reason === 'primary-disputed'
         ? ' A second reading disagrees.'
         : ' I couldn’t confirm this reading with a second source.';
   return { text, valueShown: true };
