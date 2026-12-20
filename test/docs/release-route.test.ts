@@ -46,3 +46,7 @@ it('runs the proposal writer against a disposable Git receiver', () => {
 it('rehearses changelog-only proposal recovery without a live release write', () => {
   runReleaseTests(['scripts/release-route-notes-correction.test.mjs']);
 }, 90_000);
+
+it('rehearses generated proposal correction and exact approval offline', () => {
+  runReleaseTests(['scripts/release-route-generated-correction.test.mjs']);
+}, 90_000);

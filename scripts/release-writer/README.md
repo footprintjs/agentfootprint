@@ -17,6 +17,14 @@ an ordinary commit on the prior proposal side. That commit travels in the same
 intent and is never written by itself. Both joins must be pure tree-equal Git
 merges, with current main as the replacement's first parent.
 
+When a new change and its matching capability land while a proposal is
+open, three generated files can conflict together. The writer accepts exactly
+the changelog, capability list and file-size baseline in this case. It regenerates
+both proposals from their Git inputs, checks unchanged earlier fragments and
+source metadata, and refuses any relaxation of the earlier size limits. The
+prior-side commit carries just those three generated files. The planner and
+operator both check the proof and the same two tree-equal merges.
+
 The normal preflight remains the cutoff for main and the old head's review
 snapshot. The Git transaction compares only the proposal ref. A late main
 change leaves an acknowledged write in place for reconciliation. A late review

@@ -1,7 +1,10 @@
+import { generatedCorrection } from './generated-correction.mjs';
 import { incVersion, parseFragment, renderEntryBody, requiredBump } from '../changes.mjs';
 import {
   ancestor,
   changelogCorrection,
+  generatedPaths,
+  metadataCorrection,
   git,
   gitText,
   isOid,
@@ -153,8 +156,18 @@ function expectedCorrection({ base, old, prepared, version }, notes) {
   };
 }
 
-/** Only the genuine, sole changelog conflict has this recovery route. */
+function generatedConflict(plan) {
+  return (
+    mergeConflictPaths(plan.prepared, plan.old)?.sort().join('\n') === generatedPaths.join('\n')
+  );
+}
+
+/** The single amended note and the additive generated trio have distinct proofs. */
 export function planNotesCorrection(plan, notes) {
+  if (generatedConflict(plan)) {
+    const coordinates = generatedCorrection(plan, notes, generatedNotes);
+    return { ...coordinates, head: metadataCorrection(plan.old, coordinates.after) };
+  }
   if (mergeConflictPaths(plan.prepared, plan.old)?.join('\n') !== changelog) return null;
   try {
     const coordinates = expectedCorrection(plan, notes);
@@ -168,12 +181,17 @@ export function planNotesCorrection(plan, notes) {
 export function verifyNotesCorrection(plan, notes) {
   if (plan.correction == null) return;
   const { head, ...coords } = plan.correction;
-  const expected = expectedCorrection(plan, notes);
+  const generated = coords.kind === 'generated';
+  const expected = generated
+    ? generatedCorrection(plan, notes, generatedNotes)
+    : expectedCorrection(plan, notes);
   if (
     !isOid(head) ||
     plan.number === null ||
     plan.landing !== null ||
-    mergeConflictPaths(plan.prepared, plan.old)?.join('\n') !== changelog ||
+    (generated
+      ? !generatedConflict(plan)
+      : mergeConflictPaths(plan.prepared, plan.old)?.join('\n') !== changelog) ||
     JSON.stringify(expected) !== JSON.stringify(coords)
   ) {
     throw new Error('The authorized notes correction or fragment coordinates differ');

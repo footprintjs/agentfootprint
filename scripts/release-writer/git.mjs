@@ -91,21 +91,44 @@ export function mergeConflictPaths(left, right) {
   return result.status === 1 && isOid(oid) && paths.length > 0 ? paths : null;
 }
 
+export const generatedPaths = Object.freeze([
+  '.file-size-baseline.json',
+  'CAPABILITIES.md',
+  'CHANGELOG.md',
+]);
+
 /** Prepare an ordinary commit on the old proposal without touching a ref or checkout. */
 export function changelogCorrection(old, blob) {
+  return correctionCommit(old, ['CHANGELOG.md'], { 'CHANGELOG.md': blob });
+}
+
+export function metadataCorrection(old, blobs) {
+  return correctionCommit(old, generatedPaths, blobs);
+}
+
+function correctionCommit(old, paths, blobs) {
   const directory = mkdtempSync(join(tmpdir(), 'release-writer-index-'));
   try {
     const env = { GIT_INDEX_FILE: join(directory, 'index') };
-    const read = gitResult(['read-tree', old], env);
-    const update =
-      read.status === 0
-        ? gitResult(['update-index', '--cacheinfo', '100644,' + blob + ',CHANGELOG.md'], env)
-        : read;
-    const written = update.status === 0 ? gitResult(['write-tree'], env) : update;
+    if (gitResult(['read-tree', old], env).status !== 0)
+      throw new Error('Could not read the old proposal');
+    for (const path of paths) {
+      const blob = blobs[path];
+      if (
+        !isOid(blob) ||
+        gitResult(['update-index', '--cacheinfo', '100644,' + blob + ',' + path], env).status !== 0
+      )
+        throw new Error('Could not prepare the metadata correction');
+    }
+    const written = gitResult(['write-tree'], env);
     const tree = written.stdout.trim();
     if (written.status !== 0 || !isOid(tree))
-      throw new Error('Could not prepare the changelog correction tree');
-    return git('commit-tree', tree, '-p', old, '-m', 'Correct the verified release changelog');
+      throw new Error('Could not prepare the metadata correction tree');
+    const title =
+      paths === generatedPaths
+        ? 'Refresh verified release metadata'
+        : 'Correct the verified release changelog';
+    return git('commit-tree', tree, '-p', old, '-m', title);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -207,13 +230,17 @@ export function verifyGraph(plan) {
     }
     requireMerge(landing, old, tree(landing));
   } else if (correction != null) {
+    const paths = correction.kind === 'generated' ? generatedPaths : ['CHANGELOG.md'];
     if (
       prior !== correction.head ||
       !exactParents(prior, [old]) ||
-      git('diff', '--no-renames', '--name-only', old, prior) !== 'CHANGELOG.md' ||
-      git('ls-tree', prior, '--', 'CHANGELOG.md') !== git('ls-tree', prepared, '--', 'CHANGELOG.md')
+      git('diff', '--no-renames', '--name-only', old, prior).split('\n').sort().join('\n') !==
+        paths.join('\n') ||
+      paths.some(
+        (path) => git('ls-tree', prior, '--', path) !== git('ls-tree', prepared, '--', path),
+      )
     ) {
-      throw new Error('The proposed correction is not the exact ordinary changelog-only commit');
+      throw new Error('The proposed correction is not the exact ordinary metadata-only commit');
     }
   } else if (prior !== old) {
     throw new Error('Candidate does not join the authorized prior proposal');
