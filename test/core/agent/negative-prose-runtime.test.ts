@@ -194,16 +194,16 @@ describe('prose-only negative observation', () => {
   });
 
   for (const mode of MODES) {
-    it(`${mode}: no dispatched read keeps the model tokens and delivers the unverified warning`, async () => {
+    it(`${mode}: no dispatched read holds the model tokens and delivers the unverified warning`, async () => {
       const store = new InMemoryStore();
       const f = fixture([{ content: CLAIM }], { mode, store });
       const agent = f.build();
       const recorder = recordRun(agent);
       const delivered = withStanding(CLAIM, UNVERIFIED);
       expect(await agent.run(INPUT)).toBe(delivered);
-      expect(f.tokens).toEqual(f.produced);
-      expect(f.tokens.join('')).toBe(CLAIM);
-      expect(f.liveTokenCounts.at(-1)).toBeGreaterThan(0);
+      expect(f.produced.join('')).toBe(CLAIM);
+      expect(f.tokens).toEqual([delivered]);
+      expect(f.liveTokenCounts.at(-1)).toBe(0);
       expect(f.ends.map((event) => event.finalContent)).toEqual([delivered]);
       expect(agent.checkpoint()?.history.at(-1)?.content).toBe(delivered);
       expect(await remembered(store)).toEqual([delivered]);
@@ -251,7 +251,7 @@ describe('prose-only negative observation', () => {
       );
     });
 
-    it(`${mode}: keeps the model tokens and records the delivered warning in the answer and memory`, async () => {
+    it(`${mode}: holds the model tokens and records the delivered warning in the answer and memory`, async () => {
       const store = new InMemoryStore();
       const f = fixture([READ, { content: CLAIM }], { mode, store });
       const agent = f.build();
@@ -259,9 +259,9 @@ describe('prose-only negative observation', () => {
       const output = await agent.run(INPUT);
       const delivered = withStanding(CLAIM, NO_MATCH, UNVERIFIED);
       expect(output).toBe(delivered);
-      expect(f.tokens).toEqual(f.produced);
-      expect(f.tokens.join('')).toBe(CLAIM);
-      expect(f.liveTokenCounts.at(-1)).toBeGreaterThan(0);
+      expect(f.produced.join('')).toBe(CLAIM);
+      expect(f.tokens).toEqual([delivered]);
+      expect(f.liveTokenCounts.at(-1)).toBe(0);
       expect(f.ends.map((event) => event.finalContent)).toEqual([delivered]);
       expect(agent.checkpoint()?.history.at(-1)?.content).toBe(delivered);
       expect(await remembered(store)).toEqual([delivered]);
@@ -319,11 +319,11 @@ describe('prose-only negative observation', () => {
       );
     });
 
-    it(`${mode}: an unarmed answer retains its original stream and has no negative observation state`, async () => {
+    it(`${mode}: an unarmed answer streams the settled answer and has no negative observation state`, async () => {
       const f = fixture([READ, { content: CLAIM }], { mode, armed: false });
       const agent = f.build();
       expect(await agent.run(INPUT)).toBe(withStanding(CLAIM, NO_MATCH));
-      expect(f.tokens).toEqual(f.produced);
+      expect(f.tokens).toEqual([withStanding(CLAIM, NO_MATCH)]);
       expect(rows(agent)).toEqual([]);
       expect(f.warnings).toEqual([]);
       expect(agent.answerValidation()).toBeUndefined();
@@ -398,7 +398,7 @@ describe('prose-only notes and bounded observation', () => {
       expect(f.warnings).toHaveLength(codes.length);
       expect(f.read).not.toHaveBeenCalled();
       expect((await agent.assessment())?.standing).toBe('not-sure');
-      expect(f.tokens.join('')).toBe(text);
+      expect(f.tokens).toEqual([withStanding(text, UNVERIFIED)]);
     });
   }
 
@@ -407,7 +407,7 @@ describe('prose-only notes and bounded observation', () => {
     const f = fixture([READ, { content: text }], { chunkChars: 65_536 });
     const agent = f.build();
     expect(await agent.run(INPUT)).toBe(withStanding(text.trimEnd(), NO_MATCH, UNVERIFIED));
-    expect(f.tokens.join('')).toBe(text);
+    expect(f.tokens).toEqual([withStanding(text.trimEnd(), NO_MATCH, UNVERIFIED)]);
     expect(rows(agent)).toEqual([
       expect.objectContaining({ kind: 'negative-claim-note', code: 'input-limit', field: '/' }),
     ]);
@@ -498,11 +498,11 @@ describe('prose-only notes and bounded observation', () => {
     ['text limit', `${CLAIM}${' '.repeat(65_536)}`, 'input-limit'],
     ['claim limit', Array.from({ length: 33 }, () => CLAIM).join(' '), 'too-many-claims'],
   ] as const) {
-    it(`${label} preserves the model tokens and files one whole-answer note, not partial judgments`, async () => {
+    it(`${label} holds the model tokens and files one whole-answer note, not partial judgments`, async () => {
       const f = fixture([READ, { content: text }]);
       const agent = f.build();
       expect(await agent.run(INPUT)).toBe(withStanding(text.trimEnd(), NO_MATCH, UNVERIFIED));
-      expect(f.tokens.join('')).toBe(text);
+      expect(f.tokens).toEqual([withStanding(text.trimEnd(), NO_MATCH, UNVERIFIED)]);
       expect(rows(agent)).toEqual([
         expect.objectContaining({ kind: 'negative-claim-note', code, field: '/' }),
       ]);
@@ -558,7 +558,9 @@ describe('prose evidence remains native', () => {
       expect(f.read).toHaveBeenCalledTimes(1);
       expect(rows(agent)).toEqual([]);
       expect(f.warnings).toEqual([]);
-      expect(f.tokens.join('')).toBe(text);
+      expect(f.tokens).toEqual([
+        source === 'after-tool-text' ? withStanding(text, NO_MATCH) : text,
+      ]);
       expect(f.requests).toHaveLength(2);
       expect((await agent.assessment())?.reasons.map(({ reason }) => reason)).toEqual(
         source === 'after-tool-text' ? ['declared-absent'] : [],
@@ -782,7 +784,7 @@ describe('prose evidence remains native', () => {
     expect(rows(agent).some((row) => row.code === 'no-read')).toBe(false);
     expect(rows(agent)).toEqual([expect.objectContaining({ kind: 'negative-claim', turn: 1 })]);
     expect(f.warnings).toHaveLength(1);
-    expect(f.tokens.join('')).toBe(CLAIM);
+    expect(f.tokens).toEqual([withStanding(CLAIM, NO_MATCH, UNVERIFIED)]);
     expect(agent.answerValidation()).toBeUndefined();
     expect(f.requests).toHaveLength(3);
   });
@@ -994,7 +996,8 @@ describe('observation uses the final answer and coexists with app contracts', ()
     const running = agent.run(INPUT, { signal: controller.signal });
     running.catch(() => undefined);
     await partial;
-    expect(f.tokens.join('')).toBe(text);
+    expect(f.produced.join('')).toBe(text);
+    expect(f.tokens).toEqual([]);
     controller.abort(new Error('Synthetic prose cancellation.'));
     try {
       await expect(running).rejects.toThrow('Synthetic prose cancellation.');

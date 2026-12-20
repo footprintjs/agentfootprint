@@ -1,4 +1,5 @@
 import { checkedValues } from './values.js';
+import { observationSupport } from '../../answer-validation/verification/observation/support.js';
 import type { AnswerAssessment } from '../../core/agent/assessment/types.js';
 import type { AnswerValidationReport } from '../../answer-validation/types.js';
 import {
@@ -20,6 +21,8 @@ export interface AnswerDeliveryOptions {
   readonly allowed: () => boolean;
   /** Rechecked before delivery. Return undefined to suppress a field. */
   readonly authorizeField?: (field: string) => RequestedFactDisplay | undefined;
+  /** Optional, separately authorized explanations for a settled reply. */
+  readonly whatWasChecked?: import('./notes.js').CheckNotesOptions;
   /** Separately authorize settled, consistent prose for human review. Default off. */
   readonly reviewProse?: (settled: string) => boolean;
   /** Cancels delivery. Supply the same signal to the invocation to stop execution. */
@@ -32,6 +35,24 @@ function review(text: string): AnswerDelivery {
     kind: 'review',
     text: 'Unable to verify the full answer. Human judgment required.\n' + text,
   };
+}
+
+/** A scalar can still be attributed in review when this is the only gap.
+ * Other warnings retain their existing restrictions on scalar release. */
+function onlyAttribution(assessment: AnswerAssessment, report: AnswerValidationReport) {
+  const [gap] = assessment.reasons;
+  return (
+    assessment.standing === 'not-sure' &&
+    assessment.reasons.length === 1 &&
+    gap.reason === 'check-unreachable' &&
+    gap.witness.length > 0 &&
+    gap.witness.every((w) => {
+      if (w.kind !== 'state' || w.key !== 'answerValidation') return false;
+      const index = /^\/checks\/(0|[1-9]\d*)$/u.exec(w.path)?.[1];
+      const row = report.checks[Number(index)];
+      return row && observationSupport(row) === 'attributed';
+    })
+  );
 }
 
 /** Pure delivery decision except for explicit host authorization. */
@@ -62,6 +83,9 @@ export function decideDelivery(
     return withheld;
   const supported =
     report.status === 'passed' && report.unreachable === 0 && assessment.standing === 'known';
+  // Even a complete match to the primary source can leave the asserted
+  // value in doubt. Permission to describe a comparison never resolves it.
+  const limited = report.checks.some((row) => observationSupport(row) === 'attributed');
   if (report.requestedFacts) {
     if (!options.authorizeField) return withheld;
     if (report.requestedFacts.status === 'provisional') return { kind: 'ask' };
@@ -70,6 +94,7 @@ export function decideDelivery(
     const text = parts.map((item) => item.text).join(' ');
     if (
       supported &&
+      !limited &&
       report.requestedFacts.status === 'covered' &&
       parts.length === report.requestedFacts.count &&
       parts.every((item) => item.status === 'supported' && item.valueShown)
@@ -80,9 +105,10 @@ export function decideDelivery(
   }
   // Never echo arbitrary typed fields, including a model's reason string.
   // A successful comparison can cover just one part of the candidate.
-  if (supported && options.authorizeField) {
+  if (options.authorizeField && (supported || (limited && onlyAttribution(assessment, report)))) {
+    if (strict && limited) return withheld;
     const text = checkedValues(content, report, options.authorizeField);
-    if (text) return { kind: 'verified', text };
+    if (text) return limited ? review(text) : { kind: 'verified', text };
   }
   if (!strict && !supported) return review('I couldn’t establish all the requested facts.');
   return withheld;

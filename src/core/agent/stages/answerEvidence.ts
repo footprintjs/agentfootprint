@@ -11,7 +11,7 @@
  * always the gate's answer about the bytes the person would receive.
  *
  * Keyed by the stage's own scope object — the per-invocation channel
- * `prepareFinal.ts` · `RAILS_REFUSED` uses: never committed state (the report
+ * `prepareFinal/capture.ts` · `RAILS_REFUSED` uses: never committed state (the report
  * row is the record), never another stage's or another run's, and gone with the
  * scope. Read only when that Route stage answers `'final'`, so a draft sent back
  * for repair is never judged here, and a validation that finds no judge knows

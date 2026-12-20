@@ -423,7 +423,7 @@ describe('toSSE on native compositions', () => {
         expect(observed.events.at(-1)?.type).toBe(EXIT);
       }
       if (mode === 'default' && format === 'text' && shape.legacyFirstStepOnly) {
-        expect(observed.chunks).toEqual(['First ', 'answer.']);
+        expect(observed.chunks).toEqual(['First answer.']);
       }
     } finally {
       await runner.shutdown();
@@ -562,13 +562,9 @@ describe('toSSE with served records and the owning Agent', () => {
           undefined,
         ]);
         if (format === 'text') {
-          expect(observed.chunks).toEqual([
-            'The ',
-            'report ',
-            'is ',
-            'ready.',
-            ...(mountDepth !== 1 ? [WARNING] : []),
-          ]);
+          // Even when the root end is filtered, the only visible token
+          // already carries the complete STAND warning.
+          expect(observed.chunks).toEqual([ROOT + WARNING]);
         } else {
           const admitted = observed.events.filter(filter);
           const expected = frames(admitted);
@@ -578,20 +574,26 @@ describe('toSSE with served records and the owning Agent', () => {
           expect(observed.chunks.filter((frame) => frame.startsWith(`event: ${END}\n`))).toEqual(
             frames(ends.filter(filter)),
           );
-          expect(observed.chunks.some((frame) => frame.includes('"content":"report "'))).toBe(true);
+          expect(
+            observed.chunks.some((frame) =>
+              frame.includes('"content":' + JSON.stringify(ROOT + WARNING)),
+            ),
+          ).toBe(true);
           if (child) {
-            expect(observed.chunks.some((frame) => frame.includes('"content":"draft "'))).toBe(
-              true,
-            );
+            expect(
+              observed.chunks.some((frame) => frame.includes('"content":' + JSON.stringify(DRAFT))),
+            ).toBe(true);
           }
           if (inner) {
             const [innerEnd, childEnd] = ends;
             expect(innerEnd!.meta.subflowPath.length).toBeGreaterThan(
               childEnd!.meta.subflowPath.length,
             );
-            expect(observed.chunks.some((frame) => frame.includes('"content":"inner "'))).toBe(
-              true,
-            );
+            expect(
+              observed.chunks.some((frame) =>
+                frame.includes('"content":' + JSON.stringify(INNER_DRAFT)),
+              ),
+            ).toBe(true);
           }
         }
       } finally {
@@ -764,7 +766,7 @@ describe('toSSE start coordinator probes', () => {
       const observed = await observe(runner, 'start', 'text');
       expect(observed.outcome).toEqual({ status: 'fulfilled', value: 'Public summary.' });
       expectAll(observed, 'text');
-      expect(observed.chunks).toEqual(Array<string>(5).fill('[REDACTED]'));
+      expect(observed.chunks).toEqual(['[REDACTED]', '[REDACTED]']);
     } finally {
       await runner.shutdown();
     }

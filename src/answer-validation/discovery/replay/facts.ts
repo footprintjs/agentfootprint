@@ -91,20 +91,18 @@ export function captureFacts() {
       case 'read':
         if (patch.didRead === false) {
           const stop = text(patch.dispatchStop);
-          required(
-            !Object.hasOwn(patch, 'occurrence') &&
-              !Object.hasOwn(patch, 'attempts') &&
-              [
-                'read-error',
-                'denied',
-                'expired',
-                'cancelled',
-                'repeated-input',
-                'budget',
-                'invalid-result',
-              ].includes(stop),
-          );
-          return { facts: { didRead: false, stop } };
+          required(!Object.hasOwn(patch, 'occurrence') && !Object.hasOwn(patch, 'attempts'));
+          const { dispatchAttempted } = patch;
+          required(typeof dispatchAttempted === 'boolean');
+          return {
+            facts: {
+              didRead: false,
+              stop,
+              dispatchAttempted,
+              receiptAccepted: false,
+              execution: dispatchAttempted ? 'unknown' : 'not-dispatched',
+            },
+          };
         }
         required(state.didRead === true);
         return readFacts(patch, prior, state.nextScope);
@@ -115,6 +113,18 @@ export function captureFacts() {
         return { facts: { gap: text(state.gap) } };
       case 'recover':
         required(typeof state.retry === 'boolean');
+        if (Object.hasOwn(patch, 'route')) {
+          const decision = ownData(patch.route, [
+            'strategyMode',
+            'strategyOutcome',
+            'strategyId',
+            'strategyVersion',
+            'defaultRecovery',
+            'recovery',
+          ]);
+          required(decision.recovery === state.recovery);
+          return { facts: { ...decision, retry: state.retry } as Facts };
+        }
         return { facts: { retry: state.retry, recovery: text(state.recovery) } };
       case 'continue':
         required(decision === (state.retry ? 'again' : 'finish'));

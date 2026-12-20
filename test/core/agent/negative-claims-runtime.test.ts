@@ -479,7 +479,7 @@ for (const reactMode of MODES) {
       const seen = observe(agent);
       expect(await agent.run(ASK)).toBe(raw);
       expect(seen.tokens.join('')).toBe(raw);
-      expect(seen.tokens.length).toBeGreaterThan(1);
+      expect(seen.tokens).toEqual([raw]);
       expect(seen.ends[0]).not.toHaveProperty('answerNegatives');
       expect(agent.answerValidation()).toBeUndefined();
       const state = agent.getLastSnapshot()?.sharedState ?? {};

@@ -4,6 +4,8 @@ import {
   bindActionClaim,
   findEvidence,
   readFindingProof,
+  type RecoveryStrategy,
+  type RecoveryOverride,
 } from '../../src/index.js';
 import { isCliEntry, printResult, type ExampleMeta } from '../helpers/cli.js';
 
@@ -18,7 +20,10 @@ export const meta: ExampleMeta = {
 };
 
 // #region search
-async function search() {
+async function search(
+  recoveryStrategies: readonly RecoveryStrategy[] = [],
+  recoveryOverrides: readonly RecoveryOverride[] = [],
+) {
   const contract = {
     task: 'meter',
     version: '1',
@@ -49,8 +54,10 @@ async function search() {
       finders: [finder],
       budget: { reads: 2, cost: 2, deadlineMs: Date.now() + 5000 },
       recovery: ['next-scope'],
+      recoveryOverrides,
     },
     {
+      recoveryStrategies,
       authorize: ({ scope }) =>
         permitted.has(scope)
           ? { effects: 'read', revision: 'snapshot', cost: 1, inputId: scope }
@@ -90,6 +97,32 @@ async function search() {
   );
 }
 // #endregion search
+
+// #region strategies
+export async function comparePolicies() {
+  const policies: readonly RecoveryStrategy[] = [
+    {
+      id: 'check-both',
+      version: '1',
+      priority: 20,
+      matches: ({ assessment }) => assessment.recovery === 'next-scope',
+      choose: () => 'default',
+    },
+    {
+      id: 'first-only',
+      version: '1',
+      priority: 10,
+      matches: ({ assessment }) => assessment.recovery === 'next-scope',
+      choose: () => 'stop',
+    },
+  ];
+  const automatic = await search(policies);
+  const pinned = await search(policies, [
+    { factId: 'reading', strategy: 'first-only', version: '1' },
+  ]);
+  return { automatic, pinned };
+}
+// #endregion strategies
 
 // #region correction
 function correction() {

@@ -436,8 +436,9 @@ describe('strict-output — ROI: RefundBot with stuck-loop guard + retry feedbac
     });
     await agent.run({ message: 'go' });
     expect(events).toHaveLength(1);
+    expect(events[0]).not.toHaveProperty('rawOutput');
     expect(events[0]).toMatchObject({
-      message: 'expected y, got x',
+      message: 'The draft failed the output schema; the output policy withholds its text.',
       stage: 'schema-validate',
       attempt: 1,
       cumulativeRetries: 1,

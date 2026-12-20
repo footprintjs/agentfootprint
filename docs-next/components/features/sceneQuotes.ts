@@ -6,7 +6,7 @@ export const SCENE_QUOTES = {
   agUi: ['TOOL_CALL_START', 'TOOL_CALL_RESULT', 'TEXT_MESSAGE_CONTENT', 'RUN_FINISHED'],
   /** Keys a run's record really has. conversationRedaction() hides the first three, and the last stays readable. */
   recordKeys: ['userMessage', 'llmLatestContent', 'history', 'maxIterations'],
-  /** One plan, two tools, and the start of the answer, as WATCH logs them. */
+  /** One plan, two tools, and the completed model call, as WATCH logs them. */
   events: [
     'agentfootprint.stream.llm_start',
     'agentfootprint.stream.llm_end',
@@ -15,6 +15,6 @@ export const SCENE_QUOTES = {
     'agentfootprint.stream.tool_start',
     'agentfootprint.stream.tool_end',
     'agentfootprint.stream.llm_start',
-    'agentfootprint.stream.token',
+    'agentfootprint.stream.llm_end',
   ],
 } as const;

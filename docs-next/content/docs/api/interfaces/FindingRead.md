@@ -4,7 +4,7 @@ title: FindingRead
 
 # Interface: FindingRead
 
-Defined in: [src/answer-validation/discovery/types.ts:11](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L11)
+Defined in: [src/answer-validation/discovery/types.ts:59](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L59)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/answer-validation/discovery/types.ts:11](https://github.com/foo
 
 > `readonly` **action**: [`FindingAction`](/docs/api/type-aliases/FindingAction) \| `"initial"`
 
-Defined in: [src/answer-validation/discovery/types.ts:15](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L15)
+Defined in: [src/answer-validation/discovery/types.ts:63](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L63)
 
 ***
 
@@ -20,7 +20,7 @@ Defined in: [src/answer-validation/discovery/types.ts:15](https://github.com/foo
 
 > `readonly` **finder**: [`FinderSpec`](/docs/api/interfaces/FinderSpec)
 
-Defined in: [src/answer-validation/discovery/types.ts:13](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L13)
+Defined in: [src/answer-validation/discovery/types.ts:61](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L61)
 
 ***
 
@@ -28,9 +28,27 @@ Defined in: [src/answer-validation/discovery/types.ts:13](https://github.com/foo
 
 > `readonly` `optional` **previous?**: `string`
 
-Defined in: [src/answer-validation/discovery/types.ts:17](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L17)
+Defined in: [src/answer-validation/discovery/types.ts:65](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L65)
 
 Previous host result to repair. Never concatenate overlapping result sets.
+
+***
+
+### recoveryStrategy?
+
+> `readonly` `optional` **recoveryStrategy?**: `object`
+
+Defined in: [src/answer-validation/discovery/types.ts:67](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L67)
+
+Use this identity to select an approved implementation in the host dispatcher.
+
+#### id
+
+> `readonly` **id**: `string`
+
+#### version
+
+> `readonly` **version**: `string`
 
 ***
 
@@ -38,7 +56,7 @@ Previous host result to repair. Never concatenate overlapping result sets.
 
 > `readonly` **request**: [`FindingRequest`](/docs/api/interfaces/FindingRequest)
 
-Defined in: [src/answer-validation/discovery/types.ts:12](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L12)
+Defined in: [src/answer-validation/discovery/types.ts:60](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L60)
 
 ***
 
@@ -46,4 +64,4 @@ Defined in: [src/answer-validation/discovery/types.ts:12](https://github.com/foo
 
 > `readonly` **scope**: `string`
 
-Defined in: [src/answer-validation/discovery/types.ts:14](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L14)
+Defined in: [src/answer-validation/discovery/types.ts:62](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L62)

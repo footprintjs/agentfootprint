@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { explainRequestedFacts } from '../../../src/answer-validation/explanation/index.js';
-import type { AnswerValidationReport } from '../../../src/index.js';
-import { primary, run, sample, temperature } from '../verification/observation/run.js';
+import { decideDelivery } from '../../../src/hosting/answerDelivery/decision.js';
+import { assessAnswer } from '../../../src/observe.js';
+import {
+  describedResult,
+  type AnswerValidationReport,
+  type ObservationReceipt,
+} from '../../../src/index.js';
+import { now, primary, run, sample, temperature } from '../verification/observation/run.js';
 
 const answer = { tempF: 72 };
 const backup = {
@@ -11,6 +17,15 @@ const backup = {
   values: { tempF: { ...sample, value: 77 } },
 };
 const fields = [{ ...temperature, compare: { tool: backup.tool, policy: 'primary' as const } }];
+const plain = 'The primary reading for temperature was 72°F.';
+const limited = plain + ' I couldn’t verify it independently.';
+const typedPrimary = (r: ObservationReceipt) =>
+  r.tool === primary.tool
+    ? describedResult({
+        facts: [{ entity: 'S1', tempF: r.values.tempF.value }],
+        provenance: { source: r.tool, measuredAt: now },
+      })
+    : r.values;
 function display(report: AnswerValidationReport, discloseComparison = false, scoped = true) {
   return explainRequestedFacts({
     report,
@@ -67,8 +82,11 @@ describe('an authorized observation, its comparison, and what is visible', () =>
     async (reverse) => {
       const receipts = reverse ? [backup, primary] : [primary, backup];
       const { report, saved } = await run({ fields, receipts, answer });
-      const plain = 'The primary reading for temperature was 72°F.';
-      expect(display(report)).toMatchObject({ valueShown: true, status: 'supported', text: plain });
+      expect(display(report)).toMatchObject({
+        valueShown: true,
+        status: 'supported',
+        text: limited,
+      });
       expect(display(report, true)?.text).toBe(plain + ' A second reading disagrees.');
       expect(display(saved.snapshot.sharedState.answerValidation, true)).toEqual(
         display(report, true),
@@ -85,11 +103,65 @@ describe('an authorized observation, its comparison, and what is visible', () =>
   it('identifies lack of corroboration without claiming that incomparable readings disagree', async () => {
     const other = { ...backup, values: { tempF: { ...sample, subject: 'S2', value: 77 } } };
     const { report } = await run({ fields, receipts: [primary, other], answer });
-    expect(display(report)?.text).toBe('The primary reading for temperature was 72°F.');
+    expect(display(report)?.text).toBe(limited);
     expect(display(report, true)?.text).toBe(
       'The primary reading for temperature was 72°F. I couldn’t confirm this reading with a second source.',
     );
   });
+
+  it.each([
+    ['S1', ' A second reading disagrees.'],
+    ['S2', ' I couldn’t confirm this reading with a second source.'],
+  ])(
+    'keeps a supported primary distinct from a verified answer on replay, peer %s',
+    async (subject, notice) => {
+      const peer = { ...backup, values: { tempF: { ...sample, subject, value: 77 } } };
+      const { saved, reopened, content } = await run({
+        fields,
+        receipts: [primary, peer],
+        answer,
+        typed: typedPrimary,
+      });
+      const report = saved.snapshot.sharedState.answerValidation;
+      expect(report.requestedFacts.status).toBe('covered');
+      expect(reopened.standing).toBe('not-sure');
+      expect(reopened.support).toBeUndefined();
+      expect(reopened.reasons).toMatchObject([
+        {
+          reason: 'check-unreachable',
+          witness: [
+            {
+              kind: 'state',
+              key: 'answerValidation',
+              path: '/checks/' + report.requestedFacts.items[0].checkIndex,
+            },
+          ],
+        },
+      ]);
+      for (const grant of [false, true]) {
+        const opts = {
+          allowed: () => true,
+          authorizeField: () => ({
+            label: 'temperature',
+            unit: '°F',
+            scoped: true,
+            discloseComparison: grant,
+          }),
+        };
+        expect(decideDelivery(content!, reopened, report, opts)).toEqual({
+          kind: 'review',
+          text:
+            'Unable to verify the full answer. Human judgment required.\n' +
+            (grant ? plain + notice : limited),
+        });
+        expect(decideDelivery(content!, reopened, report, { ...opts, mode: 'strict' })).toEqual({
+          kind: 'withheld',
+        });
+      }
+      delete report.checks[report.requestedFacts.items[0].checkIndex].reason;
+      expect(assessAnswer(saved).standing).toBe('not-sure');
+    },
+  );
 
   it('respects enforcement with conflicting sources', async () => {
     const { report } = await run({
@@ -98,6 +170,31 @@ describe('an authorized observation, its comparison, and what is visible', () =>
       answer,
     });
     expect(display(report, true)).toBeUndefined();
+  });
+
+  it('keeps a verified sibling alongside a disputed false without naming the peer', async () => {
+    const rain = { ...fields[0], key: 'rain', unit: 'boolean' };
+    const indicator = { ...sample, unit: rain.unit, value: false };
+    const first = { ...primary, values: { ...primary.values, rain: indicator } };
+    const second = { ...backup, values: { rain: { ...indicator, value: true } } };
+    const { report, content, reopened } = await run({
+      fields: [temperature, rain],
+      receipts: [first, second],
+      answer: { ...answer, rain: false },
+    });
+    const result = decideDelivery(content!, reopened, report, {
+      allowed: () => true,
+      authorizeField: (field) =>
+        field === 'tempF'
+          ? { label: 'temperature', unit: '°F', scoped: true, discloseComparison: true }
+          : { label: 'rain', scoped: true },
+    });
+    expect(result).toEqual({
+      kind: 'review',
+      text:
+        'Unable to verify the full answer. Human judgment required.\n' +
+        'The reading for temperature was 72°F. The primary source reported no rain. I couldn’t verify it independently.',
+    });
   });
 });
 
@@ -123,15 +220,24 @@ describe('the exact observation classification survives rendering', () => {
   });
 
   it('admits agreement on a returned observation', async () => {
-    const { report } = await run({
+    const { report, reopened, content } = await run({
       fields: [agreement],
       receipts: [primary, { ...backup, values: primary.values }],
       answer,
+      typed: typedPrimary,
     });
     expect(display(report, true)).toMatchObject({
       valueShown: true,
       text: 'The reading for temperature was 72°F.',
     });
+    expect(reopened.standing).toBe('known');
+    expect(
+      decideDelivery(content!, reopened, report, {
+        mode: 'strict',
+        allowed: () => true,
+        authorizeField: () => ({ label: 'temperature', unit: '°F', scoped: true }),
+      }),
+    ).toEqual({ kind: 'verified', text: 'The reading for temperature was 72°F.' });
   });
 
   it('keeps a historical pass distinct from a returned measurement', async () => {

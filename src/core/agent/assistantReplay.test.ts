@@ -42,6 +42,31 @@ describe('the reply origin is asked for only when the caller says so', () => {
     expect(hostEnded.asked).toContain('modelReplyRunId');
   });
 
+  it('does not bind model origin, signature or provider replay to a framework correction', () => {
+    const { state } = recording({
+      ...values,
+      answerExecutionClaims: {
+        complete: true,
+        findings: [],
+        operational: { activity: 'unverified' },
+      },
+      thinkingBlocks: [{ type: 'thinking', content: 'private', signature: 'original-signature' }],
+      llmLatestReplay: [
+        {
+          version: 1,
+          protocol: 'anthropic-messages',
+          id: 'original',
+          layout: [],
+          stopReason: 'end_turn',
+          contentDigest: 'original',
+        },
+      ],
+    });
+    const local = { role: 'assistant', content: values.finalContent };
+    expect(modelTurnMessages(state, true).at(-1)).toEqual(local);
+    expect(settledModelReply(state, values.finalContent, true)).toEqual(local);
+  });
+
   it('conversation owner: a plain saved state is asked and keeps the origin it holds', () => {
     expect(settledModelReply({ modelReplyRunId: 'run-a' }, 'answer', true)).toEqual(withOrigin);
     expect(settledModelReply({}, 'answer', true)).toEqual({ role: 'assistant', content: 'answer' });

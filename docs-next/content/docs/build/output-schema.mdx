@@ -714,3 +714,26 @@ When the app can write the final reply from verified facts, return only the
 fields you intend to check from the output schema. Wait for the enforcing run
 to complete, then render the user-facing text from the checked fields. The app
 controls which renderings it sends to users.
+
+## Compare saved JSON answers
+
+A ticket queue reports zero waiting tickets, a closed desk and no next appointment.
+When replaying a draft and a delivered answer, check whether only the formatting
+changed. Import `decodeStructuredAnswer`, `compareStructuredAnswers` and
+`orderedAnswerTuple` from `agentfootprint`.
+
+<CodeFile path="examples/features/structured-answer.ts" region="replay" />
+
+The example returns `text-only` and `[0, false, null]`. The host chooses the field
+order and checks the types. An extra or missing key makes the tuple unavailable.
+A missing appointment field differs from an explicit `null`.
+
+Pass the original text to the decoder. It accepts bare JSON. To allow one
+whole-answer Markdown fence labelled `json`, set `allowJsonFence: true`.
+Both the input and compact result must fit in 1 MiB, with nesting at most 100.
+Surrounding prose, duplicate keys and numbers that lose precision are refused.
+
+The comparison returns `identical` for equal admitted text, `text-only` for equal
+JSON values written differently and `changed` for a different value or type.
+If either text is refused, the result is `unknown`. The helpers leave the agent's
+schema, evidence checks and delivery policy unchanged.

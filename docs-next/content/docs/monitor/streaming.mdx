@@ -1,20 +1,20 @@
 ---
 title: Streaming
-description: Token-by-token output via provider.stream(). The same response is delivered as a stream for UI feedback AND as the authoritative LLMResponse for the ReAct loop — single round-trip, no double call.
+description: Show live tool progress and deliver the settled answer with its evidence warnings.
 ---
 
-> A user types a question into your chat UI. They expect the answer to appear word-by-word like ChatGPT — not in one big block five seconds later. Behind the scenes the agent is also using that same response to decide whether to call a tool. **One LLM call, two consumers**: the UI streams tokens; the agent loop reads the final LLMResponse to drive ReAct decisioning.
+Show progress while a tool runs. Publish the answer after STAND has checked it. This keeps a rejected draft out of the conversation without making a second model request.
 
 ## How streaming works
 
-Every LLM provider implements two methods:
+Providers can support either of these calls.
 
 | Method | Returns | Use |
 |---|---|---|
 | `complete(req)` | `LLMResponse` | One-shot, full response at end |
 | `stream(req)` | `AsyncIterable<LLMChunk>` | Token-by-token chunks ending with a final chunk that carries the full LLMResponse |
 
-The agent calls `stream()` when streaming is active. Each chunk has `tokenIndex`, `content`, and `done`. The final chunk has `done: true` AND `response: LLMResponse` — the full authoritative shape with `toolCalls`, `usage`, `stopReason`. This single round-trip serves BOTH the UI's appetite for token-by-token feedback AND the agent loop's need for the structured response.
+The agent calls `stream()` when streaming is active. Each chunk has `tokenIndex`, `content`, and `done`. The final chunk has `done: true` AND `response: LLMResponse` — the full authoritative shape with `toolCalls`, `usage`, `stopReason`. The loop uses the complete response to choose the next step.
 
 ## Listen to streamed events
 
@@ -24,7 +24,7 @@ Every runner exposes typed events. Subscribe to `agentfootprint.stream.*` for th
 
 The event taxonomy:
 - `stream.llm_start` — provider call about to start (model, request shape)
-- `stream.token` — one token chunk arrived (content, tokenIndex)
+- `stream.token` — one released text chunk (content, tokenIndex)
 - `stream.thinking_delta` — one live thinking fragment arrived (content, kind, iteration)
 - `stream.thinking_end` — completed thinking blocks for one model call, when available
 - `stream.llm_end` — one model call ended (content, usage, stopReason); output-governed drafts have empty content and `contentWithheld: true`
@@ -39,11 +39,15 @@ With `observerDelivery: 'deferred'`, the engine uses clone capture by default. I
 
 For a plain tool result with a callback, inline and deferred reference listeners receive the original result, including the callback. Deferred clone listeners receive the closing event with the result's data fields and without its callable fields. Tool middleware receives the original result in every mode, and the model receives its usual serialized view.
 
-### Token events follow the provider
+### When answer text becomes visible
 
-Without a delivery policy, token events follow the provider: a `stream()` provider emits text chunks, while a `complete()`-only provider emits the other lifecycle events without tokens. The same subscriber code works with either kind.
+STAND is enabled by default. With a streaming provider it holds draft chunks and emits the accepted answer once at final capture. Retries, tool preambles and refused drafts stay off the answer channel. The provider's call events still include timing and usage. A complete-only provider can finish without a token event. Read the settled result in either case.
 
-An [output middleware policy](doc:middleware#output-policy-holds-drafts-until-the-answer-is-accepted) changes delivery, not the provider call. It holds all draft tokens and withholds `llm_end.content` with `contentWithheld: true`, while retaining usage and timing. Final capture releases one accepted answer token, even for complete-only providers; an empty accepted answer has no token. A refusal releases no answer and the API boundary emits `error.fatal`. Declared input-only `.act({ input: [...] })` rules retain normal streaming. Generic `.messageMiddleware(...)` may inspect both phases and therefore holds drafts too. Answer validation can also hold tokens; policy acceptance is not a validation result.
+For chat, summaries and handoffs use [the checked delivery readers](doc:answer-verification). They share the settled facts, keep essential warnings in the answer and independently recheck permission. Typed output stays available to the host. Treat the diagnostic event feed as private.
+
+The default prose check recognizes a limited set of English claims about searches, calls, timeouts and missing data. A recognized claim without a bound check gets a framework warning. Use declared checks for domain facts, coverage, and confirmed absence. The absence of a warning cannot certify arbitrary prose.
+
+Explicit `.answerLayer(false)` can restore raw text for isolated diagnostics. Output middleware, a typed contract and other active protections may still withhold drafts. Use the [output middleware policy](doc:middleware#output-policy-holds-drafts-until-the-answer-is-accepted) for application rules.
 
 ### Show live thinking summaries
 
@@ -57,7 +61,7 @@ The event's `kind` comes from the adapter's request and provider contract:
 
 The `ThinkingDeltaKind` type names these categories. Older events can lack `kind`. Select only an explicit `provider-summary` for a summary view.
 
-When output middleware or answer validation holds drafts, all live thinking deltas are held by default. Set `liveThinkingWithHeldDrafts: 'provider-summary'` on `Agent.create` when your application can share the provider's summaries before it approves the answer. Raw and unclassified deltas stay held during the model call. The answer policy still decides what answer to deliver, and the first delivered summary counts as a live chunk for [retry arbitration](doc:reliability).
+When STAND, output middleware or answer validation holds drafts, all live thinking deltas are held by default. Set `liveThinkingWithHeldDrafts: 'provider-summary'` on `Agent.create` when your application can share the provider's summaries before it approves the answer. Raw and unclassified deltas stay held during the model call. The answer policy still decides what answer to deliver, and the first delivered summary counts as a live chunk for [retry arbitration](doc:reliability).
 
 <CodeFile path="examples/features/96-thinking-per-model.ts" region="live-summary" title="Collect Anthropic summaries while output middleware holds the answer" />
 
@@ -67,43 +71,22 @@ For browser clients, `toSSE()` carries these events in its default `'full'` form
 
 ## The order events arrive in
 
-One `agent.run()` is one **turn**. A turn holds one or more **iterations**; each iteration is one LLM call followed by the tools it asked for. This is the ordinary, ungoverned streaming order:
+A streaming turn that calls one tool and then answers follows this order. Names below omit the `agentfootprint.` prefix.
 
 ```
 agent.turn_start
   agent.iteration_start
-    stream.llm_start → stream.token* → stream.llm_end
-    stream.tool_start → stream.tool_end      (once per requested tool)
+    stream.llm_start → stream.llm_end (contentWithheld)
+    stream.tool_start → stream.tool_end
   agent.iteration_end
   agent.iteration_start
-    stream.llm_start → stream.token* → stream.llm_end   (no tool calls: final answer)
+    stream.llm_start → stream.llm_end (contentWithheld)
+    answer.assessed → stream.token (settled reply)
   agent.iteration_end
 agent.turn_end
 ```
 
-A real two-iteration run that calls one tool, then answers:
-
-```
-agent.turn_start       { turnIndex: 0, userPrompt: 'Check order ORD-1003' }
-agent.iteration_start  { turnIndex: 0, iterIndex: 1 }
-stream.llm_start       { iteration: 1, provider, model, messagesCount, toolsCount }
-stream.token           { iteration: 1, tokenIndex: 0, content: "I'll " }
-stream.token           { iteration: 1, tokenIndex: 1, content: 'look it up' }
-stream.llm_end         { iteration: 1, content: "I'll look it up", toolCallCount: 1, usage, stopReason, durationMs }
-stream.tool_start      { toolName: 'lookup_order', toolCallId: 'tc-1', args: { orderId: 'ORD-1003' } }
-stream.tool_end        { toolCallId: 'tc-1', result: '…', durationMs: 42 }
-agent.iteration_end    { turnIndex: 0, iterIndex: 1, toolCallCount: 1 }
-agent.iteration_start  { turnIndex: 0, iterIndex: 2 }
-stream.llm_start       { iteration: 2, … }
-stream.token …
-stream.llm_end         { iteration: 2, toolCallCount: 0, content: 'Your order was denied…' }
-agent.iteration_end    { turnIndex: 0, iterIndex: 2, toolCallCount: 0 }
-agent.turn_end         { turnIndex: 0, finalContent: 'Your order was denied…', iterationCount: 2, totalInputTokens, totalOutputTokens, durationMs }
-```
-
-(All names carry the `agentfootprint.` prefix; it is dropped above for width.) Iterations count from 1, turns from 0. `agentfootprint.error.fatal` fires instead of a clean ending when a run fails.
-
-With output middleware, there are no provider-draft token events in this sequence. The accepted final token follows the output decision and the last `llm_end`, before `turn_end`.
+Applications can choose to show authorized tool progress while checks run. A refusal can end without answer text.
 
 ## Parallel tool calls
 

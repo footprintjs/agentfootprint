@@ -62,10 +62,10 @@ describe('scenario — a full run with a tool call', () => {
     );
     const client = await replayThroughClient(run.events, 'chat-7');
 
+    expect(JSON.stringify(client.messages)).not.toContain('Let me check.');
     expect(client.messages).toMatchObject([
       {
         role: 'assistant',
-        content: 'Let me check.',
         toolCalls: [
           { type: 'function', function: { name: 'lookup', arguments: '{"city":"Lyon"}' } },
         ],
@@ -92,9 +92,12 @@ describe('scenario — a full run with a tool call', () => {
 
     // The messages: each is its LLM call's stage execution.
     const llmStarts = run.served.filter((e) => e.type === 'agentfootprint.stream.llm_start');
-    expect(client.messages.filter((m) => m.role === 'assistant').map((m) => m.id)).toEqual(
-      llmStarts.map((e) => `ag-1/text/0/${e.meta.runtimeStageId}`),
-    );
+    expect(client.messages.filter((m) => m.role === 'assistant').map((m) => m.id)).toEqual([
+      `ag-1/text/0/${llmStarts[0]!.meta.runtimeStageId}`,
+      `ag-1/text/0/${
+        run.served.find((e) => e.type === 'agentfootprint.stream.token')!.meta.runtimeStageId
+      }`,
+    ]);
   });
 });
 

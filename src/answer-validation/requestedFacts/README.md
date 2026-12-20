@@ -64,3 +64,9 @@ A partial or provisional list prevents **Known**. A gap alone labels the answer
 **Not sure** by default. Use `onGap: 'withhold'` only with `mode: 'enforce'`
 to block a gap. Existing validator refusals still apply. Observe mode never
 blocks delivery. Omitting the plan keeps the original behavior.
+
+## Select multiple fields from the question
+
+`planRequestedFacts(catalog, question)` recognizes a complete literal frame around one or more named fields. Join fields with ` and ` or `, ` by default. The app can provide other exact separators. Case, whitespace, units and qualifiers matter. Configure only app-approved aliases for a single bound subject and scope. Never build a trusted catalog from model output. The planner does no inference outside the vocabulary.
+
+Only one complete interpretation is accepted. Unrecognized words, repeated fields, overlapping parses and malformed catalogs return `ask`. An approved catalog can have up to 32 fields with 16 aliases each, 16 frames, eight separators and 32 KiB of JSON. The question limit is 2,048 UTF-16 code units. A ready plan is frozen and still needs the same checks as a handwritten plan. See [the runnable example](../../../examples/features/guarded-turn.ts).

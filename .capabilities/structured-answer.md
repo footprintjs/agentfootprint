@@ -1,0 +1,1 @@
+| Decode structured answers, compare JSON formatting and values, and replay exact object fields in a declared order | `decodeStructuredAnswer` | `src/answer-validation/structured/decode.ts` | unreleased |

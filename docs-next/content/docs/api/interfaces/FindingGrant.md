@@ -4,7 +4,7 @@ title: FindingGrant
 
 # Interface: FindingGrant
 
-Defined in: [src/answer-validation/discovery/types.ts:20](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L20)
+Defined in: [src/answer-validation/discovery/types.ts:70](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L70)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/answer-validation/discovery/types.ts:20](https://github.com/foo
 
 > `readonly` **cost**: `number`
 
-Defined in: [src/answer-validation/discovery/types.ts:26](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L26)
+Defined in: [src/answer-validation/discovery/types.ts:76](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L76)
 
 Integer charge against this turn's host-defined budget.
 
@@ -22,7 +22,7 @@ Integer charge against this turn's host-defined budget.
 
 > `readonly` **effects**: `"read"`
 
-Defined in: [src/answer-validation/discovery/types.ts:21](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L21)
+Defined in: [src/answer-validation/discovery/types.ts:71](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L71)
 
 ***
 
@@ -30,7 +30,7 @@ Defined in: [src/answer-validation/discovery/types.ts:21](https://github.com/foo
 
 > `readonly` **inputId**: `string`
 
-Defined in: [src/answer-validation/discovery/types.ts:24](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L24)
+Defined in: [src/answer-validation/discovery/types.ts:74](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L74)
 
 Stable host identity of the effective read (including filters and mapping).
 
@@ -40,4 +40,4 @@ Stable host identity of the effective read (including filters and mapping).
 
 > `readonly` **revision**: `string`
 
-Defined in: [src/answer-validation/discovery/types.ts:22](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L22)
+Defined in: [src/answer-validation/discovery/types.ts:72](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L72)

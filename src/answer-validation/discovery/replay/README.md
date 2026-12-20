@@ -9,11 +9,22 @@ original commit log, read tree and control recorder. It starts at the final
 11 steps. The single authorized return to the gate adds seven. The record
 retains only the executed path and selected facts, bounded to 64 KiB.
 
+New records carry each stage's native zero-based `commitIdx`. Pair it with the
+finding run ID before moving a shared cursor. Earlier records retain navigable
+links but no index. Never infer one from traversal order or another run.
+
 Each read writes its own occurrence and a cumulative list. The projection joins
 by occurrence, verifies the selected scope and compares each previously seen
-observation. Array order has no meaning. A stopped dispatch can explain its
-stop code without inventing a result. The reader suppresses quantities for
+observation. Array order has no meaning. The reader suppresses quantities for
 failed, stale, contradictory, malformed or unidentified observations.
+
+For a stopped read, `didRead: false` means no receipt was accepted. New
+proofs record `receiptAccepted: false` and whether this particular attempt
+entered the host dispatcher. With `dispatchAttempted: true`, downstream
+`execution` remains `unknown` even if the host threw immediately. Otherwise
+it is `not-dispatched`. Earlier proofs with only `didRead` and `stop` cannot
+establish whether dispatch was attempted. Neither a stop nor a missing
+receipt proves a source was empty.
 
 ## Storage and authorization
 
@@ -49,3 +60,18 @@ in `test/answer-validation/discovery/replay/`. Check both the graph emitted by
 the executor and the model-visible response. The scripted agent there follows
 only the step IDs it actually received. It measures tool behavior, without
 testing a live model's interpretation.
+
+## Recovery choices
+
+A decision at the first recovery stage records the built-in action,
+selection mode, outcome and proposed action. A selected plugin also has an
+ID and version. Use stable public labels. The proof omits callback code,
+exceptions and the full receipt. The next gate may still decline the read.
+Follow the dispatch and observation steps to see what happened. Reopening a
+proof invokes no strategy or business operation. Earlier records with just
+`retry` and `recovery` have no attributed strategy.
+
+Upgrade proof readers before enabling the new writer in a mixed deployment.
+An older reader that accepts exactly two recovery fields will decline an
+enriched step, including an explicitly recorded built-in choice. Preserve
+the original pinned bytes. Never strip fields to make an old reader accept them.

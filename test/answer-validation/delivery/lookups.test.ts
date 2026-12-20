@@ -12,7 +12,10 @@ import { primary, temperature, revision } from '../verification/observation/run.
 it.each([
   ['failed', 'The temperature lookup failed.'],
   ['not-run', 'The temperature check didn’t run.'],
-  ['omitted', 'I received a result for temperature but left it out of my answer.'],
+  [
+    'omitted',
+    'The lookup returned a result. I have no verified value for temperature in this answer.',
+  ],
   ['denied', 'I can’t verify whether the temperature check ran.'],
   ['missing', 'I can’t verify whether the temperature check ran.'],
 ] as const)('settled and reopened lookup with %s observation', async (scenario, text) => {

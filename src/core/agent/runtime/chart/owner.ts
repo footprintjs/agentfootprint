@@ -1,4 +1,4 @@
-import { canServeProvenWindow } from '../provenWindow.js';
+import { outputPolicy } from './outputPolicy.js';
 import { hasNativeToolExecution } from '../../../../provider-contract/nativeToolExecution.js';
 import { codeRunsOf } from '../../../codeRunnerTool.js';
 import { buildCatalog } from '../catalog/buildCatalog.js';
@@ -27,7 +27,6 @@ import { makePickEntryStage } from '../../stages/pickEntry.js';
 import { makeRouteTurnStage } from '../../stages/routeTurn.js';
 import type { Tool } from '../../../../tools/tools.js';
 import type { AgentInput, AgentState } from '../../types.js';
-import { hasOutputMiddleware } from '../../middleware/messagePhase.js';
 import { buildToolCallsHandler } from '../../stages/toolCalls/index.js';
 import { type HonestyLayers } from '../../honesty/armed.js';
 import { buildAgentChart } from '../../buildAgentChart.js';
@@ -57,10 +56,7 @@ export function buildChart(
     ThisParameterType<typeof routeFactory>,
 ): FlowChart {
   const readOntologyTools = () => this.ontologyTools;
-  const governsOutput =
-    this.configuration.evidenceGate?.timeClaim !== undefined ||
-    hasOutputMiddleware(this.configuration.messageMiddleware) ||
-    canServeProvenWindow(this.configuration);
+  const { holdDraft, governsOutput } = outputPolicy(this.configuration);
   const provider = this.configuration.provider;
   const model = this.configuration.model;
   const temperature = this.configuration.temperature;
@@ -358,7 +354,7 @@ export function buildChart(
     registrations: { registryByName, toolClaimants },
     configuration: this.configuration,
     argumentSources,
-    governsOutput,
+    governsOutput: governsOutput || holdDraft,
     provider,
     model,
     temperature,
@@ -572,7 +568,9 @@ export function buildChart(
     canCallTools,
     displayNameOfFor,
     limitsAsData,
-    governsOutput,
+    // A complete()-only agent has no token stream to resume. Its owning
+    // turn_end already carries the answer and its nested calls stay private.
+    governsOutput: governsOutput || (holdDraft && provider.stream !== undefined),
     hasWrapUp,
     injectionEngineSubflow,
     openForReachable,

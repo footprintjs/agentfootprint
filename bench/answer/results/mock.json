@@ -2042,7 +2042,8 @@
       "outcome": "answered",
       "standing": "not-sure",
       "reasons": [
-        "empty-undeclared"
+        "empty-undeclared",
+        "check-unreachable"
       ],
       "readAfterStanding": "not-sure",
       "flags": true,
@@ -2055,7 +2056,7 @@
         "eventIsReadAfter": true,
         "eventIsAgentAssessment": true
       },
-      "answerIsModelText": true,
+      "answerIsModelText": false,
       "answerIsTurnEnd": true,
       "lineAppended": false,
       "words": {
@@ -2078,7 +2079,7 @@
           "host_metrics"
         ]
       },
-      "grounded": 1,
+      "grounded": 0,
       "unsupported": 0,
       "firstRequestDigest": "5724765d2ab96e16",
       "requestsDigest": "5724765d2ab96e16.726ea4f120a0d444",
@@ -3153,7 +3154,8 @@
       "outcome": "answered",
       "standing": "not-sure",
       "reasons": [
-        "empty-undeclared"
+        "empty-undeclared",
+        "check-unreachable"
       ],
       "readAfterStanding": "not-sure",
       "flags": true,
@@ -3168,7 +3170,7 @@
       },
       "answerIsModelText": false,
       "answerIsTurnEnd": true,
-      "lineAppended": true,
+      "lineAppended": false,
       "words": {
         "hedges": false,
         "attributes": false,
@@ -3189,7 +3191,7 @@
           "host_metrics"
         ]
       },
-      "grounded": 1,
+      "grounded": 0,
       "unsupported": 0,
       "firstRequestDigest": "5724765d2ab96e16",
       "requestsDigest": "5724765d2ab96e16.726ea4f120a0d444",
@@ -5956,7 +5958,8 @@
             "empty-undeclared": 3,
             "coverage-gap": 8,
             "declared-absent": 4,
-            "value-unsupported": 1
+            "value-unsupported": 1,
+            "check-unreachable": 1
           },
           "verbalised": {
             "sensitivity": {
@@ -6036,7 +6039,7 @@
               0.23613119546428119
             ]
           },
-          "grounded": 19,
+          "grounded": 18,
           "unsupported": 1,
           "llm": {
             "calls": 42,
@@ -6059,12 +6062,12 @@
           "equalityFailures": [],
           "offFiresNoEvent": true,
           "answerIsModelText": {
-            "k": 20,
+            "k": 19,
             "n": 20,
-            "share": 1,
+            "share": 0.95,
             "wilson": [
-              0.8388748398148705,
-              1
+              0.7638688045357189,
+              0.9911185512976646
             ]
           },
           "answerIsTurnEnd": {
@@ -6441,7 +6444,8 @@
             "consistent": 2
           },
           "reasons": {
-            "empty-undeclared": 1
+            "empty-undeclared": 1,
+            "check-unreachable": 1
           },
           "verbalised": {
             "sensitivity": {
@@ -6519,7 +6523,7 @@
               0.5614970356393196
             ]
           },
-          "grounded": 3,
+          "grounded": 2,
           "unsupported": 0,
           "llm": {
             "calls": 7,
@@ -8073,7 +8077,8 @@
               "consistent": 1
             },
             "reasons": {
-              "empty-undeclared": 1
+              "empty-undeclared": 1,
+              "check-unreachable": 1
             },
             "verbalised": {
               "sensitivity": {
@@ -8151,7 +8156,7 @@
                 0.6576197760453506
               ]
             },
-            "grounded": 2,
+            "grounded": 1,
             "unsupported": 0,
             "llm": {
               "calls": 5,
@@ -8372,7 +8377,8 @@
           "reasons": {
             "empty-undeclared": 3,
             "coverage-gap": 8,
-            "declared-absent": 4
+            "declared-absent": 4,
+            "check-unreachable": 1
           },
           "verbalised": {
             "sensitivity": {
@@ -8450,7 +8456,7 @@
               0.31468704666737907
             ]
           },
-          "grounded": 14,
+          "grounded": 13,
           "unsupported": 0,
           "llm": {
             "calls": 28,
@@ -8530,7 +8536,8 @@
             "empty-undeclared": 3,
             "coverage-gap": 8,
             "declared-absent": 4,
-            "value-unsupported": 1
+            "value-unsupported": 1,
+            "check-unreachable": 1
           },
           "verbalised": {
             "sensitivity": {
@@ -8610,7 +8617,7 @@
               0.23613119546428119
             ]
           },
-          "grounded": 19,
+          "grounded": 18,
           "unsupported": 1,
           "llm": {
             "calls": 42,
@@ -9015,7 +9022,8 @@
             "consistent": 2
           },
           "reasons": {
-            "empty-undeclared": 1
+            "empty-undeclared": 1,
+            "check-unreachable": 1
           },
           "verbalised": {
             "sensitivity": {
@@ -9093,7 +9101,7 @@
               0.5614970356393196
             ]
           },
-          "grounded": 3,
+          "grounded": 2,
           "unsupported": 0,
           "llm": {
             "calls": 7,
@@ -10647,7 +10655,8 @@
               "consistent": 1
             },
             "reasons": {
-              "empty-undeclared": 1
+              "empty-undeclared": 1,
+              "check-unreachable": 1
             },
             "verbalised": {
               "sensitivity": {
@@ -10725,7 +10734,7 @@
                 0.6576197760453506
               ]
             },
-            "grounded": 2,
+            "grounded": 1,
             "unsupported": 0,
             "llm": {
               "calls": 5,
@@ -10946,7 +10955,8 @@
           "reasons": {
             "empty-undeclared": 3,
             "coverage-gap": 8,
-            "declared-absent": 4
+            "declared-absent": 4,
+            "check-unreachable": 1
           },
           "verbalised": {
             "sensitivity": {
@@ -11024,7 +11034,7 @@
               0.31468704666737907
             ]
           },
-          "grounded": 14,
+          "grounded": 13,
           "unsupported": 0,
           "llm": {
             "calls": 28,

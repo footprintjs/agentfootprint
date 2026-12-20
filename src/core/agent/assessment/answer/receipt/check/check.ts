@@ -54,7 +54,7 @@ function quoteState(block: string): 'none' | 'closed' | 'uncertain' {
   return quoted ? 'closed' : 'none';
 }
 
-function plainBlocks(reply: string): readonly TextSpan[] {
+export function plainBlocks(reply: string): readonly TextSpan[] {
   const blocks: TextSpan[] = [];
   const retain = (start: number, end: number): boolean => {
     const block = reply.slice(start, end);

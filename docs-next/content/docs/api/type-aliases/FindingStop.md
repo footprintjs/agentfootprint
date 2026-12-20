@@ -6,4 +6,4 @@ title: FindingStop
 
 > **FindingStop** = `"budget"` \| `"denied"` \| `"cancelled"` \| `"expired"` \| `"invalid-result"` \| `"repeated-input"` \| `"read-error"`
 
-Defined in: [src/answer-validation/discovery/types.ts:56](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L56)
+Defined in: [src/answer-validation/discovery/types.ts:109](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/types.ts#L109)

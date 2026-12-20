@@ -3,9 +3,9 @@
  *
  * The library appends to an answer after the model's stream ends: the
  * standing line (`.answerLayer({ standingLine })`), the limits block
- * (`.limitsTravelWithTheAnswer()`). `stream.token` carries only the model's
- * words, so a text reply built from tokens alone dropped those lines. At the
- * turn's end the text format now writes what of the answer the reader was not
+ * (`.limitsTravelWithTheAnswer()`). STAND releases the whole settled text
+ * as one token by default. On legacy or unbuffered streams, at the
+ * turn's end the text format writes what of the answer the reader was not
  * given yet — the same rule the AG-UI adapter asks (`hosting/unstreamedText.ts`).
  *
  * Sections: Scenario (streamed, both arms; not streamed) · Regression (nothing
@@ -63,8 +63,8 @@ const archive = defineTool({
     }),
 });
 
-const REPORT_CHUNKS = ['The ', 'report ', 'is ', 'ready.', WARNING];
-const DRAFT_CHUNKS = ['The ', 'draft ', 'is ', 'ready.'];
+const REPORT_CHUNKS = [REPORT + WARNING];
+const DRAFT_CHUNKS = [DRAFT + WARNING];
 
 function nestedReport(pause: boolean, observerDelivery?: AgentOptions['observerDelivery']) {
   const child = reportBuilder(DRAFT, pause).build();
@@ -195,7 +195,7 @@ describe('toSSE text — regression', () => {
         await agent.drainObservers();
         const { closed, chunks } = await readAfterDrain();
         expect(closed).toBe(true);
-        const tokens = REPORT_CHUNKS.slice(0, -1);
+        const tokens = REPORT_CHUNKS;
         if (format === 'text') {
           expect(chunks).toEqual(tokens);
         } else {
@@ -231,7 +231,7 @@ describe('toSSE text — regression', () => {
     })
       .tool(lookup)
       .namesAndNumbersFromEvidence({ posture: 'assist' })
-      .answerLayer({ standingLine: true })
+      .answerLayer(false)
       .build();
     const even = (event: AgentfootprintEvent) =>
       event.type !== 'agentfootprint.stream.token' ||
@@ -242,22 +242,22 @@ describe('toSSE text — regression', () => {
     expect((answer as string).startsWith(reply)).toBe(false);
   });
 
-  it('a filter that drops only the last token gets it back with the appended text', async () => {
+  it('an opt-out stream with only the last token filtered gets it back at the end', async () => {
     const agent = Agent.create({
       provider: mock({ chunkDelayMs: 0, replies: [call('lookup'), STREAMED] }),
       model: 'm',
     })
       .tool(lookup)
       .namesAndNumbersFromEvidence({ posture: 'assist' })
-      .answerLayer({ standingLine: true })
+      .answerLayer(false)
       .build();
     const { reply, chunks, answer } = await textReply(agent, {
       filter: (event) =>
         event.type !== 'agentfootprint.stream.token' || event.payload.content !== 'orders.',
     });
-    expect((answer as string).length).toBeGreaterThan(STREAMED.length);
+    expect(answer).toBe(STREAMED);
     expect(reply).toBe(answer);
-    expect(chunks).not.toContain('orders.');
+    expect(chunks.slice(0, -1)).not.toContain('orders.');
     expect(chunks.at(-1)).toBe((answer as string).slice('There are 4242 open '.length));
   });
 
@@ -277,7 +277,7 @@ describe('toSSE text — regression', () => {
     expect(chunks).toHaveLength(1);
   });
 
-  it('a refused answer adds nothing after what streamed, though its text extends it', async () => {
+  it('a refused answer withholds both drafts and the limits block', async () => {
     // Under 'rails' an answer stating a value no tool result carried is refused:
     // turn_end marks it `refused` and run() raises. Its finalContent still
     // carries the limits block after the streamed words — it is not the answer.
@@ -299,16 +299,15 @@ describe('toSSE text — regression', () => {
     const chunks = await reading;
     expect(ends).toHaveLength(1);
     expect(ends[0]?.refused).toEqual({ by: 'evidence-rails' });
-    // The control: the refused text does extend what streamed…
+    // The refusal remains available in the explicitly marked audit event.
     expect(String(ends[0]?.finalContent).startsWith(answer)).toBe(true);
     expect(String(ends[0]?.finalContent)).toContain('the archive');
-    // …and none of it beyond the tokens reaches the reader.
-    expect(chunks.join('')).toBe(answer + answer);
+    // Neither attempt reaches the text channel.
+    expect(chunks).toEqual([]);
   });
 
   it('text streamed on a tool turn does not hide the rest of the answer', async () => {
-    // The tool turn streams its own words; the answer is the LAST call's. What
-    // was written is compared from the last llm_start, so the rest still comes.
+    // A preamble from the tool turn is a draft, even when the answer is approved.
     const agent = Agent.create({
       provider: mock({
         chunkDelayMs: 0,
@@ -322,7 +321,8 @@ describe('toSSE text — regression', () => {
       .build();
     const { reply, answer } = await textReply(agent);
     expect((answer as string).length).toBeGreaterThan(STREAMED.length);
-    expect(reply).toBe('Let me look.' + (answer as string));
+    expect(reply).toBe(answer);
+    expect(reply).not.toContain('Let me look.');
   });
 });
 
@@ -381,7 +381,7 @@ describe('toSSE text — composition: only the outermost turn writes the rest', 
       expect(events.filter((event) => event.meta.mountedTurn !== undefined)).toEqual([]);
       expect(await readAfterDrain()).toEqual({
         closed: true,
-        chunks: ['First ', 'step ', 'answer.'],
+        chunks: ['First step answer.'],
       });
       const firstEnd = events.findIndex((event) => event.type === TURN_END);
       expect(events[firstEnd]).toMatchObject({
@@ -415,7 +415,7 @@ describe('toSSE text — composition: only the outermost turn writes the rest', 
     },
   );
 
-  it('text format keeps the owning Agent tokens from its dynamic LLM subflow', async () => {
+  it('text format keeps the owning Agent tokens from its settled final subflow', async () => {
     const agent = reportBuilder(REPORT, false, { reactMode: 'dynamic-grouped' }).build();
     const paths: (readonly string[])[] = [];
     const off = agent.on('agentfootprint.stream.token', (event) =>
@@ -425,8 +425,8 @@ describe('toSSE text — composition: only the outermost turn writes the rest', 
     try {
       expect(await agent.run({ message: 'Is the report ready?' })).toBe(REPORT + WARNING);
       await agent.drainObservers();
-      expect(paths).toHaveLength(REPORT_CHUNKS.length - 1);
-      expect(paths.every((path) => path.includes('sf-llm-call'))).toBe(true);
+      expect(paths).toHaveLength(REPORT_CHUNKS.length);
+      expect(paths.every((path) => path.includes('final'))).toBe(true);
       expect(await readAfterDrain()).toEqual({ closed: true, chunks: REPORT_CHUNKS });
     } finally {
       off();
@@ -527,7 +527,7 @@ describe('toSSE full — mounted Agents', () => {
         );
         expect(tokens.map((event) => event.payload.content)).toEqual([
           ...DRAFT_CHUNKS,
-          ...REPORT_CHUNKS.slice(0, -1),
+          ...REPORT_CHUNKS,
         ]);
         if (!tokensOnly) {
           expect(chunks.at(-1)).toBe(encodeSSE(TURN_END, rootEnd));
@@ -633,7 +633,7 @@ describe('toSSE text — resume', () => {
           { root: undefined, answer: DRAFT + WARNING },
           { root: true, answer: REPORT + WARNING },
         ]);
-        const rootChunks = dropRoot ? REPORT_CHUNKS.slice(0, -1) : REPORT_CHUNKS;
+        const rootChunks = REPORT_CHUNKS;
         expect(await readAfterDrain()).toEqual({ closed: true, chunks: rootChunks });
       } finally {
         await readAfterDrain();
@@ -661,7 +661,7 @@ describe('toSSE text — resume', () => {
 
     const reading = readText(agent);
     await expect(agent.resume(paused.checkpoint, { approved: true })).rejects.toThrow();
-    expect((await reading).join('')).toBe(draft + draft);
+    expect(await reading).toEqual([]);
   });
 
   it.each(['inline', 'deferred'] as const)(
@@ -685,7 +685,7 @@ describe('toSSE text — resume', () => {
       expect(await agent.resume(paused.checkpoint, { approved: true })).toBe(REPORT + WARNING);
       expect(await reading).toEqual(REPORT_CHUNKS);
       expect(seen.filter((event) => event.type === 'agentfootprint.stream.token')).toEqual(
-        REPORT_CHUNKS.slice(0, -1).map(() =>
+        REPORT_CHUNKS.map(() =>
           expect.objectContaining({ payload: expect.objectContaining({ content: '[REDACTED]' }) }),
         ),
       );

@@ -30,7 +30,11 @@ it('honors cancellation in a thinking listener before the visible part of a comb
       };
     },
   };
-  const agent = Agent.create({ provider, model: 'fixture' }).build();
+  const agent = Agent.create({
+    provider,
+    model: 'fixture',
+    liveThinkingWithHeldDrafts: 'provider-summary',
+  }).build();
   let observed = 0;
   agent.on('agentfootprint.stream.thinking_delta', () => {
     observed++;
@@ -104,7 +108,7 @@ it('does not fall back to completion after the buffered final token cancels the 
       yield { tokenIndex: 1, content: '', done: true };
     },
   };
-  const agent = Agent.create({ provider, model: 'fixture' }).findings().build();
+  const agent = Agent.create({ provider, model: 'fixture' }).answerLayer(false).findings().build();
   agent.on('agentfootprint.stream.token', (event) => {
     if (event.payload.content === '\n')
       cancellation.abort(new Error('The reader closed the stream.'));

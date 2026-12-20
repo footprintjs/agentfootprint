@@ -1013,12 +1013,10 @@ Gotchas:
   the turn it ended on (`turnNumber`), and the next run continues from it — so a
   continued conversation never folds an earlier turn's rows as its own, even when
   a window strategy trims the stored history.
-- **Streaming.** In an ordinary stream, `stream.token` carries the model's text
-  as it arrives. The returned answer and `turn_end.finalContent` carry the
-  completed text, including the line. If output admission holds the provider's
-  chunks, it delivers the composed answer as a single token, including the line.
-  Update your final message from `turn_end.finalContent` if you render tokens
-  yourself. The `agentfootprint.answer.assessed` event supplies the standing and
+- **Streaming.** STAND holds draft text by default. A streaming provider
+  releases the approved answer including the line as one token. Keep
+  refusal status and recipient permissions with the result. The
+  `agentfootprint.answer.assessed` event supplies the standing and
   reason codes for a separate display.
 - **A mode changes the line, nothing else.** The standing travels as data in every
   mode, the limits block is appended whether or not the line is, and memory keeps

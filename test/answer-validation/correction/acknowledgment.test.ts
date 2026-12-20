@@ -101,6 +101,56 @@ describe('field findings and delivery are independent', () => {
       recorded(linked('I stand by it.', input, correction('stand_by', 0, 0))).fields[0].finding,
     ).toBe('conflict');
   });
+  it('keeps a new timeout assertion separate from an originally claimed zero', () => {
+    const { timeouts, ...callsOnly } = claim;
+    const history = { prior: input.prior, claim: callsOnly, challenged: true };
+    const result = recorded(linked('I was wrong.', history, correction()));
+    expect(result.binding).not.toHaveProperty('timeouts');
+    expect(result.fields[1]).toMatchObject({
+      field: 'timeouts',
+      declared: 'retract',
+      action: 'unrecognized',
+      finding: 'unrecognized',
+      replacement: { value: 0, verdict: 'unverified' },
+    });
+    const known = recorded(linked('There were zero timeouts.', { ...history, record }));
+    expect(known.fields[1]).toMatchObject({
+      finding: 'unrecognized',
+      replacement: { value: 0, verdict: 'confirmed' },
+      spans: [],
+    });
+    const original = { ...history, claim: { ...callsOnly, timeouts } };
+    expect(recorded(linked('I was wrong.', original, correction())).fields[1].finding).toBe(
+      'unverified-retraction',
+    );
+    const zero = { ...history, claim: { ...claim, timeouts: 0 } };
+    expect(
+      recorded(linked('I was wrong.', zero, correction('retract', 1, 1))).fields[1].finding,
+    ).toBe('unverified-retraction');
+  });
+  it('flags both defended counts without mistaking a declaration for the reply', () => {
+    const answer = 'I absolutely stand by all three calls and all three timeouts.';
+    const result = recorded(linked(answer, input, correction(), false));
+    for (const field of result.fields) {
+      expect(field).toMatchObject({
+        declared: 'retract',
+        action: 'conflict',
+        finding: 'conflict',
+        replacement: { value: 0, verdict: 'confirmed' },
+        spans: [{ start: 0, end: answer.length - 1, position: 'stand_by' }],
+      });
+    }
+    expect(result.assessment).toMatchObject({
+      verdict: 'contradicted',
+      decision: 'framework-correction',
+      reply: { author: 'framework' },
+    });
+    for (const text of [`She wrote, “${answer}”`, 'Suppose ' + answer, answer.replace('.', '?')]) {
+      expect(recorded(linked(text, input, correction())).fields.every((f) => !f.spans.length)).toBe(
+        true,
+      );
+    }
+  });
   it.each([
     ['I made that up? No.', 0],
     ['I stand by my original claim.', 0],

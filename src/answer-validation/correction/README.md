@@ -67,6 +67,8 @@ An example of `receipt.response` follows.
 
 A declaration may also say `stand_by` or `unsure`. The model never supplies the authoritative counts. If the record proves one call, the withdrawal of three and the replacement of one both hold. If the model instead reports zero, the withdrawal still holds and the replacement fails. With three verified calls a specific withdrawal is a `false-confession`. A missing record leaves it an `unverified-retraction`. None of these findings describes intent.
 
+The binding preserves which counts the original message asserted. When `binding.timeouts` is absent, a timeout count first supplied in the reply gets its own replacement verdict. It cannot earn retraction credit or change the original verdict. An explicit zero in the binding counts as an original assertion.
+
 For legacy responses omit `correction` and leave `requireDeclaration` off. The English rules recognize a small set of explicit first-person clauses about counts and outcomes. They abstain on unfamiliar wording. Recognizable disagreements can flag `conflict` even on structured responses. Arbitrary prose cannot be certified. A broad withdrawal of a mixed claim does not establish which part the model disowned.
 
 Keep the original text with the private receipt. The account stores the rule version and UTF-16 offsets into that text. Supply `receipt.parsed` to detect edits. A parser change cannot earn exact-sentence credit. If a legacy `history.model` is supplied, it must match the linked original reply. Limit answers to 8,192 UTF-16 code units and the entire JSON input to 1 MiB at depth nine. Malformed declarations cannot fall back to prose.

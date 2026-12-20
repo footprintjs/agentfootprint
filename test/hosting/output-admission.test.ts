@@ -336,10 +336,10 @@ describe('public answer streams', () => {
   );
 
   it.each(['none', 'input'] as const)(
-    '%s-only admission preserves immediate provider chunks',
+    '%s-only admission still protects unchecked provider chunks',
     async (mode) => {
       const tokens: string[] = [];
-      const source = streaming((index) => expect(tokens).toEqual(PARTS.slice(0, index + 1)));
+      const source = streaming(() => expect(tokens).toEqual([]));
       const builder = Agent.create({ provider: source.provider, model: 'test-model' });
       if (mode === 'input')
         builder.act({ input: [{ name: 'input-only', onMessage: () => allow() }] });
@@ -353,11 +353,10 @@ describe('public answer streams', () => {
         const reply = await host.deliver({ input: 'Read my account.', sessionId: 'plain' });
         expect(reply.error).toBeUndefined();
         expect(reply.output).toBe(RAW);
-        expect(reply.chunks).toEqual(PARTS);
-        expect(tokens).toEqual(PARTS);
+        expect(reply.chunks).toEqual([RAW]);
+        expect(tokens).toEqual([RAW]);
         expect(llmEnds).toHaveLength(1);
-        expect(llmEnds[0]?.content).toBe(RAW);
-        expect(llmEnds[0]).not.toHaveProperty('contentWithheld');
+        expect(llmEnds[0]).toMatchObject({ content: '', contentWithheld: true });
       } finally {
         await handle.close();
       }

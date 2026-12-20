@@ -48,12 +48,18 @@ it('shows the incomplete coverage gap without claiming absence', async () => {
 });
 
 it('marks an unsuccessful dispatch and never makes up a result identity', async () => {
-  const { reader } = await run('dispatch-stop');
+  const { reader, calls, report } = await run('dispatch-stop');
   const steps = await walk(reader);
   expect(steps.find((s) => s.stage === 'read')?.facts).toEqual({
     didRead: false,
     stop: 'read-error',
+    dispatchAttempted: true,
+    receiptAccepted: false,
+    execution: 'unknown',
   });
+  expect(report.reads).toBe(1);
+  expect(calls()).toBe(1);
+  expect(steps[0].facts.answer).toBe('unknown');
   expect(reader.pin.references).toEqual([]);
   expect(JSON.stringify(steps)).not.toContain('private');
 });

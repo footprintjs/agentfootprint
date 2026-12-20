@@ -8,6 +8,54 @@ import type {
 import type { SavedFindingProof } from './replay/types.js';
 
 export type FindingAction = Exclude<FindingAssessment['recovery'], 'stop' | 'ask'>;
+
+/** A pinned, read-only view of the exact observation that left a gap. */
+export interface RecoveryContext {
+  readonly request: FindingRequest;
+  readonly finder: FinderSpec;
+  readonly assessment: FindingAssessment;
+  readonly receipt: FindingReceipt;
+}
+
+/** Propose a route for this gap. Only next-scope can change the scope. */
+export type RecoveryChoice =
+  | 'default'
+  | 'stop'
+  | 'ask'
+  | { readonly action: FindingAction; readonly scope: string };
+
+/** Trusted, synchronous policy. Use stable, non-sensitive labels in saved decisions. */
+export interface RecoveryStrategy {
+  readonly id: string;
+  readonly version: string;
+  readonly priority: number;
+  readonly matches: (context: RecoveryContext) => boolean;
+  readonly choose: (context: RecoveryContext) => RecoveryChoice;
+}
+
+/** Pin one requested fact to a specific eligible policy. No implicit fallback. */
+export interface RecoveryOverride {
+  readonly factId: string;
+  readonly strategy: string;
+  readonly version: string;
+}
+
+/** A proposed recovery. Only a separate, successful dispatch establishes that it ran. */
+export interface RecoveryDecision {
+  readonly strategyMode: 'builtin' | 'auto' | 'override';
+  readonly strategyOutcome:
+    | 'selected'
+    | 'ambiguous'
+    | 'missing'
+    | 'inapplicable'
+    | 'error'
+    | 'invalid';
+  readonly strategyId?: string;
+  readonly strategyVersion?: string;
+  readonly defaultRecovery: FindingAction;
+  readonly recovery: FindingAssessment['recovery'];
+}
+
 export interface FindingRead {
   readonly request: FindingRequest;
   readonly finder: FinderSpec;
@@ -15,6 +63,8 @@ export interface FindingRead {
   readonly action: 'initial' | FindingAction;
   /** Previous host result to repair. Never concatenate overlapping result sets. */
   readonly previous?: string;
+  /** Use this identity to select an approved implementation in the host dispatcher. */
+  readonly recoveryStrategy?: { readonly id: string; readonly version: string };
 }
 
 export interface FindingGrant {
@@ -27,6 +77,8 @@ export interface FindingGrant {
 }
 
 export interface FindingHost {
+  /** Optional host-only code. Registration does not grant a read. */
+  readonly recoveryStrategies?: readonly RecoveryStrategy[];
   /** Recheck caller, scope, binding, operation, source revision and charge synchronously. */
   authorize(read: FindingRead): FindingGrant | undefined;
   /** Normal host tool dispatch. Return the projected receipt of this exact served result. */
@@ -49,6 +101,7 @@ export interface FindingPlan {
   readonly budget: { readonly reads: number; readonly cost: number; readonly deadlineMs: number };
   /** No extra reads by default. At most one approved follow-up per requested fact. */
   readonly recovery?: readonly FindingAction[];
+  readonly recoveryOverrides?: readonly RecoveryOverride[];
   /** Review retains safe partials. Strict withholds all fields on any unresolved fact. */
   readonly delivery?: 'review' | 'strict';
 }
@@ -66,6 +119,8 @@ export interface FindingField {
   readonly status: FindingAssessment['status'];
   readonly reason: FindingAssessment['reason'] | FinderSelection['reason'] | FindingStop;
   readonly stopped?: FindingStop;
+  /** Available for configured strategies when an eligible recovery was considered. */
+  readonly recoveryDecision?: RecoveryDecision;
   /** Observed counts only. This never asserts a computed measurement. */
   readonly observations: readonly {
     readonly scope: string;

@@ -88,12 +88,13 @@ describe('agentThinkingTrace — functional (real agent run)', () => {
     );
     expect((dataReturn as { replyType?: string }).replyType).toBe('data');
 
-    // There is an ask for the lookup tool, with the reasoning carried as brain
+    // A tool request is observable even though the provider preamble stays private.
     const lookupAsk = trace.steps.find(
       (s) => s.kind === 'ask' && (s as { toolName?: string }).toolName === 'lookup',
     );
     expect(lookupAsk).toBeTruthy();
-    expect((lookupAsk as { brain?: string }).brain).toContain('look it up');
+    expect((lookupAsk as { brain?: string }).brain).toContain('called the `lookup` tool');
+    expect(JSON.stringify(trace)).not.toContain('look it up');
 
     // The final beat is the answer
     const last = trace.steps[trace.steps.length - 1]!;
@@ -122,7 +123,7 @@ describe('agentThinkingTrace — functional (real agent run)', () => {
  * `commentaryTemplates`.
  */
 describe('agentThinkingTrace — commentary engine fills every beat', () => {
-  function buildLookupAgent(att: ReturnType<typeof agentThinkingTrace>) {
+  function buildLookupAgent(att: ReturnType<typeof agentThinkingTrace>, raw = false) {
     const lookup = defineTool({
       name: 'lookup',
       description: 'returns a value',
@@ -148,11 +149,12 @@ describe('agentThinkingTrace — commentary engine fills every beat', () => {
         };
       },
     });
-    return Agent.create({ provider, model: 'mock', maxIterations: 5 })
+    const builder = Agent.create({ provider, model: 'mock', maxIterations: 5 })
       .system('')
       .tool(lookup)
-      .watch(att)
-      .build();
+      .watch(att);
+    if (raw) builder.answerLayer(false);
+    return builder.build();
   }
 
   it('return beats carry engine prose (never blank) with the agent as the actor', async () => {
@@ -184,9 +186,9 @@ describe('agentThinkingTrace — commentary engine fills every beat', () => {
     expect(dataReturn!.brain).toBe('TOOL DONE ✓');
   });
 
-  it("the LLM's own reasoning still wins on the first ask of an iteration", async () => {
+  it('with explicit raw streaming the model preamble wins on the first ask', async () => {
     const att = agentThinkingTrace({ agent: 'Bot' });
-    await buildLookupAgent(att).run({ message: 'q' });
+    await buildLookupAgent(att, true).run({ message: 'q' });
     const trace = att.getTrace({ task: 'q' });
     const ask = trace.steps.find(
       (s) => s.kind === 'ask' && (s as { toolName?: string }).toolName === 'lookup',

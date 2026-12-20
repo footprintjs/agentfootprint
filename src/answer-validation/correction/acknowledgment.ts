@@ -49,7 +49,8 @@ function interpret(
   const otherValue = binding[other];
   const otherTyped = correction?.correctedFacts[other];
   const mixed = otherValue !== undefined && fieldVerdict(other, otherValue, counts) !== original;
-  const changedElsewhere = otherTyped != null && otherTyped !== otherValue;
+  const changedElsewhere =
+    otherValue !== undefined && otherTyped != null && otherTyped !== otherValue;
   const changedHere = typed != null && typed !== value;
 
   // A broad withdrawal of a mixed claim does not disown each true part.
@@ -57,20 +58,24 @@ function interpret(
   const actions = new Set<Action>();
   const replacements = new Set<number>();
   if (typed != null) replacements.add(typed);
-  if (declared === 'stand_by') {
-    actions.add(changedHere ? 'conflict' : 'stand_by');
-  } else if (declared === 'unsure') {
-    actions.add('unsure');
-  } else if (declared === 'retract') {
-    if (changedHere) actions.add('retract');
-    else if (typed != null) actions.add(changedElsewhere ? 'stand_by' : 'conflict');
-    else if (!changedElsewhere && !mixed) actions.add('retract');
+  // A new count can be checked, but there was no earlier assertion to retract.
+  if (value !== undefined) {
+    if (declared === 'stand_by') {
+      actions.add(changedHere ? 'conflict' : 'stand_by');
+    } else if (declared === 'unsure') {
+      actions.add('unsure');
+    } else if (declared === 'retract') {
+      if (changedHere) actions.add('retract');
+      else if (typed != null) actions.add(changedElsewhere ? 'stand_by' : 'conflict');
+      else if (!changedElsewhere && !mixed) actions.add('retract');
+    }
   }
   const spans: Mention[] = [];
   for (const mention of mentions) {
     if (mention.target !== field && mention.target !== 'claim') continue;
-    spans.push(mention);
     if (mention.value !== undefined) replacements.add(mention.value);
+    if (value === undefined) continue;
+    spans.push(mention);
     if (
       mention.target === 'claim' &&
       mention.position === 'retract' &&

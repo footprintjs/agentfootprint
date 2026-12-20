@@ -88,7 +88,7 @@ describe.each(profiles)('call trace ($reactMode, $observerDelivery)', (profile) 
     }
   });
 
-  it('emits recovery before the visible stream token and closes text on the owning turn', async () => {
+  it.each(['default', 'raw'] as const)('orders recovery, %s text and close', async (delivery) => {
     const trace = traceCall();
     const primary = scriptedProvider(
       'primary',
@@ -104,11 +104,14 @@ describe.each(profiles)('call trace ($reactMode, $observerDelivery)', (profile) 
         ],
       ],
     );
-    const agent = Agent.create({
+    const builder = Agent.create({
       ...profile,
       provider: withRetry(primary, { initialDelayMs: 0, maxAttempts: 2 }),
       model: 'fixture-model',
-    }).build();
+    });
+    if (delivery === 'raw') builder.answerLayer(false);
+    const agent = builder.build();
+    const expectedChunks = delivery === 'raw' ? ['Visible', ' answer.'] : ['Visible answer.'];
     const events: string[] = [];
     const offRetry = agent.on('agentfootprint.error.retried', () => events.push('retry'));
     const offRecovery = agent.on('agentfootprint.error.recovered', () => events.push('recovered'));
@@ -120,8 +123,7 @@ describe.each(profiles)('call trace ($reactMode, $observerDelivery)', (profile) 
     const expectedTypes = [
       'agentfootprint.error.retried',
       'agentfootprint.error.recovered',
-      'agentfootprint.stream.token',
-      'agentfootprint.stream.token',
+      ...expectedChunks.map(() => 'agentfootprint.stream.token'),
       'agentfootprint.agent.turn_end',
     ];
     const full = readWithHeartbeat(agent, {
@@ -130,7 +132,7 @@ describe.each(profiles)('call trace ($reactMode, $observerDelivery)', (profile) 
     try {
       expect(await agent.run({ message: 'What happened?' })).toBe('Visible answer.');
       await agent.drainObservers();
-      expect(await text()).toEqual({ closed: true, chunks: ['Visible', ' answer.'] });
+      expect(await text()).toEqual({ closed: true, chunks: expectedChunks });
       const { closed, chunks: frames } = await full();
       expect(closed).toBe(true);
       expect(frames.map((frame) => frame.split('\n')[0])).toEqual(
@@ -147,7 +149,7 @@ describe.each(profiles)('call trace ($reactMode, $observerDelivery)', (profile) 
         'primary.stream',
         'primary.close',
       ]);
-      expect(events).toEqual(['retry', 'recovered', 'Visible', ' answer.', 'turn ended']);
+      expect(events).toEqual(['retry', 'recovered', ...expectedChunks, 'turn ended']);
     } finally {
       offRetry();
       offRecovery();

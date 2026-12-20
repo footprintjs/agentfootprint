@@ -119,10 +119,10 @@ describe('scenario — an AG-UI frontend runs an agentfootprint agent', () => {
     const { result, newMessages } = await client.runAgent();
 
     expect(result).toBe('It is sunny in Paris.');
+    expect(JSON.stringify(newMessages)).not.toContain('Let me check.');
     expect(newMessages).toMatchObject([
       {
         role: 'assistant',
-        content: 'Let me check.',
         toolCalls: [{ function: { name: 'weather', arguments: '{"city":"Paris"}' } }],
       },
       { role: 'tool', content: 'Paris: sunny' },

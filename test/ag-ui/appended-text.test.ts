@@ -203,7 +203,7 @@ describe('appended text — a record reader attached after a pause', () => {
         false,
       );
       expect(wireText(run.events)).toBe(expected);
-      expect(only(run.events, 'TEXT_MESSAGE_START')).toHaveLength(2);
+      expect(only(run.events, 'TEXT_MESSAGE_START')).toHaveLength(1);
       expect(only(run.events, 'CUSTOM')).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -219,7 +219,7 @@ describe('appended text — a record reader attached after a pause', () => {
       const client = await replayThroughClient(run.events);
       expect(
         client.messages.filter((message) => message.role === 'assistant').map((m) => m.content),
-      ).toEqual([REPORT, WARNING]);
+      ).toEqual([expected]);
       expect(client.result.result).toBe(expected);
     },
   );
@@ -236,7 +236,7 @@ describe('appended text — a record reader attached after a pause', () => {
     expect(finalContentOf(run)).toBe('[REDACTED]');
     expect(run.events.at(-1)).toMatchObject({ type: 'RUN_FINISHED', result: '[REDACTED]' });
     const deltas = only(run.events, 'TEXT_MESSAGE_CONTENT').map((event) => event.delta);
-    expect(deltas).toEqual(Array.from({ length: 4 }, () => '[REDACTED]'));
+    expect(deltas).toEqual(['[REDACTED]']);
     const wire = JSON.stringify(run.events);
     expect(wire).not.toContain(REPORT);
     expect(wire).not.toContain('a tool reported unfinished work');
@@ -253,7 +253,7 @@ describe('appended text — a record reader attached after a pause', () => {
     });
     expect(run.out).toBe(REPORT + WARNING);
     expect(finalContentOf(run)).toBe(REPORT + WARNING);
-    expect(wireText(run.events)).toBe(REPORT);
+    expect(wireText(run.events)).toBe(REPORT + WARNING);
     expect(run.events.at(-1)).toMatchObject({ type: 'RUN_FINISHED' });
     expect(run.events.at(-1)).not.toHaveProperty('result');
   });

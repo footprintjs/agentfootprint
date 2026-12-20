@@ -12,7 +12,7 @@ import { defineFact, defineInstruction, defineSkill, defineSteering, skillGraph 
 import { recordRun, redactContent, routeRecorder } from 'agentfootprint/observe';
 import { mock } from 'agentfootprint/providers';
 import { stringifySnapshot, type StructureRecorder } from 'footprintjs';
-import { buildWeatherAgent } from '../../docs-demo/scripts/quick-start-weather.mjs';
+import { buildWeatherAgent, weatherAnswer } from '../../docs-demo/scripts/quick-start-weather.mjs';
 import { buildDynamicReactAgent } from '../../docs-demo/shared/dynamicReactDemo';
 import { recordDynamicReactRun } from '../../docs-demo/shared/recordDynamicReactRun.mjs';
 import { recordOfflineReplay } from '../../docs-demo/shared/recordOfflineReplay.mjs';
@@ -109,7 +109,10 @@ const weatherTools: Array<[string, unknown, boolean]> = [];
 weather.on('agentfootprint.stream.tool_end', ({ payload }) => {
   weatherTools.push([payload.toolCallId, payload.result, payload.error === true]);
 });
-await recordOfflineReplay(weather, { redactContent, stringifySnapshot });
+const delivered: string[] = [];
+weather.on('agentfootprint.stream.token', ({ payload }) => delivered.push(payload.content));
+await recordOfflineReplay(weather, { redactContent, stringifySnapshot, settled: true });
+deepStrictEqual(delivered, [weatherAnswer]);
 deepStrictEqual(weatherTools, [['call-weather-1', 'San Francisco: sunny, 72°F', false]]);
 ok(weather.getLastSnapshot()?.executionTree, 'the weather run keeps its execution tree');
 ok(weather.getLastNarrativeEntries().length, 'the weather run keeps narrative entries');

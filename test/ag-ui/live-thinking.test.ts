@@ -216,7 +216,10 @@ describe('live thinking through the Agent recorder and AG-UI', () => {
       inputSchema: { type: 'object' },
       execute,
     });
-    const agent = Agent.create({ provider, model: 'fixture' }).tool(lookup).build();
+    const agent = Agent.create({ provider, model: 'fixture' })
+      .answerLayer(false)
+      .tool(lookup)
+      .build();
     const recorder = recordRun(agent);
     const run = runAsAgUi(agent, 'Read the fixture.', { serializer: { reasoning: true } });
     try {
@@ -344,6 +347,7 @@ describe('live thinking through the Agent recorder and AG-UI', () => {
       model: 'fixture',
       ...(held && { liveThinkingWithHeldDrafts: 'provider-summary' as const }),
     });
+    if (!held) builder.answerLayer(false);
     if (held) builder.act({ output: [{ name: 'approve', onMessage: () => allow() }] });
     const agent = builder.build();
     const recorder = recordRun(agent);
@@ -419,7 +423,11 @@ describe('live thinking through the Agent recorder and AG-UI', () => {
           yield finish(1, 'Final answer.');
         },
       };
-      const agent = Agent.create({ provider, model: 'fixture' }).build();
+      const agent = Agent.create({
+        provider,
+        model: 'fixture',
+        liveThinkingWithHeldDrafts: 'provider-summary',
+      }).build();
       const recorder = recordRun(agent);
       try {
         const result = await runAsAgUi(agent, 'Start the protected turn.', {
@@ -461,7 +469,10 @@ describe('live thinking through the Agent recorder and AG-UI', () => {
         yield finish(2, 'Answer.\n');
       },
     };
-    const agent = Agent.create({ provider, model: 'fixture' }).findings().build();
+    const agent = Agent.create({ provider, model: 'fixture' })
+      .answerLayer(false)
+      .findings()
+      .build();
     const result = await runAsAgUi(agent, 'Read the fixture.');
     expect(result.error).toBeUndefined();
     const chunks = result.served.flatMap((event) =>
@@ -546,6 +557,7 @@ describe('live thinking through the Agent recorder and AG-UI', () => {
           },
         ],
       });
+      if (!draftHidden) builder.answerLayer(false);
       if (draftHidden) {
         builder.outputSchema({ parse: (candidate: unknown) => candidate }).answerValidation({
           id: 'accept-recovery',

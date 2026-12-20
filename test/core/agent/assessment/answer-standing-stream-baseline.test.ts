@@ -67,8 +67,7 @@ describe.each(['default', 'explicit', 'filtered'] as const)(
           },
         },
       ]);
-      if (stream === 'output admission') expect(tokens).toEqual([expected]);
-      else expect(tokens.join('')).toBe(ANSWER);
+      expect(tokens).toEqual([expected]);
     });
   },
 );

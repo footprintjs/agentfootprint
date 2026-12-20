@@ -433,36 +433,46 @@ describe('resilience decorators — the declared events fire in-run, with real c
     return { provider, opened: () => opened };
   }
 
-  it('a streaming provider that 429s before its first chunk is retried in-run', async () => {
-    const flaky = streamingFlaky(1, 429, ['re', 'covered']);
-    const agent = Agent.create({
-      provider: withRetry(flaky.provider, { initialDelayMs: 1 }),
-      model: 'm',
-      maxIterations: 2,
-    }).build();
+  it.each(['default', 'raw'] as const)(
+    'retries a 429 before the first chunk and preserves event order (%s)',
+    async (mode) => {
+      const flaky = streamingFlaky(1, 429, ['re', 'covered']);
+      const agent = Agent.create({
+        provider: withRetry(flaky.provider, { initialDelayMs: 1 }),
+        ...(mode === 'raw' && { answerLayer: false }),
+        model: 'm',
+        maxIterations: 2,
+      }).build();
 
-    const order: string[] = [];
-    const retried: { payload: ErrorRetriedPayload; meta: EventMeta }[] = [];
-    const recovered: ErrorRecoveredPayload[] = [];
-    agent.on('agentfootprint.error.retried', (e) => {
-      order.push('retried');
-      retried.push({ payload: e.payload, meta: e.meta });
-    });
-    agent.on('agentfootprint.error.recovered', (e) => {
-      order.push('recovered');
-      recovered.push(e.payload);
-    });
-    agent.on('agentfootprint.stream.token', () => order.push('token'));
+      const order: string[] = [];
+      const retried: { payload: ErrorRetriedPayload; meta: EventMeta }[] = [];
+      const recovered: ErrorRecoveredPayload[] = [];
+      agent.on('agentfootprint.error.retried', (e) => {
+        order.push('retried');
+        retried.push({ payload: e.payload, meta: e.meta });
+      });
+      agent.on('agentfootprint.error.recovered', (e) => {
+        order.push('recovered');
+        recovered.push(e.payload);
+      });
+      const tokens: string[] = [];
+      agent.on('agentfootprint.stream.token', (event) => {
+        order.push('token');
+        tokens.push(event.payload.content);
+      });
 
-    const result = await agent.run({ message: 'hi' });
+      const result = await agent.run({ message: 'hi' });
 
-    expect(result).toBe('recovered');
-    expect(flaky.opened()).toBe(2);
-    expect(order).toEqual(['retried', 'recovered', 'token', 'token']);
-    expect(retried[0]!.payload).toMatchObject({ attempt: 2, reason: 'http-429' });
-    expect(recovered[0]).toMatchObject({ attempt: 2 });
-    expectRealCorrelation(retried[0]!.meta);
-  });
+      expect(result).toBe('recovered');
+      expect(flaky.opened()).toBe(2);
+      const expected = mode === 'raw' ? ['re', 'covered'] : ['recovered'];
+      expect(tokens).toEqual(expected);
+      expect(order).toEqual(['retried', 'recovered', ...expected.map(() => 'token')]);
+      expect(retried[0]!.payload).toMatchObject({ attempt: 2, reason: 'http-429' });
+      expect(recovered[0]).toMatchObject({ attempt: 2 });
+      expectRealCorrelation(retried[0]!.meta);
+    },
+  );
 
   it('byte identity: a healthy stream runs exactly as the old pass-through did', async () => {
     // The reference is the historical withRetry stream path, verbatim: same

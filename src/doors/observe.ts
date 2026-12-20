@@ -36,6 +36,9 @@ export * from '../debug/finders.js';
 export * from '../locales/index.js';
 export {
   answerDelivery,
+  guardedTurn,
+  type GuardedTurnOptions,
+  type DeliverySurface,
   type AnswerDelivery,
   type AnswerDeliveryOptions,
 } from '../hosting/answerDelivery/index.js';

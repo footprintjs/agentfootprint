@@ -1,3 +1,4 @@
+import { recoverable } from './recovery.js';
 import { copyJson } from '../../../lib/boundedJson.js';
 import { timestamp } from '../../verification/observation/compare.js';
 import { readRequest } from './contract.js';
@@ -60,7 +61,12 @@ export function assessFinding(
     // A complete zero without a typed negative cannot prove absence. It still leaves another
     // explicitly requested source available for an authorized existence check.
     if (missing)
-      return { status, reason: 'unchecked-scope', recovery: 'next-scope', scope: missing };
+      return {
+        status,
+        reason: 'unchecked-scope',
+        recovery: recoverable('unchecked-scope') ?? 'stop',
+        scope: missing,
+      };
     const unverified = decisions.find((item) => item.reason === 'no-verified-match');
     return unverified ? { ...unverified, status } : unresolved('wrong-record');
   } catch {

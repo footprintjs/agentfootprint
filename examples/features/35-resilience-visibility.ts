@@ -32,10 +32,9 @@
  *   4. Outside a run nothing is emitted. The `onFallback` / `onRetry` /
  *      `onStateChange` hooks still fire, and a non-agentfootprint call
  *      path can hand the decorators its own `onResilience` sink.
- *   5. A STREAMING vendor that answers 429 before its first chunk is
- *      re-opened under the same policy (`error.retried` → `error.recovered`,
- *      every token once); one that fails AFTER a chunk is not retried —
- *      re-sending would replay tokens the caller has already shown.
+ *   5. A 429 before the first provider chunk triggers a retry. A reset
+ *      after that chunk ends the stream. Compare the default held answer
+ *      with explicit access to raw provider chunks.
  *
  * Offline + deterministic: hand-written providers, no API key, no network,
  * 1 ms backoff.
@@ -379,18 +378,24 @@ function streamingProvider(
   return { provider, opened: () => calls };
 }
 
-async function sceneStreamRetry(): Promise<{
+// #region stream-retry
+async function sceneStreamRetry(raw = false): Promise<{
   reply: string;
   tokens: string[];
   sequence: string[];
   opened: number;
   midStream: { error: string; opened: number; tokens: string[] };
 }> {
-  // #region stream-retry
-  // Rate-limited at connect, then it streams. Same policy as complete().
+  function watchStream(source: LLMProvider) {
+    const provider = withRetry(source, { maxAttempts: 3, initialDelayMs: 1 });
+    const builder = Agent.create({ provider, model: 'mock', maxIterations: 2 });
+    // Only for inspecting provider chunks. This exposes drafts before assessment.
+    if (raw) builder.answerLayer(false);
+    return builder.build();
+  }
+
   const vendor = streamingProvider('acme-llm', [429, ['Back', ' online.']]);
-  const provider = withRetry(vendor.provider, { maxAttempts: 3, initialDelayMs: 1 });
-  const agent = Agent.create({ provider, model: 'mock', maxIterations: 2 }).build();
+  const agent = watchStream(vendor.provider);
 
   const sequence: string[] = [];
   const tokens: string[] = [];
@@ -400,15 +405,13 @@ async function sceneStreamRetry(): Promise<{
     tokens.push(e.payload.content);
   });
   const reply = String(await agent.run({ message: 'is the service up?' }));
-  // sequence: error.retried → error.recovered → stream.token → stream.token
-  // #endregion stream-retry
+  // After recovery the default emits one settled answer. Raw mode emits two chunks.
 
-  // A reset AFTER the first token is the stream's own failure: re-opening
-  // would show "Back" twice, so it surfaces exactly as before.
+  // A reset after the first provider chunk ends the attempt in both modes.
+  // Only raw mode has exposed "Back" when that happens.
   const dropping = streamingProvider('acme-llm', [['Back', 'drop']]);
-  const guarded = withRetry(dropping.provider, { maxAttempts: 3, initialDelayMs: 1 });
   const midTokens: string[] = [];
-  const midAgent = Agent.create({ provider: guarded, model: 'mock', maxIterations: 2 }).build();
+  const midAgent = watchStream(dropping.provider);
   midAgent.on('agentfootprint.stream.token', (e) => midTokens.push(e.payload.content));
   let error = '';
   try {
@@ -425,6 +428,7 @@ async function sceneStreamRetry(): Promise<{
     midStream: { error, opened: dropping.opened(), tokens: midTokens },
   };
 }
+// #endregion stream-retry
 
 // ── Main runner ──────────────────────────────────────────────────────
 
@@ -491,23 +495,27 @@ export async function run(input: string): Promise<unknown> {
   mustBe(s4.consumerHooks.length > 0, 'the standalone consumer hooks did not fire');
   mustBe(s4.ownSink.length > 0, 'a consumer-supplied onResilience sink saw nothing');
 
-  console.log('\n5. A stream rate-limited at connect is retried; one that dies mid-stream is not');
+  console.log('\n5. A retry is possible only before the provider sends a chunk');
   const s5 = await sceneStreamRetry();
-  console.log(`   ${s5.sequence.join(' → ')}`);
-  console.log(`   stream opened ${s5.opened}×, reply: ${s5.reply}`);
-  console.log(
-    `   mid-stream reset: opened ${s5.midStream.opened}×, tokens ${JSON.stringify(
-      s5.midStream.tokens,
-    )}, error: ${s5.midStream.error}`,
-  );
-  mustBe(
-    s5.sequence.join(',') === 'error.retried,error.recovered,stream.token,stream.token',
-    `unexpected stream sequence: ${s5.sequence.join(',')}`,
-  );
-  mustBe(s5.opened === 2, `expected the stream opened twice, got ${s5.opened}`);
-  mustBe(s5.tokens.join('') === s5.reply, 'the streamed tokens do not join to the reply');
-  mustBe(s5.midStream.opened === 1, 'a stream that failed after a chunk was re-opened');
-  mustBe(s5.midStream.error.includes('reset mid-stream'), 'the mid-stream failure was swallowed');
+  const raw = await sceneStreamRetry(true);
+  for (const result of [s5, raw]) {
+    const checked = result === s5;
+    const sequence = checked
+      ? 'error.retried,error.recovered,stream.token'
+      : 'error.retried,error.recovered,stream.token,stream.token';
+    console.log(`   ${checked ? 'Default' : 'Raw'} delivery  ${result.sequence.join(' → ')}`);
+    console.log(`   After retry  ${JSON.stringify(result.tokens)}`);
+    console.log(`   After reset  ${JSON.stringify(result.midStream.tokens)}`);
+    mustBe(result.sequence.join(',') === sequence, 'unexpected stream sequence');
+    mustBe(result.opened === 2, 'expected the stream to open twice');
+    mustBe(result.tokens.join('') === result.reply, 'the streamed tokens do not join to the reply');
+    mustBe(result.midStream.opened === 1, 'a stream that failed after a chunk was re-opened');
+    mustBe(
+      result.midStream.error.includes('reset mid-stream'),
+      'the mid-stream failure was swallowed',
+    );
+    mustBe(result.midStream.tokens.join('') === (checked ? '' : 'Back'), 'unexpected partial text');
+  }
 
   console.log('\nOK — the failover is in the trace, with the run it belongs to.');
   return {
@@ -516,6 +524,7 @@ export async function run(input: string): Promise<unknown> {
     recordedSequence: s3.sequence,
     standalone: s4,
     streamRetry: s5,
+    rawStreamRetry: raw,
   };
 }
 

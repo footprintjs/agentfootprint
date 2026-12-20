@@ -185,7 +185,7 @@ export const LETTERS: readonly Letter[] = [
         api: "posture: 'rails'",
         effect: 'act',
         product: 'After one revision, the run raises an error instead of returning.',
-        technical: 'UnsupportedValuesError. It does not suppress streamed draft tokens.',
+        technical: 'UnsupportedValuesError. Neither rejected draft reaches the answer stream.',
         href: GATE,
       },
       {
@@ -308,8 +308,8 @@ export const TOLD: readonly { readonly setting: string; readonly adds: string; r
 export const LEAVES: readonly { readonly path: string; readonly when: string; readonly fails: string }[] = [
   { path: 'Structured answer, enforcing check', when: 'After the checks', fails: 'Withheld. Nothing streamed.' },
   { path: 'Structured answer, observing check', when: 'After the checks and the standing', fails: 'Delivered, with its standing.' },
-  { path: 'Prose with the answer layer', when: 'Before the standing is worked out', fails: 'Delivered, and the standing arrives right after.' },
-  { path: 'Prose with `rails`', when: 'Before the checks finish', fails: 'Both drafts streamed, then `run()` throws.' },
+  { path: 'Prose with the answer layer', when: 'After the assessment', fails: 'The app receives the assessment before the settled reply.' },
+  { path: 'Prose with `rails`', when: 'After the checks finish', fails: 'No answer streams. `run()` throws.' },
 ];
 
 /* ── where it stops, and what nobody has measured ─────────────────────────── */

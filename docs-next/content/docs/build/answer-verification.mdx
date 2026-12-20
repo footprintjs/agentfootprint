@@ -34,6 +34,24 @@ Import `answerDelivery` from `agentfootprint/observe`. Supply a dedicated agent 
 
 Set the display policy in `AnswerDeliveryOptions`. The new channel defaults to human review for permitted gaps. Inspect the `kind` of the returned `AnswerDelivery` before rendering. Set `mode: 'strict'` to require the complete checked answer. Both modes honor enforcement. Only render the returned text as plain text. A refusal, pause or request for input has no answer bytes. Keep raw tokens, turn events and rejected drafts off the chat channel. Existing subscribers still receive diagnostic data. Consume either `.read()` or `.text()` once. Keep the same handle on reconnect and track actual delivery in your application across restarts.
 
+## Share the result across chat, summaries and handoffs
+
+Use `guardedTurn` from `agentfootprint/observe` for a single question with multiple destinations. The host binds the subject and time scope. The builder supplies the typed answer contract, tools and claims. The example has a real zero for wind. The unverified explanation about rain stays private.
+
+<CodeFile path="examples/features/guarded-turn.ts" region="guarded" />
+
+Import `planRequestedFacts` from `agentfootprint` to preview the plan. A `RequestedFactCatalog` binds each permitted phrase to a checked field. The resulting `RequestedFactPlan` either lists every required field or asks for clarification. A whole question must have exactly one interpretation in the trusted vocabulary. Unknown qualifiers and ambiguous lists produce `ask` before a lookup. Never let a model author the catalog.
+
+Use `GuardedTurnOptions` to authorize each recipient. Each `DeliverySurface` names one destination, either answer, summary or handoff. Call `.read(surface)` or consume `.text(surface)` once per destination. Each destination rechecks access. Summaries and handoffs reuse the settled text. A fresh paraphrase requires fresh verification. Pass `priorAction` with an authenticated record and a separate access check to include a correction about a previous run. Raw events and direct calls to `agent.run()` remain outside this protection.
+
+## Offer What was checked
+
+The example grants extra details to chat alone. After a successful read or text delivery, call `turn.notes(surface)`. A single-reader `answerDelivery` handle offers `.notes()`. Render the returned plain-text lines under **What was checked**. Hide the panel on `undefined`. Omitting `whatWasChecked` keeps the notes off. The notes never change the answer, its status, the original typed bytes or the number of calls.
+
+The host authorizes each surface separately with `whatWasChecked.allow`. Its optional `sourceLabel` can supply an approved public name for the source of a checked field. Use a label bound to this request and revision. The reader rechecks permissions, field identity and the completed run. Discard previously displayed notes when permission changes. Keep the primary answer and its warnings together.
+
+A match to a designated primary reading supports attribution to that source. If a second reading disputes it or cannot corroborate it, the answer requires human review. Set `discloseComparison` on the authorized field to explain the comparison. Otherwise the limitation stays generic. Strict mode withholds the disputed answer. Matching a record alone cannot establish real-world accuracy.
+
 ## Explain gaps and correct earlier statements
 
 For replay, pass the matching report and exact delivered JSON to `explainRequestedFacts` through `ExplainRequestedFactsOptions`. Return a `RequestedFactDisplay` for each permitted field. A `RequestedFactExplanation` includes `valueShown` so the host can check whether the reading actually appeared.
@@ -189,6 +207,18 @@ A meter search returns no matches in the west garden. The request also covers th
 <CodeFile path="examples/features/154-finding.ts" region="search" />
 
 Call `findEvidence` once per turn. Pass the complete trusted request list. Set the subject and time window on each request. Register the finder with the matching task, version, metric, intent, revision, unit, predicate and scopes. A proposed request needs confirmation. Finder selection uses the greatest declared priority and declines ties. Recovery defaults to off. Enabling it allows one extra read per fact, subject to the remaining turn budget and fresh authorization. The host enforces the actual access, cost, cancellation and read-only contract in its normal tool runner. Use distinct input IDs for distinct effective reads. Only a recorded transient failure permits an identical retry. A repaired receipt covers the whole effective scope.
+
+### Choose how to recover a missing fact
+
+Register trusted, synchronous `recoveryStrategies` on the host. The highest-priority match wins. Here the automatic search checks both meters and finds four readings in the east. Pinning the lower-priority policy for `reading` stops after the empty west result. The east meter stays unchecked and the finding remains unknown.
+
+<CodeFile path="examples/features/154-finding.ts" region="strategies" />
+
+Each `RecoveryStrategy` gets a read-only `RecoveryContext` with the request, finder, gap assessment and first receipt. Return a `RecoveryChoice` synchronously. Use a `RecoveryOverride` to select an exact version for one fact. Read the `RecoveryDecision` on the resulting field to explain how the action was proposed.
+
+Omit both options to keep the built-ins. An unmatched automatic search uses the built-in action. A tie, a missing or inapplicable pin, or an invalid choice stops recovery. Use `'default'`, `'ask'`, `'stop'` or an explicit `{ action, scope }` for the same gap. Only `next-scope` can select a different requested scope. The host can route by `read.recoveryStrategy`. Keep reads inside the authorized dispatcher. Check the gate and dispatch steps in the saved proof before saying that a proposed read took place.
+
+### Interpret the evidence
 
 Use the authenticated projection of each served result. Keep the number examined, the number matching and the number usable for a calculation separate. Every scope needs a complete successful search and the matching typed negative check for an absence. An empty list alone leaves a gap. Render approved counts directly. For example, `usable === 0` means zero usable inputs, while `usable === null` means the count was unavailable. A measurement finding establishes input availability. Use field verification for the computed value. Show only the permitted fields and label review results. With `delivery: 'strict'`, an unresolved fact withholds the whole projection. Keep model drafts out of chat.
 

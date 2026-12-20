@@ -40,7 +40,7 @@ async function mockRun(caseDef: any, arm: string, rep: number) {
 
 describe('INTEGRATION — every scripted variant, under every arm', () => {
   it(
-    'the layer folds in the run what a reader folds after; off fires nothing; the bytes do not move',
+    'the armed fold matches replay and replaces only the unbound absence claim',
     async () => {
       for (const c of CASES) {
         for (let rep = 0; rep < c.mock.length; rep += 1) {
@@ -66,6 +66,22 @@ describe('INTEGRATION — every scripted variant, under every arm', () => {
           ).toBe(true);
           // the read-after fold of the unarmed run is the layer's in-run standing
           expect(off.row.standing, tag).toBe(layer.row.standing);
+          // A report of no data for a service based on a host lookup is
+          // unbound. The armed layer alone records that extra decision.
+          if (c.id === 'wrong-kind-entity' && rep === 0) {
+            expect(layer.row.reasons).toEqual([...off.row.reasons, 'check-unreachable']);
+            expect(layer.row.requestsDigest).toBe(off.row.requestsDigest);
+            const original = 'There is no disk latency data for checkout.';
+            expect(off.raw.turns[0].answer).toBe(original);
+            for (const result of [layer, line]) {
+              expect(result.raw.turns[0].modelText).toBe(original);
+              expect(result.raw.turns[0].answer).not.toContain(original);
+              expect(result.raw.turns[0].answer).toContain('Human judgment is required');
+              expect(result.row.answerIsModelText).toBe(false);
+              expect(result.row.standing).toBe('not-sure');
+            }
+            continue;
+          }
           expect(off.row.reasons, tag).toEqual(layer.row.reasons);
 
           // model-facing bytes: every request of the run, not only the first

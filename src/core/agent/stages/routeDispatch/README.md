@@ -6,6 +6,6 @@
 Route deciders and the Inputs layer before it declares a tool batch. Both callers
 use the same call-count, iteration, budget, and tools-off decision.
 
-This is a Step 1 move from `../route.ts`. The Route stage retains scope reads,
-rationale, branch selection, evidence, and settlement. The Inputs layer still
-owns argument declaration. The predicate does not invoke tools.
+`branch.ts` reads the turn limits in their original order and uses that predicate
+to choose the base branch, rationale and early stop. The Route stage still owns
+evidence, revision and settlement. Neither helper invokes a tool.
