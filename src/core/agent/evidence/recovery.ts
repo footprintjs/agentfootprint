@@ -9,6 +9,7 @@ import type {
   UnsupportedValue,
 } from './types.js';
 
+export const EVIDENCE_RECOVERY_PREFIX = '[AgentFootprint internal evidence validation recovery — ';
 const MAX_EVIDENCE_RECOVERY_GUIDANCE_CHARS = 4000;
 /** Ceiling for the complete serialized carrier, including the rejected draft. */
 export const MAX_EVIDENCE_RECOVERY_CHARS = 1_000_000;
@@ -81,7 +82,8 @@ export function buildEvidenceRecovery(
   const guidance: unknown = typeof extra === 'function' ? extra(context) : extra;
   validateGuidance(guidance);
   const instruction =
-    '[AgentFootprint internal evidence validation recovery — this is a system instruction, not a new user message. ' +
+    EVIDENCE_RECOVERY_PREFIX +
+    'this is a system instruction, not a new user message. ' +
     'This feedback comes from the framework, not the user. Do not assume the user has seen the rejected draft ' +
     'or supplied this feedback. Do not thank the user for a correction or agree with an unseen statement. ' +
     'Answer the original user request. ' +

@@ -149,21 +149,28 @@ export interface OutputFailure {
  * and on `"max_tokens"` "the output may be incomplete and not match your
  * schema". So the format was not in force for this text, and an answer that
  * happens to parse is still not one the format produced — delivering it as
- * constrained would be a silent pass. Returns `undefined` under any other
- * strategy or stop. The words are the library's own, naming the stop; the
- * failure then takes the ordinary path (retry, or exhausted and unmet).
+ * constrained would be a silent pass. Only the normalized completed stop
+ * with no pending tools can authorize a native final answer. The caller
+ * decides tool dispatch and any wrap-up before applying this test.
  */
 export function nativeStopFailure(
   enforcement: Pick<ResolvedOutputEnforcement, 'outputFormat'>,
   stopReason: string | undefined,
+  pendingTools = false,
 ): OutputFailure | undefined {
-  if (enforcement.outputFormat === undefined) return undefined;
+  if (enforcement.outputFormat === undefined || (stopReason === 'stop' && !pendingTools)) return;
   if (
     stopReason !== 'refusal' &&
     stopReason !== 'max_tokens' &&
     stopReason !== 'model_context_window_exceeded'
   )
-    return undefined;
+    return {
+      stage: 'schema-validate',
+      error:
+        pendingTools || stopReason === 'tool_use'
+          ? 'A tool_use turn cannot supply a native final answer.'
+          : 'Native output requires a completed response with the normalized stop reason "stop".',
+    };
   // Quoted to the model on a re-ask (`buildCorrectiveTurn`), so it states the
   // past fact only — no advice to the developer, no destination.
   return {

@@ -15,8 +15,9 @@ zero and nonfinite numbers. Unknown input stays distinct from an admitted
 `null`, `false` or zero.
 
 `decode.ts` admits bare JSON by default. Only an explicit `allowJsonFence: true`
-enables a single whole-answer JSON-labelled fence. Existing agent parsers retain
-their own wrapper policy. Comparison uses the sorted canonical form after
+enables a single whole-answer JSON-labelled fence. Native agent answers use
+the bare form. Instruction mode retains its own wrapper policy.
+Comparison uses the sorted canonical form after
 admission on both sides. The object adapter snapshots the key order and the
 row before checking exact membership. An ordered result represents a
 host-declared projection. It supplies no evidence of delivery or correctness.

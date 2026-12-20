@@ -14,7 +14,7 @@ Cloneable decision record. It contains no candidate or artifact payload.
 
 > `readonly` `optional` **candidateDigest?**: `string`
 
-Defined in: [src/answer-validation/types.ts:341](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L341)
+Defined in: [src/answer-validation/types.ts:343](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L343)
 
 SHA-256 of the exact canonical JSON content considered for delivery.
 
@@ -42,7 +42,7 @@ Only the library adds a support source, after a passing enforced field compariso
 
 > `readonly` `optional` **delivery?**: `"as-checked"` \| `"recorded"` \| `"fallback"`
 
-Defined in: [src/answer-validation/types.ts:349](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L349)
+Defined in: [src/answer-validation/types.ts:351](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L351)
 
 Runtime delivery authorization for a composed negative; never a verification verdict.
 
@@ -99,7 +99,7 @@ One-based attempt number in the run's outputAttempts.
 
 > `readonly` `optional` **reason?**: `string`
 
-Defined in: [src/answer-validation/types.ts:339](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L339)
+Defined in: [src/answer-validation/types.ts:341](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L341)
 
 Why the report is `unverified`, or what a `failed` one could not reach as well.
 
@@ -151,7 +151,7 @@ Native checks shared by the covered fields of a targeted served result.
 
 > `readonly` **resolvedRefs**: readonly `string`[]
 
-Defined in: [src/answer-validation/types.ts:343](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L343)
+Defined in: [src/answer-validation/types.ts:345](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L345)
 
 Successfully resolved refs, distinct, not a count of semantic comparisons.
 
@@ -161,7 +161,7 @@ Successfully resolved refs, distinct, not a count of semantic comparisons.
 
 > `readonly` **schemaAccepted**: `boolean`
 
-Defined in: [src/answer-validation/types.ts:347](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L347)
+Defined in: [src/answer-validation/types.ts:349](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L349)
 
 The schema parser accepted and its output is a lossless canonical JSON value.
 
@@ -207,7 +207,7 @@ Defined in: [src/answer-validation/types.ts:332](https://github.com/footprintjs/
 
 > `readonly` `optional` **unverifiedRequiredPaths?**: readonly `string`[]
 
-Defined in: [src/answer-validation/types.ts:345](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L345)
+Defined in: [src/answer-validation/types.ts:347](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L347)
 
 Declared candidate fields that were missing or did not get a comparison.
 

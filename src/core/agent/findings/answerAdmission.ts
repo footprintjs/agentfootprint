@@ -2,7 +2,7 @@
 import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../types.js';
 import type { RouteBranch } from '../stages/route.js';
-import type { ResolvedOutputEnforcement } from '../outputEnforcement.js';
+import { nativeStopFailure, type ResolvedOutputEnforcement } from '../outputEnforcement.js';
 import { findingsReferenceRefusal, type DroppedFindings } from './admission.js';
 
 export class FindingsAnswerRefusal extends Error {
@@ -38,7 +38,20 @@ export function withFindingsAdmission(
     try {
       // Do not give an output callback an invalid raw proposal. A callback's
       // own rewrite is checked again by the shared peel before any judge.
-      if (willJudgeAnswer(scope)) {
+      // A refusal or interrupted generation belongs to Route. A findings
+      // re-ask cannot override that decision, even if references are invalid.
+      if (
+        willJudgeAnswer(scope) &&
+        !(
+          enforcement?.outputFormat !== undefined &&
+          scope.llmLatestNativeOutput === true &&
+          nativeStopFailure(
+            enforcement,
+            scope.llmLatestStopReason,
+            scope.llmLatestToolCalls.length > 0,
+          )
+        )
+      ) {
         const { peelAnswerFindings } = await import('./peel.js');
         const peeled = peelAnswerFindings(emission);
         if (

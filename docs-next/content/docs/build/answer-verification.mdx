@@ -22,6 +22,33 @@ Before generation, pass a host-owned `VerificationCatalog` and a `VerificationRe
 
 For `observationVerification`, declare one `ObservationField` per reading in `ObservationVerificationOptions`. Only return an `ObservationReceipt` for the authorized subject, unit, time window and occurrence. Use measurement time for freshness. Supply a trusted clock and age limit. Declare whether multiple sources must agree or one named source has priority. For `servedFactVerification`, use `ServedFactVerificationOptions` to bind a numeric column of a single typed fact to the model's actual tool message and to the same claim. Keep built-in plans intact.
 
+## Review a finding before delivery
+
+When an answer depends on whether something was found, pass a `FindingInvestigation`
+as the optional `investigation` setting on the host for `findEvidence`.
+Bind an `InvestigationBasis` to the requested fact and revision before searching.
+Each `InvestigationSource` names a context reference, its role and whether it
+was active and supplied. A model citation cannot authorize a read.
+A recovery can carry an `InvestigationTest` describing the proposed explanation
+and what a new observation would show. The existing finder controls the search.
+
+Keep the retained `FindingReview` private to this request. Call its `check`
+method with a `FindingDraft` containing the fact, revision and run from the pin,
+a unique candidate ID and a claim of present, absent or unknown.
+
+1. **Declaration** records the claim for this attempt.
+2. **Observation** represents the finding under the currently authorized scope.
+3. **Verdict** compares the two. An `InvestigationTrace` summarizes the evidence
+   category and the outcome of the search. A request to revise identifies which
+   part of the context to revisit.
+
+For example, an empty first page with more pages unchecked cannot prove absence.
+On a revise decision the caller can submit one distinct replacement against the
+same search. Keep both outcomes and recheck access before display. An unresolved
+fact stays open even if the replacement correctly acknowledges uncertainty.
+A withheld decision supplies no permission to display the claim. Check specific
+values, units and other assertions separately.
+
 ## Deliver a checked answer in chat
 
 The example offers three tasks at one station. Its single thermometer returns 72°F. The draft invents three timeouts for rain. Ask for both readings to see the supported temperature and an explanation that the rain check never ran.
@@ -70,6 +97,8 @@ A station reports a depth of 3.5 metres. The answer says 35. Here the model also
 reports the correct station and gives the sample count as the string `"12"`. The parser
 converts that count to a number. The saved run shows six decisions from
 one authorized read. Three compare field values. Three check the station identity.
+
+The station also returns `flooded: false`. The declared boolean check rejects a draft that says `true`. Missing evidence remains unknown. A names-and-numbers check alone cannot detect a reversed boolean.
 
 <CodeFile path="examples/features/140-tool-field-verification.ts" region="fields" />
 

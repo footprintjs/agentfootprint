@@ -32,6 +32,7 @@ function fixture(
       content: '{"ok":true}',
       toolCalls: [],
       usage: { input: 1, output: 1 },
+      stopReason: 'stop',
       ...options.replies?.[requests.length - 1],
     };
   };
@@ -43,7 +44,7 @@ function fixture(
     complete: async (request) => respond(request),
     ...(options.stream && {
       async *stream(request: LLMRequest) {
-        yield { content: '', done: true, response: respond(request) };
+        yield { content: '', tokenIndex: 0, done: true, response: respond(request) };
       },
     }),
   };
@@ -56,7 +57,11 @@ for (const reactMode of ['classic', 'dynamic', 'dynamic-grouped'] as const) {
     it('uses a declared native format by default while keeping ordinary tools', async () => {
       const f = fixture({
         replies: [
-          { content: '', toolCalls: [{ id: 'read', name: 'lookup', args: {} }] },
+          {
+            content: '',
+            stopReason: 'tool_use',
+            toolCalls: [{ id: 'read', name: 'lookup', args: {} }],
+          },
           { content: '{"ok":true}' },
         ],
       });
@@ -202,7 +207,7 @@ describe('automatic native boundaries', () => {
         mode: 'enforce',
         validate() {
           checked++;
-          return [];
+          return { checks: [] };
         },
       })
       .build();
@@ -255,8 +260,8 @@ for (const nativeFirst of [true, false]) {
     const agent = Agent.create({ provider: first.provider, model: 'supported' })
       .reliability({
         providers: [
-          { provider: first.provider, model: 'supported' },
-          { provider: second.provider, model: 'supported' },
+          { name: 'first', provider: first.provider, model: 'supported' },
+          { name: 'second', provider: second.provider, model: 'supported' },
         ],
         postDecide: [
           { when: (s) => s.error !== undefined, then: 'retry-other', kind: 'next-provider' },
@@ -274,7 +279,7 @@ for (const nativeFirst of [true, false]) {
 }
 
 it('refuses an auto native provider whose manifest says no format crossed', async () => {
-  const f = fixture({ replies: [{ wireManifest: {} }] });
+  const f = fixture({ replies: [{ wireManifest: { toolNames: [] } }] });
   const agent = Agent.create({ provider: f.provider, model: 'supported' })
     .outputSchema(parser, { jsonSchema: schema })
     .build();
@@ -296,7 +301,7 @@ for (const strategy of ['auto', 'native'] as const) {
             toolCalls: [],
             usage: { input: 0, output: 0 },
             stopReason: 'max_tokens',
-            wireManifest: {},
+            wireManifest: { toolNames: [] },
           }),
         })
         .build();

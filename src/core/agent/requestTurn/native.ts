@@ -15,6 +15,7 @@ const PROJECTION_SOURCES = [
   'placedTickets',
   'timeLine',
   'evidenceRecovery',
+  'evidenceUnsupported',
   'llmLatestContent',
   'thinkingBlocks',
 ];

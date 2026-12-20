@@ -21,6 +21,7 @@ function setup(
   replies: readonly Partial<LLMResponse>[],
   options: NamesAndNumbersOptions = { posture: 'guard' },
   reactMode: 'dynamic' | 'dynamic-grouped' | 'classic' = 'dynamic',
+  budget: { maxIterations: number; onExceed?: 'halt' | 'warn' } = { maxIterations: 8 },
 ) {
   const requests: LLMRequest[] = [];
   const events: Array<{ name: string; payload: Record<string, unknown> }> = [];
@@ -43,7 +44,11 @@ function setup(
   const agent = Agent.create({
     provider,
     model: 'mock',
-    maxIterations: 8,
+    maxIterations: budget.maxIterations,
+    ...(budget.onExceed !== undefined && {
+      pricingTable: { name: 'fixture', pricePerToken: () => 1 },
+      costBudget: { usd: 0.01, onExceed: budget.onExceed },
+    }),
     reactMode,
     recordSystemPrompt: true,
   })
@@ -299,4 +304,40 @@ describe('evidence recovery at the tool-argument boundary', () => {
     expect(String(findings[0]!.message)).toContain('ghost-9917');
     expect(String(findings[0]!.message)).toContain('inspect_machine');
   });
+});
+
+describe('ordinary lexical correction respects the remaining budget', () => {
+  for (const posture of ['guard', 'rails'] as const) {
+    for (const budget of [
+      { maxIterations: 1, onExceed: undefined },
+      { maxIterations: 2, onExceed: undefined },
+      { maxIterations: 2, onExceed: 'halt' },
+      { maxIterations: 2, onExceed: 'warn' },
+    ] as const) {
+      it(`${posture} with ${budget.maxIterations} turns and ${
+        budget.onExceed ?? 'no cost limit'
+      }`, async () => {
+        const { agent, requests, events } = setup(
+          [{ content: draft }, { content: clarification }],
+          { posture },
+          'dynamic',
+          budget,
+        );
+        const allowed = budget.maxIterations > 1 && budget.onExceed !== 'halt';
+        const run = agent.run({ message: question });
+        if (!allowed && posture === 'rails')
+          await expect(run).rejects.toThrow(UnsupportedValuesError);
+        else if (allowed) await expect(run).resolves.toBe(clarification);
+        else
+          await expect(run).resolves.toBe(
+            `${draft}\n\n---\n\nNot sure — names or numbers in the answer appear in no tool result.`,
+          );
+        expect(requests).toHaveLength(allowed ? 2 : 1);
+        const checks = events.filter((e) => e.name === 'agentfootprint.agent.evidence_checked');
+        expect(checks.map((e) => e.payload.action)).toEqual(
+          allowed ? ['revision-asked', 'grounded'] : [posture === 'guard' ? 'flagged' : 'refused'],
+        );
+      });
+    }
+  }
 });

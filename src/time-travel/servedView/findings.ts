@@ -1,4 +1,5 @@
 import type { LLMMessage } from '../../provider-contract/types.js';
+import { GUARDED_FINDINGS_LAYOUT } from '../../core/agent/findings/revision.js';
 import { FINDINGS_LAYOUT, findingsContextBytes } from '../../core/agent/findings/context.js';
 import {
   collapseJudged,
@@ -43,7 +44,7 @@ export function findingsAt(
 ): readonly [
   findings: ReturnType<typeof findingsLedgerPiece>,
   asSent: readonly LLMMessage[],
-  lateLayout: boolean,
+  lateLayout: false | typeof FINDINGS_LAYOUT | typeof GUARDED_FINDINGS_LAYOUT,
   recordedBound: unknown,
   layoutUnknown: boolean,
 ] {
@@ -72,9 +73,11 @@ export function findingsAt(
   const changedLegacy =
     recordedLayout === undefined &&
     committed.some((message) => message.role === 'tool' && message.toolResultOrigin !== undefined);
-  let layoutUnknown =
-    changedLegacy || (recordedLayout !== undefined && recordedLayout !== FINDINGS_LAYOUT);
-  let lateLayout = recordedLayout === FINDINGS_LAYOUT;
+  let lateLayout: false | typeof FINDINGS_LAYOUT | typeof GUARDED_FINDINGS_LAYOUT =
+    recordedLayout === FINDINGS_LAYOUT || recordedLayout === GUARDED_FINDINGS_LAYOUT
+      ? recordedLayout
+      : false;
+  let layoutUnknown = changedLegacy || (recordedLayout !== undefined && !lateLayout);
   if (lateLayout) {
     try {
       if (typeof recordedBound !== 'number') throw new Error('Missing bound');

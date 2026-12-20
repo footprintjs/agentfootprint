@@ -1,5 +1,7 @@
 import type { AnswerNegativesPayload, DeliveredNegative } from '../../events/payloads.js';
+import { readResultIdentity } from '../../integrity/claim-binding/capture.js';
 import { copyJson } from '../../lib/boundedJson.js';
+import { sha256Hex } from '../../lib/sha256.js';
 import { stableJson } from '../../lib/stableJson.js';
 import { isPlaceholder } from '../../redaction/marker.js';
 import { candidateAt } from '../paths.js';
@@ -88,9 +90,13 @@ export function renderNegativeClaim({
     if (established) {
       if (
         row.disposition !== 'not-applicable' ||
+        row.staleSince !== undefined ||
         !['none', 'not-found', 'complete'].includes(claim.kind) ||
         !retainedIds(claim.restsOn) ||
         !retainedIds(row.results) ||
+        matches[0].resultOccurrencesDigest !== sha256Hex(JSON.stringify([row.id, row.results])) ||
+        stableJson(row.results.map((id) => 'r' + readResultIdentity(id).ordinal)) !==
+          stableJson([...new Set(claim.restsOn)]) ||
         !retainedIds(row.tools) ||
         stableJson(matches[0].tools) !== stableJson(row.tools)
       )

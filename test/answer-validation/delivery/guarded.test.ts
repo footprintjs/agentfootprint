@@ -20,6 +20,48 @@ it('settles a single run before publishing any of the three projections', async 
   expect(execute).toHaveBeenCalledTimes(1);
   expect(create).toHaveBeenCalledTimes(1);
 });
+it('keeps unsupported no-match claims out of every guarded surface and stream', async () => {
+  const { options, execute } = fixture();
+  const time = { scope: 'today', checkId: 'period' };
+  const turn = guardedTurn(question, {
+    ...options,
+    whatWasChecked: { allow: () => true },
+    catalog: {
+      requestId: 'today',
+      fields: [
+        {
+          names: ['temperature'],
+          fact: { field: 'tempF', checkId: 'temperature', tool: 'thermometer' },
+        },
+        { names: ['rain'], fact: { field: 'rain', checkId: 'rain', tool: 'thermometer', time } },
+      ],
+    },
+    validation: {
+      id: 'weather',
+      version: '1',
+      validate: () => ({
+        checks: [
+          { id: 'temperature', path: '/tempF', disposition: 'checked-pass' },
+          { id: 'rain', path: '/rain', disposition: 'not-applicable', lookup: 'no-match' },
+        ],
+      }),
+    },
+  });
+  const answer = await turn.read();
+  const summary = await chunks(turn.text('summary'));
+  const handoff = await turn.read('handoff');
+  expect(answer).toMatchObject({
+    kind: 'review',
+    text: expect.stringMatching(/72.*requested time/s),
+  });
+  expect(summary).toEqual(['text' in answer ? answer.text : '']);
+  expect(handoff).toEqual(answer);
+  const notes = turn.notes();
+  expect(notes?.join(' ')).toContain('requested time');
+  expect(JSON.stringify([answer, summary, handoff, notes])).not.toMatch(/UNSAFE|no match/u);
+  expect(execute).toHaveBeenCalledTimes(1);
+});
+
 it('preserves omissions even when every emitted value passes', async () => {
   const { options } = fixture();
   const result = await guardedTurn(question, options).read('summary');

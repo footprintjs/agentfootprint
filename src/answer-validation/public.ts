@@ -63,6 +63,15 @@ export {
   type ActionAcknowledgmentField,
   type ActionCorrectionResponse,
 } from './correction/index.js';
+export type {
+  FindingDraft,
+  FindingInvestigation,
+  FindingReview,
+  InvestigationBasis,
+  InvestigationSource,
+  InvestigationTest,
+  InvestigationTrace,
+} from './discovery/investigation/types.js';
 export { findEvidence } from './discovery/index.js';
 export {
   chooseFinder,

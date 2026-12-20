@@ -16,7 +16,7 @@ export const meta: ExampleMeta = {
 // #region fields
 export async function run(input: string): Promise<string> {
   // The tool and the verifier share a receipt scoped to this invocation.
-  const values = { station: 'A.1', samples: 12, depth_m: 3.5 };
+  const values = { station: 'A.1', samples: 12, depth_m: 3.5, flooded: false };
   const revision = 'survey7';
   let issued: string | undefined;
   const read = defineTool({
@@ -42,6 +42,7 @@ export async function run(input: string): Promise<string> {
       { key: 'station', kind: 'text' },
       { key: 'samples', kind: 'count' },
       { key: 'depth_m', kind: 'measurement' },
+      { key: 'flooded', kind: 'boolean' },
     ],
     allowed: (id) => issued !== undefined && (id === undefined || id === issued),
     read: (occurrence) =>
@@ -50,7 +51,7 @@ export async function run(input: string): Promise<string> {
   const provider = mock({
     replies: [
       { toolCalls: [{ id: 'sample7', name: 'read_station', args: { station: 'A.1' } }] },
-      { content: '{"station":"A.1","samples":"12","depth_m":35}' },
+      { content: '{"station":"A.1","samples":"12","depth_m":35,"flooded":true}' },
     ],
   });
   const agent = Agent.create({ model: 'offline', provider })
@@ -61,16 +62,23 @@ export async function run(input: string): Promise<string> {
           station,
           samples: count,
           depth_m,
-        } = value as { station: string; samples: number | string; depth_m: number };
+          flooded,
+        } = value as {
+          station: string;
+          samples: number | string;
+          depth_m: number;
+          flooded: boolean;
+        };
         const samples = typeof count === 'string' && /^\d+$/.test(count) ? Number(count) : count;
         if (
           typeof station !== 'string' ||
           typeof samples !== 'number' ||
           !Number.isSafeInteger(samples) ||
+          typeof flooded !== 'boolean' ||
           !Number.isFinite(depth_m)
         )
           throw new Error('Invalid reading');
-        return { station, samples, depth_m };
+        return { station, samples, depth_m, flooded };
       },
     })
     .answerVerification(plan)

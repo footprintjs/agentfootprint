@@ -220,7 +220,8 @@ it('does not start the policy retry after the caller cancels', async () => {
   const reason = new Error('caller cancelled');
   const trace = traceCall();
   const primary = {
-    ...scriptedProvider('primary', trace, [answer('{"ok":false}')]),
+    // A native provider normalizes a completed answer before policy evaluation.
+    ...scriptedProvider('primary', trace, [{ ...answer('{"ok":false}'), stopReason: 'stop' }]),
     carriesNativeOutputSchema: true,
     supportsNativeOutputSchema() {
       if (controller.signal.aborted) trace.mark('retry:prepare');

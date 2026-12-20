@@ -1,3 +1,4 @@
+import type { FindingInvestigation, InvestigationTest } from './investigation/types.js';
 import type {
   FinderSpec,
   FindingAssessment,
@@ -57,6 +58,7 @@ export interface RecoveryDecision {
 }
 
 export interface FindingRead {
+  readonly challenge?: InvestigationTest;
   readonly request: FindingRequest;
   readonly finder: FinderSpec;
   readonly scope: string;
@@ -77,6 +79,7 @@ export interface FindingGrant {
 }
 
 export interface FindingHost {
+  readonly investigation?: FindingInvestigation;
   /** Optional host-only code. Registration does not grant a read. */
   readonly recoveryStrategies?: readonly RecoveryStrategy[];
   /** Recheck caller, scope, binding, operation, source revision and charge synchronously. */

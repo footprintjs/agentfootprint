@@ -15,6 +15,8 @@ export interface EvidenceState {
    *  written by the decider immediately before the branch runs, so it is
    *  never read stale. Absent on an agent without the gate. */
   evidenceUnsupported?: {
+    /** Only a complete, empty lexical check paired with a time overclaim can set this. */
+    readonly timeOnly?: true;
     readonly values: readonly UnsupportedValue[];
     /** How many distinct values the answer had to ground, flagged included. */
     readonly candidates: number;

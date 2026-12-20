@@ -6,7 +6,7 @@ title: findEvidence
 
 > **findEvidence**(`input`, `host`, `signal?`): `Promise`\<[`FindingReport`](/docs/api/interfaces/FindingReport)\>
 
-Defined in: [src/answer-validation/discovery/index.ts:30](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/index.ts#L30)
+Defined in: [src/answer-validation/discovery/index.ts:31](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/index.ts#L31)
 
 One invocation per turn. The host binds all requested facts before the first authorized read.
 

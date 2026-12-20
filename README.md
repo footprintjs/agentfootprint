@@ -69,6 +69,15 @@ Execution provenance describes what ran and what was supplied. It does not expos
 the model's internal reasoning or independently establish that an external fact
 is true. Withholding an answer does not undo tool actions already performed.
 
+### How a disputed finding gets reviewed
+
+The [Honesty flowchart](src/answer-validation/discovery/investigation/honesty/README.md)
+separates **Declaration** (what the model claims), **Observation** (what the
+authorized search found) and **Verdict** (what that evidence supports).
+If a search covers only part of the request, an empty result leaves the question
+open. The agent can revise the claim once against the same evidence without
+repeating the search. The application retains both decisions for review.
+
 ## Checks you can enable
 
 Installing the framework does not make every answer verified. These mechanisms

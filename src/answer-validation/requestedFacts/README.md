@@ -41,7 +41,9 @@ Naming a tool requires one identifiable successful call. A failed, skipped or
 absent lookup cannot prove there was no matching record. Only a host that saw a
 completed search with no match should return `lookup: 'no-match'` on the
 matching `not-applicable` row. Ambiguous or incomplete call evidence stays
-unavailable.
+unavailable. If the requested period has not passed its separate check or a
+comparison for the same field failed or was unreachable, the report records
+only that the tool returned. A successful call alone cannot establish absence.
 
 For a served result with a trusted target, matching a measurement only counts
 toward coverage when the effective argument, original return, served identity

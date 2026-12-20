@@ -6,7 +6,7 @@ title: applyOutputSchema
 
 > **applyOutputSchema**\<`T`\>(`raw`, `parser`): `T`
 
-Defined in: [src/answer-validation/outputSchema.ts:246](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/outputSchema.ts#L246)
+Defined in: [src/answer-validation/outputSchema.ts:250](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/outputSchema.ts#L250)
 
 Parse + validate a raw string answer against a parser. Used by
 `agent.parseOutput()` / `agent.runTyped()`. Centralized here so

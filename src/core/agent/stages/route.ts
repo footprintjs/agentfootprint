@@ -1,7 +1,8 @@
 import {
   failedTimeCandidate,
   timeJudgementOf,
-  timeRevisionAvailable,
+  revisionAvailable,
+  revisionBudgetAvailable,
   type TimeJudgement,
 } from './timeJudgement.js';
 import { acceptedBeforeChain, judgeTimeCandidate } from './timeCandidate.js';
@@ -45,6 +46,7 @@ import { withUnsettledRows } from '../findings/unsettled.js';
 import type { DeclaredCoverage } from '../../../semantics/coverage/types.js';
 import type { FindingsLedger } from '../findings/types.js';
 import { HIDDEN_VALUE, TIME_WINDOW_SOURCE } from '../arguments/rows.js';
+import { nativeJsonFailure } from '../nativeAnswer.js';
 import {
   nativeStopFailure,
   recordOutputAttempt,
@@ -309,12 +311,18 @@ async function peelAnswerStandings(
   findings: true | undefined,
   inputs?: InputsRouteArm,
   answer?: AnswerRouteArm,
+  stripOnly = false,
 ): Promise<string | undefined> {
   if (findings !== true || typeof scope.llmLatestContent !== 'string') return undefined;
   const raw = scope.llmLatestContent;
   // Only an armed agent loads the findings scanner.
   const { peelAnswerFindings } = await import('../findings/peel.js');
   const peeled = peelAnswerFindings(raw, { captureMalformed: true });
+  // A non-answer cannot supply findings. Still remove the reserved key.
+  if (stripOnly) {
+    if (peeled.content !== raw) scope.llmLatestContent = peeled.content;
+    return raw;
+  }
   if (peeled.findings?.previous !== undefined) {
     const known = knownResults(
       [...((scope.history as readonly LLMMessage[] | undefined) ?? [])],
@@ -663,10 +671,8 @@ function judgeEvidence(
     return undefined;
   }
 
-  // A revision is worth asking for only when the posture allows one, the turn
-  // has not already spent it, and no LIMIT just refused to run another turn
-  // (a correction would spend an iteration the limit denied — the step
-  // nudge's `cut-short` reasoning).
+  // The library can request one revision within the existing turn and cost
+  // limits. A time claim also shares the answer review allowance.
   const mayRevise =
     gate.posture !== 'assist' &&
     !afterRevision &&
@@ -675,7 +681,7 @@ function judgeEvidence(
     // on one would be an accusation from a half-read corpus, so a truncated
     // index downgrades every posture to record-only.
     (overclaim || !verdict.evidenceTruncated) &&
-    (decision === undefined || timeRevisionAvailable(scope));
+    (decision === undefined ? revisionBudgetAvailable(scope) : revisionAvailable(scope));
 
   if (mayRevise) {
     // The revised draft keeps today's filing: its recency and contingent rows
@@ -694,6 +700,7 @@ function judgeEvidence(
             ...new Set(turnScripts.current.map((row) => row.tool)),
           ]);
     scope.evidenceUnsupported = {
+      ...(overclaim && !verdict.evidenceTruncated && !values.length && { timeOnly: true as const }),
       values,
       candidates: verdict.candidates,
       lookedUp: verdict.lookedUp,
@@ -1289,7 +1296,15 @@ function buildEnforcingDecider(
     // After the chain and before every judge below (`peelAnswerStandings`,
     // the one peel every decider runs). The string it held before the key
     // came off is what every RE-ASK exit puts back (`reAsk`).
-    const emission = await peelAnswerStandings(scope, findings, inputs, answer);
+    const native = enforcement.outputFormat !== undefined && scope.llmLatestNativeOutput === true;
+    const stop = native
+      ? nativeStopFailure(
+          enforcement,
+          scope.llmLatestStopReason,
+          scope.llmLatestToolCalls.length > 0,
+        )
+      : undefined;
+    const emission = await peelAnswerStandings(scope, findings, inputs, answer, stop !== undefined);
     const timeLineage = await loadTimeLineage(inputs);
     const figures = await loadFigures(evidence);
     const reAsk = (
@@ -1319,14 +1334,15 @@ function buildEnforcingDecider(
     }
 
     const attempt = ((scope.outputAttempts?.length as number | undefined) ?? 0) + 1;
-    // `'native'`: a refusal or truncation stop fails the attempt by name
-    // before the parser runs — the format did not hold for that text. The
-    // Route READS the stop key only when this response used the format:
-    // an instruction fallback is judged by the parser alone.
+    // Check the actual response and any rewrite before the schema consumes
+    // the peeled text. Only native responses carry this stricter contract.
+    const providerFailure = stop ?? (native ? nativeJsonFailure(preChainAnswer) : undefined);
     const failure =
-      (enforcement.outputFormat !== undefined && scope.llmLatestNativeOutput === true
-        ? nativeStopFailure(enforcement, scope.llmLatestStopReason)
-        : undefined) ?? judgeTimeCandidate(scope, enforcement, attempt);
+      providerFailure ??
+      (native && rewrittenBy !== undefined
+        ? nativeJsonFailure(emission ?? scope.llmLatestContent)
+        : undefined) ??
+      judgeTimeCandidate(scope, enforcement, attempt);
 
     if (failure === undefined) {
       recordOutputAttempt(scope, {
@@ -1382,45 +1398,27 @@ function buildEnforcingDecider(
       return 'final';
     }
 
-    // Did the OUTPUT CHAIN break an answer the model got right? (8.18.0)
-    //
-    // Judging after the chain is correct — that string is what the caller
-    // receives — but it made the model wear a middleware's mistake. A rule that
-    // rewrites a valid answer into an invalid one will do it again to the next
-    // answer, so re-asking cannot converge: the run pays for every retry and
-    // ends where it started. Before this, the ledger read
-    // `[retried, retried, exhausted]` with the validator's complaint about text
-    // the model never wrote.
-    //
-    // The judgement is on the PRE-chain string, and only when a link actually
-    // changed something — so a chain that merely inspected the answer costs a
-    // second parse of nothing.
-    // The pre-chain string is JUDGED here, never recorded, so under the arm it
-    // is judged with the reserved key peeled (9.101.0) — the same string the
-    // schema would have seen had no link rewritten it. Otherwise a valid armed
-    // answer carrying `_findings` under a strict schema would read as "never
-    // valid" and the chain's mistake would be charged to the model again.
+    // A rewrite can break valid JSON. Only blame middleware if the original
+    // response passed native admission and its peeled answer passes the schema.
+    // Do not pay for another model call when the rewrite caused the failure.
     const judgedPreChain =
-      findings === true
+      findings === true && rewrittenBy !== undefined && providerFailure === undefined
         ? (await import('../findings/peel.js')).peelAnswerFindings(preChainAnswer).content
         : preChainAnswer;
     const brokenByChain =
       rewrittenBy !== undefined &&
-      failure.stopReason === undefined &&
+      providerFailure === undefined &&
       acceptedBeforeChain(scope, judgedPreChain, enforcement.parser)
         ? rewrittenBy
         : undefined;
 
-    // A REFUSAL is not re-asked: the model declined, and a correction that
-    // says the shape was wrong would be false and would bill a turn no shape
-    // can fix — the `brokenByChain` reasoning. It stands, exhausted, named.
+    // A refusal, a broken host rewrite or an exhausted budget ends retrying.
     if (
       attempt <= enforcement.retries &&
-      (evidence?.timeClaim === undefined || (!sharedRepairSpent && timeRevisionAvailable(scope))) &&
+      !sharedRepairSpent &&
+      revisionAvailable(scope) &&
       brokenByChain === undefined &&
-      failure.stopReason !== 'refusal' &&
-      (enforcement.negativeClaimsEnforced !== true ||
-        (!sharedRepairSpent && base.earlyStop === undefined && scope.wrapUpAsked !== true))
+      failure.stopReason !== 'refusal'
     ) {
       // The retry stage writes the correction and files the row, because it
       // is the one that knows what it wrote. This is the hand-off.
@@ -1444,17 +1442,7 @@ function buildEnforcingDecider(
       ...(brokenByChain !== undefined && { brokenBy: brokenByChain }),
       ...(failure.stopReason !== undefined && { stopReason: failure.stopReason }),
     });
-    recordContractUnmet(scope, {
-      failure,
-      attempts: attempt,
-      retriesSpent: attempt - 1,
-      fallbackConfigured: enforcement.hasFallback,
-      ...(enforcement.answerValidationEnforced === true && { answerValidationEnforced: true }),
-      ...(brokenByChain !== undefined && { brokenBy: brokenByChain }),
-    });
-    // The claim seam cannot read an answer the schema rejected: there is no
-    // typed stratum to compare. Unreachable, stated per claim — never
-    // silence, and never a pass.
+    // The rejected answer supplies no typed candidate for any claim.
     noteUncompared(scope, claims, integrityLedger);
     // An unarmed schema failure still admits the existing step nudge.
     const steps =
@@ -1465,20 +1453,28 @@ function buildEnforcingDecider(
             stepPlanFor,
             base.earlyStop,
             answer,
-            enforcement.negativeClaimsEnforced === true,
+            enforcement.negativeClaimsEnforced === true || !revisionAvailable(scope),
           );
     if (steps === 'step-nudge') {
       return reAsk('step-nudge', stepNudgeRationale(scope));
     }
-    // No judge runs after this one on this path (the gate is skipped below),
-    // so the answer stands and its witness is filed at once.
+    // A skill nudge preserves this attempt without marking a later answer
+    // as failed. Only the terminal answer can leave an unmet contract.
+    const retriesSpent = (scope.outputAttempts ?? []).filter(
+      (row) => row.outcome === 'retried',
+    ).length;
+    recordContractUnmet(scope, {
+      failure,
+      attempts: attempt,
+      retriesSpent,
+      retryConfigured: enforcement.retries > 0,
+      fallbackConfigured: enforcement.hasFallback,
+      ...(enforcement.answerValidationEnforced === true && { answerValidationEnforced: true }),
+      ...(brokenByChain !== undefined && { brokenBy: brokenByChain }),
+    });
     fileStepsWitness(scope, steps);
-    // The evidence gate deliberately does NOT run here. This answer already
-    // failed its own contract and the caller is being told so; grounding the
-    // values inside a shape the app has declared invalid would file a second
-    // verdict about a string nobody is going to use, and under `guard` it
-    // would buy a revision for an answer that cannot pass anyway. The recency
-    // row says exactly that — out of scope by rule, never silence.
+    // A schema rejection ends evidence checking. Grounding an invalid
+    // candidate could spend another revision under guard.
     noteRecency(noticePriorTurnEvidence, integrityLedger, 'not-applicable');
     emitRouteDecided(
       scope,
@@ -1490,7 +1486,7 @@ function buildEnforcingDecider(
         ? `the provider stopped with stop_reason 'refusal' — the answer does not hold the ` +
           `output format, and a refusal is not re-asked`
         : `final answer failed the output schema (${failure.stage}) and ` +
-          `${enforcement.retries} retry/retries were spent`,
+          `${retriesSpent} retry/retries were spent`,
     );
     settleWrapUp(scope, base.earlyStop, false);
     return 'final';
@@ -1513,6 +1509,7 @@ function recordContractUnmet(
     };
     readonly attempts: number;
     readonly retriesSpent: number;
+    readonly retryConfigured: boolean;
     readonly fallbackConfigured: boolean;
     readonly answerValidationEnforced?: boolean;
     readonly brokenBy?: string;
@@ -1555,6 +1552,8 @@ function recordContractUnmet(
               `that does not, so it was not re-asked: re-asking cannot fix a rule.`
             : retriesSpent > 0
             ? `, after ${retriesSpent} corrective re-ask(s) that were billed.`
+            : facts.retryConfigured
+            ? `. No corrective re-ask was made.`
             : `. No re-ask was configured — .outputSchema(parser, { retries: 1 }) buys one.`) +
           (facts.answerValidationEnforced === true
             ? ` The configured .answerValidation() boundary must approve the terminal answer before ` +

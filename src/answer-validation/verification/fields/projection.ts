@@ -26,7 +26,7 @@ export interface Entry {
   rewritten?: boolean;
 }
 
-type Scalar = string | number;
+type Scalar = string | number | boolean;
 const maxBytes = 128 * 1024;
 
 /** Read just one ordinary property, never an accessor or an inherited default. */
@@ -36,6 +36,7 @@ export function scalar(object: unknown, key: string): Scalar | undefined {
     const field = Object.getOwnPropertyDescriptor(object, key);
     if (!field?.enumerable || !('value' in field)) return;
     const value: unknown = field.value;
+    if (typeof value === 'boolean') return value;
     if (typeof value === 'number' && Number.isFinite(value)) return value;
     if (
       typeof value === 'string' &&

@@ -24,6 +24,7 @@ function readTarget(input: unknown, accepts: (key: string, value: unknown) => bo
     typeof argument !== 'string' ||
     !/^[A-Za-z][A-Za-z0-9_.-]{0,47}$/u.test(argument) ||
     value === undefined ||
+    typeof value === 'boolean' ||
     !accepts(field, value)
   )
     throw new Error('Invalid verification target.');

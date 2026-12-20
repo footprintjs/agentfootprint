@@ -52,6 +52,8 @@ export interface RequestedFactResult {
   /** The claim decision alongside a supported value. It cannot verify one. */
   readonly claimIndex?: number;
   readonly timeCheckIndex?: number;
+  /** Retains the identities of the value and period checks for a scoped absence. */
+  readonly noMatchDigest?: string;
   /** A nonblank reason accompanied an explicit unknown. The text stays out. */
   readonly explained?: boolean;
   readonly lookup?: 'returned' | 'no-lookup' | 'not-run' | 'failed' | 'unavailable' | 'no-match';

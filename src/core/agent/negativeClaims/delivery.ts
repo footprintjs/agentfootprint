@@ -23,6 +23,7 @@ import type {
   TypedNegativeRow,
 } from '../../../integrity/negative-claim/types.js';
 import type { AnswerCheck, AnswerValidationReport } from '../../../answer-validation/types.js';
+import { sha256Hex } from '../../../lib/sha256.js';
 import { copyJson } from '../../../lib/boundedJson.js';
 import { storedCallOccurrenceField } from '../../../lib/callOccurrence.js';
 import {
@@ -383,6 +384,9 @@ export function reportWithNegatives(
     path: row.path,
     disposition: row.disposition,
     reason: row.code,
+    ...(row.code === 'established' && {
+      resultOccurrencesDigest: sha256Hex(JSON.stringify([row.id, row.results])),
+    }),
     ...(row.tools.length > 0 && { tools: [...row.tools] }),
   });
   const rows = answer.checks

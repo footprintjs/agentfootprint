@@ -5,7 +5,7 @@ import { servedFields } from './served.js';
 import { fieldSource, type Authority } from './source.js';
 
 /** @inline */
-type Kind = 'text' | 'count' | 'measurement';
+type Kind = 'boolean' | 'text' | 'count' | 'measurement';
 
 /** Trusted field requirements for one structured response, fixed before the model answers.
  * Bind the reader to the current authorized run, tool occurrence and data revision.
@@ -30,7 +30,7 @@ export interface ToolFieldVerificationOptions extends Authority {
   /** Stable, non-sensitive task ID used to pin the plan. */
   readonly task: string;
   /** One to 32 distinct non-sensitive top-level keys in replay order.
-   * Name each requirement with a key and its kind, 'text', 'count' or 'measurement'.
+   * Name each requirement with a key and its kind, 'boolean', 'text', 'count' or 'measurement'.
    */
   readonly fields: readonly { readonly key: string; readonly kind: Kind }[];
 }
@@ -41,6 +41,8 @@ function accepts(kind: Kind, value: unknown) {
       return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
     case 'measurement':
       return typeof value === 'number' && Number.isFinite(value);
+    case 'boolean':
+      return typeof value === 'boolean';
     case 'text':
       return typeof value === 'string' && value.trim().length > 0;
   }
@@ -103,7 +105,7 @@ export function toolFieldVerification<T = unknown>(
       required.has(key) ||
       key === 'agent' ||
       key === 'verification' ||
-      (kind !== 'text' && kind !== 'count' && kind !== 'measurement')
+      (kind !== 'boolean' && kind !== 'text' && kind !== 'count' && kind !== 'measurement')
     )
       throw new Error('Invalid or repeated tool field.');
     required.set(key, kind);

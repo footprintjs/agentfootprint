@@ -138,7 +138,12 @@ it('generic custom native capability is insufficient for auto', async () => {
     supportsNativeOutputSchema: () => true,
     complete: async (request) => {
       sent.push(request.outputFormat);
-      return { content: '{"ok":true}', toolCalls: [], usage: { input: 0, output: 0 } };
+      return {
+        content: '{"ok":true}',
+        stopReason: 'stop',
+        toolCalls: [],
+        usage: { input: 0, output: 0 },
+      };
     },
   };
   await Agent.create({ provider, model: 'opaque' })
@@ -178,8 +183,8 @@ it('reliability reselects known support for the actual fallback model', async ()
   const agent = Agent.create({ provider: first.provider, model: 'claude-haiku-4-5' })
     .reliability({
       providers: [
-        { provider: first.provider, model: 'claude-haiku-4-5' },
-        { provider: second.provider, model: 'private-deployment' },
+        { name: 'first', provider: first.provider, model: 'claude-haiku-4-5' },
+        { name: 'second', provider: second.provider, model: 'private-deployment' },
       ],
       postDecide: [{ when: (s) => s.error !== undefined, then: 'retry-other', kind: 'try-next' }],
     })

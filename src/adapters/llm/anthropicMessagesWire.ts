@@ -42,6 +42,7 @@ import {
   toAnthropicTool,
   type AnthropicToolResultObserver,
 } from './anthropicMessageProjection.js';
+import { admitNativeTurn, AnthropicNativeStream, nativeRefusal } from './anthropicNativeTurn.js';
 import { AnthropicToolArguments } from './anthropicToolArguments.js';
 export { toAnthropicMessages, toAnthropicTool } from './anthropicMessageProjection.js';
 
@@ -241,19 +242,20 @@ export function buildMessagesBody(
 
 // ─── Response ───────────────────────────────────────────────────────
 
+type ArgumentFailure = NonNullable<LLMResponse['toolCalls'][number]['argumentsFailure']>;
+
 export function fromAnthropicResponse(
-  message: AnthropicMessage,
+  received: AnthropicMessage,
   binding?: MessageReplay['binding'],
-  argumentFailures?: ReadonlyMap<
-    number,
-    NonNullable<LLMResponse['toolCalls'][number]['argumentsFailure']>
-  >,
+  argumentFailures?: ReadonlyMap<number, ArgumentFailure>,
+  native?: boolean | AnthropicNativeStream,
 ): LLMResponse {
+  if (native && native !== true && native.sawRefusal) return native.refusal();
+  if (native && received.stop_reason === 'refusal') return nativeRefusal(received.usage);
+  const message = admitNativeTurn(received, native);
   const textParts: string[] = [];
   const toolCalls: LLMResponse['toolCalls'][number][] = [];
-  // v2.14 — detect thinking presence so we can pass the full content
-  // array through as `rawThinking` for the framework's thinking subflow
-  // (handler filters thinking + redacted_thinking blocks; ignores rest).
+  // Pass all blocks to the thinking handler when a thinking block appears.
   let hasThinking = false;
   for (const [index, block] of message.content.entries()) {
     if (block.type === 'text') textParts.push(block.text);
@@ -344,6 +346,7 @@ export interface MalformedToolArgs {
 }
 
 export interface StreamAssemblyOptions {
+  readonly native?: AnthropicNativeStream;
   readonly toolArguments?: AnthropicToolArguments;
   /** Fires before handing back the terminal chunk. A reader can stop there. */
   readonly onTerminal?: () => void;
@@ -393,6 +396,8 @@ export async function* assembleAnthropicStream(
   // A block completing early never moves it before an earlier response index.
   const contentByIndex = new Map<number, AnthropicContentBlock>();
   const openBlocks = new Set<number>();
+  const native =
+    options.native ?? (options.wireManifest.outputFormat && new AnthropicNativeStream());
   const toolArguments = options.toolArguments ?? new AnthropicToolArguments();
   const textParts = new Map<number, string[]>();
   const thinkingParts = new Map<number, string[]>();
@@ -408,6 +413,7 @@ export async function* assembleAnthropicStream(
   let observedThinking = false;
 
   for await (const event of events) {
+    native?.observe(event.event, event.data);
     toolArguments.observeFrame(event.event, event.data);
     if (event.event === 'message_start') {
       const msg = (event.data as { message?: AnthropicMessage }).message;
@@ -502,10 +508,7 @@ export async function* assembleAnthropicStream(
     }
   }
   const entries = [...contentByIndex.entries()].sort(([a], [b]) => a - b);
-  const argumentFailures = new Map<
-    number,
-    NonNullable<LLMResponse['toolCalls'][number]['argumentsFailure']>
-  >();
+  const argumentFailures = new Map<number, ArgumentFailure>();
   if (
     openBlocks.size > 0 ||
     stopReason === undefined ||
@@ -513,12 +516,14 @@ export async function* assembleAnthropicStream(
     entries.some(([index], position) => index !== position)
   )
     completeLayout = false;
-  toolArguments.assertTerminal({
-    id: messageId,
-    stopReason,
-    blockCount: entries.length,
-    completeLayout,
-  });
+  if (!completeLayout) native?.rejectLayout();
+  if (!native?.sawRefusal)
+    toolArguments.assertTerminal({
+      id: messageId,
+      stopReason,
+      blockCount: entries.length,
+      completeLayout,
+    });
   const binding = messageId ? options.bindingFactory?.(messageId) : undefined;
   options.usageObserver?.report(
     anthropicUsageReport(usage, options.usageObserver.model, sawMessageStop),
@@ -563,6 +568,7 @@ export async function* assembleAnthropicStream(
     },
     binding,
     argumentFailures,
+    native,
   );
   // Interrupted/malformed content is durable negative evidence, not unknown
   // caller history. Only a witnessed terminal event may certify completion.
@@ -576,7 +582,8 @@ export async function* assembleAnthropicStream(
     );
   // Preserve the old text-only compatibility behavior for incomplete custom
   // stream transports, without certifying any order they did not provide.
-  if (hasUnindexedText) (response as { content: string }).content = receivedText.join('');
+  if (hasUnindexedText && !native)
+    (response as { content: string }).content = receivedText.join('');
   options.onTerminal?.();
   yield {
     tokenIndex,

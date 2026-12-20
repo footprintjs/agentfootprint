@@ -6,7 +6,7 @@ title: SCHEMA_TOOL_NAME
 
 > `const` **SCHEMA\_TOOL\_NAME**: `"respond_with_schema"` = `'respond_with_schema'`
 
-Defined in: [src/core/agent/outputEnforcement.ts:267](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/outputEnforcement.ts#L267)
+Defined in: [src/core/agent/outputEnforcement.ts:274](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/outputEnforcement.ts#L274)
 
 Name of the tool the schema is presented as.
 

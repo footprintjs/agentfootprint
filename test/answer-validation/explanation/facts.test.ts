@@ -42,6 +42,9 @@ interface Trial {
   duplicate?: boolean;
   incomplete?: boolean;
   period?: boolean;
+  observe?: boolean;
+  periodCheck?: AnswerCheck['disposition'];
+  scopeCheck?: AnswerCheck['disposition'];
   provisional?: boolean;
 }
 
@@ -96,6 +99,7 @@ async function trial(opts: Trial = {}) {
       id: 'weather',
       version: '1',
       agentChecks: ['claims'],
+      ...(opts.observe && { mode: 'observe' }),
       ...(opts.incomplete && { limits: { maxToolCalls: 1 } }),
       requestedFacts: {
         requestId: 'private-request',
@@ -123,6 +127,10 @@ async function trial(opts: Trial = {}) {
             disposition: 'not-applicable',
             lookup: 'no-match',
           });
+        if (opts.periodCheck)
+          checks.push({ id: 'at-noon', path: '/rain', disposition: opts.periodCheck });
+        if (opts.scopeCheck)
+          checks.push({ id: 'subject', path: '/rain', disposition: opts.scopeCheck });
         return { checks };
       },
     })
@@ -238,6 +246,84 @@ describe('explainRequestedFacts at the final delivery boundary', () => {
       checkIndex: 1,
       text: 'The search found no match for rain. I can’t verify it.',
     });
+  });
+
+  it.each([undefined, 'not-applicable', 'checked-fail', 'unreachable'] as const)(
+    'keeps no-match out of a period the search did not verify (%s)',
+    async (periodCheck) => {
+      const result = await trial({
+        outcomes: ['empty'],
+        noMatch: true,
+        period: true,
+        periodCheck,
+        observe: true,
+      });
+      expect(result.report.requestedFacts?.items[1].lookup).toBe('returned');
+      expect(result.explanations?.[1].text).toBe('I couldn’t verify rain for the requested time.');
+      expect(result.explanations?.[0].valueShown).toBe(true);
+      const replay = structuredClone(result.report);
+      Object.assign(replay.requestedFacts!.items[1], { lookup: 'no-match' });
+      const reopened = explainRequestedFacts({
+        report: replay,
+        content: result.content,
+        authorize,
+      });
+      expect(reopened?.[1].lookup).toBe('unavailable');
+    },
+  );
+
+  it.each(['checked-fail', 'unreachable'] as const)(
+    'does not describe a search as empty after a same-field scope check was %s',
+    async (scopeCheck) => {
+      const result = await trial({ outcomes: ['empty'], noMatch: true, scopeCheck, observe: true });
+      expect(result.explanations?.[1].lookup).toBe('returned');
+      expect(result.explanations?.[1].text).not.toContain('no match');
+    },
+  );
+
+  it('retains a scoped no-match only with its own independent period check', async () => {
+    const result = await trial({
+      outcomes: ['empty'],
+      noMatch: true,
+      period: true,
+      periodCheck: 'checked-pass',
+    });
+    expect(result.explanations?.[1]).toMatchObject({ lookup: 'no-match', time: 'supported' });
+    for (const timeCheckIndex of [undefined, 0, 1]) {
+      const replay = structuredClone(result.report);
+      const item = replay.requestedFacts!.items[1];
+      if (timeCheckIndex === undefined) Reflect.deleteProperty(item, 'timeCheckIndex');
+      else Object.assign(item, { timeCheckIndex });
+      const reopened = explainRequestedFacts({
+        report: replay,
+        content: result.content,
+        authorize,
+      });
+      expect(reopened?.[1].lookup).toBe('unavailable');
+    }
+  });
+
+  it('does not promote a subject check that moved into a missing time slot', async () => {
+    const result = await trial({
+      outcomes: ['empty'],
+      noMatch: true,
+      period: true,
+      periodCheck: 'checked-pass',
+      scopeCheck: 'checked-pass',
+    });
+    const report = structuredClone(result.report);
+    const index = report.requestedFacts!.items[1].timeCheckIndex!;
+    expect(report.checks[index].id).toBe('at-noon');
+    const checks = report.checks.slice();
+    checks.splice(index, 1);
+    expect(checks[index].id).toBe('subject');
+    expect(result.explanations?.[1].lookup).toBe('no-match');
+    const replay = explainRequestedFacts({
+      report: { ...report, checks },
+      content: result.content,
+      authorize,
+    });
+    expect(replay?.[1].lookup).toBe('unavailable');
   });
 
   it('distinguishes omission from a supported false value', async () => {
