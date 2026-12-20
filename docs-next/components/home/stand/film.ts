@@ -1264,7 +1264,7 @@ export class Film extends Stage<FilmLabels> {
     this.alpha = 1;
   }
 
-  /* ── typed answers wait, prose goes first ─────────────────────────────── */
+  /* ── both answer formats wait for checks ─────────────────────────────── */
   private sceneGate(t: number) {
     const scene = fade(T.gA + 0.02, T.xA, t, 0.14);
     if (scene <= 0) return;
@@ -1310,38 +1310,28 @@ export class Film extends Stage<FilmLabels> {
     }
     this.chip(gateX - (P ? 74 : 110), y1 + (P ? 18 : 24), 'nothing has left yet', { size: P ? 9 : 11, alpha: (1 - checksDone) * win(a0 + dur * 0.2, a0 + dur * 0.34, t) });
     this.chip(px - (P ? 80 : 104), y1 + (P ? 18 : 24), 'checked first', { size: P ? 9 : 11, fg: th.green, border: th.green, alpha: win(a0 + dur * 0.84, a0 + dur * 0.96, t) });
-    /* prose: words stream straight past */
-    const proseChecks = win(a0 + dur * 0.56, a0 + dur * 0.68, t);
-    check(gateX, y2, proseChecks >= 1 ? 'checks finished' : 'checks', proseChecks);
-    /* each token is a piece of the sentence, and it reaches the person before the checks finish */
-    const WORDS = REAL.answer.split(' ');
+    /* The answer stream releases a single settled message after assessment. */
+    const assessed = win(a0 + dur * 0.48, a0 + dur * 0.64, t);
+    const release = E.inOut(win(a0 + dur * 0.66, a0 + dur * 0.82, t));
+    check(gateX, y2, assessed >= 1 ? 'assessed' : 'checks', assessed);
+    const hold = gateX - 24;
+    const draft = lerp(-10, hold, E.out(win(a0, a0 + dur * 0.36, t)));
     const dest = px - (P ? 30 : 42);
-    let arrived = 0;
-    WORDS.forEach((_, i) => {
-      const start = a0 + i * dur * 0.045;
-      const f = win(start, start + dur * 0.26, t);
-      if (f >= 1) arrived = i + 1;
-      if (f > 0 && f < 1) {
-        const x = lerp(-10, dest, f);
-        this.glow(x, y2 - 1, 11, th.amber, 0.45);
-        this.dot(x, y2 + 1, P ? 3 : 3.8, th.ink);
-      }
-    });
-    if (arrived > 0) {
+    const x = lerp(draft, dest, release);
+    this.glow(x, y2 - 1, 11, th.amber, 0.45);
+    this.dot(x, y2 + 1, P ? 3 : 3.8, th.ink);
+    this.chip(gateX - (P ? 70 : 104), y2 + (P ? 18 : 24), 'draft held', { size: P ? 9 : 11, alpha: win(a0 + dur * 0.2, a0 + dur * 0.34, t) * (1 - assessed) });
+    if (assessed >= 1) {
+      this.chip(px - (P ? 80 : 104), y2 + (P ? 18 : 24), 'Not sure', { size: P ? 9 : 11, fg: th.amber, border: th.amber });
+    }
+    if (release >= 1) {
       const textX = gateX + (P ? 10 : 16);
-      this.para(WORDS.slice(0, arrived).join(' '), textX, y2 - (P ? 44 : 52), dest - textX - 4, {
+      this.para(REAL.answer, textX, y2 - (P ? 48 : 62), dest - textX - 4, {
         size: P ? 10 : 13,
         weight: 620,
         lh: P ? 12.5 : 17,
       });
     }
-    /* the standing runs after them and catches up */
-    const catchUp = E.inOut(win(a0 + dur * 0.68, a0 + dur * 0.96, t));
-    if (catchUp > 0) {
-      const x = lerp(gateX, px - (P ? 100 : 124), catchUp);
-      this.chip(x, y2 + (P ? 18 : 24), 'standing: not sure', { size: P ? 9 : 11, fg: th.amber, border: th.amber });
-    }
-    this.chip(gateX - (P ? 70 : 104), y2 + (P ? 18 : 24), 'already streaming', { size: P ? 9 : 11, alpha: win(a0 + dur * 0.2, a0 + dur * 0.34, t) * (1 - catchUp), fg: th.red, border: th.red });
     this.alpha = 1;
   }
 

@@ -272,8 +272,8 @@ export const COPY: Readonly<Record<ViewKey, ViewCopy>> = {
         s: 'Flag it, name the problem back to the model for one more turn, ask the person, or withhold it. A contradiction is never re-asked, because that would invite the model to change the claim, not the facts.',
       },
       gate: {
-        h: 'Structured answers wait at the gate.',
-        s: 'A structured answer with your check holds back until the checks finish. Streamed text still goes first, and its standing arrives right after, for your app to show.',
+        h: 'Check before delivery.',
+        s: 'The default stream waits for the checks. Your app receives the assessment before the answer.',
       },
       explain: {
         h: 'Your user can see why.',
@@ -366,8 +366,8 @@ export const COPY: Readonly<Record<ViewKey, ViewCopy>> = {
         s: 'assist flags, guard gives one revision, askOrAssume pauses, enforce throws. Re-asks are for an invented value, a bad shape with retries on, unfinished steps or a bad citation. A contradiction is never re-asked: that would invite the model to change the claim, not the facts.',
       },
       gate: {
-        h: 'Typed answers wait at the gate.',
-        s: 'answerValidation holds draft tokens. Prose streams first, and under rails both drafts stream before the throw.',
+        h: 'Hold drafts until assessment.',
+        s: 'The default answer layer releases one settled message. If rails refuse both drafts, neither reaches the answer stream.',
       },
       explain: {
         h: 'Your user can see why.',
@@ -479,8 +479,8 @@ export const COPY: Readonly<Record<ViewKey, ViewCopy>> = {
         s: 'Your policy, per agent. Flag it, let it correct once, ask the customer, or block it. A contradiction is never sent back to the model, because that would only invite a different claim.',
       },
       gate: {
-        h: 'Structured answers wait at the gate.',
-        s: 'Where an answer must be checked before anyone reads it, use a structured answer with validation. Streamed text reaches the customer first.',
+        h: 'Check before delivery.',
+        s: 'Customers see the settled reply. You can require structured checks for important facts and withhold an answer that fails.',
       },
       explain: {
         h: 'Your user can see why.',
@@ -657,7 +657,7 @@ export const QUESTIONS: {
     },
     {
       q: 'Does it stop a wrong answer in streamed chat?',
-      a: 'Only a structured answer with a check is held back before anything streams. Streamed text reaches the person first, and its standing arrives right after, for your app to show.',
+      a: 'The default answer stream waits for assessment. A check can miss a wrong claim. Declare the facts you need and use enforcement to withhold unsupported structured answers.',
     },
     {
       q: 'What share of wrong answers does it catch?',

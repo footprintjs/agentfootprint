@@ -400,7 +400,7 @@ test('built around that record: the same saved run gives the standing and the ac
   assert.ok(accountForAnswer(recording).rows.length > 0);
 });
 
-test('streamed text: the tokens carry the answer, and its standing arrives after them', async () => {
+test('streamed text delivers one complete answer after assessment', async () => {
   const agent = Agent.create({
     provider: mock({ replies: [callRefund, callBank, { content: REAL.answer }] }),
     model: 'mock',
@@ -409,16 +409,17 @@ test('streamed text: the tokens carry the answer, and its standing arrives after
     .tool(bank())
     .answerLayer({ standingLine: true })
     .build();
-  let streamed = '';
+  const deliveries: { text: string; standing: unknown }[] = [];
   let standing: unknown;
   agent.on('agentfootprint.stream.token', (e) => {
-    streamed += String(e.payload.content);
+    deliveries.push({ text: String(e.payload.content), standing });
   });
   agent.on('agentfootprint.answer.assessed', (e) => {
     standing = e.payload.standing;
   });
   const result = await agent.run({ message: REAL.question });
-  assert.equal(streamed, REAL.answer, 'no standing line among the tokens');
+  assert.deepEqual(deliveries, [{ text: result, standing: 'not-sure' }]);
+  assert.equal(result, REAL.answer + '\n\n---\n\n' + REAL.notSure);
   assert.equal(standing, 'not-sure');
   assert.equal(lineOf(result), REAL.notSure);
 });
@@ -442,7 +443,7 @@ test('the last shot names only real APIs', async () => {
   }
 });
 
-test('prose under rails: both drafts stream, then the run throws', async () => {
+test('prose under rails withholds both drafts before refusing', async () => {
   let calls = 0;
   const provider = mock({
     respond() {
@@ -455,13 +456,13 @@ test('prose under rails: both drafts stream, then the run throws', async () => {
     .namesAndNumbersFromEvidence({ posture: 'rails' })
     .answerLayer()
     .build();
-  let streamed = '';
+  const streamed: string[] = [];
   agent.on('agentfootprint.stream.token', (e) => {
-    streamed += String(e.payload.content);
+    streamed.push(String(e.payload.content));
   });
   await assert.rejects(agent.run({ message: REAL.question }));
   assert.equal(calls, 3, 'one call for the tool, and two drafts');
-  assert.equal(streamed, CASES.invented + CASES.invented);
+  assert.deepEqual(streamed, []);
 });
 
 const exportedNames = async () => {
@@ -750,8 +751,14 @@ test('WATCH logs the events a run really fires, in that order', async () => {
     .build();
   const fired: string[] = [];
   for (const type of new Set(SCENE_QUOTES.events)) agent.on(type, () => fired.push(type));
+  const answerTokens: string[] = [];
+  agent.on('agentfootprint.stream.token', ({ payload }) => {
+    assert.deepEqual(fired, [...SCENE_QUOTES.events]);
+    answerTokens.push(payload.content);
+  });
   await agent.run({ message: 'go' });
-  assert.deepEqual(fired.slice(0, SCENE_QUOTES.events.length), [...SCENE_QUOTES.events]);
+  assert.deepEqual(fired, [...SCENE_QUOTES.events]);
+  assert.deepEqual(answerTokens, ['The answer.']);
 });
 
 /* A site page or a docs page, whichever the link says. */
