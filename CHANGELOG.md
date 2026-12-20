@@ -5,6 +5,36 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [22.0.0] - 2026-12-20
+
+### Breaking
+
+- **Settle default answers before streaming them.** With STAND on, the provider's draft text, tool preambles and retry fragments stay off the answer stream. A streaming provider emits the accepted reply in one message. Ordinary prose checks flag common unverified claims about tool activity and missing data. A match to a disputed or uncorroborated primary reading no longer earns Known. Review mode preserves the authorized reading with its limitation. Strict delivery withholds it.
+
+  **Migration:** Use tool progress for live feedback and read the final answer from a settled reader. Consumers that count provider tokens should use provider usage. In a trusted diagnostic harness, explicitly disabling the answer layer permits raw streaming only when no other policy holds drafts. Audit any consumers that previously relied on preambles or on draft content in call events.
+
+  **Optional What was checked notes** give each authorized destination a separate view of the checks. Warnings stay in the reply even when the notes are off.
+
+### Added
+
+- **Share a checked answer across chat, summaries and handoffs.** A trusted vocabulary can now select the full set of requested facts before execution. Each destination rechecks access and receives a settled projection. New finding proofs carry the original commit positions for replay. Earlier proofs remain readable without a cursor position.
+
+  **Compare structured answers during replay.** Decode one JSON value with optional support for a single labelled Markdown fence. Reject duplicate keys and lossy numbers, distinguish formatting changes from changed values, and replay an exact set of object fields in the order the application declares.
+
+  An omitted field from a successful shared lookup is now reported as unverified. The explanation no longer claims that the tool returned that field.
+
+- **Review a proposed finding against the same scoped search.** An optional investigation policy binds context before the first read, attaches a test to an authorized recovery and checks a replacement draft without another lookup. Incomplete searches and stale references can no longer establish absence. Typed Anthropic responses reject ambiguous JSON, incomplete turns and attempts to reverse a failed parse.
+
+  Separate the declaration, observation and verdict in a native chart. A checked boolean distinguishes false from missing data. An unsupported assertion is excluded from copyable findings on a guarded revision while the original declaration remains available for review.
+
+- **Choose a recovery policy for each missing fact.** Register synchronous strategies with `findEvidence` and let priority choose among applicable policies, or pin a version for one fact. The existing read limits and access checks still apply. Saved decisions distinguish a proposed follow-up from a completed read. Existing callers keep the built-in behavior.
+
+  Upgrade proof readers first when the writer and reader run separately. Readers that require exactly two recovery fields cannot open the enriched step. This reader also accepts earlier proofs.
+
+### Fixed
+
+- A stopped lookup now distinguishes dispatch attempts from accepted receipts. A thrown callback cannot confirm what ran downstream. Strict delivery withholds an unresolved timeout even when the call count was corrected. A withdrawn recipient no longer suppresses separately authorized readers of the same turn. Explicit wording that defends both call and timeout counts now conflicts with a structured withdrawal.
+
 ## [21.12.0] - 2026-12-19
 
 ### Added
