@@ -517,7 +517,8 @@ export function validateCheckpoint(value: unknown): AgentRunCheckpoint {
         `continuity: 'conversation' and names the node the stored turn ended on.`,
     );
   }
-  validateEvidenceRecovery(c);
+  const recovery = c.evidenceRecovery;
+  if (recovery !== undefined) validateEvidenceRecovery(recovery, c.runId, c.findingsLedger);
   validateCheckpointLedger(c);
   // The two checkpoint carriers use one admission rule. Only a present opted-in
   // carrier is copied/validated; every old checkpoint keeps its return identity.
