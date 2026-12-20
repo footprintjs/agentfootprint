@@ -2,6 +2,7 @@ import { resolveAnswerValidation } from '../../answer-validation/validate.js';
 import { copyJson, ownData } from '../../lib/boundedJson.js';
 import type { AgentBuilder } from '../../core/Agent.js';
 import type { AnswerValidationOptions } from '../../answer-validation/types.js';
+import { compare, fieldVerdict } from '../../answer-validation/correction/evidence.js';
 import {
   assessActionClaim,
   type ActionClaimInput,
@@ -36,12 +37,27 @@ function actionNote(prior: ActionClaimInput | undefined) {
   if (prior === undefined) return { kind: 'clear' } as const;
   const result = assessActionClaim(prior, true);
   if (result.verdict === 'withheld') return withheld;
-  if (result.verdict === 'unverified') return { kind: 'unknown' } as const;
-  if (result.reply)
+  if (result.verdict === 'unverified')
     return {
-      kind: 'note',
-      text: 'Earlier run (' + result.reply.author + '). ' + result.reply.text,
+      kind: 'unknown',
+      text: 'I couldn’t verify the earlier account of which checks ran.',
     } as const;
+  if (result.reply) {
+    const text = 'Earlier run (' + result.reply.author + '). ' + result.reply.text;
+    // A disproved call count takes precedence in the aggregate verdict, but
+    // correcting it cannot verify an independently asserted timeout count.
+    const { claim, record } = prior;
+    if (
+      result.verdict === 'contradicted' &&
+      claim?.timeouts !== undefined &&
+      fieldVerdict('timeouts', claim.timeouts, compare(claim, record)) === 'unverified'
+    )
+      return {
+        kind: 'unknown',
+        text: text + ' I couldn’t verify the earlier timeout count.',
+      } as const;
+    return { kind: 'note', text } as const;
+  }
   return result.verdict === 'confirmed' ? ({ kind: 'clear' } as const) : withheld;
 }
 
@@ -92,9 +108,8 @@ export function guardedTurn<T = unknown>(question: string, options: GuardedTurnO
     (prior === undefined || grantHistory?.(surface) === true) &&
     allowed() === true;
 
-  async function run(surface: DeliverySurface): Promise<AnswerDelivery | (() => AnswerDelivery)> {
+  async function run(): Promise<AnswerDelivery | (() => AnswerDelivery)> {
     if (stopped()) return cancelled;
-    if (!granted(surface)) return withheld;
     if (planned.kind === 'ask') return { kind: 'ask' };
     const note = actionNote(prior);
     if (note.kind === 'withheld' || (note.kind === 'unknown' && mode === 'strict')) return withheld;
@@ -124,7 +139,14 @@ export function guardedTurn<T = unknown>(question: string, options: GuardedTurnO
     try {
       if (stopped()) return cancelled;
       if (invalid || !granted(surface)) return withheld;
-      pending ??= Promise.resolve().then(() => run(surface));
+      if (!pending) {
+        // Recheck each waiting recipient before sharing an invocation. A
+        // withdrawal during scheduling must stay local to that recipient.
+        await Promise.resolve();
+        if (stopped()) return cancelled;
+        if (!granted(surface)) return withheld;
+        pending ??= run();
+      }
       return await pending;
     } catch {
       return stopped() ? cancelled : withheld;
@@ -147,14 +169,14 @@ export function guardedTurn<T = unknown>(question: string, options: GuardedTurnO
       if (stopped()) return cancelled;
       if (note.kind === 'withheld') return withheld;
       if (note.kind === 'unknown') {
-        const warning = 'I couldn’t verify the earlier account of which checks ran.';
+        if (mode === 'strict') return withheld;
         return {
           kind: 'review',
           text:
             (answer.kind === 'review' ? '' : 'Human judgment required. ') +
             answer.text +
             ' ' +
-            warning,
+            note.text,
         };
       }
       return note.kind === 'note'

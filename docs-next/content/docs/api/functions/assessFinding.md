@@ -6,7 +6,7 @@ title: assessFinding
 
 > **assessFinding**(`input`, `current`, `now`): [`FindingAssessment`](/docs/api/interfaces/FindingAssessment)
 
-Defined in: [src/answer-validation/discovery/policy/assess.ts:18](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/assess.ts#L18)
+Defined in: [src/answer-validation/discovery/policy/assess.ts:19](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/assess.ts#L19)
 
 Assess the current receipt for each required scope at a pinned Unix millisecond clock.
 The host retains earlier attempts separately and binds each read to the chosen tool.

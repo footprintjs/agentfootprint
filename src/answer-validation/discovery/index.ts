@@ -1,4 +1,6 @@
+import { knownAction } from './policy/recovery.js';
 import { copyJson } from '../../lib/boundedJson.js';
+import { bindStrategies } from './strategy.js';
 import { count, readRequest } from './policy/contract.js';
 import type { FindingHost, FindingPlan, FindingReport } from './types.js';
 
@@ -18,17 +20,7 @@ function bind(input: FindingPlan): FindingPlan {
     !Array.isArray(recovery) ||
     recovery.length > 6 ||
     new Set(recovery).size !== recovery.length ||
-    recovery.some(
-      (action) =>
-        ![
-          'next-scope',
-          'resolve-identity',
-          'retry-same-scope',
-          'refresh',
-          'find-inputs',
-          'read-missing-portion',
-        ].includes(action),
-    )
+    recovery.some((action) => !knownAction(action))
   )
     throw new TypeError('Invalid finding plan');
   return plan;
@@ -41,9 +33,10 @@ export async function findEvidence(
   signal?: AbortSignal,
 ): Promise<FindingReport> {
   const plan = bind(input);
+  const strategies = bindStrategies(plan, host);
   const { turn } = await import('./flow/dispatch.js');
   const { runFact } = await import('./flow/chart.js');
-  const shared = turn(plan, host, signal);
+  const shared = turn(plan, host, signal, strategies);
   const results: Awaited<ReturnType<typeof runFact>>[] = [];
   for (const request of plan.requests) results.push(await runFact(shared, request));
   // A later lookup may change access, invalidate a reused occurrence or age an earlier result.

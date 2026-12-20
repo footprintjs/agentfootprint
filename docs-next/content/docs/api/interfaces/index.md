@@ -2,7 +2,7 @@
 title: Interfaces
 ---
 
-470 exported from `agentfootprint`.
+474 exported from `agentfootprint`.
 
 [Scope event payloads](/docs/api/interfaces/scope-events) · [Flow event payloads](/docs/api/interfaces/flow-events)
 
@@ -294,6 +294,10 @@ title: Interfaces
 - [`RecordedDispatch`](/docs/api/interfaces/RecordedDispatch)
 - [`RecordedModelCall`](/docs/api/interfaces/RecordedModelCall)
 - [`RecordingMintFacts`](/docs/api/interfaces/RecordingMintFacts)
+- [`RecoveryContext`](/docs/api/interfaces/RecoveryContext)
+- [`RecoveryDecision`](/docs/api/interfaces/RecoveryDecision)
+- [`RecoveryOverride`](/docs/api/interfaces/RecoveryOverride)
+- [`RecoveryStrategy`](/docs/api/interfaces/RecoveryStrategy)
 - [`RedactionPolicy`](/docs/api/interfaces/RedactionPolicy)
 - [`RedactionReport`](/docs/api/interfaces/RedactionReport)
 - [`ReflectionOptions`](/docs/api/interfaces/ReflectionOptions)

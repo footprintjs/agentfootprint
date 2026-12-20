@@ -1,3 +1,4 @@
+import { admittedRecovery } from './recovery.js';
 import { ownData } from '../../../lib/boundedJson.js';
 import { count, named } from '../policy/contract.js';
 import type { FindingProofLink, FindingProofStep } from './types.js';
@@ -14,7 +15,6 @@ const fields = new Map<string, readonly string[]>([
   ['read', ['scope', 'outcome', 'examined', 'matches', 'usable']],
   ['skip', ['didRead']],
   ['assess', ['gap']],
-  ['recover', ['retry', 'recovery']],
   ['continue', ['decision']],
   ['again', ['continuing']],
   ['finish', ['finished']],
@@ -22,13 +22,37 @@ const fields = new Map<string, readonly string[]>([
   ['deliver', ['answer']],
 ]);
 
-export function admittedFacts(stage: string, facts: Facts, prior?: Facts) {
+const stops = new Set([
+  'read-error',
+  'denied',
+  'expired',
+  'cancelled',
+  'repeated-input',
+  'budget',
+  'invalid-result',
+]);
+function admittedStop(facts: Facts) {
+  const names = ['didRead', 'stop', 'dispatchAttempted', 'receiptAccepted', 'execution'];
+  const keys = Object.keys(ownData(facts, names));
+  const { stop, dispatchAttempted } = facts;
+  if (!named(stop) || !stops.has(stop)) return false;
+  // A legacy stop never proves whether the host dispatcher was invoked.
+  if (keys.length === 2) return true;
+  return (
+    keys.length === names.length &&
+    typeof dispatchAttempted === 'boolean' &&
+    facts.receiptAccepted === false &&
+    facts.execution === (dispatchAttempted ? 'unknown' : 'not-dispatched') &&
+    !(dispatchAttempted && (stop === 'budget' || stop === 'repeated-input'))
+  );
+}
+
+export function admittedFacts(stage: string, facts: Facts, prior?: Facts, first = true) {
+  if (stage === 'recover') return admittedRecovery(facts, prior?.gap, first);
+  if (stage === 'read' && facts.didRead === false) return admittedStop(facts);
+  if (stage === 'assess' && prior?.stop !== undefined && prior.stop !== facts.gap) return false;
   const names =
-    stage === 'read' && facts.didRead === false
-      ? ['didRead', 'stop']
-      : stage === 'plan' && facts.selection !== 'exact-match'
-      ? ['selection']
-      : fields.get(stage);
+    stage === 'plan' && facts.selection !== 'exact-match' ? ['selection'] : fields.get(stage);
   if (!names || Object.keys(ownData(facts, names)).length !== names.length) return false;
   for (const key of names) {
     const value = facts[key];

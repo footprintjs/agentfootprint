@@ -1,13 +1,11 @@
 import { resolveEvidenceNeed } from '../../../lib/context-contract/evidence-navigation.js';
 import type { FindingAssessment } from '../policy/index.js';
-import type { FindingPlan, FindingRead } from '../types.js';
-import type { Attempt } from './dispatch.js';
+import type { FindingAction, FindingRead } from '../types.js';
+import { permitted, type Attempt, type FindingTurn } from './dispatch.js';
+import { selectRecovery } from './selectRecovery.js';
 
-export function propose(
-  plan: FindingPlan,
-  decision: FindingAssessment,
-  previous: Attempt,
-): FindingRead | undefined {
+export function propose(turn: FindingTurn, decision: FindingAssessment, previous: Attempt) {
+  const { plan } = turn;
   const { scope, recovery } = decision;
   const { request, finder } = previous.read;
   if (!scope || recovery === 'stop' || recovery === 'ask' || !request.scopes.includes(scope))
@@ -25,11 +23,25 @@ export function propose(
     ['fact', 'scope', 'occurrence'],
   );
   if (resolution.routes?.length !== 1 || resolution.routes[0].status !== 'proposed') return;
-  return Object.freeze({
+  const proposed: FindingRead & { readonly action: FindingAction } = Object.freeze({
     request,
     finder,
     scope,
     action: recovery,
     previous: previous.receipt.occurrence,
   });
+  return selectRecovery(
+    turn,
+    Object.freeze({
+      request,
+      finder,
+      assessment: Object.freeze({ ...decision }),
+      receipt: previous.receipt,
+    }),
+    proposed,
+    () =>
+      permitted(turn.host, previous) &&
+      !turn.signal?.aborted &&
+      Date.now() < turn.plan.budget.deadlineMs,
+  );
 }

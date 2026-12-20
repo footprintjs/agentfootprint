@@ -6,7 +6,13 @@ import {
   type FinderSelection,
   type FindingAssessment,
 } from '../policy/index.js';
-import type { FindingGrant, FindingField, FindingRead, FindingStop } from '../types.js';
+import type {
+  RecoveryDecision,
+  FindingGrant,
+  FindingField,
+  FindingRead,
+  FindingStop,
+} from '../types.js';
 import { captureFindingProof } from '../replay/capture.js';
 import type { FindingTurn, Attempt } from './dispatch.js';
 import { propose } from './recover.js';
@@ -25,6 +31,7 @@ interface State {
   allowed: boolean;
   gateReason: string;
   dispatchStop: string;
+  dispatchAttempted: boolean;
   didRead: boolean;
   occurrence: string;
   attempts: readonly {
@@ -38,6 +45,7 @@ interface State {
   assessmentNumber: number;
   gap: string;
   recovery: string;
+  route: RecoveryDecision;
   retry: boolean;
   continuing: boolean;
   finished: boolean;
@@ -56,6 +64,13 @@ export async function runFact(turn: FindingTurn, request: FindingRequest) {
   let approved: FindingGrant | undefined;
   let assessment: FindingAssessment;
   let field: FindingField | undefined;
+  let decision: RecoveryDecision | undefined;
+  function verifyNow(): FindingField {
+    const result = verify(turn, request, selected, attempts, stop);
+    return decision && (turn.strategies.length || turn.plan.recoveryOverrides?.length)
+      ? { ...result, recoveryDecision: decision }
+      : result;
+  }
   const chart = flowChart<State>(
     'Bind requested fact',
     (s) => {
@@ -133,9 +148,10 @@ export async function runFact(turn: FindingTurn, request: FindingRequest) {
       )
         throw new Error('Unbound finding dispatch');
       const actual = await turn.execute(next, approved, attempts.at(-1));
-      if (typeof actual === 'string') {
-        stop = actual;
-        s.dispatchStop = actual;
+      if ('stop' in actual) {
+        stop = actual.stop;
+        s.dispatchStop = actual.stop;
+        s.dispatchAttempted = actual.dispatchAttempted;
         s.didRead = false;
         return;
       }
@@ -178,15 +194,20 @@ export async function runFact(turn: FindingTurn, request: FindingRequest) {
       'Select authorized recovery',
       (s) => {
         const prior = attempts.at(-1);
-        next =
+        const choice =
           prior &&
           s.assessmentNumber === 1 &&
           s.gap === assessment.reason &&
           s.attempts.length === 1 &&
           s.scopes.includes(prior.read.scope)
-            ? propose(turn.plan, assessment, prior)
+            ? propose(turn, assessment, prior)
             : undefined;
-        s.recovery = next?.action ?? (assessment.recovery === 'ask' ? 'ask' : 'stop');
+        next = choice?.next;
+        if (choice) {
+          decision = Object.freeze(choice.decision);
+          s.route = decision;
+        }
+        s.recovery = choice?.decision.recovery ?? (assessment.recovery === 'ask' ? 'ask' : 'stop');
         if (next) s.nextScope = next.scope;
         s.retry = !!next;
       },
@@ -228,7 +249,7 @@ export async function runFact(turn: FindingTurn, request: FindingRequest) {
           (s.allowed && !attempts.length && !stop)
         )
           throw new Error('Incomplete search');
-        field = verify(turn, request, selected, attempts, stop);
+        field = verifyNow();
         s.verdict = field.status;
         s.verifiedReason = field.reason;
       },
@@ -256,5 +277,5 @@ export async function runFact(turn: FindingTurn, request: FindingRequest) {
   const snapshot = executor.getSnapshot();
   if (!field || !snapshot.sharedState.answer) throw new Error('Incomplete finding');
   const proof = captureFindingProof({ snapshot, control: control.toSnapshot() });
-  return { field, proof, attempts, recheck: () => verify(turn, request, selected, attempts, stop) };
+  return { field, proof, attempts, recheck: verifyNow };
 }

@@ -1,3 +1,4 @@
+import { recoverable } from './recovery.js';
 import { readResultIdentity } from '../../../integrity/claim-binding/capture.js';
 import { MAX_NEGATIVE_CLAIMS } from '../../../integrity/negative-claim/limits.js';
 import { ownData } from '../../../lib/boundedJson.js';
@@ -109,16 +110,14 @@ export function assessRead(
 ): FindingAssessment {
   const gap = (
     reason: FindingAssessment['reason'],
-    recovery: FindingAssessment['recovery'] = 'stop',
+    recovery: FindingAssessment['recovery'] = recoverable(reason) ?? 'stop',
   ): FindingAssessment => ({ status: 'unknown', reason, recovery, scope: read.scope });
   if (read.authorized !== true) return gap('unavailable');
   if (read.identity === 'ambiguous') return gap('ambiguous-identity', 'ask');
-  if (read.identity === 'unresolved') return gap('unresolved-identity', 'resolve-identity');
+  if (read.identity === 'unresolved') return gap('unresolved-identity');
   if (read.identity !== 'bound') return gap('wrong-record');
   if (read.outcome === 'failed') {
-    return read.transient === true
-      ? gap('transient-failure', 'retry-same-scope')
-      : gap('read-failed');
+    return read.transient === true ? gap('transient-failure') : gap('read-failed');
   }
   if (read.outcome !== 'returned' || read.transient === true) return gap('wrong-record');
   if (read.conflict !== false)
@@ -126,7 +125,7 @@ export function assessRead(
   if (read.observedAt !== undefined || request.maxAgeMs !== undefined) {
     if (!timestamp(read.observedAt) || read.observedAt > now) return gap('freshness-unverified');
     if (request.maxAgeMs !== undefined && now - read.observedAt > request.maxAgeMs)
-      return gap('stale-reading', 'refresh');
+      return gap('stale-reading');
   }
   const { examined, matches, usable } = read;
   if (
@@ -144,12 +143,11 @@ export function assessRead(
     if (request.intent === 'existence')
       return { status: 'found', reason: 'direct-match', recovery: 'stop' };
     if (usable === undefined || usable < matches)
-      return { ...gap('missing-calculation-inputs', 'find-inputs'), status: 'partial' };
-    if (!complete)
-      return { ...gap('incomplete-coverage', 'read-missing-portion'), status: 'partial' };
+      return { ...gap('missing-calculation-inputs'), status: 'partial' };
+    if (!complete) return { ...gap('incomplete-coverage'), status: 'partial' };
     return { status: 'found', reason: 'check-measurement', recovery: 'stop' };
   }
-  if (!complete) return gap('incomplete-coverage', 'read-missing-portion');
+  if (!complete) return gap('incomplete-coverage');
   if (request.intent === 'existence' && established(read))
     return { status: 'absent-in-scope', reason: 'established', recovery: 'stop' };
   return gap('no-verified-match');

@@ -6,7 +6,7 @@ title: assessActionAcknowledgment
 
 > **assessActionAcknowledgment**(`input`, `authorized`): [`ActionAcknowledgment`](/docs/api/type-aliases/ActionAcknowledgment)
 
-Defined in: [src/answer-validation/correction/acknowledgment.ts:115](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/correction/acknowledgment.ts#L115)
+Defined in: [src/answer-validation/correction/acknowledgment.ts:120](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/correction/acknowledgment.ts#L120)
 
 Compare a linked withdrawal or defense with the original run. Supply fresh
 authorization even on replay. No tool, provider or correction callbacks.

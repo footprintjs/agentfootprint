@@ -2,7 +2,7 @@
 title: Type Aliases
 ---
 
-177 exported from `agentfootprint`.
+178 exported from `agentfootprint`.
 
 - [`ActionAcknowledgment`](/docs/api/type-aliases/ActionAcknowledgment)
 - [`ActKey`](/docs/api/type-aliases/ActKey)
@@ -113,6 +113,7 @@ title: Type Aliases
 - [`ReadingChoice`](/docs/api/type-aliases/ReadingChoice)
 - [`ReadTrackingMode`](/docs/api/type-aliases/ReadTrackingMode)
 - [`RecordedModelInput`](/docs/api/type-aliases/RecordedModelInput)
+- [`RecoveryChoice`](/docs/api/type-aliases/RecoveryChoice)
 - [`RequestedFactPlan`](/docs/api/type-aliases/RequestedFactPlan)
 - [`RequestMeasurement`](/docs/api/type-aliases/RequestMeasurement)
 - [`ResilienceReport`](/docs/api/type-aliases/ResilienceReport)

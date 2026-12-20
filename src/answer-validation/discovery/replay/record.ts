@@ -63,7 +63,7 @@ function linked(row: Row, prior: Row | undefined, steps: Map<string, FindingProo
     return false;
   if (
     row.stage === 'recover' &&
-    row.facts.retry === true &&
+    (row.facts.retry === true || Object.hasOwn(row.facts, 'strategyMode')) &&
     !row.parents.some(
       (link) => link.kind === 'data' && link.step === prior.id && link.via === 'gap',
     )
@@ -108,7 +108,7 @@ export function projectRecord(packet: unknown) {
       id.length > 128 ||
       id === 'answer' ||
       steps.has(id) ||
-      !admittedFacts(stage, facts, prior?.facts) ||
+      !admittedFacts(stage, facts, prior?.facts, steps.size === 6) ||
       !linked(row, prior, steps)
     )
       return;

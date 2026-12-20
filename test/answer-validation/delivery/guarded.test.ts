@@ -132,6 +132,49 @@ it('defends a confirmed prior claim when challenged', async () => {
     text: expect.stringMatching(/Earlier run.*1 rain check ran/s),
   });
 });
+it.each([
+  [1, 1],
+  [3, 1],
+  [3, 0],
+])(
+  'withholds unresolved history in strict mode for %i claimed calls and %i timeouts',
+  async (calls, timeouts) => {
+    const { options, create } = fixture();
+    const record = { ...input.record, toolCalls: { complete: true, calls: [error] } };
+    const action = { ...input, record, claim: { ...input.claim, calls, timeouts } };
+    const config = { ...options, priorAction: { ...priorAction, input: action } };
+    const strict = guardedTurn(current, { ...config, mode: 'strict' });
+    expect(await strict.read('handoff')).toEqual({ kind: 'withheld' });
+    expect(await chunks(strict.text('summary'))).toEqual([]);
+    expect(create).not.toHaveBeenCalled();
+    const review = await guardedTurn(current, config).read();
+    expect(review).toMatchObject({
+      kind: 'review',
+      text: expect.stringMatching(/Human judgment required.*72/s),
+    });
+    if (calls === 3) {
+      expect('text' in review && review.text).toMatch(
+        /Earlier run \(framework\).*1 rain check ran.*unknown.*couldn’t verify the earlier timeout count/s,
+      );
+    }
+  },
+);
+it('retains a proved correction when the timeout count is disproved or was never claimed', async () => {
+  const { options } = fixture();
+  const record = { ...input.record, toolCalls: { complete: true, calls: [error] } };
+  const { timeouts, ...callsOnly } = input.claim;
+  for (const claim of [callsOnly, { ...callsOnly, timeouts }]) {
+    const turn = guardedTurn(current, {
+      ...options,
+      mode: 'strict',
+      priorAction: { ...priorAction, input: { ...input, record, claim } },
+    });
+    expect(await turn.read()).toMatchObject({
+      kind: 'verified',
+      text: expect.stringMatching(/72.*Earlier run.*1 rain check ran.*unknown/s),
+    });
+  }
+});
 it('does not claim zero when history is incomplete', async () => {
   const { options } = fixture();
   const incomplete = {
@@ -168,6 +211,49 @@ it('rechecks field, destination and history access on later reads', async () => 
     expect(await chunks(turn.text('handoff'))).toEqual([]);
     expect(await turn.read('summary')).toEqual({ kind: 'withheld' });
   }
+});
+it.each(['surface', 'history', 'throw'] as const)(
+  'isolates a pending chat denial (%s) while the other recipients share one execution',
+  async (which) => {
+    let chat = true;
+    const { options, create, execute } = fixture();
+    const turn = guardedTurn(current, {
+      ...options,
+      allowSurface(surface) {
+        if (surface !== 'answer' || chat) return true;
+        if (which === 'throw') throw Error('private');
+        return which === 'history';
+      },
+      priorAction: {
+        ...priorAction,
+        allowed: (surface) => surface !== 'answer' || which !== 'history' || chat,
+      },
+    });
+    const first = turn.read();
+    const second = turn.read('summary');
+    chat = false;
+    expect(await first).toEqual({ kind: 'withheld' });
+    const summary = await second;
+    expect(summary).toMatchObject({ kind: 'verified', text: expect.stringContaining('72') });
+    expect(await turn.read('handoff')).toEqual(summary);
+    expect(await turn.read()).toEqual({ kind: 'consumed' });
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(execute).toHaveBeenCalledTimes(1);
+  },
+);
+it('starts only once an authorized recipient arrives after the pending recipients lose access', async () => {
+  const { options, create, execute } = fixture();
+  let allowed = true;
+  const turn = guardedTurn(current, {
+    ...options,
+    allowSurface: (surface) => surface === 'handoff' || allowed,
+  });
+  const pending = Promise.all([turn.read(), chunks(turn.text('summary'))]);
+  allowed = false;
+  expect(await pending).toEqual([{ kind: 'withheld' }, []]);
+  expect(create).not.toHaveBeenCalled();
+  expect(await chunks(turn.text('handoff'))).toEqual([expect.stringContaining('72')]);
+  expect(execute).toHaveBeenCalledTimes(1);
 });
 it('blocks a contradicted typed value even in review mode', async () => {
   const { options } = fixture(75);

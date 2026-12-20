@@ -200,6 +200,18 @@ A meter search returns no matches in the west garden. The request also covers th
 
 Call `findEvidence` once per turn. Pass the complete trusted request list. Set the subject and time window on each request. Register the finder with the matching task, version, metric, intent, revision, unit, predicate and scopes. A proposed request needs confirmation. Finder selection uses the greatest declared priority and declines ties. Recovery defaults to off. Enabling it allows one extra read per fact, subject to the remaining turn budget and fresh authorization. The host enforces the actual access, cost, cancellation and read-only contract in its normal tool runner. Use distinct input IDs for distinct effective reads. Only a recorded transient failure permits an identical retry. A repaired receipt covers the whole effective scope.
 
+### Choose how to recover a missing fact
+
+Register trusted, synchronous `recoveryStrategies` on the host. The highest-priority match wins. Here the automatic search checks both meters and finds four readings in the east. Pinning the lower-priority policy for `reading` stops after the empty west result. The east meter stays unchecked and the finding remains unknown.
+
+<CodeFile path="examples/features/154-finding.ts" region="strategies" />
+
+Each `RecoveryStrategy` gets a read-only `RecoveryContext` with the request, finder, gap assessment and first receipt. Return a `RecoveryChoice` synchronously. Use a `RecoveryOverride` to select an exact version for one fact. Read the `RecoveryDecision` on the resulting field to explain how the action was proposed.
+
+Omit both options to keep the built-ins. An unmatched automatic search uses the built-in action. A tie, a missing or inapplicable pin, or an invalid choice stops recovery. Use `'default'`, `'ask'`, `'stop'` or an explicit `{ action, scope }` for the same gap. Only `next-scope` can select a different requested scope. The host can route by `read.recoveryStrategy`. Keep reads inside the authorized dispatcher. Check the gate and dispatch steps in the saved proof before saying that a proposed read took place.
+
+### Interpret the evidence
+
 Use the authenticated projection of each served result. Keep the number examined, the number matching and the number usable for a calculation separate. Every scope needs a complete successful search and the matching typed negative check for an absence. An empty list alone leaves a gap. Render approved counts directly. For example, `usable === 0` means zero usable inputs, while `usable === null` means the count was unavailable. A measurement finding establishes input availability. Use field verification for the computed value. Show only the permitted fields and label review results. With `delivery: 'strict'`, an unresolved fact withholds the whole projection. Keep model drafts out of chat.
 
 Store each proof privately with its pin in separate trusted storage. On a follow-up, `readFindingProof` or `explainFindingTool` follows authorized parents from the answer without issuing another read against a meter. The host rechecks access to the run, scopes and results. A missing link leaves the explanation unknown. An explicit request for a fresh reading starts a new search.

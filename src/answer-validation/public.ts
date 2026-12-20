@@ -76,6 +76,11 @@ export {
 } from './discovery/policy/index.js';
 export type {
   FindingAction,
+  RecoveryChoice,
+  RecoveryContext,
+  RecoveryDecision,
+  RecoveryOverride,
+  RecoveryStrategy,
   FindingField,
   FindingGrant,
   FindingHost,

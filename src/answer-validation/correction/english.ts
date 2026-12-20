@@ -72,7 +72,7 @@ function read(text: string, binding: ActionClaimBinding, declared: boolean): Rea
     return;
   }
   const defense =
-    /^i (?:stand by|was not wrong about|wasn't wrong about) (?:(?:the|my|those) )?(\w+) (?:~ )?(calls?|checks?|timeouts?)$/.exec(
+    /^i (?:stand by|was not wrong about|wasn't wrong about) (?:(?:the|my|those|all) )?(\w+) (?:~ )?(calls?|checks?|timeouts?)$/.exec(
       text,
     );
   if (defense) {
@@ -164,14 +164,23 @@ export function english(answer: string, binding: ActionClaimBinding, declared: b
       .replace(/^i apologize\s*[-–—]\s*/, '')
       .replace(/^according to the execution log, /, '')
       .replace(/^(?:but |actually,? )/, '')
+      .replace(/^i (?:absolutely|still|firmly) stand by /, 'i stand by ')
       .replaceAll('"' + topic + ' service"', topic + ' service')
       .replaceAll(topic, '~');
     const combined = /^there were (\w+) ~ service calls and (\w+) timeouts$/.exec(text);
+    // Only split a complete first-person defense of two explicitly numbered fields.
+    // Each count still has to match its own bound assertion in read().
+    const defense =
+      /^i stand by ((?:all )?\w+ (?:~ )?(?:calls?|checks?)) and ((?:all )?\w+ timeouts?)$/.exec(
+        text,
+      );
     const clauses = combined
       ? [
           'there were ' + combined[1] + ' ~ service calls',
           'there were ' + combined[2] + ' timeouts',
         ]
+      : defense
+      ? ['i stand by ' + defense[1], 'i stand by ' + defense[2]]
       : [text];
     for (const part of clauses) {
       const match = read(part, binding, declared);
