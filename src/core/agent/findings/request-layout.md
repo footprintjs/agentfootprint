@@ -77,6 +77,11 @@ occurrence can support the same value. Only the original check can identify
 the affected spellings. It cannot distinguish two equal spellings in
 declarations that both existed when the draft was checked.
 
+A final flagged draft contributes its own omissions, even in assist mode
+or when no correction was available. That check covers notes available at
+the final draft, including those made while revising. It leaves prior
+omissions intact. A time-only refusal adds no lexical omissions.
+
 Both the ordinary and crash checkpoints preserve `findingsDisputes` and
 `findingsDisputeBinding`. Keep them together in trusted storage. The consistency
 checks detect accidental edits and mixed runs. They do not authenticate a

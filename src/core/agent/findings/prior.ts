@@ -227,6 +227,11 @@ export function checkpointDisputes(state: Partial<AgentState> | undefined, runId
     } else if (!mask || ledger.length > mask.through)
       mask = rememberDisputes(ledger, state.evidenceUnsupported, mask, 'refresh');
   }
+  // A terminal flag has its own observation boundary. It can reject a
+  // different value after the repair or be the only check when no retry
+  // was available. An empty time-only refusal has no lexical flags.
+  const terminal = state?.unsupportedValues;
+  if (terminal?.values.length) mask = rememberDisputes(ledger, terminal, mask);
   return savedDisputes(mask, runId);
 }
 
