@@ -4,7 +4,12 @@ import { NATIVE_RECOVERY_FRAME_PREFIX } from '../../../../lib/saidByPerson.js';
 import type { ToolsWithheld } from '../../composeRequest.js';
 import { EVIDENCE_RECOVERY_PREFIX, evidenceConclusionLine } from '../../evidence/recovery.js';
 import { FINDINGS_LAYOUT, findingsContext, findingsContextBytes } from '../../findings/context.js';
-import { GUARDED_FINDINGS_LAYOUT, timeOnlyRevision } from '../../findings/revision.js';
+import {
+  BOTH_LAYOUT,
+  PRIOR_LAYOUT,
+  GUARDED_FINDINGS_LAYOUT,
+  timeOnlyRevision,
+} from '../../findings/revision.js';
 import type { FindingsLedger } from '../../findings/types.js';
 import type { RequestOnlyMessage } from '../../requestTurn/replayPrefix.js';
 import type { AgentState } from '../../types.js';
@@ -107,11 +112,19 @@ export function requestOnlyMessages(
     const lexical =
       carrier !== undefined || recovery?.instruction?.startsWith(EVIDENCE_RECOVERY_PREFIX);
     const review = lexical && !timeOnlyRevision(carrier) ? { unsupported: carrier } : undefined;
-    scope.findingsLayout = review === undefined ? FINDINGS_LAYOUT : GUARDED_FINDINGS_LAYOUT;
+    const mask = scope.findingsDisputes;
+    const history = mask && (mask.unknownThrough || mask.cuts.length) ? { mask } : undefined;
+    scope.findingsLayout = history
+      ? review
+        ? BOTH_LAYOUT
+        : PRIOR_LAYOUT
+      : review === undefined
+      ? FINDINGS_LAYOUT
+      : GUARDED_FINDINGS_LAYOUT;
     scope.findingsContextBytes = findingsContextBytes(deps.findingsContextBytes);
     const line: LLMMessage = {
       role: 'user',
-      content: findingsContext(committed, ledger, deps.findingsContextBytes, review),
+      content: findingsContext(committed, ledger, deps.findingsContextBytes, review, history),
     };
     requestOnly.push({ message: line, reason: 'findings-data' });
   }

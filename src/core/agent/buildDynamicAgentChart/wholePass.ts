@@ -145,6 +145,7 @@ const writable = [
   'findingsRequest',
   'findingsBatchRecordedAt',
   'findingsLedger',
+  'findingsDisputes',
   'provenWindowWithdrawn',
   'scriptsDropped',
   'argumentSourceOmissionRows',

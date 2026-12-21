@@ -9,6 +9,9 @@ import { scientificDecimalOf } from '../evidence/numberPrecision.js';
 
 export const GUARDED_FINDINGS_LAYOUT = 'late-v2-guarded' as const;
 
+export const PRIOR_LAYOUT = 'late-v2-prior' as const;
+export const BOTH_LAYOUT = 'late-v2-prior-guarded' as const;
+
 /** Keep an absent/redacted carrier distinct from a call that never requested review. */
 export interface FindingsRevision {
   readonly unsupported: unknown;
@@ -23,7 +26,7 @@ export function timeOnlyRevision(carrier: unknown): boolean {
 }
 
 /** Read only the bounded guard verdict. Never parse a draft, tool result or host instructions. */
-export function revisionFilter({ unsupported }: FindingsRevision) {
+export function disputedPart({ unsupported }: FindingsRevision) {
   // A checkpoint or saved record may be masked. Read no neighbouring
   // evidence (scripts, quoted draft, conclusions) and never invoke a getter.
   const slot =
@@ -74,6 +77,11 @@ export function revisionFilter({ unsupported }: FindingsRevision) {
     return false;
   }
 
+  return disputed;
+}
+
+export function revisionFilter(review?: FindingsRevision) {
+  const disputed = review ? disputedPart(review) : () => false;
   // Only admitted, bounded frame entries reach here. Remove a whole assertion
   // for a compound hit. Never edit its value or turn a fragment into a new claim.
   return (bucket: string, entry: unknown): unknown => {
@@ -89,7 +97,10 @@ export function revisionFilter({ unsupported }: FindingsRevision) {
     const kept: Record<string, unknown> = { ...row, assertions };
     for (const key of ['line', 'settles', 'proposition']) if (disputed(row[key])) delete kept[key];
     if (assertions.length !== prior.length)
-      kept.withheldAssertions = prior.length - assertions.length;
+      kept.withheldAssertions =
+        (typeof row.withheldAssertions === 'number' ? row.withheldAssertions : 0) +
+        prior.length -
+        assertions.length;
     return kept;
   };
 }

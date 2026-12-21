@@ -159,6 +159,10 @@ export interface AgentRunCheckpoint {
    * {@link skillCursor}.
    */
   readonly findingsLedger?: FindingsLedger;
+  /** Private omissions for prior declarations. Contains positions, native addresses and binding checks only. */
+  readonly findingsDisputes?: import('./agent/findings/prior.js').FindingsDisputes;
+  /** Paired with findingsDisputes. Restore both fields from the same checkpoint. */
+  readonly findingsDisputeBinding?: string;
   /**
    * Private, opt-in exact evidence and reservation counters. Unlike historical
    * observations, this carrier can support later checks on the same request

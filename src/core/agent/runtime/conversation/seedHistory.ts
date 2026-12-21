@@ -57,6 +57,7 @@ export interface PendingResumeHistory {
    * message is already the last user entry in `history`.
    */
   readonly appendsUserTurn: boolean;
+  readonly findingsDisputes?: AgentState['findingsDisputes'];
   /**
    * The turn the stored history ends on — `AgentRunCheckpoint.turnNumber`,
    * which a checkpoint carries only while an honesty layer is armed. Seed

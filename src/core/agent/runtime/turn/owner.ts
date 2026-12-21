@@ -1,3 +1,4 @@
+import { checkpointDisputes } from '../../findings/prior.js';
 import { passModeFields } from '../../passMode.js';
 import { deliverHostReply } from '../../hostEnd/delivery.js';
 import { verificationPlanFields } from '../../verificationPlan.js';
@@ -349,6 +350,7 @@ export async function runLeg(
       );
       throw new RunCheckpointError(cause, {
         ...checkpoint,
+        ...checkpointDisputes(state, tracker.runId),
         ...passModeFields(this.configuration.reactMode),
         ...verificationPlanFields(this.configuration.answerValidationConfig),
         ...(state?.resolvedCurrentTurnData && { currentTurnDataRequired: true }),

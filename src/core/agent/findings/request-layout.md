@@ -63,3 +63,32 @@ does not validate prose negation.
 A time-only correction preserves the normal findings view when the guard
 explicitly confirms a complete lexical check with no disputed values. An
 empty list by itself cannot establish that condition on resume.
+
+### Continuing the conversation
+
+A new question drops the prior correction instruction and starts a fresh
+allowance. It still uses the prior omissions. At the correction, `prior.ts`
+records positions within existing declarations and their native read
+addresses. It never edits
+the original history or saves another copy of a disputed value. A repeated
+assertion about the same native tool occurrence remains disputed, including
+a number repeated as a string with the same spelling. A new
+occurrence can support the same value. Only the original check can identify
+the affected spellings. It cannot distinguish two equal spellings in
+declarations that both existed when the draft was checked.
+
+Both the ordinary and crash checkpoints preserve `findingsDisputes` and
+`findingsDisputeBinding`. Keep them together in trusted storage. The consistency
+checks detect accidental edits and mixed runs. They do not authenticate a
+checkpoint. Older checkpoints with a spent repair and complete flags can
+reconstruct omissions from the available rows. With missing flags those
+rows stay unresolved. New checkpoints distinguish a known time-only or
+other non-lexical retry from a lost lexical check, even after a crash.
+A checkpoint with no retained indication of a prior
+repair cannot establish whether that repair happened.
+
+The internal call layouts `late-v2-prior` and `late-v2-prior-guarded` distinguish
+prior omissions alone from prior omissions with an active lexical check.
+Both use the guarded DATA frame. Missing or ambiguous occurrences cannot
+supply an assertion, and a damaged projection yields an unavailable review.
+Neither path reads a tool again, grants access or authorizes a citation.

@@ -12,6 +12,7 @@ import type { RequestReplayValue } from './state.js';
 const PROJECTION_SOURCES = [
   'history',
   'findingsLedger',
+  'findingsDisputes',
   'placedTickets',
   'timeLine',
   'evidenceRecovery',

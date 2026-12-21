@@ -13,8 +13,12 @@ export function seedEvidenceRevision(
   // A resumed request must carry a spent repair through any host.
   const recovery = mounted ? undefined : deps.consumePendingEvidenceRecovery?.();
   if (recovery?.revisionSpent) {
-    const review = deps.findings === true ? restoredReview(recovery) : undefined;
-    if (review) scope.evidenceUnsupported = review;
+    if (deps.findings === true) {
+      const retry = scope.findingsDisputes?.retry;
+      if (recovery.findingsReview || !retry) scope.evidenceUnsupported = restoredReview(recovery);
+      else if (retry === 'time')
+        scope.evidenceUnsupported = { values: [], candidates: 0, lookedUp: 0, timeOnly: true };
+    }
     // An intervening non-revising host cannot replenish a spent allowance.
     if (deps.hasEvidenceRevision !== true) scope.evidenceRevisionSpent = true;
   }
