@@ -37,6 +37,7 @@ export function llmCallReadsInto(p: Readonly<Record<string, unknown>>): Record<s
   return {
     ...(p.compactions !== undefined && { compactions: p.compactions }),
     ...(p.findingsLedger !== undefined && { findingsLedger: p.findingsLedger }),
+    ...(p.findingsDisputes !== undefined && { findingsDisputes: p.findingsDisputes }),
     ...(p.findingsLayout !== undefined &&
       p.evidenceUnsupported !== undefined && {
         evidenceUnsupported: p.evidenceUnsupported,

@@ -1,5 +1,9 @@
 import type { LLMMessage } from '../../provider-contract/types.js';
-import { GUARDED_FINDINGS_LAYOUT } from '../../core/agent/findings/revision.js';
+import {
+  BOTH_LAYOUT,
+  PRIOR_LAYOUT,
+  GUARDED_FINDINGS_LAYOUT,
+} from '../../core/agent/findings/revision.js';
 import { FINDINGS_LAYOUT, findingsContextBytes } from '../../core/agent/findings/context.js';
 import {
   collapseJudged,
@@ -44,7 +48,12 @@ export function findingsAt(
 ): readonly [
   findings: ReturnType<typeof findingsLedgerPiece>,
   asSent: readonly LLMMessage[],
-  lateLayout: false | typeof FINDINGS_LAYOUT | typeof GUARDED_FINDINGS_LAYOUT,
+  lateLayout:
+    | false
+    | typeof FINDINGS_LAYOUT
+    | typeof GUARDED_FINDINGS_LAYOUT
+    | typeof BOTH_LAYOUT
+    | typeof PRIOR_LAYOUT,
   recordedBound: unknown,
   layoutUnknown: boolean,
 ] {
@@ -72,9 +81,21 @@ export function findingsAt(
   // cannot be inferred safely from an absent discriminator.
   const changedLegacy =
     recordedLayout === undefined &&
-    committed.some((message) => message.role === 'tool' && message.toolResultOrigin !== undefined);
-  let lateLayout: false | typeof FINDINGS_LAYOUT | typeof GUARDED_FINDINGS_LAYOUT =
-    recordedLayout === FINDINGS_LAYOUT || recordedLayout === GUARDED_FINDINGS_LAYOUT
+    (recordedBound !== undefined ||
+      (ledger?.length && readAfterCall(location, 'findingsDisputes') !== undefined) ||
+      committed.some(
+        (message) => message.role === 'tool' && message.toolResultOrigin !== undefined,
+      ));
+  let lateLayout:
+    | false
+    | typeof FINDINGS_LAYOUT
+    | typeof GUARDED_FINDINGS_LAYOUT
+    | typeof BOTH_LAYOUT
+    | typeof PRIOR_LAYOUT =
+    recordedLayout === FINDINGS_LAYOUT ||
+    recordedLayout === GUARDED_FINDINGS_LAYOUT ||
+    recordedLayout === BOTH_LAYOUT ||
+    recordedLayout === PRIOR_LAYOUT
       ? recordedLayout
       : false;
   let layoutUnknown = changedLegacy || (recordedLayout !== undefined && !lateLayout);

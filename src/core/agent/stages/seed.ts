@@ -510,15 +510,14 @@ function seedFrom(
   if (resumeFolded && resumeFolded.length > 0) {
     scope.foldedSpans = [...resumeFolded];
   }
-  // The findings ledger beside it (9.101.0): the model's own standings on
-  // results this process never saw, carried by `AgentRunCheckpoint.findingsLedger`
-  // and restored as the stored record — a copy, never a `recordFindings`
-  // write, so nothing is re-declared and no event fires. Written only when the
-  // checkpoint carries rows; every other run seeds exactly the keys it always did.
+  // Restore declarations and their omissions together, without emitting
+  // another declaration or spending the new question's repair allowance.
   const resumeLedger = mounted ? undefined : deps.consumePendingResumeFindingsLedger?.();
   if (resumeLedger && resumeLedger.length > 0) {
     scope.findingsLedger = [...resumeLedger];
   }
+  if (resume?.findingsDisputes && (resumeLedger?.length || deps.findings))
+    scope.findingsDisputes = resume.findingsDisputes;
 
   // WHO this run is for, and where that answer comes from (`seedIdentity.ts`).
   const sessionId = seedRunIdentity(scope, args, parentRun, mounted, deps);

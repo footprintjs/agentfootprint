@@ -79,6 +79,7 @@ import { carriedTicketsOf, ticketsStillServed } from './agent/placedTickets.js';
 import { admitStoredHistory, checkpointReplayHistory } from './checkpointHistory.js';
 import { AGENT_CHECKPOINT_VERSION } from './runCheckpointTypes.js';
 import { markLegacySkillListings } from '../security/skillListingHistory.js';
+import { priorDisputes, savedDisputes } from './agent/findings/prior.js';
 import { validateCheckpointLedger } from './checkpointLedger.js';
 import {
   admitRequestReplayCheckpoint,
@@ -520,6 +521,7 @@ export function validateCheckpoint(value: unknown): AgentRunCheckpoint {
   const recovery = c.evidenceRecovery;
   if (recovery !== undefined) validateEvidenceRecovery(recovery, c.runId, c.findingsLedger);
   validateCheckpointLedger(c);
+  const disputes = priorDisputes(c as AgentRunCheckpoint);
   // The two checkpoint carriers use one admission rule. Only a present opted-in
   // carrier is copied/validated; every old checkpoint keeps its return identity.
   let claimVerification: ClaimVerificationState | undefined;
@@ -554,7 +556,8 @@ export function validateCheckpoint(value: unknown): AgentRunCheckpoint {
     claimVerification,
     sourceEvidence,
   );
-  return sourceDeclarationCorrection === undefined &&
+  return disputes === undefined &&
+    sourceDeclarationCorrection === undefined &&
     answerReview === undefined &&
     innerCallPolicyArgs === undefined &&
     toolTurnEvidence === undefined &&
@@ -563,6 +566,7 @@ export function validateCheckpoint(value: unknown): AgentRunCheckpoint {
     ? checkpoint
     : {
         ...checkpoint,
+        ...savedDisputes(disputes, c.runId),
         ...(sourceDeclarationCorrection !== undefined && { sourceDeclarationCorrection }),
         ...(answerReview !== undefined && { answerReview }),
         ...(innerCallPolicyArgs !== undefined && { innerCallPolicyArgs }),

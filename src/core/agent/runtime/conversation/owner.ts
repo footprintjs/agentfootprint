@@ -1,3 +1,4 @@
+import { checkpointDisputes } from '../../findings/prior.js';
 import { passModeFields, requirePassMode, activePass, PASS_MODE } from '../../passMode.js';
 import { needsSignedReplay } from '../../turnResourceCatalog/signed.js';
 import { requireVerificationPlan, verificationPlanFields } from '../../verificationPlan.js';
@@ -183,6 +184,7 @@ export function checkpointFor(
     // exact byte shape.
     ...(skillCursor !== undefined && { skillCursor }),
     ...(evidenceRecovery !== undefined && { evidenceRecovery }),
+    ...checkpointDisputes(state, selected!.context.runId),
     // `.answerReview()`'s mode, latch, counts and unsent carrier — its own field, never `evidenceRecovery`.
     ...(answerReview !== undefined && { answerReview }),
     ...(sourceDeclarationCorrection !== undefined && { sourceDeclarationCorrection }),
@@ -414,7 +416,9 @@ export function applyContinuation(
         cp.runId,
       )
     : undefined;
+  const findingsDisputes = cp.findingsDisputes;
   values.pendingResumeHistory = {
+    ...(findingsDisputes && { findingsDisputes }),
     ...(previousCodeExecutionReceipt !== undefined && { previousCodeExecutionReceipt }),
     history,
     ...(innerCallPolicyArgs !== undefined && { innerCallPolicyArgs }),

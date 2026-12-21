@@ -29,6 +29,7 @@ import type { LLMMessage, LLMToolSchema } from '../../../provider-contract/types
 import { typedEmit } from '../../../recorders/core/typedEmit.js';
 import { MAX_REPORTED_VALUES } from '../evidence/gate.js';
 import { buildEvidenceRecovery } from '../evidence/recovery.js';
+import { rememberDisputes } from '../findings/prior.js';
 import { copyScriptsVerdict } from '../scripts/match.js';
 import type { ResolvedEvidenceGate, UnsupportedValue } from '../evidence/types.js';
 import { findStagedRefs } from '../stagedRefs.js';
@@ -122,6 +123,14 @@ export function buildEvidenceRecheckStage(
     // The one-per-turn latch, spent BEFORE the loop turns: a second flagged
     // answer is recorded and (under `rails`) refused, never re-asked.
     scope.evidenceRevisionSpent = true;
+    if (scope.findingsLayout !== undefined) {
+      scope.findingsDisputes = rememberDisputes(
+        scope.findingsLedger ?? [],
+        pending,
+        scope.findingsDisputes,
+        newHistory,
+      );
+    }
     // Under an enforcing answer validation, the tools come off for the rest
     // of the run: read by request assembly, Route and the inputs layer.
     if (withholdTools) scope.toolsOffAfterRevision = true;

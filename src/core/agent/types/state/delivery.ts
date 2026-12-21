@@ -125,7 +125,12 @@ export interface DeliveryState {
    */
   findingsServe?: 'ledger-and-facts' | 'ledger-only';
   /** Recorded layout and resolved bound; absent on older records. */
-  findingsLayout?: 'late-v1' | 'late-v2' | 'late-v2-guarded';
+  findingsLayout?:
+    | 'late-v1'
+    | 'late-v2'
+    | 'late-v2-guarded'
+    | 'late-v2-prior'
+    | 'late-v2-prior-guarded';
   findingsContextBytes?: number;
   /**
    * Run constant seeded beside `findingsServe` only for `answerAsk: 'quote-facts'`.
