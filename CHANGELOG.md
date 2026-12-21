@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [22.1.1] - 2026-12-21
+
+### Fixed
+
+- **Keep disputed model notes out of later questions.** Continuing a conversation now remembers which assertions a prior evidence review withheld. The next question gets its own correction opportunity, and a new reading can support the same value. Upgrade checkpoint readers before writers and preserve the private dispute fields together.
+
 ## [22.1.0] - 2026-12-20
 
 ### Added
