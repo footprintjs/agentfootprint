@@ -27,3 +27,7 @@
 
 See the [scripted Agent cases](../../../../../test/answer-validation/verification/searchFields.test.ts)
 for both readers, strict and review delivery and reopening the recording.
+
+The search binding includes the verification rule version. Earlier draft
+decisions could treat explicit absence as success. Their original events
+remain historical, but they cannot establish fresh support on replay.

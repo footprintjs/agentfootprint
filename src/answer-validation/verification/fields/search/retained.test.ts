@@ -29,8 +29,8 @@ it.each(['the logs', 'restart requests', 'log: A', 'A', 'log: B'])(
       { id: 'restart', path: '/restarted', disposition: 'checked-pass', reason: 'matches-read' },
     ];
     const decisions = checks.map((c) => [c.id, c.path, c.disposition, c.reason]);
-    const bindingDigest =
-      hash + '.' + sha256Hex(stableJson([hash, 0, fields, decisions, candidateDigest])!);
+    const inputs = [hash, 0, fields, decisions, candidateDigest];
+    const bindingDigest = hash + '.' + sha256Hex(stableJson(['search-status-v2', ...inputs])!);
     const report = {
       checks,
       candidateDigest,
@@ -39,6 +39,16 @@ it.each(['the logs', 'restart requests', 'log: A', 'A', 'log: B'])(
       unreachable: 0,
       searchCoverage: { fields, coverageIndex: 0, bindingDigest },
     };
+    // The previous draft collapsed explicit absence and ordinary success.
+    // Even a clean list of checked locations cannot recover the missing status.
+    const prior = {
+      ...report,
+      searchCoverage: {
+        ...report.searchCoverage,
+        bindingDigest: hash + '.' + sha256Hex(stableJson(inputs)!),
+      },
+    };
+    expect(retainedSearch(prior, [row])).toBeUndefined();
     expect(retainedSearch(report, [row])?.supported === true).toBe(what === 'log: B');
   },
 );

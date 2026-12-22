@@ -33,7 +33,9 @@ function digest(
     const check = checks[checkIndex];
     return check && [check.id, check.path, check.disposition, check.reason];
   });
-  const encoded = stableJson([rowHash, index, fields, decisions, candidate]);
+  // Earlier draft decisions did not check explicit absence or partial status.
+  // Preserve their original events without giving them new support on replay.
+  const encoded = stableJson(['search-status-v2', rowHash, index, fields, decisions, candidate]);
   return encoded && rowHash + '.' + sha256Hex(encoded);
 }
 
