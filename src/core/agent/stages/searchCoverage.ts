@@ -164,6 +164,7 @@ export function buildSearchCoverage(runIdOf: RunIdOf): SearchCoverageFunnel {
     },
     compose(scope, boundary, value) {
       const { tool, call } = boundary;
+      servedRun(scope)?.search?.observeStatus(call.toolName, call.toolCallId, boundary.status);
       const { search, problem } = searchOf(tool);
       if (search === undefined) {
         if (readDeclaredAbsence(value) !== undefined || readDeclaredLedger(value) !== undefined) {

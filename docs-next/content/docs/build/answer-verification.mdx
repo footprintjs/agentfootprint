@@ -225,6 +225,11 @@ field verifier it still needs `coverage()` around the actual Boolean or count
 and an explicit description of the search. A host-supplied negative alone
 is withheld with `search-coverage-required`. A failed lookup never proves zero.
 
+A tool that reports a partial search can still establish a supported match
+within the request. It cannot establish absence, zero or an exact total.
+An explicit absence status contradicts a positive match. A pending tool
+cannot establish a finished search.
+
 ### Human approval during a search
 
 With a host reader, a lookup can run before or after approval. To resume a
@@ -235,7 +240,8 @@ that occurrence. The verifier checks these records without repeating the
 lookup. If a native record is missing, ambiguous, changed or outside the
 read limits, it cannot support an answer. Older checkpoints without this
 binding need a new investigation. A served projection needs its live model
-message and stays unavailable on resume.
+message and stays unavailable on resume. Keep the answer layer enabled
+so the checkpoint records that the tool actually returned.
 
 Inspect `answerValidation()?.checks` for the field's reason and
 `searchCoverage` in the report for links and missing requested places.

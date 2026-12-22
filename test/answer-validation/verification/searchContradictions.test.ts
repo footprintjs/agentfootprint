@@ -117,3 +117,55 @@ it('refuses a duplicate native coverage row even if the original index still mat
   rows.push(structuredClone(rows[0]));
   expect(assessAnswer(saved).standing).toBe('not-sure');
 });
+
+for (const served of [false, true]) {
+  for (const declared of [false, true]) {
+    const lookup = declared
+      ? { declared: search, asked: A, calls: [A] }
+      : { listed: { checked: ['A'] }, asked: ['A'] };
+    describe(`tool status, served=${served}, declared=${declared}`, () => {
+      it.each(['partial', 'pending'] as const)('does not finish a %s search', async (status) => {
+        const { delivered, assessment, report } = await verify({
+          served,
+          ...lookup,
+          status,
+          body: { restarted: false, restarts: 0 },
+        });
+        expect(delivered).toBe(false);
+        expect(assessment.standing).not.toBe('known');
+        expect(
+          report.checks.filter((c) => c.path && c.disposition === 'checked-pass'),
+        ).toHaveLength(0);
+      });
+      it('does not count a partial result as the exact total', async () => {
+        const { delivered } = await verify({
+          served,
+          ...lookup,
+          status: 'partial',
+          body: { restarts: 3 },
+        });
+        expect(delivered).toBe(false);
+      });
+      it('does not support a positive answer from an explicit absence', async () => {
+        const { delivered, assessment } = await verify({
+          served,
+          ...lookup,
+          status: 'absent',
+          body: { restarted: true, restarts: 3 },
+        });
+        expect(delivered).toBe(false);
+        expect(assessment.standing).not.toBe('known');
+      });
+      if (!served)
+        it('keeps the observed match even when the search was partial', async () => {
+          const { delivered } = await verify({
+            served,
+            ...lookup,
+            status: 'partial',
+            body: { restarted: true },
+          });
+          expect(delivered).toBe(true);
+        });
+    });
+  }
+}

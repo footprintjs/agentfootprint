@@ -41,6 +41,8 @@ interface Case {
   denied?: boolean;
   changed?: boolean;
   named?: boolean;
+  status?: 'partial' | 'absent' | 'pending';
+  wholePass?: boolean;
   absentIn?: string[];
   gap?: boolean;
   wider?: boolean;
@@ -58,6 +60,7 @@ async function check(o: Case) {
   const make = (restored: boolean) =>
     Agent.create({
       model: 'offline',
+      ...(o.wholePass && { reactMode: 'dynamic-whole-pass' as const }),
       provider: mock({
         thinkingMs: 0,
         chunkDelayMs: 0,
@@ -90,6 +93,8 @@ async function check(o: Case) {
           execute: () => {
             events.push('lookup');
             if (o.absentIn) return absent({ what: 'restart requests', checked: o.absentIn });
+            if (o.status)
+              return { content: coverage(body, { checked: ['A'] }), effects: [], status: o.status };
             if (o.named)
               return coverage(body, { checked: ['A'], ...(o.period && { period: o.period }) });
             return coverage(body, {
@@ -164,6 +169,12 @@ async function check(o: Case) {
       o.checkIn ? ['lookup'] : o.after ? ['pause', 'lookup'] : ['lookup', 'pause'],
     );
     const row = agent.answerValidation()?.checks.find((c) => c.path === '/restarted');
+    if (o.wholePass && delivered) {
+      const snapshot = agent.getLastSnapshot()?.sharedState as Saved;
+      expect(snapshot.toolCallLedger.calls.map((call) => call.callId)).toEqual(
+        o.after ? ['operator', 'lookup'] : ['lookup', 'operator'],
+      );
+    }
     return { delivered, row, reads, standing: (await agent.assessment())?.standing };
   } finally {
     if (agent !== start) await agent.shutdown();
@@ -291,4 +302,72 @@ it.each([true, false])('checks the original held period on resume, named=%s', as
     delivered: false,
     row: { reason: 'search-incomplete' },
   });
+});
+
+it.each([false, true])(
+  'requires completed named coverage when the partial search runs after approval=%s',
+  async (after) => {
+    expect(await check({ fresh: true, after, named: true, status: 'partial' })).toMatchObject({
+      delivered: false,
+      row: { reason: 'search-incomplete' },
+    });
+  },
+);
+
+it.each([false, true])(
+  'rejects a match against declared absence after approval=%s',
+  async (after) => {
+    expect(
+      (await check({ fresh: true, after, named: true, present: true, status: 'absent' })).delivered,
+    ).toBe(false);
+  },
+);
+it.each([false, true])('restores a whole-pass search after approval=%s', async (after) => {
+  expect((await check({ fresh: true, after, named: true, wholePass: true })).delivered).toBe(true);
+});
+it('preserves two real calls that repeat an ID across whole passes', async () => {
+  const seen: string[][] = [];
+  const ran: string[] = [];
+  const agent = Agent.create({
+    reactMode: 'dynamic-whole-pass',
+    model: 'offline',
+    provider: mock({
+      thinkingMs: 0,
+      chunkDelayMs: 0,
+      replies: [lookup, lookup, { content: '{"done":true}' }],
+    }),
+  })
+    .tool(
+      defineTool({
+        name: 'audit',
+        description: 'Read a record',
+        inputSchema: {
+          type: 'object',
+          properties: { log: { type: 'array', items: { type: 'string' } } },
+        },
+        execute: () => {
+          ran.push('audit');
+          return 'read';
+        },
+      }),
+    )
+    .outputSchema({ parse: (value) => value })
+    .answerValidation({
+      id: 'review',
+      version: '1',
+      validate: (_value, context) => {
+        seen.push(context.toolCalls.calls.map((c) => c.callId));
+        return { checks: [{ id: 'reviewed', disposition: 'checked-pass' }] };
+      },
+    })
+    .build();
+  try {
+    await agent.run('Review both calls');
+    expect(ran).toEqual(['audit', 'audit']);
+    expect(seen).toEqual([['lookup', 'lookup']]);
+    const state = agent.getLastSnapshot()?.sharedState as Saved;
+    expect(state.toolCallLedger.calls.map((c) => c.callId)).toEqual(['lookup', 'lookup']);
+  } finally {
+    await agent.shutdown();
+  }
 });

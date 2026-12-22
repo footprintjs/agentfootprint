@@ -51,6 +51,7 @@ type Case = {
   period?: DeclaredPeriod;
   listed?: CoverageDeclaration & { period?: DeclaredPeriod };
   cut?: boolean;
+  status?: 'partial' | 'pending' | 'absent';
   observe?: boolean;
   delivery?: 'strict' | 'review';
   fields?: Fields;
@@ -113,8 +114,8 @@ async function verify(o: Case) {
       description: 'Read the audit logs',
       inputSchema: { type: 'object', properties: Object.fromEntries(properties) },
       ...(declared && { search: declared }),
-      execute: () =>
-        declared
+      execute: () => {
+        const content = declared
           ? coverage(body, {
               checked: 'declared',
               ...(o.period && { period: o.period }),
@@ -125,7 +126,9 @@ async function verify(o: Case) {
           ? coverage(body, o.listed)
           : o.cut
           ? { ...body, truncated: true }
-          : body,
+          : body;
+        return o.status ? { content, effects: [], status: o.status } : content;
+      },
     }),
   );
   if (o.unrelated)

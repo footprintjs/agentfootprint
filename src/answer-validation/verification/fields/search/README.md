@@ -7,7 +7,8 @@
   A copied ledger alone supplies no proof. A tool that declares `absent()`
   is recorded, but a field needs `coverage()` to verify its scalar.
 - [Resume](resume.ts) checks a host lookup against the current local registry.
-  The checkpoint carries the row index, dispatch instant when available and
+  The checkpoint carries the row index, dispatch instant when available,
+  reported search status and
   a digest of the plan, effective arguments, settled tool body, declaration
   and native row. It carries no reader or permission grant. The app owns
   checkpoint authenticity and the accuracy of its host reader. A resume
@@ -15,6 +16,7 @@
   rows. The selected row, arguments and body each have a 128 KiB limit.
   A missing binding cannot supply authority for an earlier lookup.
   A newly approved dispatch follows the ordinary entry and composition path.
+  Keep the answer layer enabled to retain execution status.
   Served-message comparisons require uninterrupted live observation.
 - [Relation](relation.ts) composes the trusted question using the tool's own
   defaults, then compares it with the recorded scope. A plain list uses exact

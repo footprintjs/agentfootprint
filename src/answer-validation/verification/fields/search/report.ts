@@ -91,6 +91,7 @@ export function checkSearchFields(
       candidateAt(candidate, path),
       evidence?.row,
       evidence?.declaration,
+      evidence?.status,
     );
     if (limit)
       checks[checkIndex] = Object.freeze({

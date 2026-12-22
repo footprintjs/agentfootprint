@@ -42,7 +42,14 @@ describe('the answer layer — public contract', () => {
   it('the standing as data: names, enums and counts — nothing that could carry a value', () => {
     type Data = NonNullable<AgentTurnEndPayload['answerAssessment']>;
     expectTypeOf<keyof Data>().toEqualTypeOf<
-      'assessment' | 'standing' | 'reasons' | 'checked' | 'review' | 'ruleVersion' | 'compared'
+      | 'assessment'
+      | 'standing'
+      | 'reasons'
+      | 'checked'
+      | 'review'
+      | 'ruleVersion'
+      | 'compared'
+      | 'comparisonsTruncated'
     >();
     expectTypeOf<keyof AnswerAssessedPayload>().toEqualTypeOf<
       | 'assessment'
@@ -52,9 +59,12 @@ describe('the answer layer — public contract', () => {
       | 'review'
       | 'ruleVersion'
       | 'compared'
+      | 'comparisonsTruncated'
       | 'turn'
       | 'iteration'
     >();
+    expectTypeOf<Data['comparisonsTruncated']>().toEqualTypeOf<true | undefined>();
+    expectTypeOf<AnswerAssessedPayload['comparisonsTruncated']>().toEqualTypeOf<true | undefined>();
     // `.answerReview()`'s record rides only when the review was configured,
     // and holds names and counts — never fact or reading text.
     expectTypeOf<keyof NonNullable<Data['review']>>().toEqualTypeOf<

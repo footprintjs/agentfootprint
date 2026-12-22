@@ -25,7 +25,7 @@ export function restoreSearch(
 ) {
   if (typeof pin !== 'string' || pin.length > 120 || !plan) return;
   try {
-    const [position, dispatchedAt] = pin.split('/');
+    const [position, dispatchedAt, status] = pin.split('/');
     const index = Number(position);
     const list = readOwnList(rows, 10000);
     if (
@@ -83,6 +83,10 @@ export function restoreSearch(
       return;
     const body = bodyDigest(toolBytesOf(result));
     const run = new SearchRun(name, id, nativeKey, call.args);
+    if (status === 'partial' || status === 'pending' || status === 'absent') {
+      run.observeStatus(name, id, status);
+    }
+    if ((result.reportedStatus ?? '') !== (status === 'absent' ? '' : status)) return;
     if (search && isComposedCoverage(row)) {
       if (row.composed !== 'local') return;
       run.compose(

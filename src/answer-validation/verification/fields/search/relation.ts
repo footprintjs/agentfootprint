@@ -125,6 +125,7 @@ export function searchLimit(
   value: unknown,
   row?: DeclaredCoverage,
   declaration?: Declaration,
+  status?: SearchCall['status'],
 ) {
   if (row?.kind === 'absence') return { reason: 'search-coverage-required' };
   if (!row || row.kind !== 'ledger') return { reason: 'search-unrecorded' };
@@ -146,9 +147,10 @@ export function searchLimit(
   const rule =
     value === nothing ? rules.absence : field.kind === 'boolean' ? rules.existence : rules.total;
   const reason =
-    period === 'not-held'
+    period === 'not-held' || (status === 'absent' && rule !== rules.absence)
       ? 'search-other'
-      : rule.finished && (!scope.finished || period !== 'covered')
+      : rule.finished &&
+        (!scope.finished || period !== 'covered' || status === 'partial' || status === 'pending')
       ? 'search-incomplete'
       : rule.allowed.includes(scope.relation)
       ? undefined

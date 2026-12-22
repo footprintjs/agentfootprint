@@ -6,7 +6,9 @@ import type { DeclaredCoverage } from '../../../../semantics/coverage/types.js';
 import type { SearchCall } from '../../../../semantics/coverage/search/compose.js';
 import type { Declaration } from './relation.js';
 
+type SearchStatus = 'partial' | 'pending' | 'absent';
 export interface SearchEvidence {
+  readonly status?: SearchStatus;
   readonly row: DeclaredCoverage;
   readonly index: number;
   readonly declaration?: Declaration;
@@ -26,6 +28,7 @@ export class SearchRun {
   private readonly args: string | undefined;
   private declaration?: Declaration;
   private invalid = false;
+  private status?: SearchStatus;
   private basis?: SearchEvidence;
   constructor(
     private readonly name: string,
@@ -34,6 +37,13 @@ export class SearchRun {
     args: unknown,
   ) {
     this.args = argumentsAtEntry(args);
+  }
+
+  /** Capture the effect envelope before absence and success are folded
+   * into the same completed-call outcome. This also covers named lists. */
+  observeStatus(name: string, id: string, status: SearchCall['status']) {
+    if (name !== this.name || id !== this.id) return;
+    if (status === 'partial' || status === 'pending' || status === 'absent') this.status = status;
   }
 
   compose(call: SearchCall, accepted: boolean) {
@@ -65,7 +75,7 @@ export class SearchRun {
         row.toolCallId === this.id &&
         (row.kind === 'ledger' || row.kind === 'absence')
       )
-        this.basis = { row, index, declaration: this.declaration };
+        this.basis = { row, index, declaration: this.declaration, status: this.status };
     } catch {
       // Missing, opaque and over-limit coverage cannot establish a scope.
     }
@@ -80,9 +90,10 @@ export class SearchRun {
     if (!this.basis) return;
     const { index, row, declaration } = this.basis;
     const dispatched = declaration?.dispatchedAt ?? '';
-    const material = stableJson([plan, this.args, body, index, row, declaration ?? null]);
+    const status = this.status ?? '';
+    const material = stableJson([plan, this.args, body, index, row, declaration ?? null, status]);
     if (material && dispatched.length <= 48)
-      return [index, dispatched, sha256Hex(material)].join('/');
+      return [index, dispatched, status, sha256Hex(material)].join('/');
     return;
   }
 
