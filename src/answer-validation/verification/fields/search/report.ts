@@ -12,6 +12,7 @@ import { verificationBindings } from '../../pin.js';
 import { projectionOf } from '../enrollment.js';
 import type { SearchEvidence } from './run.js';
 import type { DeclaredCoverage } from '../../../../semantics/coverage/types.js';
+import type { readTime as compareReadTime } from './readTime.js';
 import { searchLimit, spoiledMatch } from './relation.js';
 
 type SearchCoverage = NonNullable<AnswerValidationReport['searchCoverage']>;
@@ -69,6 +70,7 @@ export function checkSearchFields(
   checks: AnswerCheck[],
   candidate: unknown,
   candidateDigest: string | undefined,
+  readTime: typeof compareReadTime | undefined,
   evidence?: SearchEvidence,
 ): SearchCoverage | null | undefined {
   const plan = projectionOf(config.validate);
@@ -89,6 +91,7 @@ export function checkSearchFields(
       continue;
     }
     const limit = searchLimit(
+      readTime,
       field,
       candidateAt(candidate, path),
       evidence?.row,

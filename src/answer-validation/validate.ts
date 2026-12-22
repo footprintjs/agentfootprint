@@ -6,6 +6,7 @@ import { requestedFactsReport, admittedLookup } from './requestedFacts/report.js
 import { readRequiredPaths } from './paths.js';
 /** One explicit JSON-answer validation; the runner owns when to invoke it. */
 import { fieldSourceLabel } from './verification/fields/enrollment.js';
+import type { readTime as compareReadTime } from './verification/fields/search/readTime.js';
 import { checkSearchFields } from './verification/fields/search.js';
 import type { ServedRun } from './verification/fields/live.js';
 import {
@@ -253,6 +254,7 @@ export async function executeAnswerValidation(
   let detachedCandidate: unknown;
   let candidateDigest: string | undefined;
   const searchEvidence = served?.search?.evidence();
+  let readTime: typeof compareReadTime | undefined;
   let checks: AdmittedCheck[] = [];
   let agentRows: readonly AnswerCheck[] = [];
   let active = true;
@@ -327,6 +329,13 @@ export async function executeAnswerValidation(
         return;
       }
       try {
+        // Keep conversions off the browser startup path. Load the period
+        // check within the validation deadline, before the final grant check.
+        if (searchEvidence?.declaration && searchEvidence.row.period) {
+          const time = await import('./verification/fields/search/readTime.js');
+          if (!active || controller.signal.aborted) return;
+          readTime = time.readTime;
+        }
         const digest = await computeArtifactDigest(canonical);
         if (!active || controller.signal.aborted) return;
         candidateDigest = digest;
@@ -385,6 +394,7 @@ export async function executeAnswerValidation(
     checks,
     detachedCandidate,
     candidateDigest,
+    readTime,
     searchEvidence,
   );
   // Required paths are application obligations. A library row or a skipped

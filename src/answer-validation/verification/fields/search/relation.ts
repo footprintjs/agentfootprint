@@ -13,7 +13,7 @@ import { composeChecked, valueText } from '../../../../semantics/coverage/search
 import { readArgument } from '../../../../semantics/coverage/search/inEffect.js';
 import type { SearchCall } from '../../../../semantics/coverage/search/compose.js';
 import type { DeclaredCoverage } from '../../../../semantics/coverage/types.js';
-import { readTime } from './readTime.js';
+import type { readTime as compareReadTime } from './readTime.js';
 import { displayPlace, type SearchField } from './plan.js';
 
 export type Declaration = Pick<
@@ -149,6 +149,7 @@ function both(a: ScopeRelation['relation'], b: ScopeRelation['relation']) {
 }
 
 function composed(
+  readTime: typeof compareReadTime | undefined,
   asked: Readonly<Record<string, unknown>>,
   row: DeclaredCoverage,
   declaration?: Declaration,
@@ -204,7 +205,9 @@ function composed(
     r.kind === 'sent' || r.kind === 'default' ? [[arg.name, r.value] as const] : [],
   );
   const times = readings.flatMap(([arg, r]) => (arg.role === 'period' ? [r] : []));
-  const time = readTime(Object.fromEntries(inEffect), times, row, declaration);
+  const time = row.period
+    ? readTime?.(Object.fromEntries(inEffect), times, row, declaration)
+    : 'same';
   if (!time) return;
   const place = relation === 'same' && row.checked.some(disowned) ? 'narrower' : relation;
   return {
@@ -227,6 +230,7 @@ const rules = {
 
 /** Only after the scalar matched the reading. This rule can withhold, never grant a pass. */
 export function searchLimit(
+  readTime: typeof compareReadTime | undefined,
   field: SearchField,
   value: unknown,
   row?: DeclaredCoverage,
@@ -245,7 +249,7 @@ export function searchLimit(
   const asked = field.asked;
   const scope = Array.isArray(asked)
     ? !declaration && listed(asked, row)
-    : composed(asked as Readonly<Record<string, unknown>>, row, declaration);
+    : composed(readTime, asked as Readonly<Record<string, unknown>>, row, declaration);
   if (!scope) return { reason: 'search-scope-unavailable' };
   const nothing =
     field.nothingFound ??

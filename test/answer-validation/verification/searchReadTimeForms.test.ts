@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import type { DeclaredPeriod, ToolPeriod, ToolSearch } from '../../../src/index.js';
+import { readTime } from '../../../src/answer-validation/verification/fields/search/readTime.js';
 import { searchLimit } from '../../../src/answer-validation/verification/fields/search/relation.js';
 import type { ComposedCoverage } from '../../../src/semantics/coverage/composedCoverage.js';
 import { composeChecked } from '../../../src/semantics/coverage/search/facets.js';
@@ -68,8 +69,13 @@ function decisions(
   };
   return [true, false, 0, 3].map((value) => {
     const kind = typeof value === 'boolean' ? 'boolean' : 'count';
-    return searchLimit({ key: 'answer', kind, from: 'search', asked }, value, row, declaration)
-      ?.reason;
+    return searchLimit(
+      readTime,
+      { key: 'answer', kind, from: 'search', asked },
+      value,
+      row,
+      declaration,
+    )?.reason;
   });
 }
 

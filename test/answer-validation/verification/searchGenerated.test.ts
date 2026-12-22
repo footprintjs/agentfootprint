@@ -3,7 +3,7 @@
  * one example of each outcome, answer and pause order per seed through Agent.
  * To run all 10,000 through Agent: AF_SEARCH_GENERATED_FULL=1 npm test -- searchGenerated
  */
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   Agent,
   AnswerValidationError,
@@ -19,10 +19,20 @@ import {
   composeSearchCoverage,
   type SearchCall,
 } from '../../../src/semantics/coverage/search/compose.js';
+import { readTime } from '../../../src/answer-validation/verification/fields/search/readTime.js';
 import { searchLimit } from '../../../src/answer-validation/verification/fields/search/relation.js';
 import { generatedCases, type GeneratedCase } from './searchGeneratedCases.js';
 
 const now = Date.parse('2026-12-21T12:00:00Z');
+// Every case uses the same dispatch instant. A late completion from a timed-out
+// run must never reset the clock underneath the next run.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now });
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
+
 const iso = (hour: number) => new Date(now + hour * 3600000).toISOString();
 const period = { argument: 'window', spelling: 'lookback' } as const;
 const search: ToolSearch = {
@@ -92,7 +102,7 @@ function checkScope(c: GeneratedCase) {
     composed: origin,
     period: facts.period,
   };
-  const limit = searchLimit(field, value, row, call);
+  const limit = searchLimit(readTime, field, value, row, call);
   if (limit && (!limit.reason || !scopeFailure.test(limit.reason)))
     throw new Error(JSON.stringify({ c, limit }));
   expect(!limit, JSON.stringify(c)).toBe(approved(c));
@@ -108,7 +118,7 @@ const ask = defineTool({
   },
 });
 
-async function checkEnforcement(c: GeneratedCase) {
+async function checkEnforcement(c: GeneratedCase, signal: AbortSignal) {
   const { result, body, field } = prepare(c);
   const ran: string[] = [];
   const lookup = { toolCalls: [{ id: 'c1', name: 'audit', args: c.call }] };
@@ -166,10 +176,12 @@ async function checkEnforcement(c: GeneratedCase) {
     let delivered = false;
     let pause = '';
     try {
-      let out = await agent.run('Any restart?');
+      let out = await agent.run('Any restart?', { signal });
       if (isPaused(out)) {
         pause = ran.length ? 'after' : 'before';
-        out = await agent.resume(JSON.parse(JSON.stringify(out.checkpoint)), 'Approved');
+        out = await agent.resume(JSON.parse(JSON.stringify(out.checkpoint)), 'Approved', {
+          signal,
+        });
       }
       expect(out, where).toBe(reply.content);
       delivered = true;
@@ -251,27 +263,25 @@ for (const { seed, sample, ...counts } of seeds) {
     const full = process.env.AF_SEARCH_GENERATED_FULL === '1';
     const selected = full ? cases : [...examples.values()];
 
-    it('checks all 2,000 searches and preserves positive controls and conservative holds', () => {
+    it('pins the 2,000 searches, positive controls and conservative holds', () => {
       expect(cases).toHaveLength(2000);
       expect(selected).toHaveLength(full ? 2000 : sample);
       const seen = { complete: 0, partial: 0, dispatch: 0, incomplete: 0, unsupported: 0 };
-      for (const c of cases) {
-        checkScope(c);
-        seen[c.expected]++;
-      }
+      for (const c of cases) seen[c.expected]++;
       expect(seen).toEqual(counts);
     });
 
-    for (let i = 0; i < selected.length; i += 20) {
-      const batch = selected.slice(i, i + 20);
-      it(`enforces searches ${i + 1}–${i + batch.length} of ${selected.length}`, async () => {
-        vi.useFakeTimers({ toFake: ['Date'], now });
-        try {
-          for (const c of batch) await checkEnforcement(c);
-        } finally {
-          vi.useRealTimers();
-        }
+    for (let i = 0; i < cases.length; i += 100) {
+      const batch = cases.slice(i, i + 100);
+      it(`checks scope for cases ${i}–${i + batch.length - 1}`, () => {
+        for (const c of batch) checkScope(c);
       });
+    }
+
+    // Give each Agent its own test deadline and cancel both legs on timeout.
+    for (const c of selected) {
+      it(`enforces case ${c.index} (${c.answer}, ${c.expected})`, ({ signal }) =>
+        checkEnforcement(c, signal));
     }
   });
 }
