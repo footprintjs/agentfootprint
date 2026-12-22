@@ -37,6 +37,7 @@ function setup(plan?: typeof initial, ...steps: ('ask' | 'read' | 'fail')[]) {
         verifiers: [
           {
             key: plan.verifier,
+            shows: 'support',
             reasons: ['equal'],
             compare() {
               calls.compare++;

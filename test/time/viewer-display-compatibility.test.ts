@@ -5,7 +5,7 @@ import wire from './fixtures/viewer-display-pre-feature-wire.json';
 import older from './fixtures/viewer-display-released-checkpoint.json';
 
 it.each(['classic', 'dynamic', 'dynamic-grouped'] as const)(
-  'keeps the feature-off %s wire intact except for default draft suppression',
+  'keeps the feature-off %s wire intact except for draft suppression and the standing rule version',
   async (mode) => {
     let id = 0;
     const clocks = [
@@ -38,12 +38,25 @@ it.each(['classic', 'dynamic', 'dynamic-grouped'] as const)(
         events,
       };
       await f.agent.shutdown();
-      // Change the two declared draft payloads on the expected side only.
+      // Apply the two draft changes and the rule version on the expected side only.
       // The whole event order, metadata, requests and final answer stay pinned.
       const original = wire[mode];
       const expected = {
         ...original,
         events: original.events.map((event) => {
+          if (event.type === 'agentfootprint.answer.assessed') {
+            const { turn, iteration, ...rest } = event.payload;
+            return { ...event, payload: { turn, iteration, ruleVersion: 2, ...rest } };
+          }
+          if (event.type === 'agentfootprint.agent.turn_end' && event.payload.answerAssessment) {
+            return {
+              ...event,
+              payload: {
+                ...event.payload,
+                answerAssessment: { ruleVersion: 2, ...event.payload.answerAssessment },
+              },
+            };
+          }
           if (event.type !== 'agentfootprint.stream.llm_end') return event;
           const { iteration, content, ...rest } = event.payload;
           expect(content).toBe(iteration === 1 ? '' : 'Done.');

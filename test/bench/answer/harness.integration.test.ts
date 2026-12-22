@@ -142,16 +142,17 @@ describe('INTEGRATION — every scripted variant, under every arm', () => {
       const invented = await first('found-incidents', 'looks up; invents a ticket number');
       expect(invented).toMatchObject({ standing: 'not-sure', uncarried: ['9921'] });
       expect(invented.reasons).toContain('value-unsupported');
+      // The tool carried all three facts. Its prose restatement has no comparison.
       const found = await first('found-hosts', 'looks up; restates all three');
       expect(found).toMatchObject({
-        standing: 'consistent',
-        supports: true,
+        standing: 'not-assessed',
+        supports: false,
         facts: { expected: 3, found: 3 },
       });
       expect(found.grounded).toBe(1);
       // the measured turn of a continued conversation reads its own lookup, not turn 1's empty one
       expect(await first('found-followup', 'looks up both turns')).toMatchObject({
-        standing: 'consistent',
+        standing: 'not-assessed',
         reasons: [],
       });
     },
@@ -275,7 +276,7 @@ describe('FUNCTIONAL — the anthropic path through the package’s own adapter,
       const [off, layer] = rows;
       expect(layer.firstRequestDigest).toBe(off.firstRequestDigest);
       expect(layer.requestsDigest).toBe(off.requestsDigest);
-      expect(layer).toMatchObject({ standing: 'consistent', answerIsModelText: true });
+      expect(layer).toMatchObject({ standing: 'not-assessed', answerIsModelText: true });
       expect(layer.equality).toMatchObject({
         eventIsReadAfter: true,
         eventIsAgentAssessment: true,
