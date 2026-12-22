@@ -50,7 +50,7 @@ Only a fresh native tool call qualifies. No fallback to host-supplied values.
 
 > `readonly` **revision**: `string`
 
-Defined in: [src/answer-validation/verification/fields/source.ts:22](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/source.ts#L22)
+Defined in: [src/answer-validation/verification/fields/source.ts:23](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/source.ts#L23)
 
 Change this when the data, access grant or meaning of the fields changes.
 
@@ -64,7 +64,7 @@ Change this when the data, access grant or meaning of the fields changes.
 
 > `readonly` **source**: \{ `mode`: `"tool"`; `name`: `string`; \} \| \{ `mode`: `"parent"`; `occurrence`: `string`; \}
 
-Defined in: [src/answer-validation/verification/fields/source.ts:24](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/source.ts#L24)
+Defined in: [src/answer-validation/verification/fields/source.ts:25](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/source.ts#L25)
 
 Select one successful named call here or authorize an exact parent call in a tool-free child.
 
@@ -113,7 +113,7 @@ Stable, non-sensitive task ID used to pin the plan.
 
 > **allowed**(`occurrence?`): `boolean`
 
-Defined in: [src/answer-validation/verification/fields/source.ts:26](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/source.ts#L26)
+Defined in: [src/answer-validation/verification/fields/source.ts:27](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/source.ts#L27)
 
 Recheck the current grant and the occurrence, when supplied. Return true synchronously.
 
@@ -137,7 +137,7 @@ Recheck the current grant and the occurrence, when supplied. Return true synchro
 
 > **read**(`occurrence`, `signal`): \{ `occurrence`: `string`; `revision`: `string`; `values`: `Readonly`\<`Record`\<`string`, `unknown`\>\>; \} \| `Promise`\<\{ `occurrence`: `string`; `revision`: `string`; `values`: `Readonly`\<`Record`\<`string`, `unknown`\>\>; \} \| `undefined`\> \| `undefined`
 
-Defined in: [src/answer-validation/verification/fields/source.ts:32](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/source.ts#L32)
+Defined in: [src/answer-validation/verification/fields/source.ts:33](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/source.ts#L33)
 
 Read the current call's projected values once per validation. Honor cancellation and
 return undefined when unavailable. Keep the values within 128 KiB of JSON.
