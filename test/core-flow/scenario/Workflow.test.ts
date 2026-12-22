@@ -210,30 +210,31 @@ describe('workflow — honesty at the boundary', () => {
     expect(() => new Workflow([])).toThrow(/at least one step/);
   });
 
-  it('LIMIT: only plain data crosses a boundary — a Date arrives as {}', async () => {
+  it('LIMIT: only plain data is promised across a boundary — a Date arrives as {} or as itself', async () => {
     const make = new Step<{ message: string }, { when: Date; note?: string; id: string }>(
       'make',
       () => ({ when: new Date('2026-08-02T00:00:00.000Z'), note: undefined, id: 'A-42' }),
     );
     const read = new Step<{ when: Date; note?: string; id: string }, string>('read', (i) =>
       JSON.stringify({
-        isDate: i.when instanceof Date,
-        whenKeys: Object.keys(i.when as unknown as object),
+        when: i.when,
+        kind: Object.prototype.toString.call(i.when),
         hasNote: 'note' in i,
         id: i.id,
       }),
     );
 
     const out = await workflow(make, read).run({ message: 'x' });
+    const { when, kind, ...rest } = JSON.parse(out as string) as Record<string, unknown>;
 
-    // Documented limit, pinned: prototypes do not survive, `undefined`
-    // fields drop, plain fields are untouched.
-    expect(JSON.parse(out as string)).toEqual({
-      isDate: false,
-      whenKeys: [],
-      hasNote: false,
-      id: 'A-42',
-    });
+    // Documented limit, pinned: `undefined` fields drop, plain fields are untouched.
+    expect(rest).toEqual({ hasNote: false, id: 'A-42' });
+    // footprintjs 15.3.0 and earlier hand the Date over as `{}`; a later engine keeps it. Both are in the
+    // supported range, so a step can count on neither. Anything else would be a wrong value.
+    expect([
+      { when: {}, kind: '[object Object]' },
+      { when: '2026-08-02T00:00:00.000Z', kind: '[object Date]' },
+    ]).toContainEqual({ when, kind });
   });
 
   it('LIMIT: the workflow’s own input stays visible to later steps; a produced key wins', async () => {
