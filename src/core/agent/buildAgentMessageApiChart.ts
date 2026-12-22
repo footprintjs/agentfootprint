@@ -39,6 +39,7 @@ import type {
 } from '../../provider-contract/types.js';
 import type { Receipt } from './receipt/receipt.js';
 import { messageApiReceipt } from './messageApiReceipt.js';
+import { createMessageReuse } from './messageReuse.js';
 import { createReceiptDigests } from './receipt/receiptDigests.js';
 import { SUBFLOW_IDS, STAGE_IDS, milestoneTagsFor, RECEIPT_KEY } from '../../lib/conventions.js';
 import type { InjectionRecord } from '../../recorders/core/types.js';
@@ -141,6 +142,8 @@ export function buildAgentMessageApiChart(deps: AgentMessageApiChartDeps): FlowC
   // message once per run (`receipt/receiptDigests.ts`). One per chart:
   // it rebinds itself to each run id, so a chart reused across runs is safe.
   const receiptDigests = createReceiptDigests();
+  // An unchanged message keeps the object the previous call used (`messageReuse.ts`).
+  const messageReuse = createMessageReuse();
 
   // ── Context: ROOT selector. Inits per-call state on the first turn (the
   // folded-in seed — Context is the chart's first node); on ReAct loop re-entry
@@ -180,7 +183,7 @@ export function buildAgentMessageApiChart(deps: AgentMessageApiChartDeps): FlowC
   const callLLM = async (scope: TypedScope<AgentMsgApiState>): Promise<void> => {
     const system = scope.assembledSystem;
     const messages = stripFrameworkFields(
-      (scope.assembledMessages ?? []) as readonly LLMMessage[],
+      messageReuse.reuse((scope.assembledMessages ?? []) as readonly LLMMessage[]),
       false,
       provider.carriesToolResultStatus === true,
     );

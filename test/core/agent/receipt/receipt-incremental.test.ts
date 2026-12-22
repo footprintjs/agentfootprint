@@ -20,7 +20,9 @@
  *   - WORK COUNT   — on a real agent run (mock provider, caching declared), the
  *                    SHA-256 input and the UTF-8 encoding the mint does per call
  *                    stay flat as the run grows, and 4× the iterations cost
- *                    about 4× the work — never the 16× they cost before.
+ *                    about 4× the work — never the 16× they cost before; and a
+ *                    sliding window does not make the turns it keeps cost again
+ *                    (`messageReuse.ts`).
  */
 import { describe, expect, it, vi } from 'vitest';
 
@@ -67,7 +69,7 @@ vi.mock('../../../../src/core/agent/receipt/receipt.js', async (importOriginal) 
   };
 });
 
-import { Agent, defineTool } from '../../../../src/index.js';
+import { Agent, defineTool, slidingWindow } from '../../../../src/index.js';
 import { mock } from '../../../../src/providers.js';
 import type { LLMMessage } from '../../../../src/provider-contract/types.js';
 import {
@@ -430,7 +432,7 @@ const rowsTool = defineTool<{ k: number }, unknown>({
     Array.from({ length: ROWS }, (_, i) => ({ id: i, name: `row-${args.k}-${i}`, v: i % 13 })),
 });
 
-async function mintWork(iterations: number) {
+async function mintWork(iterations: number, keepRecentTurns?: number) {
   meter.perMint = [];
   meter.shaChars = 0;
   meter.encodeChars = 0;
@@ -446,9 +448,11 @@ async function mintWork(iterations: number) {
   Object.assign(provider, {
     promptCaching: { mode: 'breakpoints', maxBreakpoints: 4, reportsUsage: false },
   });
-  const agent = Agent.create({ provider, model: 'm', maxIterations: iterations + 5 })
-    .tools([rowsTool])
-    .build();
+  const builder = Agent.create({ provider, model: 'm', maxIterations: iterations + 5 }).tools([
+    rowsTool,
+  ]);
+  if (keepRecentTurns !== undefined) builder.window(slidingWindow({ keepRecentTurns }));
+  const agent = builder.build();
   const encode = TextEncoder.prototype.encode;
   const spy = vi
     .spyOn(TextEncoder.prototype, 'encode')
@@ -488,5 +492,17 @@ describe('the mint does work in proportion to what each call added', () => {
     expect(large.sha / small.sha).toBeLessThan(5);
     expect(large.encode / small.encode).toBeGreaterThan(3);
     expect(large.encode / small.encode).toBeLessThan(5);
+  });
+
+  it('WORK COUNT: a window that drops a turn on every call does not make the kept turns new', async () => {
+    const { mints } = await mintWork(16, 4);
+    const beforeTheWindow = mints[2]!;
+    const steady = mints.slice(6, -1);
+    // Each call adds one tool result and drops another. Hashing the four kept
+    // results again on every call would be more than four times the work.
+    for (const mint of steady) {
+      expect(mint.sha).toBeLessThan(beforeTheWindow.sha * 2);
+      expect(mint.encode).toBeLessThan(beforeTheWindow.encode * 2);
+    }
   });
 });

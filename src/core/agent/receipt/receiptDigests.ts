@@ -32,10 +32,10 @@
  *                text — a 1,000-row tool result is not held twice. Valid only while
  *                the object's own fields are the values they were: every field
  *                is compared by identity on each hit, and a mismatch derives
- *                again. Committed state is never edited in place (footprintjs's
- *                immutable-after-swap law), so a hit is the common case — the
- *                agent's history hands the mint the same message objects call
- *                after call.
+ *                again. A hit is the common case: the call stage gives a
+ *                message that did not change the object the previous call used
+ *                (`../messageReuse.ts`), so the mint sees the same message
+ *                objects call after call.
  *
  * ── WHAT IT DOES NOT CHANGE ─────────────────────────────────────────────────
  * Every hash a receipt carries is the hash it carried before this memo existed:

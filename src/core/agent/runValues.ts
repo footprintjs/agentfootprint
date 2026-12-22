@@ -13,6 +13,7 @@ import type { FindingsLedger } from './findings/types.js';
 import type { FoldedSpan } from './window/types.js';
 import type { buildSeedStage, PendingResumeHistory } from './stages/seed.js';
 import { createReceiptDigests, type ReceiptDigests } from './receipt/receiptDigests.js';
+import { createMessageReuse, type MessageReuse } from './messageReuse.js';
 import { createEvictedTurnsHandle, type EvictedTurnsHandle } from './window/evictedTurns.js';
 import type { buildCallLLMStage } from './stages/callLLM.js';
 import type { buildWindowStage } from './stages/window.js';
@@ -88,6 +89,7 @@ export interface AgentRunValues extends RunnerCoreValues {
   readonly contextBaseline: ContextBaselineHolder;
   sourceConsultation?: SourceConsultation;
   readonly receiptDigests: ReceiptDigests;
+  readonly messageReuse: MessageReuse;
   readonly evictedTurnsHandle?: EvictedTurnsHandle;
   callLLM?: ReturnType<typeof buildCallLLMStage>;
   window?: ReturnType<typeof buildWindowStage>;
@@ -113,6 +115,7 @@ export function createAgentRunValues(options: {
       ...(options.sourceNotConsulted === true && { currentImplementations: new Map() }),
     },
     receiptDigests: createReceiptDigests(),
+    messageReuse: createMessageReuse(),
     contextBaseline: {},
     ...(options.window && { evictedTurnsHandle: createEvictedTurnsHandle() }),
   };

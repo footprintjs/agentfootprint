@@ -155,6 +155,15 @@ function contracts(ft, cause, paths, canonical) {
       const redacted = [{ ...log[0], redactedPaths: ['input'], overwrite: { input: 'REDACTED' } }];
       assert.ok(ft.commitValueAtWithBasis(redacted, 0, 'input').basis.includes('redacted'));
     },
+    'foottrace:deepEqual': () => {
+      const call = () => ({ role: 'assistant', toolCalls: [{ id: 'c1', args: { k: [1, null] } }] });
+      const changed = call();
+      changed.toolCalls[0].args.k.push(2);
+      assert.equal(ft.deepEqual(call(), call()), true);
+      assert.equal(ft.deepEqual(call(), changed), false);
+      assert.equal(ft.deepEqual(call(), { ...call(), outcome: 'failed' }), false);
+      assert.equal(ft.deepEqual({ content: '1' }, { content: 1 }), false);
+    },
     'foottrace:elementProvenance': () => {
       assert.equal(ft.elementProvenance(births, 'history', 1).runtimeStageId, 'append#1');
       assert.equal(ft.elementProvenance(births, 'history', 2), undefined);
