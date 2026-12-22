@@ -215,21 +215,52 @@ without gaps.
 A result that both checks and rules out a required source, subject, filter,
 time window or location cannot support a match. For example, a restart in A
 can establish presence across A and B if only B was skipped. It cannot do so
-if the result also says it skipped the requested week. In a declared search,
-name the gap with its exact label (for example, `log: B`) or declare it in
-`search.gaps`. The checker also recognizes a checked value, argument and
-value, or declared alias. When the skipped part is unclear, a match can be
-delivered with a coverage warning. Both `log: A, last hour` and
-`log: last hour of A` leave the standing at `not-sure`.
+if the result also says it skipped the requested week.
+
+Name a skipped place the way the question or the call names it, for example
+`log: B`. The checker also recognizes `log B`, `B`, the words declared in
+`said` and the names that the tool gives for the same `id` in `resolved`.
+`Orders` and `orders` are one name. A short name, a mixed-case name such as
+`iPhone` and a name with a digit keep their case, so `ORD-1` and `ord-1` are
+two.
+
+If more than one log shares a name, send its unique ID. An exact ID takes
+priority over names and aliases. An exact spelling takes priority over a
+case-insensitive match. If equally good matches identify different logs,
+the search cannot establish which log was checked. Enforcement withholds
+the answer. Reordering the same records cannot resolve the ambiguity.
+Multiple rows for one ID contribute all their names.
+
+Every gap reported through `notChecked`, `cannotCover` or `search.gaps`
+keeps a visible warning. For example, a confirmed restart in A can answer
+“Any restart in A or B?” when B was skipped. The answer is delivered with
+`not-sure` because the search has a gap. This includes gaps described under
+unfamiliar names and restrictions outside the request. A page limit alone
+still permits a verified match on the page that was read.
+
+Use `search.gaps` for a fixed limitation. If a restriction names filter
+values, record them in `bears`, for example
+`{ filter: 'city', values: ['Boston'] }`. When Boston is the only searched
+city, that restriction prevents the search from establishing a match.
+Changing its description to the name of another log cannot remove it.
+A Denver restriction still leaves a warning alongside a Boston match.
+Keep a separate record of the fact's source if you need to establish
+which individual log contained a match. A Boolean for the whole call
+cannot establish that attribution.
 
 For a search with a time argument, report the actual read in
 `period.queried`. Only then can the library check the read against the
 requested time. Declare the tool's `period` format and give each time argument the `period` role. If it needs a
 zone, give the zone argument the `period` role and include it in `asked`.
+The question and the call may write one window in two ways, such as `2h` and
+`120m`, or `10:00Z` and `04:00-06:00` on the same day.
 The library applies the existing time check at dispatch. Clock tolerance
-cannot bridge disjoint windows. Without a reported read, only the search
-arguments can be compared. A search without a time argument cannot
-establish a requested time, even if its answer earns `known`.
+cannot bridge disjoint windows. Each end of an absolute window may be one
+millisecond off, unless the tool declares its `resolution`. Without a reported
+read, only the search arguments can be compared. A search without a time
+argument cannot establish a requested time, even if its answer earns `known`.
+Neither can a plain list of places, even if the tool reports
+`period.queried`. For a question about time, declare the search.
 
 Use a trusted local tool. Searches declared by MCP servers or
 `.toolProvider()` cannot establish support. With any `redact` option, or

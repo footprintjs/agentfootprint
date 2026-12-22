@@ -63,12 +63,15 @@ export class SearchRun {
     if (status === 'partial' || status === 'pending' || status === 'absent') this.status = status;
   }
 
-  compose(call: SearchCall, accepted: boolean) {
+  compose(call: SearchCall, accepted: boolean, ambiguous = false) {
     if (call.toolName !== this.name || call.toolCallId !== this.id) return;
     if (!accepted || !this.args || this.args !== argumentsAtEntry(call.args) || this.declaration) {
       this.invalid = true;
       return;
     }
+    // Keep the committed row so this gets a scope refusal, not a missing
+    // search. No declaration or reusable checkpoint can support a tie.
+    if (ambiguous) return;
     const { resultId, search, hostFilled, period, dispatchedAt } = call;
     this.declaration = { resultId, search, hostFilled, period, dispatchedAt };
   }
@@ -111,12 +114,13 @@ export class SearchRun {
     this.record(rows);
     if (!this.basis) return;
     const { index, row, declaration } = this.basis;
+    if (!declaration && 'composed' in row) return;
     const dispatched = declaration?.dispatchedAt ?? '';
     const status = this.status ?? '';
     // Previous trial pins could not distinguish an omitted period from a
     // malformed one. A restored run has no original envelope to check again.
     const material = stableJson([
-      'search-pin-v3',
+      'search-pin-v5',
       plan,
       sent,
       body,

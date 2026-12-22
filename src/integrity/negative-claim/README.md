@@ -77,7 +77,8 @@ budget rules; the built-in packs and their hash remain unchanged.
 **Same search** (`readings.ts`) means the same COMPOSED executed scope — filters in effect,
 defaults as if sent, fixed qualifiers, host-filled identities by reference, a period by its
 executed dispatch span, the page — never the model-visible arguments alone. Two spellings of
-one span share a key; the same relative window at different dispatch instants does not. Whether a call
+one span or one absolute instant share a key; the same relative window at different dispatch
+instants does not. Whether a call
 READ is the caller's to say (`TurnCall.effect`; undeclared = not a read).
 
 **One owner each.** The rows are #199's `ComposedCoverage` (`semantics/coverage/composedCoverage.ts`)

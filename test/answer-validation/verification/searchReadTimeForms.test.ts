@@ -34,6 +34,7 @@ function decisions(
     sent?: Args;
     held?: DeclaredPeriod['held'];
     arguments?: ToolSearch['arguments'];
+    gap?: string;
   } = {},
 ) {
   const declaration = {
@@ -53,6 +54,7 @@ function decisions(
       readArgument(arg, options.sent ?? asked),
     ]),
   });
+  const { gap } = options;
   const row: ComposedCoverage = {
     kind: 'ledger',
     composed: 'local',
@@ -61,9 +63,9 @@ function decisions(
     toolName: 'audit',
     iteration: 1,
     checked,
-    complete: true,
-    gaps: [],
-    notChecked: [],
+    complete: gap === undefined,
+    gaps: gap === undefined ? [] : [{ kind: 'prose', what: gap }],
+    notChecked: gap === undefined ? [] : [{ what: gap }],
     cannotCover: [],
     ...(queried && { period: { queried, held: options.held ?? held } }),
   };
@@ -143,6 +145,41 @@ it.each(shapes)('checks the actual read for %s', (_, asked, period, expected) =>
   expect(decisions(asked, period, shift(1, 0))).toEqual(narrower);
   expect(decisions(asked, period, shift(-5, 0))).toEqual(wider);
   expect(decisions(asked, period, shift(-1, -1))).toEqual(other);
+});
+
+it.each([
+  ['no fraction', { from: '2026-12-21T10:00:00Z', to: '2026-12-21T12:00:00Z' }],
+  ['a zero offset', { from: '2026-12-21T10:00:00+00:00', to: '2026-12-21T12:00:00+00:00' }],
+  ['another zone', { from: '2026-12-21T04:00:00-06:00', to: '2026-12-21T06:00:00-06:00' }],
+])('takes equal instants as one window when written with %s', (_, spelled) => {
+  const period = bounds('iso', 'exclusive');
+  expect(decisions(two, period, two, { sent: spelled })).toEqual(same);
+  expect(decisions(spelled, period, two, { sent: two })).toEqual(same);
+  // What the tool really read still decides.
+  expect(decisions(two, period, day, { sent: spelled })).toEqual(other);
+});
+
+it.each([
+  { from: '2026-12-21T10:00:00-06:00', to: '2026-12-21T12:00:00-06:00' },
+  { from: '2026-12-21T10:00:00.000001Z', to },
+  { from: '2026-12-20T10:00:00Z', to: '2026-12-20T12:00:00Z' },
+])('keeps a call for other instants apart (%j)', (sent) => {
+  expect(decisions(two, bounds('iso', 'exclusive'), two, { sent })).toEqual(other);
+});
+
+it.each([
+  ['2h', '2h', '2h'],
+  ['2h', '120m', '2h'],
+  ['2h', '120m', '120m'],
+  ['120m', '2h', '120m'],
+])('asked %s, called %s: a skipped window %s is the window that ran', (asked, sent, gap) => {
+  const options = { sent: { window: sent }, gap: 'window: ' + gap };
+  const incomplete = Array(3).fill('search-incomplete');
+  expect(decisions({ window: asked }, lookback, two, options)).toEqual([
+    'search-other',
+    ...incomplete,
+  ]);
+  expect(decisions({ window: asked }, lookback, two, { sent: options.sent })).toEqual(same);
 });
 
 it('honors the declared end edge and rejects a read even one nanosecond before the start', () => {

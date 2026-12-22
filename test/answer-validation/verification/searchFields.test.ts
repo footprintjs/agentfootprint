@@ -73,7 +73,12 @@ async function cell(o: Case, expected: boolean) {
     expected ? 'checked-pass' : 'unreachable',
   );
   expect(delivered).toBe(expected);
-  expect(assessment?.standing).toBe(expected ? 'known' : 'not-sure');
+  const gap =
+    o.listed?.notChecked?.length ||
+    o.listed?.cannotCover?.length ||
+    o.declared?.gaps?.length ||
+    o.gap;
+  expect(assessment?.standing).toBe(expected && !gap ? 'known' : 'not-sure');
 }
 describe.each([false, true])('search results, served=%s', (served) => {
   for (const [i, body] of answers.entries()) {
@@ -87,6 +92,7 @@ describe.each([false, true])('search results, served=%s', (served) => {
     });
   }
   const listed = { checked: ['A'], notChecked: ['B', 'unapproved'] };
+  const onlyB = { checked: ['A'], notChecked: ['B'] };
   it.each(['strict', 'review'] as const)(
     'keeps the total unresolved in %s delivery',
     async (delivery) => {
@@ -142,19 +148,19 @@ describe.each([false, true])('search results, served=%s', (served) => {
     const { assessment, report } = await verify({
       body: { restarted: true },
       served,
-      listed,
+      listed: onlyB,
       unrelated: true,
     });
     expect(report.status).toBe('passed');
     expect(assessment?.standing).toBe('not-sure');
-    expect(assessment?.reasons.find((r) => r.reason === 'coverage-gap')?.witness).toHaveLength(1);
+    expect(assessment?.reasons.find((r) => r.reason === 'coverage-gap')?.witness).toHaveLength(2);
   });
   it.each([true, false])('honors an inverted absence sentinel %s', async (allClear) => {
     await cell(
       {
         served,
         body: { allClear },
-        listed,
+        listed: onlyB,
         fields: [
           { key: 'allClear', kind: 'boolean', from: 'search', asked: places, nothingFound: true },
         ],
@@ -294,7 +300,7 @@ describe.each([false, true])('binding coverage, served=%s', (served) => {
     const { saved } = await verify({
       body: { restarted: true },
       served,
-      listed: { checked: ['A'], notChecked: ['B'] },
+      listed: { checked: ['A'] },
     });
     expect(assessAnswer(saved).standing).toBe('known');
     const moved = structuredClone(saved);

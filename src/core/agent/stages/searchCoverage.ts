@@ -217,7 +217,11 @@ export function buildSearchCoverage(runIdOf: RunIdOf): SearchCoverageFunnel {
         ...(boundary.status !== undefined && { status: boundary.status }),
       };
       const out = composeSearchCoverage(searchCall, value);
-      servedRun(scope)?.search?.compose(searchCall, out?.outcome === 'composed');
+      servedRun(scope)?.search?.compose(
+        searchCall,
+        out?.outcome === 'composed',
+        out?.outcome === 'composed' && out.ambiguous,
+      );
       if (out === undefined) return undefined;
       if (out.outcome === 'declined') {
         warnDeclined(call.toolName);

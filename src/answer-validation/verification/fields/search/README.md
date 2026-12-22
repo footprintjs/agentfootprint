@@ -19,17 +19,23 @@
   Keep the answer layer enabled to retain execution status.
   Served-message comparisons require uninterrupted live observation.
 - [Relation](relation.ts) composes the trusted question using the tool's own
-  defaults, then compares it with the recorded scope. A plain list uses exact
-  names. Declared searches match a checked facet by its label, declared
-  alias, value or argument and value. A surviving member of each requested
-  population can still support a match. An unclear exclusion retains a
-  warning without copying tool prose into the assessment.
+  defaults, then compares it with the recorded scope. One key decides whether
+  two parts are the same (`readings.ts` · `partKey`). In a plain list only the
+  exact name earns credit. A surviving member of each requested population can
+  still support a match.
   [Read time](readTime.ts) compares a reported read to the request at
   dispatch using the declared time format. The actual intervals must
   intersect before clock tolerance applies. The rule table treats presence, absence and totals independently.
-- [Report](report.ts) can downgrade a match before required paths and requested
-  facts are judged. The standing fold checks the link before skipping a
-  redundant warning. Missing names come only from the approved request.
+- [Gaps](gaps.ts) uses the same keys to check exclusions. A typed filter
+  restriction takes precedence over its description. Omitting the values
+  restricts the entire filter. For a list, restrictions combine across
+  entries. A positive match requires a possible remaining value. Tool-reported gaps
+  always keep a warning, even if a separate location supports a match.
+  [Binding](../../../../semantics/coverage/search/binding.ts) joins names
+  only within one argument and ID. Equal matches on distinct IDs leave
+  the population unresolved. Earlier checkpoints cannot supply this proof.
+- [Report](report.ts) checks the recorded coverage before crediting the
+  comparison. Only approved names from the request can appear in the report.
 
 See the [scripted Agent cases](../../../../../test/answer-validation/verification/searchFields.test.ts)
 for both readers, strict and review delivery and reopening the recording.

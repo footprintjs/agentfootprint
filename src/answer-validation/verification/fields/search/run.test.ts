@@ -85,8 +85,10 @@ it('requires a new investigation for a pre-period-check checkpoint', () => {
   const args = { log: 'A' };
   const old = ['p', stableJson(args), 'b', 0, row, null, ''];
   const pin = run().pin([row], 'b', 'p', args);
-  expect(pin).toBe('0///' + sha256Hex(stableJson(['search-pin-v3', ...old])!));
+  expect(pin).toBe('0///' + sha256Hex(stableJson(['search-pin-v5', ...old])!));
   expect(pin).not.toBe('0///' + sha256Hex(stableJson(old)!));
+  for (const version of ['search-pin-v3', 'search-pin-v4'])
+    expect(pin).not.toBe('0///' + sha256Hex(stableJson([version, ...old])!));
   const malformed = run();
   malformed.observeStatus('audit', 'one', undefined, { af_coverage: { period: { queried: {} } } });
   expect(malformed.pin([row], 'b', 'p', args)).toBeUndefined();

@@ -27,7 +27,8 @@ export function stableJson(value: unknown): string | undefined {
     if (Array.isArray(input)) return input.map(canonical);
     if (input !== null && typeof input === 'object') {
       const source = input as Record<string, unknown>;
-      const out: Record<string, unknown> = {};
+      // No prototype: a key named "__proto__" is data here, and must not vanish from the spelling.
+      const out: Record<string, unknown> = Object.create(null);
       for (const key of Object.keys(source).sort()) {
         const next = canonical(source[key]);
         if (next === undefined) continue;

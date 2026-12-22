@@ -103,9 +103,10 @@ function checkScope(c: GeneratedCase) {
     period: facts.period,
   };
   const limit = searchLimit(readTime, field, value, row, call);
-  if (limit && (!limit.reason || !scopeFailure.test(limit.reason)))
+  if (limit?.reason && !scopeFailure.test(limit.reason))
     throw new Error(JSON.stringify({ c, limit }));
-  expect(!limit, JSON.stringify(c)).toBe(approved(c));
+  expect(!limit?.reason, JSON.stringify(c)).toBe(approved(c));
+  expect(!!limit?.unplaced, JSON.stringify(c)).toBe(approved(c) && c.gaps.length > 0);
 }
 
 const ask = defineTool({
@@ -199,6 +200,16 @@ async function checkEnforcement(c: GeneratedCase, signal: AbortSignal) {
         : { disposition: 'unreachable', reason: expect.stringMatching(scopeFailure) },
     );
     expect(delivered, where).toBe(approved(c));
+    // Complete search fields can still have independent warnings, such as
+    // an assumed argument. Check the gap itself when the tool reports one.
+    if (delivered && c.gaps.length) {
+      const assessment = await agent.assessment();
+      expect(assessment?.standing, where).toBe('not-sure');
+      expect(
+        assessment?.reasons.map((r) => r.reason),
+        where,
+      ).toContain('coverage-gap');
+    }
   } finally {
     await agent.shutdown();
   }

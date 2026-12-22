@@ -90,11 +90,11 @@ async function verify(o: Case) {
     args,
   }));
   const properties =
-    declared?.arguments.map(({ name }) => [
+    declared?.arguments.map(({ name, role }) => [
       name,
-      name === 'log'
+      name === 'log' || name === 'level' || role === 'population'
         ? { type: 'array', items: { type: 'string' } }
-        : { type: name === 'page' ? 'number' : 'string' },
+        : { type: name === 'page' ? 'number' : name === 'unit' ? 'object' : 'string' },
     ]) ?? [];
   const builder = Agent.create({
     model: 'offline',

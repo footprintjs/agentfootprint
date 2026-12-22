@@ -13,6 +13,7 @@ import { projectionOf } from '../enrollment.js';
 import type { SearchEvidence } from './run.js';
 import type { DeclaredCoverage } from '../../../../semantics/coverage/types.js';
 import type { readTime as compareReadTime } from './readTime.js';
+import { reportedGap } from './gaps.js';
 import { searchLimit, spoiledMatch } from './relation.js';
 
 type SearchCoverage = NonNullable<AnswerValidationReport['searchCoverage']>;
@@ -34,9 +35,9 @@ function digest(
     const check = checks[checkIndex];
     return check && [check.id, check.path, check.disposition, check.reason];
   });
-  // Earlier drafts did not bind read windows and ambiguous gaps under these rules.
+  // Earlier drafts could bind a conflicting identity by row order or erase a gap.
   // Preserve their original events without giving them new support on replay.
-  const encoded = stableJson(['search-status-v3', rowHash, index, fields, decisions, candidate]);
+  const encoded = stableJson(['search-status-v5', rowHash, index, fields, decisions, candidate]);
   return encoded && rowHash + '.' + sha256Hex(encoded);
 }
 
@@ -162,7 +163,7 @@ export function retainedSearch(report: unknown, rows: unknown) {
       fields.every((f) => checks[f.checkIndex]?.disposition === 'checked-pass' && !f.unplaced);
     // Earlier trials bound the exact row but only compared population gaps.
     // A faithful recording can still contain an unsupported decision.
-    if (supported && (row.kind !== 'ledger' || spoiledMatch(row))) return;
+    if (supported && (row.kind !== 'ledger' || reportedGap(row) || spoiledMatch(row))) return;
     const missing = fields.flatMap((field) => field.missing ?? []);
     return { coverageIndex, supported, missing };
   } catch {

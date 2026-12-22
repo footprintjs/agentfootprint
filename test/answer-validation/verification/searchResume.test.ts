@@ -17,6 +17,8 @@ const A = { log: ['A'] };
 const lookup = { toolCalls: [{ id: 'lookup', name: 'audit', args: A }] };
 const ask = { toolCalls: [{ id: 'operator', name: 'ask', args: {} }] };
 const both = ['A', 'B'];
+const reordered = <T extends object>(value: T) =>
+  Object.fromEntries(Object.entries(value).reverse()) as T;
 type Saved = {
   toolCallLedger: { calls: { callId: string }[] };
   coverageDeclared: {
@@ -46,6 +48,7 @@ interface Case {
   absentIn?: string[];
   gap?: boolean;
   wider?: boolean;
+  rebuilt?: boolean;
   served?: boolean;
   edit?: (state: Saved) => void;
 }
@@ -57,6 +60,12 @@ async function check(o: Case) {
   const events: string[] = [];
   const reads: string[] = [];
   let denied = false;
+  const field = {
+    key: 'restarted',
+    kind: 'boolean',
+    from: 'search',
+    asked: o.absentIn ? both : o.named ? ['A'] : o.wider ? { log: both } : A,
+  } as const;
   const make = (restored: boolean) =>
     Agent.create({
       model: 'offline',
@@ -124,14 +133,7 @@ async function check(o: Case) {
           revision: 'r1',
           source: { mode: 'tool', name: 'audit' },
           ...(o.served && { projection: 'served' as const }),
-          fields: [
-            {
-              key: 'restarted',
-              kind: 'boolean',
-              from: 'search',
-              asked: o.absentIn ? both : o.named ? ['A'] : o.wider ? { log: both } : A,
-            },
-          ],
+          fields: [restored && o.rebuilt ? reordered(field) : field],
           allowed: (id) => !denied && (id === undefined || id === 'lookup' || id === 'other'),
           read: (occurrence) => {
             reads.push(occurrence);
@@ -195,6 +197,12 @@ for (const fresh of [false, true])
       },
     );
   }
+it('resumes when the host rebuilds the same request with its keys in another order', async () => {
+  expect(await check({ fresh: true, rebuilt: true })).toMatchObject({
+    delivered: true,
+    standing: 'known',
+  });
+});
 it.each([false, true])('restores a named-place lookup on a new agent for %s', async (present) => {
   expect(await check({ fresh: true, named: true, present })).toMatchObject({
     delivered: true,

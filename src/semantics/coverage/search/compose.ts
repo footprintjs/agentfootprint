@@ -34,7 +34,7 @@
 
 import type { PeriodShapes } from '../../../time/periodForm.js';
 import type { ToolResultStatus } from '../../toolOutcome.js';
-import type { ComposedItem } from '../composedCoverage.js';
+import { bindPopulation } from './binding.js';
 import { readCoverageResult, type CoverageFacts, type CoverageReading } from '../read.js';
 import { readSearchDoor, type DoorFacts } from './door.js';
 import { composeChecked } from './facets.js';
@@ -75,6 +75,8 @@ export interface SearchCall {
 export type SearchComposition =
   | {
       readonly outcome: 'composed';
+      /** Conflicting IDs cannot establish which population was searched. */
+      readonly ambiguous?: true;
       /** What the model is served: the composed absence, or the value as returned. */
       readonly value: unknown;
       readonly reading: CoverageReading;
@@ -118,14 +120,14 @@ export function composeSearchCoverage(
   const readings = call.search.arguments.map(
     (arg) => [arg, readArgument(arg, call.args, call.hostFilled)] as const,
   );
-  const checked: readonly ComposedItem[] = composeChecked({
+  const items = composeChecked({
     search: call.search,
     readings,
-    ...(facts.resolved !== undefined && { resolved: facts.resolved }),
     ...(facts.period !== undefined && { resultPeriod: facts.period }),
     ...(call.period !== undefined && { period: call.period }),
     ...(call.dispatchedAt !== undefined && { dispatchedAt: call.dispatchedAt }),
   });
+  const { checked, ambiguous } = bindPopulation(items, facts.resolved, call.search.arguments);
   const { gaps, notChecked, cannotCover } = composeGaps({
     search: call.search,
     readings,
@@ -133,7 +135,13 @@ export function composeSearchCoverage(
     ...(facts.paging !== undefined && { paging: facts.paging }),
     ...(facts.period !== undefined && { period: facts.period }),
     ...(call.status !== undefined && { status: call.status }),
-    handNotChecked: facts.handNotChecked,
+    handNotChecked: [
+      ...facts.handNotChecked,
+      ...Array.from(ambiguous, (argument) => ({
+        what: argument + ': ambiguous identity',
+        why: 'Multiple IDs match the same name',
+      })),
+    ],
     handCannotCover: facts.handCannotCover,
   });
   const complete =
@@ -161,6 +169,7 @@ export function composeSearchCoverage(
   };
   return {
     outcome: 'composed',
+    ...(ambiguous.size && { ambiguous: true as const }),
     value,
     reading: {
       ...(facts.door === 'declared-absence' && { status: 'absent' as const }),

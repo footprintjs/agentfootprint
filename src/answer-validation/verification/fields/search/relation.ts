@@ -1,18 +1,18 @@
 import {
+  partKey,
   scopeRelation,
-  sameValue,
-  spellValue,
   type ScopeRelation,
 } from '../../../../integrity/negative-claim/readings.js';
 import { periodVerdict } from '../../../../semantics/coverage/period.js';
 import {
   isComposedCoverage,
-  type ResolvedEntity,
+  type ComposedItem,
 } from '../../../../semantics/coverage/composedCoverage.js';
-import { composeChecked, valueText } from '../../../../semantics/coverage/search/facets.js';
+import { composeChecked } from '../../../../semantics/coverage/search/facets.js';
 import { readArgument } from '../../../../semantics/coverage/search/inEffect.js';
 import type { SearchCall } from '../../../../semantics/coverage/search/compose.js';
 import type { DeclaredCoverage } from '../../../../semantics/coverage/types.js';
+import { excludedFacet, excludedName, gapsOf, reportedGap } from './gaps.js';
 import type { readTime as compareReadTime } from './readTime.js';
 import { displayPlace, type SearchField } from './plan.js';
 
@@ -29,13 +29,14 @@ interface Scope {
 
 function listed(asked: readonly string[], row: DeclaredCoverage): Scope | undefined {
   if (isComposedCoverage(row)) return;
-  const excluded = [...row.notChecked, ...row.cannotCover].map((item) => item.what);
+  // Only the exact name earns credit. An exclusion counts in any spelling.
   const checked = new Set(row.checked.map((item) => item.what));
+  const disowned = excludedName(row);
   // An empty set is a subset of every request, but proves no positive.
   // A tool that also disowns a place cannot locate its match there.
-  const missing = asked.filter((p) => !checked.has(p) || excluded.includes(p));
+  const missing = asked.filter((p) => !checked.has(p) || disowned(p));
   const inside = [...checked].every((p) => asked.includes(p));
-  const usable = checked.size > 0 && !excluded.some((p) => checked.has(p));
+  const usable = checked.size > 0 && ![...checked].some(disowned);
   return {
     relation: !usable
       ? 'other'
@@ -46,94 +47,18 @@ function listed(asked: readonly string[], row: DeclaredCoverage): Scope | undefi
       : inside
       ? 'narrower'
       : 'other',
-    finished: !excluded.length,
+    finished: !gapsOf(row).length,
     missing,
-    // The tool wrote both lists in its own words, so another name is another place.
-    unplaced: false,
+    unplaced: reportedGap(row),
   };
-}
-
-interface Facet {
-  readonly what: string;
-  readonly facet?: string;
-  readonly argument?: string;
-  readonly value?: unknown;
-  readonly said?: readonly string[];
-  readonly resolved?: ResolvedEntity;
-}
-
-/** The ways a tool may write one part of its search: the full label, "log A", the bare
- * value, or one of the words it declared. */
-function namesOf({ what, argument, value, said = [], resolved }: Facet) {
-  const values = value === undefined ? [] : [valueText(value)];
-  if (resolved)
-    values.push(
-      resolved.id,
-      ...(resolved.name ? [resolved.name] : []),
-      ...(resolved.aliases ?? []),
-    );
-  return [
-    what,
-    ...said,
-    ...values.flatMap((v) => (argument ? [v, `${argument} ${v}`, `${argument}: ${v}`] : [v])),
-  ];
-}
-
-// Use the scope comparator's name rule for each value, even if the
-// argument name contains a digit (which otherwise makes a name literal).
-function nameKeys(label: string) {
-  const keys = [spellValue(label)];
-  const text = label.trim();
-  const split = text.search(/\s/u);
-  if (split > 0) keys.push(JSON.stringify([text.slice(0, split), spellValue(text.slice(split))]));
-  return keys;
-}
-
-function excludedFacet(row: DeclaredCoverage) {
-  const gaps = [...row.notChecked, ...row.cannotCover];
-  if (!isComposedCoverage(row)) {
-    const exact = new Set(gaps.map(({ what }) => what));
-    return ({ what }: Facet) => exact.has(what);
-  }
-  const excluded = new Set(gaps.flatMap(({ what }) => nameKeys(what)));
-  return (p: Facet) => namesOf(p).some((name) => nameKeys(name).some((key) => excluded.has(key)));
-}
-
-/** For a declared search the library writes what was checked, from the call. A gap that the tool
- * adds in its own words may then name no part of the search, no requested place and no other
- * value of a place argument. Nobody can tell what it leaves out, so a match beside it may be
- * delivered but the general gap warning has to stay. */
-function unplacedGap(
-  gaps: readonly { readonly what: string }[],
-  known: readonly Facet[],
-  places: readonly string[],
-) {
-  const names = new Set(known.flatMap(namesOf).flatMap(nameKeys));
-  return gaps.some(({ what }) => {
-    if (nameKeys(what).some((key) => names.has(key))) return false;
-    // Only a complete label with a single identifier denotes a distinct place.
-    // A prefix alone cannot locate a skipped slice of a search. In particular,
-    // "log: last hour of A" is no clearer than "log: A, last hour".
-    return !places.some((key) => {
-      const prefix = key + ': ';
-      if (!what.startsWith(prefix)) return false;
-      const id = what.slice(prefix.length);
-      return (
-        /^[a-z0-9][a-z0-9_-]*$/iu.test(id) &&
-        !/^(?:any|all)$/iu.test(id) &&
-        !names.has(spellValue(id))
-      );
-    });
-  });
 }
 
 /** A place the tool gave up on leaves the search narrower. It spoils a match only when
  * no other place is left. An excluded source, subject, filter or window always does. */
-export function spoiledMatch(row: DeclaredCoverage) {
-  const disowned = excludedFacet(row);
+export function spoiledMatch(row: DeclaredCoverage, disowned = excludedFacet(row)) {
   const excluded = new Set<string | undefined>();
   const remaining = new Set<string | undefined>();
-  for (const item of row.checked as readonly Facet[]) {
+  for (const item of row.checked as readonly ComposedItem[]) {
     if (disowned(item)) {
       if (item.facet !== 'population') return true;
       excluded.add(item.argument);
@@ -163,7 +88,6 @@ function composed(
   )
     return;
   const { search, hostFilled, period, dispatchedAt } = declaration;
-  const disowned = excludedFacet(row);
   // Paging, caps and output formatting do not define the population. Their
   // limits remain gaps on the actual row, even when both scopes are equal.
   const args = search.arguments.filter(({ role }) => !['page', 'cap', 'inert'].includes(role));
@@ -179,11 +103,15 @@ function composed(
   )
     return;
   const question = composeChecked({ search, readings, period, dispatchedAt });
+  const disowned = excludedFacet(row, question);
   const { relation } = scopeRelation(
     { toolName: row.toolName, arguments: {}, row },
     { toolName: row.toolName, arguments: {}, scope: question },
     undefined,
   );
+  const read = row.checked.filter((p) => !disowned(p));
+  const keys = new Set(read.map(partKey));
+  const everywhere = new Set(read.flatMap((p) => (p.any ? [p.argument] : [])));
   // Only explicitly requested population names are displayable. Never
   // repeat another filter, a default or a tool's free-form explanation.
   const missing = question.flatMap((item) =>
@@ -191,13 +119,8 @@ function composed(
     item.from === 'call' &&
     args.some((a) => a.name === item.argument && a.role === 'population') &&
     displayPlace(item.value) &&
-    !row.checked.some(
-      (p) =>
-        p.facet === 'population' &&
-        !disowned(p) &&
-        p.argument === item.argument &&
-        (p.any || sameValue(p.value, item.value)),
-    )
+    !everywhere.has(item.argument) &&
+    !keys.has(partKey(item))
       ? [item.value]
       : [],
   );
@@ -209,16 +132,15 @@ function composed(
     ? readTime?.(Object.fromEntries(inEffect), times, row, declaration)
     : 'same';
   if (!time) return;
-  const place = relation === 'same' && row.checked.some(disowned) ? 'narrower' : relation;
+  const place = relation === 'same' && read.length < row.checked.length ? 'narrower' : relation;
   return {
-    relation: spoiledMatch(row) ? 'other' : both(place, time),
+    relation: spoiledMatch(row, disowned) ? 'other' : both(place, time),
     finished: row.complete === true && row.gaps.length === 0,
     missing,
-    unplaced: unplacedGap(
-      row.gaps.filter((gap) => gap.kind === 'prose'),
-      [...row.checked, ...question],
-      args.flatMap((a) => (a.role === 'population' ? [a.name] : [])),
-    ),
+    // The warning belongs to the observation. No interpretation of a
+    // description may waive it. Mechanical limits such as paging continue
+    // to constrain totals and absence independently of a positive match.
+    unplaced: reportedGap(row),
   };
 }
 

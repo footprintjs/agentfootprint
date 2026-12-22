@@ -24,11 +24,10 @@
  * compose no item; an unsent argument composes a gap instead (`gaps.ts`).
  */
 
+import { sameName } from '../../../lib/normalize.js';
 import type { ComposedItem, ComposedSpan } from '../composedCoverage.js';
 import type { DeclaredPeriod } from '../period.js';
-import { resolvedFor } from './binding.js';
 import type { ArgumentReading } from './inEffect.js';
-import type { ResolvedDeclaration } from './resultFacts.js';
 import { relativeSpan, resultSpan } from './span.js';
 import { valueWords } from './valueWords.js';
 import type { SearchArgument, ToolSearch } from './types.js';
@@ -39,7 +38,6 @@ export interface FacetInput {
   readonly search: ToolSearch;
   /** Each classified argument with its reading, in declaration order. */
   readonly readings: ReadonlyArray<readonly [SearchArgument, ArgumentReading]>;
-  readonly resolved?: readonly ResolvedDeclaration[];
   readonly resultPeriod?: DeclaredPeriod;
   readonly period?: PeriodShapes;
   /** When the call was dispatched — what a relative window is resolved at. */
@@ -62,11 +60,20 @@ export function valueText(value: unknown): string {
   }
 }
 
-/** Deep equality for the plain values a default may be. */
+/** A filter or source sent as a list of one value is that value. */
+export const soleValue = (value: unknown): unknown =>
+  Array.isArray(value) && value.length === 1 ? value[0] : value;
+
+/** The words declared for the value in effect. */
+const wordsFor = (arg: SearchArgument, value: unknown): readonly string[] | undefined =>
+  valueWords(arg.said, valueText(soleValue(value)));
+
+/** Deep equality for the plain values a default may be; text by the one name rule. */
 function sameValue(a: unknown, b: unknown): boolean {
   if (Array.isArray(a) && Array.isArray(b)) {
     return a.length === b.length && a.every((v, i) => sameValue(v, b[i]));
   }
+  if (typeof a === 'string' && typeof b === 'string') return sameName(a, b);
   return Object.is(a, b);
 }
 
@@ -87,13 +94,20 @@ function sourceItem(input: FacetInput): ComposedItem | undefined {
   if (entry === undefined) return { ...declared, from: 'tool' };
   const [arg, reading] = entry;
   const isDefault = (v: unknown): boolean =>
-    arg.whenOmitted !== undefined && sameValue(v, arg.whenOmitted);
+    arg.whenOmitted !== undefined && sameValue(soleValue(v), soleValue(arg.whenOmitted));
+  // The declared source by its own words and by those of the value that picks it.
+  const byDefault = (value: unknown) => ({
+    ...declared,
+    said: [...declared.said, ...(wordsFor(arg, value) ?? [])],
+    argument: arg.name,
+    value,
+  });
   switch (reading.kind) {
     case 'sent': {
       if (isDefault(reading.value)) {
-        return { ...declared, argument: arg.name, value: reading.value, from: 'call', quote: true };
+        return { ...byDefault(reading.value), from: 'call', quote: true };
       }
-      const words = valueWords(arg.said, valueText(reading.value));
+      const words = wordsFor(arg, reading.value);
       return {
         what: `${arg.name}: ${valueText(reading.value)}`,
         facet: 'source',
@@ -105,7 +119,7 @@ function sourceItem(input: FacetInput): ComposedItem | undefined {
       };
     }
     case 'default':
-      return { ...declared, argument: arg.name, value: reading.value, from: 'default' };
+      return { ...byDefault(reading.value), from: 'default' };
     case 'any':
       return { ...declared, from: 'tool' };
     case 'host':
@@ -143,9 +157,7 @@ function argumentItems(
   const values =
     arg.role === 'population' && Array.isArray(reading.value) ? reading.value : [reading.value];
   return values.map((value: unknown): ComposedItem => {
-    const words = arg.role === 'filter' ? valueWords(arg.said, valueText(value)) : undefined;
-    const resolved =
-      arg.role === 'population' ? resolvedFor(arg.name, value, input.resolved) : undefined;
+    const words = arg.role === 'filter' ? wordsFor(arg, value) : undefined;
     const span: ComposedSpan | undefined =
       arg.role === 'period'
         ? relativeSpan(arg.name, value, input.period, input.dispatchedAt)
@@ -156,8 +168,7 @@ function argumentItems(
       argument: arg.name,
       value,
       from,
-      ...((from === 'call' || resolved !== undefined) && { quote: true as const }),
-      ...(resolved !== undefined && { resolved }),
+      ...(from === 'call' && { quote: true as const }),
       ...(words !== undefined && { said: [...words] }),
       ...(span !== undefined && { span }),
     };

@@ -14,7 +14,7 @@ it.each(['the logs', 'restart requests', 'log: A', 'A', 'log: B'])(
       callOccurrenceKey: [1, 2, 3, 4, 0],
       kind: 'ledger',
       composed: 'local',
-      gaps: [],
+      gaps: [{ kind: 'prose', what }],
       checked: [
         { facet: 'source', what: 'the logs' },
         { facet: 'subject', what: 'restart requests' },
@@ -31,7 +31,7 @@ it.each(['the logs', 'restart requests', 'log: A', 'A', 'log: B'])(
     ];
     const decisions = checks.map((c) => [c.id, c.path, c.disposition, c.reason]);
     const inputs = [hash, 0, fields, decisions, candidateDigest];
-    const bindingDigest = hash + '.' + sha256Hex(stableJson(['search-status-v3', ...inputs])!);
+    const bindingDigest = hash + '.' + sha256Hex(stableJson(['search-status-v5', ...inputs])!);
     const report = {
       checks,
       candidateDigest,
@@ -54,6 +54,11 @@ it.each(['the logs', 'restart requests', 'log: A', 'A', 'log: B'])(
     prior.searchCoverage.bindingDigest =
       hash + '.' + sha256Hex(stableJson(['search-status-v2', ...inputs])!);
     expect(retainedSearch(prior, [row])).toBeUndefined();
-    expect(retainedSearch(report, [row])?.supported === true).toBe(what === 'log: B');
+    for (const version of ['search-status-v3', 'search-status-v4']) {
+      prior.searchCoverage.bindingDigest =
+        hash + '.' + sha256Hex(stableJson([version, ...inputs])!);
+      expect(retainedSearch(prior, [row])).toBeUndefined();
+    }
+    expect(retainedSearch(report, [row])?.supported).not.toBe(true);
   },
 );

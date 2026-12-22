@@ -1,5 +1,6 @@
 import { copyJson, ownData } from '../../../lib/boundedJson.js';
 import { sha256Hex } from '../../../lib/sha256.js';
+import { stableJson } from '../../../lib/stableJson.js';
 import type { AnswerToolCallsView } from '../../types.js';
 import { hostReadMatches } from './live.js';
 import type { SearchField } from './search.js';
@@ -58,7 +59,10 @@ function sourceSelector(input: Source, searches?: readonly SearchField[]) {
     throw new Error('Invalid tool field source.');
   // A checkpoint must not resume with a different tool or parent. Split the
   // digest between the two bounded selectors, keeping actual IDs out of reports.
-  const digest = sha256Hex(JSON.stringify([mode, key, ...(searches ? [searches] : [])]));
+  // The host may rebuild the same request with its keys in another order.
+  const request = stableJson([mode, key, ...(searches ? [searches] : [])]);
+  if (!request) throw new Error('Invalid tool field source.');
+  const digest = sha256Hex(request);
   return {
     source: source as unknown as Source,
     selector: { scope: 'source.' + digest.slice(0, 32), contract: 'fields.' + digest.slice(32) },

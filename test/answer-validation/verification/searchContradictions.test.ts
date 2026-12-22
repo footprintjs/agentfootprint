@@ -57,9 +57,9 @@ describe.each([false, true])('contradictory declared searches, served=%s', (serv
           period: { queried, held: queried },
           body: { restarted: true },
         });
-        const supported = label === 'log: B';
-        expect(delivered).toBe(supported);
-        expect(assessment.standing).toBe(supported ? 'known' : 'not-sure');
+        // Nobody asked about B, so the match may be delivered but the warning stays.
+        expect(delivered).toBe(label === 'log: B');
+        expect(assessment.standing).toBe('not-sure');
         expect(JSON.stringify([report, assessment.reasons])).not.toContain(label);
       },
     );
@@ -70,7 +70,8 @@ describe.each([false, true])('contradictory declared searches, served=%s', (serv
         body: { restarted: true },
       });
       expect(delivered).toBe(true);
-      expect(assessment.standing).toBe('known');
+      expect(assessment.standing).toBe('not-sure');
+      expect(assessment.reasons.map((r) => r.reason)).toContain('coverage-gap');
       saved.snapshot.sharedState.coverageDeclared[0][channel][0].what = 'week: 2026-W51';
       expect(assessAnswer(saved).standing).toBe('not-sure');
     });
