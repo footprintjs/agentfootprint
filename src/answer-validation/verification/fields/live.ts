@@ -34,9 +34,10 @@ export function servedRun(scope: object) {
   return scopes.get(scope);
 }
 
-/** Host reads and coverage must name the very same native occurrence. */
-export function hostSearchMatches(calls: AnswerToolCallsView, id: string) {
-  return views.get(calls)?.ownsHostSearch(id) === true;
+/** A direct host reading can stand alone. A search also needs the native occurrence. */
+export function hostReadMatches(calls: AnswerToolCallsView, id: string, needsSearch: boolean) {
+  const live = views.get(calls);
+  return live ? live.matchesHostRead(id, needsSearch) : !needsSearch;
 }
 
 export function servedSnapshot(calls: AnswerToolCallsView, reader: object, id: string) {
@@ -48,6 +49,7 @@ export function servedSnapshot(calls: AnswerToolCallsView, reader: object, id: s
 /** Owned by one fresh native component. No value or capability goes on chart state. */
 export class ServedRun {
   private entry?: Entry;
+  private directId?: string;
   search?: SearchRun;
   private snapshot?: ReturnType<typeof project>;
   private closed = false;
@@ -140,7 +142,7 @@ export class ServedRun {
 
   /** Capture the committed body after the library has added period notes.
    * This includes both normal dispatch and a lookup approved on resume. */
-  pinSearch(message: LLMMessage, rows: unknown, plan: string | undefined) {
+  pinSearch(message: LLMMessage, rows: unknown, plan: string | undefined, proposed: unknown) {
     if (
       !this.search ||
       !this.plan.hostRead ||
@@ -151,11 +153,16 @@ export class ServedRun {
       readCallOccurrenceKey(message) !== this.entry?.nativeKey
     )
       return;
-    return this.search.pin(rows, bodyDigest(toolBytesOf(message)), plan);
+    return this.search.pin(rows, bodyDigest(toolBytesOf(message)), plan, proposed);
   }
 
-  ownsHostSearch(id: string) {
-    return this.plan.hostRead && this.entry?.id === id && this.visible?.() === true;
+  matchesHostRead(id: string, needsSearch: boolean) {
+    if (!this.plan.hostRead || !this.visible?.()) return false;
+    if (this.entry || needsSearch || !this.resume) return this.entry?.id === id;
+    // No search was restored. Retain the direct reading's occurrence only
+    // for the final grant check. It cannot stand in for a native entry.
+    this.directId = id;
+    return true;
   }
 
   resetRequest() {
@@ -188,7 +195,7 @@ export class ServedRun {
   finish(calls: AnswerToolCallsView): boolean {
     const attached = views.get(calls) === this;
     views.delete(calls);
-    const id = this.entry?.id;
+    const id = this.entry?.id ?? this.directId;
     try {
       return (
         attached &&
@@ -212,6 +219,7 @@ export class ServedRun {
   close() {
     this.closed = true;
     this.entry = undefined;
+    this.directId = undefined;
     this.search = undefined;
     this.snapshot = undefined;
     this.visible = undefined;

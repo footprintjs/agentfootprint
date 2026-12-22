@@ -2,6 +2,8 @@ import { copyJson, readOwnList } from '../../../../lib/boundedJson.js';
 import { readCallOccurrenceKey } from '../../../../lib/callOccurrence.js';
 import { sha256Hex } from '../../../../lib/sha256.js';
 import { stableJson } from '../../../../lib/stableJson.js';
+import { COVERAGE_MARKER } from '../../../../semantics/coverage/recognize.js';
+import { SEMANTICS_MARKER } from '../../../../semantics/types.js';
 import type { DeclaredCoverage } from '../../../../semantics/coverage/types.js';
 import type { SearchCall } from '../../../../semantics/coverage/search/compose.js';
 import type { Declaration } from './relation.js';
@@ -28,6 +30,7 @@ export class SearchRun {
   private readonly args: string | undefined;
   private declaration?: Declaration;
   private invalid = false;
+  private reportedPeriod = false;
   private status?: SearchStatus;
   private basis?: SearchEvidence;
   constructor(
@@ -41,8 +44,22 @@ export class SearchRun {
 
   /** Capture the effect envelope before absence and success are folded
    * into the same completed-call outcome. This also covers named lists. */
-  observeStatus(name: string, id: string, status: SearchCall['status']) {
+  observeStatus(name: string, id: string, status: SearchCall['status'], result?: unknown) {
     if (name !== this.name || id !== this.id) return;
+    // A foreign envelope can contain an unreadable period that the general
+    // reader omits. A search may not treat that as an unstated period.
+    if (result && typeof result === 'object') {
+      try {
+        const marker = Object.getOwnPropertyDescriptor(result, COVERAGE_MARKER);
+        const holder =
+          marker?.value ?? (Object.hasOwn(result, SEMANTICS_MARKER) ? result : undefined);
+        if (marker && !('value' in marker)) this.invalid = true;
+        if (holder && typeof holder === 'object' && Object.hasOwn(holder, 'period'))
+          this.reportedPeriod = true;
+      } catch {
+        this.invalid = true;
+      }
+    }
     if (status === 'partial' || status === 'pending' || status === 'absent') this.status = status;
   }
 
@@ -71,6 +88,7 @@ export class SearchRun {
       const index = indexes[0];
       const row = copyJson(list.entries[index], 128 * 1024, true) as DeclaredCoverage;
       if (
+        (!this.reportedPeriod || row.period !== undefined) &&
         row.toolName === this.name &&
         row.toolCallId === this.id &&
         (row.kind === 'ledger' || row.kind === 'absence')
@@ -83,15 +101,30 @@ export class SearchRun {
 
   /** Bind the admitted native observation for an interrupted host read.
    * The application authenticates its checkpoints. This consistency check
-   * cannot make an arbitrary supplied checkpoint trustworthy. */
-  pin(rows: unknown, body: string | undefined, plan: string | undefined) {
-    if (!this.args || !body || !plan) return;
+   * cannot make an arbitrary supplied checkpoint trustworthy.
+   *
+   * History retains the model's proposal. The row records the scope of
+   * the effective arguments checked by compose(), including defaults. */
+  pin(rows: unknown, body: string | undefined, plan: string | undefined, proposed: unknown) {
+    const sent = argumentsAtEntry(proposed);
+    if (!this.args || !sent || !body || !plan) return;
     this.record(rows);
     if (!this.basis) return;
     const { index, row, declaration } = this.basis;
     const dispatched = declaration?.dispatchedAt ?? '';
     const status = this.status ?? '';
-    const material = stableJson([plan, this.args, body, index, row, declaration ?? null, status]);
+    // Previous trial pins could not distinguish an omitted period from a
+    // malformed one. A restored run has no original envelope to check again.
+    const material = stableJson([
+      'search-pin-v3',
+      plan,
+      sent,
+      body,
+      index,
+      row,
+      declaration ?? null,
+      status,
+    ]);
     if (material && dispatched.length <= 48)
       return [index, dispatched, status, sha256Hex(material)].join('/');
     return;

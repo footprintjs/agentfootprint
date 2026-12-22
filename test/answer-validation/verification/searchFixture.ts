@@ -51,6 +51,7 @@ type Case = {
   period?: DeclaredPeriod;
   listed?: CoverageDeclaration & { period?: DeclaredPeriod };
   cut?: boolean;
+  wire?: object;
   status?: 'partial' | 'pending' | 'absent';
   observe?: boolean;
   delivery?: 'strict' | 'review';
@@ -115,18 +116,20 @@ async function verify(o: Case) {
       inputSchema: { type: 'object', properties: Object.fromEntries(properties) },
       ...(declared && { search: declared }),
       execute: () => {
-        const content = declared
-          ? coverage(body, {
-              checked: 'declared',
-              ...(o.period && { period: o.period }),
-              ...(o.gap && { notChecked: [o.gap] }),
-              ...o.exclusions,
-            })
-          : o.listed
-          ? coverage(body, o.listed)
-          : o.cut
-          ? { ...body, truncated: true }
-          : body;
+        const content =
+          o.wire ??
+          (declared
+            ? coverage(body, {
+                checked: 'declared',
+                ...(o.period && { period: o.period }),
+                ...(o.gap && { notChecked: [o.gap] }),
+                ...o.exclusions,
+              })
+            : o.listed
+            ? coverage(body, o.listed)
+            : o.cut
+            ? { ...body, truncated: true }
+            : body);
         return o.status ? { content, effects: [], status: o.status } : content;
       },
     }),

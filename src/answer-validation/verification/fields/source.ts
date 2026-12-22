@@ -1,7 +1,7 @@
 import { copyJson, ownData } from '../../../lib/boundedJson.js';
 import { sha256Hex } from '../../../lib/sha256.js';
 import type { AnswerToolCallsView } from '../../types.js';
-import { hostSearchMatches } from './live.js';
+import { hostReadMatches } from './live.js';
 import type { SearchField } from './search.js';
 import type { VerificationSetup } from '../types.js';
 
@@ -87,7 +87,12 @@ export function fieldSource(
     const occurrence = occurrenceOf(source, toolCalls);
     if (
       !occurrence ||
-      (searches && !hostSearchMatches(toolCalls, occurrence)) ||
+      (searches &&
+        !hostReadMatches(
+          toolCalls,
+          occurrence,
+          searches.some((f) => f.key === id),
+        )) ||
       allowed(occurrence) !== true ||
       signal.aborted
     )

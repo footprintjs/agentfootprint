@@ -327,6 +327,9 @@ export interface AnswerValidationReport {
     readonly fields: readonly {
       readonly checkIndex: number;
       readonly missing?: readonly string[];
+      /** The tool named a gap in words that match no part of the search or the question.
+       * The check can pass, but the general gap warning stays. */
+      readonly unplaced?: true;
     }[];
     readonly bindingDigest: string;
   };

@@ -215,10 +215,27 @@ without gaps.
 A result that both checks and rules out a required source, subject, filter,
 time window or location cannot support a match. For example, a restart in A
 can establish presence across A and B if only B was skipped. It cannot do so
-if the result also says it skipped the requested week. Text windows like
-`2h` and `24h` are compared literally unless resolved to intervals.
-A search declared by an MCP server cannot establish either presence or
-absence. Use a trusted local tool that records coverage.
+if the result also says it skipped the requested week. In a declared search,
+name the gap with its exact label (for example, `log: B`) or declare it in
+`search.gaps`. The checker also recognizes a checked value, argument and
+value, or declared alias. When the skipped part is unclear, a match can be
+delivered with a coverage warning. Both `log: A, last hour` and
+`log: last hour of A` leave the standing at `not-sure`.
+
+For a search with a time argument, report the actual read in
+`period.queried`. Only then can the library check the read against the
+requested time. Declare the tool's `period` format and give each time argument the `period` role. If it needs a
+zone, give the zone argument the `period` role and include it in `asked`.
+The library applies the existing time check at dispatch. Clock tolerance
+cannot bridge disjoint windows. Without a reported read, only the search
+arguments can be compared. A search without a time argument cannot
+establish a requested time, even if its answer earns `known`.
+
+Use a trusted local tool. Searches declared by MCP servers or
+`.toolProvider()` cannot establish support. With any `redact` option, or
+with the agent inside a Sequence, Parallel, Conditional or Loop, search
+fields report `missing-evidence`. Direct readings remain independently
+eligible for verification.
 
 A tool returning `absent()` has recorded a negative finding. For this
 field verifier it still needs `coverage()` around the actual Boolean or count
@@ -237,8 +254,10 @@ completed lookup, use the original authenticated checkpoint and the same
 registered local tool, search declaration, request and revision. Preserve
 the call, result, coverage and time limits. The host must still authorize
 that occurrence. The verifier checks these records without repeating the
-lookup. If a native record is missing, ambiguous, changed or outside the
-read limits, it cannot support an answer. Older checkpoints without this
+lookup. Local tools registered in skills are eligible. A resumed search keeps
+its original dispatch time. The application decides when a result is too old.
+If a native record is missing, ambiguous, changed or outside the
+read limits, it cannot support an answer. Earlier trial checkpoints and checkpoints without this
 binding need a new investigation. A served projection needs its live model
 message and stays unavailable on resume. Keep the answer layer enabled
 so the checkpoint records that the tool actually returned.
@@ -386,7 +405,8 @@ All these APIs come from `agentfootprint`. Keep the same host binding for the du
 
 ## Compare every value before labeling an answer
 
-Give each passing application check a JSON Pointer and a `comparedWith` declaration.
+Give each passing application check a JSON Pointer below the root and a
+`comparedWith` declaration. The empty root pointer cannot carry this declaration.
 For example, after comparing a reading with a successful call, return
 `{ id: 'temperature', path: '/tempF', disposition: 'checked-pass', comparedWith: { call: 'sample', shows: 'support' } }`.
 The [settled answer example](https://github.com/footprintjs/agentfootprint/blob/main/examples/features/153-settled-answer.ts)
@@ -407,7 +427,9 @@ A type check alone cannot satisfy a required path.
 The comparison record starts with room for 128 paths. Raising `limits.maxChecks`
 also raises this allowance to a maximum of 1,024. Paths can use up to 256
 characters each, and the record has a separate 256 KiB limit. A supported
-whole object or array uses one entry. Compared paths reference the original
+whole object or array uses one entry. Long lists of diagnostic evidence
+references do not consume the separate 8 KiB comparison check allowance.
+Compared paths reference the original
 check. Other positions use numbers to avoid copying model-supplied keys.
 When the record is cut, `comparisons.truncated` and the assessment's
 `comparisonsTruncated` flag explain why it cannot establish a positive label.

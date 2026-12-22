@@ -82,7 +82,9 @@ export function initializeAgent(
       const served = entry
         ? openServedRun(
             this.configuration.answerValidationConfig,
-            entry.kind === 'resume' ? resumeSearchCatalog(this.configuration.registry) : undefined,
+            entry.kind === 'resume'
+              ? resumeSearchCatalog(this.configuration.registry, this.configuration.injections)
+              : undefined,
           )
         : undefined;
       if (served) component.onFinalize(() => served.close());

@@ -12,7 +12,7 @@ import { verificationBindings } from '../../pin.js';
 import { projectionOf } from '../enrollment.js';
 import type { SearchEvidence } from './run.js';
 import type { DeclaredCoverage } from '../../../../semantics/coverage/types.js';
-import { excludedFacet, searchLimit } from './relation.js';
+import { searchLimit, spoiledMatch } from './relation.js';
 
 type SearchCoverage = NonNullable<AnswerValidationReport['searchCoverage']>;
 type FieldReport = SearchCoverage['fields'][number];
@@ -33,9 +33,9 @@ function digest(
     const check = checks[checkIndex];
     return check && [check.id, check.path, check.disposition, check.reason];
   });
-  // Earlier draft decisions did not check explicit absence or partial status.
+  // Earlier drafts did not bind read windows and ambiguous gaps under these rules.
   // Preserve their original events without giving them new support on replay.
-  const encoded = stableJson(['search-status-v2', rowHash, index, fields, decisions, candidate]);
+  const encoded = stableJson(['search-status-v3', rowHash, index, fields, decisions, candidate]);
   return encoded && rowHash + '.' + sha256Hex(encoded);
 }
 
@@ -95,16 +95,20 @@ export function checkSearchFields(
       evidence?.declaration,
       evidence?.status,
     );
-    if (limit)
+    if (limit?.reason)
       checks[checkIndex] = Object.freeze({
         id,
         path,
         disposition: 'unreachable',
         reason: limit.reason,
       });
-    const missing = limit?.missing;
+    const { missing, unplaced } = limit ?? {};
     fields.push(
-      Object.freeze({ checkIndex, ...(missing?.length && { missing: Object.freeze(missing) }) }),
+      Object.freeze({
+        checkIndex,
+        ...(missing?.length && { missing: Object.freeze(missing) }),
+        ...(unplaced && { unplaced }),
+      }),
     );
   }
   if (!evidence || !fields.length) return null;
@@ -152,10 +156,10 @@ export function retainedSearch(report: unknown, rows: unknown) {
       status === 'passed' &&
       unreachable === 0 &&
       failed === 0 &&
-      fields.every(({ checkIndex }) => checks[checkIndex]?.disposition === 'checked-pass');
+      fields.every((f) => checks[f.checkIndex]?.disposition === 'checked-pass' && !f.unplaced);
     // Earlier trials bound the exact row but only compared population gaps.
     // A faithful recording can still contain an unsupported decision.
-    if (supported && (row.kind !== 'ledger' || row.checked.some(excludedFacet(row)))) return;
+    if (supported && (row.kind !== 'ledger' || spoiledMatch(row))) return;
     const missing = fields.flatMap((field) => field.missing ?? []);
     return { coverageIndex, supported, missing };
   } catch {

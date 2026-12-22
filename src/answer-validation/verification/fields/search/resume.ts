@@ -106,7 +106,7 @@ export function restoreSearch(
         true,
       );
     }
-    if (run.pin(rows, body, plan) !== pin) return;
+    if (run.pin(rows, body, plan, call.args) !== pin) return;
     return { run, entry: { id, nativeKey, body } };
   } catch {
     // Missing, filtered, malformed or over-limit evidence never supports a resume.

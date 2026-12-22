@@ -22,6 +22,7 @@
 import { isDevMode, type TypedScope } from 'footprintjs';
 
 import { servedRun } from '../../../answer-validation/verification/fields/live.js';
+import type { Injection } from '../../../injection-engine/types.js';
 import { createVerificationState, reserveResultIdentity } from '../findings/verificationState.js';
 import { readDeclaredAbsence, readDeclaredLedger } from '../../../semantics/coverage/recognize.js';
 import { refusal } from '../../../semantics/coverage/refusal.js';
@@ -122,10 +123,22 @@ const isRemote = (tool: Tool, party: ToolParty | undefined): boolean =>
 
 // Re-read only a static local definition. Never open a provider, execute a
 // tool, or reuse a function taken from a checkpoint to verify a prior call.
-export function resumeSearchCatalog(registry: readonly ToolRegistryEntry[]) {
+export function resumeSearchCatalog(
+  registry: readonly ToolRegistryEntry[],
+  injections: readonly Injection[],
+) {
   return (name: string) => {
-    const tool = registry.find((entry) => entry.name === name)?.tool;
-    if (!tool || isRemote(tool, undefined)) return;
+    // Match the static dispatch registry. Skills can share one Tool object,
+    // but two different implementations cannot vouch for the same call.
+    const matches = new Set<Tool>();
+    for (const entry of registry) if (entry.name === name) matches.add(entry.tool);
+    for (const skill of injections) {
+      if (skill.flavor !== 'skill') continue;
+      for (const tool of skill.inject.tools ?? []) if (tool.schema.name === name) matches.add(tool);
+    }
+    if (matches.size !== 1) return;
+    const [tool] = matches;
+    if (tool.schema.name !== name || isRemote(tool, undefined)) return;
     const { search, problem } = searchOf(tool);
     if (problem) return;
     return { search, hostFilled: hostFillsOf(tool), period: tool.period };
@@ -164,7 +177,12 @@ export function buildSearchCoverage(runIdOf: RunIdOf): SearchCoverageFunnel {
     },
     compose(scope, boundary, value) {
       const { tool, call } = boundary;
-      servedRun(scope)?.search?.observeStatus(call.toolName, call.toolCallId, boundary.status);
+      servedRun(scope)?.search?.observeStatus(
+        call.toolName,
+        call.toolCallId,
+        boundary.status,
+        value,
+      );
       const { search, problem } = searchOf(tool);
       if (search === undefined) {
         if (readDeclaredAbsence(value) !== undefined || readDeclaredLedger(value) !== undefined) {

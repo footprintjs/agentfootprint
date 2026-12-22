@@ -14,6 +14,7 @@ it.each(['the logs', 'restart requests', 'log: A', 'A', 'log: B'])(
       callOccurrenceKey: [1, 2, 3, 4, 0],
       kind: 'ledger',
       composed: 'local',
+      gaps: [],
       checked: [
         { facet: 'source', what: 'the logs' },
         { facet: 'subject', what: 'restart requests' },
@@ -30,7 +31,7 @@ it.each(['the logs', 'restart requests', 'log: A', 'A', 'log: B'])(
     ];
     const decisions = checks.map((c) => [c.id, c.path, c.disposition, c.reason]);
     const inputs = [hash, 0, fields, decisions, candidateDigest];
-    const bindingDigest = hash + '.' + sha256Hex(stableJson(['search-status-v2', ...inputs])!);
+    const bindingDigest = hash + '.' + sha256Hex(stableJson(['search-status-v3', ...inputs])!);
     const report = {
       checks,
       candidateDigest,
@@ -48,6 +49,10 @@ it.each(['the logs', 'restart requests', 'log: A', 'A', 'log: B'])(
         bindingDigest: hash + '.' + sha256Hex(stableJson(inputs)!),
       },
     };
+    expect(retainedSearch(prior, [row])).toBeUndefined();
+    // The second draft did not compare the reported window to the request.
+    prior.searchCoverage.bindingDigest =
+      hash + '.' + sha256Hex(stableJson(['search-status-v2', ...inputs])!);
     expect(retainedSearch(prior, [row])).toBeUndefined();
     expect(retainedSearch(report, [row])?.supported === true).toBe(what === 'log: B');
   },

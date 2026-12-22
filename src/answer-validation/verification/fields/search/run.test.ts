@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest';
 import type { SearchCall } from '../../../../semantics/coverage/search/compose.js';
+import { stableJson } from '../../../../lib/stableJson.js';
+import { sha256Hex } from '../../../../lib/sha256.js';
 import { SearchRun } from './run.js';
 
 const row = {
@@ -77,4 +79,15 @@ it('does not execute a ledger getter or accept over-limit rows', () => {
   expect(called).toBe(false);
   current.record([{ ...row, checked: [{ what: 'a'.repeat(128 * 1024) }] }]);
   expect(current.evidence()).toBeUndefined();
+});
+
+it('requires a new investigation for a pre-period-check checkpoint', () => {
+  const args = { log: 'A' };
+  const old = ['p', stableJson(args), 'b', 0, row, null, ''];
+  const pin = run().pin([row], 'b', 'p', args);
+  expect(pin).toBe('0///' + sha256Hex(stableJson(['search-pin-v3', ...old])!));
+  expect(pin).not.toBe('0///' + sha256Hex(stableJson(old)!));
+  const malformed = run();
+  malformed.observeStatus('audit', 'one', undefined, { af_coverage: { period: { queried: {} } } });
+  expect(malformed.pin([row], 'b', 'p', args)).toBeUndefined();
 });

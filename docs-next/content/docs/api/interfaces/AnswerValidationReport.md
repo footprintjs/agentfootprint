@@ -14,7 +14,7 @@ Cloneable decision record. It contains no candidate or artifact payload.
 
 > `readonly` `optional` **candidateDigest?**: `string`
 
-Defined in: [src/answer-validation/types.ts:364](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L364)
+Defined in: [src/answer-validation/types.ts:367](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L367)
 
 SHA-256 of the exact canonical JSON content considered for delivery.
 
@@ -24,7 +24,7 @@ SHA-256 of the exact canonical JSON content considered for delivery.
 
 > `readonly` **checked**: `number`
 
-Defined in: [src/answer-validation/types.ts:351](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L351)
+Defined in: [src/answer-validation/types.ts:354](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L354)
 
 ***
 
@@ -32,7 +32,7 @@ Defined in: [src/answer-validation/types.ts:351](https://github.com/footprintjs/
 
 > `readonly` **checks**: readonly [`AnswerCheck`](/docs/api/interfaces/AnswerCheck) & `object` & `object`[]
 
-Defined in: [src/answer-validation/types.ts:356](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L356)
+Defined in: [src/answer-validation/types.ts:359](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L359)
 
 Only the library adds a support source, after a passing enforced field comparison.
 
@@ -52,7 +52,7 @@ Bounded value paths of the original draft. Absent on earlier records.
 
 > `readonly` `optional` **delivery?**: `"as-checked"` \| `"recorded"` \| `"fallback"`
 
-Defined in: [src/answer-validation/types.ts:372](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L372)
+Defined in: [src/answer-validation/types.ts:375](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L375)
 
 Runtime delivery authorization for a composed negative; never a verification verdict.
 
@@ -62,7 +62,7 @@ Runtime delivery authorization for a composed negative; never a verification ver
 
 > `readonly` **failed**: `number`
 
-Defined in: [src/answer-validation/types.ts:352](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L352)
+Defined in: [src/answer-validation/types.ts:355](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L355)
 
 ***
 
@@ -70,7 +70,7 @@ Defined in: [src/answer-validation/types.ts:352](https://github.com/footprintjs/
 
 > `readonly` **mode**: `"enforce"` \| `"observe"`
 
-Defined in: [src/answer-validation/types.ts:339](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L339)
+Defined in: [src/answer-validation/types.ts:342](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L342)
 
 ***
 
@@ -78,7 +78,7 @@ Defined in: [src/answer-validation/types.ts:339](https://github.com/footprintjs/
 
 > `readonly` **notApplicable**: `number`
 
-Defined in: [src/answer-validation/types.ts:354](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L354)
+Defined in: [src/answer-validation/types.ts:357](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L357)
 
 ***
 
@@ -109,7 +109,7 @@ One-based attempt number in the run's outputAttempts.
 
 > `readonly` `optional` **reason?**: `string`
 
-Defined in: [src/answer-validation/types.ts:362](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L362)
+Defined in: [src/answer-validation/types.ts:365](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L365)
 
 Why the report is `unverified`, or what a `failed` one could not reach as well.
 
@@ -161,7 +161,7 @@ Native checks shared by the covered fields of a targeted served result.
 
 > `readonly` **resolvedRefs**: readonly `string`[]
 
-Defined in: [src/answer-validation/types.ts:366](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L366)
+Defined in: [src/answer-validation/types.ts:369](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L369)
 
 Successfully resolved refs, distinct, not a count of semantic comparisons.
 
@@ -171,7 +171,7 @@ Successfully resolved refs, distinct, not a count of semantic comparisons.
 
 > `readonly` **schemaAccepted**: `boolean`
 
-Defined in: [src/answer-validation/types.ts:370](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L370)
+Defined in: [src/answer-validation/types.ts:373](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L373)
 
 The schema parser accepted and its output is a lossless canonical JSON value.
 
@@ -205,7 +205,7 @@ redacted coverage link, including on failed and unverified reports.
 
 > `readonly` **status**: `"unverified"` \| `"failed"` \| `"passed"`
 
-Defined in: [src/answer-validation/types.ts:350](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L350)
+Defined in: [src/answer-validation/types.ts:353](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L353)
 
 `passed` means at least one check ran and none failed or was unreachable.
 A passing shape check alone cannot establish support for an answer.
@@ -222,7 +222,7 @@ could not run or did not finish); `reason` says why.
 
 > `readonly` `optional` **toolFieldSource?**: `"served"` \| `"host-read"` \| `"parent-read"`
 
-Defined in: [src/answer-validation/types.ts:336](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L336)
+Defined in: [src/answer-validation/types.ts:339](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L339)
 
 Source selected by toolFieldVerification. A host or parent reading is
 host-attested. A served comparison requires the provider request.
@@ -234,7 +234,7 @@ Check the individual rows for outcomes. Older reports have no label.
 
 > `readonly` **unreachable**: `number`
 
-Defined in: [src/answer-validation/types.ts:353](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L353)
+Defined in: [src/answer-validation/types.ts:356](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L356)
 
 ***
 
@@ -242,7 +242,7 @@ Defined in: [src/answer-validation/types.ts:353](https://github.com/footprintjs/
 
 > `readonly` `optional` **unverifiedRequiredPaths?**: readonly `string`[]
 
-Defined in: [src/answer-validation/types.ts:368](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L368)
+Defined in: [src/answer-validation/types.ts:371](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L371)
 
 Declared candidate fields that were missing or did not get a comparison.
 
@@ -252,7 +252,7 @@ Declared candidate fields that were missing or did not get a comparison.
 
 > `readonly` **validatorId**: `string`
 
-Defined in: [src/answer-validation/types.ts:337](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L337)
+Defined in: [src/answer-validation/types.ts:340](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L340)
 
 ***
 
@@ -260,4 +260,4 @@ Defined in: [src/answer-validation/types.ts:337](https://github.com/footprintjs/
 
 > `readonly` **validatorVersion**: `string`
 
-Defined in: [src/answer-validation/types.ts:338](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L338)
+Defined in: [src/answer-validation/types.ts:341](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L341)

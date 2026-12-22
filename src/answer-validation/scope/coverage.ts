@@ -43,6 +43,8 @@ export function scopeBinding(checks: readonly unknown[]) {
   return sha256Hex(JSON.stringify(labels));
 }
 
+const sealed = ['id', 'path', 'disposition', 'reason', 'comparison', 'supportSource'];
+
 // Every comparison can contribute to the displayed scope, even when a
 // stronger check already covers its path. Keep unrelated diagnostics out.
 // This detects accidental edits, not deliberately forged recordings.
@@ -255,7 +257,9 @@ export function draftCredit(report: unknown) {
       if (disposition !== 'checked-pass') return;
       passed++;
       if (own(raw, 'comparison') === undefined) continue;
-      const row = copyJson(raw, 8192, false) as AdmittedCheck;
+      // The seal covers these fields only. A long list of references must not use up the limit.
+      const kept = sealed.map((key) => [key, own(raw, key)]).filter(([, v]) => v !== undefined);
+      const row = copyJson(Object.fromEntries(kept), 8192, false) as AdmittedCheck;
       const label = own(row, 'supportSource');
       const via =
         row.comparison?.basis === 'field'
