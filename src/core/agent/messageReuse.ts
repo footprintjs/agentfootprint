@@ -16,8 +16,9 @@
  * The pattern is structural sharing, as state libraries do it: compare by
  * content, keep the earlier reference. What a call sends does not change.
  *
- * Lifetime: it holds the messages of ONE request, the newest one. One per run,
- * or one per chart where no run value exists.
+ * Lifetime: it holds the messages of ONE request, the newest one, and there is
+ * one per run (`runValues.ts`). Never share one between runs: a provider or a
+ * host that edits a message would then edit another run's.
  */
 
 import { deepEqual } from 'foottrace';
@@ -30,20 +31,33 @@ export interface MessageReuse {
 }
 
 /**
+ * How often one call may look at the previous request, as a multiple of its
+ * length. A history that only grew, or lost turns from its front, needs one;
+ * every message put in before the ones that stayed needs one more.
+ */
+const LOOKS = 4;
+
+/**
  * Start with no earlier request.
  *
  * A history keeps its order: it grows at the end, a window drops from its front,
  * a fold puts one summary in place of many. So one walk forward over the
  * previous request finds every message that stayed, and each earlier object is
  * given out at most once.
+ *
+ * A host's window may rewrite every message. Then nothing is found, and each
+ * message would be compared with all of them. So the walk gives up after
+ * {@link LOOKS} times the length: a message not found only costs one hash more.
  */
 export function createMessageReuse(): MessageReuse {
   let previous: readonly LLMMessage[] = [];
   return {
     reuse(messages) {
       let next = 0;
+      let looks = LOOKS * previous.length;
       const reused = Array.from(messages, (message) => {
-        for (let at = next; at < previous.length; at++) {
+        for (let at = next; at < previous.length && looks > 0; at++) {
+          looks -= 1;
           const before = previous[at];
           if (before === undefined || !sameMessage(before, message)) continue;
           next = at + 1;
@@ -57,7 +71,11 @@ export function createMessageReuse(): MessageReuse {
   };
 }
 
-/** Equal by content. The two text fields go first: a walk past other messages stays cheap. */
+/**
+ * Equal by content. The two text fields go first, because they tell most messages
+ * apart. Not told apart: the order of keys, and a key that holds `undefined` from
+ * no key at all. The receipt's hashes do not tell those apart either.
+ */
 function sameMessage(before: LLMMessage, message: LLMMessage): boolean {
   return (
     before.role === message.role && before.content === message.content && deepEqual(before, message)

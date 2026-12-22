@@ -45,9 +45,10 @@
  *
  * The one assumption a hit makes: a message's NESTED values (`toolCalls`,
  * `args`, `thinkingBlocks`) are not edited in place while the message object
- * is reused. The agent's history is committed state, which is never edited in
- * place; a caller that hands the mint its own objects and then mutates one
- * deep inside must hand a new object instead.
+ * is reused. For an agent `../messageReuse.ts` sees to that: it compares the
+ * whole message on every call, and one that changed anywhere is a new object. A
+ * caller that hands the mint its own objects and then mutates one deep inside
+ * must hand a new object instead.
  *
  * ── LIFETIME ────────────────────────────────────────────────────────────────
  * One memo per run, bound to the run id (the salt). `forRun` hands back the

@@ -76,6 +76,32 @@ describe('createMessageReuse', () => {
     expect(second[1]).not.toBe(second[0]);
   });
 
+  it('gives up on a history in which every message was rewritten, and says the same', () => {
+    // All of them are assistant messages with no text, so only the full comparison tells them apart.
+    const size = 200;
+    let looks = 0;
+    const counted = (message: LLMMessage): LLMMessage =>
+      Object.defineProperty(message, 'role', {
+        enumerable: true,
+        configurable: true,
+        get: () => {
+          looks += 1;
+          return 'assistant';
+        },
+      });
+    const { reuse } = createMessageReuse();
+    reuse(Array.from({ length: size }, (_, k) => call(`old${k}`, k)));
+    const rewritten = Array.from({ length: size }, (_, k) => counted(call(`new${k}`, k)));
+    const out = reuse(rewritten);
+    expect(out.every((message, i) => message === rewritten[i])).toBe(true);
+    expect(looks).toBeLessThan(size * 20); // each with each would be 40,000 and more
+    // The next call finds them all again.
+    const next = reuse(
+      rewritten.map((message, k) => ({ ...call(`new${k}`, k), role: message.role })),
+    );
+    expect(next.every((message, i) => message === rewritten[i])).toBe(true);
+  });
+
   it('holds only the newest request', () => {
     const { reuse } = createMessageReuse();
     const first = reuse([user('go')]);
