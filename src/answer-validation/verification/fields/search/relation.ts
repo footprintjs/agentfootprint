@@ -23,20 +23,13 @@ interface Scope {
 
 function listed(asked: readonly string[], row: DeclaredCoverage): Scope | undefined {
   if (isComposedCoverage(row)) return;
-  let period: ReturnType<typeof periodVerdict> = 'covered';
-  try {
-    if (row.period !== undefined) period = periodVerdict(row.period);
-  } catch {
-    // A masked or malformed period cannot establish the scope.
-    return;
-  }
   const excluded = [...row.notChecked, ...row.cannotCover].map((item) => item.what);
   const checked = new Set(row.checked.map((item) => item.what));
   // An empty set is a subset of every request, but proves no positive.
   // A tool that also disowns a place cannot locate its match there.
   const missing = asked.filter((p) => !checked.has(p) || excluded.includes(p));
   const inside = [...checked].every((p) => asked.includes(p));
-  const usable = period !== 'not-held' && checked.size > 0 && !excluded.some((p) => checked.has(p));
+  const usable = checked.size > 0 && !excluded.some((p) => checked.has(p));
   return {
     relation: !usable
       ? 'other'
@@ -47,7 +40,7 @@ function listed(asked: readonly string[], row: DeclaredCoverage): Scope | undefi
       : inside
       ? 'narrower'
       : 'other',
-    finished: !excluded.length && period === 'covered',
+    finished: !excluded.length,
     missing,
   };
 }
@@ -130,6 +123,13 @@ export function searchLimit(
   declaration?: Declaration,
 ) {
   if (!row || row.kind !== 'ledger') return { reason: 'search-unrecorded' };
+  let period: ReturnType<typeof periodVerdict> = 'covered';
+  try {
+    if (row.period !== undefined) period = periodVerdict(row.period);
+  } catch {
+    // A masked or malformed period cannot establish the scope.
+    return { reason: 'search-scope-unavailable' };
+  }
   const asked = field.asked;
   const scope = Array.isArray(asked)
     ? !declaration && listed(asked, row)
@@ -141,7 +141,9 @@ export function searchLimit(
   const rule =
     value === nothing ? rules.absence : field.kind === 'boolean' ? rules.existence : rules.total;
   const reason =
-    rule.finished && !scope.finished
+    period === 'not-held'
+      ? 'search-other'
+      : rule.finished && (!scope.finished || period !== 'covered')
       ? 'search-incomplete'
       : rule.allowed.includes(scope.relation)
       ? undefined

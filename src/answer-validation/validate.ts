@@ -459,7 +459,7 @@ export async function executeAnswerValidation(
   }
   const report: AnswerValidationReport = Object.freeze({
     ...source,
-    ...(searchCoverage !== undefined && { searchCoverage }),
+    ...(searchCoverage !== undefined && { searchEnrolled: true as const, searchCoverage }),
     ...(status === 'passed' &&
       candidateDigest && {
         comparisons: draftComparisons(

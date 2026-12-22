@@ -129,15 +129,10 @@ export function gatherWarning(
   const report = state.answerValidation;
   // If the coverage link alone was removed, keep the enrolled search
   // protected and withhold the tool's unapproved place names.
-  const comparisons =
-    report &&
-    typeof report === 'object' &&
-    Object.getOwnPropertyDescriptor(report, 'comparisons')?.value;
   const bound =
     report &&
     typeof report === 'object' &&
-    (Object.hasOwn(report, 'searchCoverage') ||
-      (comparisons && typeof comparisons === 'object' && Object.hasOwn(comparisons, 'search')));
+    (Object.hasOwn(report, 'searchCoverage') || Object.hasOwn(report, 'searchEnrolled'));
   const search = bound ? retainedSearch(report, state.coverageDeclared) : undefined;
   if (bound && (!search || !nativeRows.some((row) => row.index === search.coverageIndex)))
     fire(prepared.g, 'check-unreachable', statePointer('answerValidation', 'searchCoverage'));

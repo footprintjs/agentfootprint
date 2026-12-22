@@ -18,8 +18,6 @@ interface PathReceipt {
 /** Paths only. An incomplete inventory can never establish the whole draft. */
 export interface DraftComparisons {
   readonly subject: 'draft';
-  /** Search comparisons depend on the retained field-level coverage. */
-  readonly search?: true;
   readonly paths: readonly PathReceipt[];
   readonly truncated: boolean;
   readonly digest: string;
@@ -125,7 +123,6 @@ export function draftComparisons(
   walk(candidate, '', []);
   return Object.freeze({
     subject: 'draft',
-    ...(search && { search: true as const }),
     paths: Object.freeze(paths),
     truncated,
     digest: binding(paths, checks, digest, mode, hasRequest, count, search),
@@ -206,7 +203,7 @@ export function draftCredit(report: unknown) {
     const search = own(own(report, 'searchCoverage'), 'bindingDigest');
     if (
       (search !== undefined && typeof search !== 'string') ||
-      (typeof search === 'string') !== (own(saved, 'search') === true)
+      (typeof search === 'string') !== (own(report, 'searchEnrolled') === true)
     )
       return;
     return binding(

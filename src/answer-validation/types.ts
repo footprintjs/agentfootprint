@@ -315,6 +315,9 @@ export interface AnswerValidationReport {
   /** Independent of validator success. A partial or provisional report cannot
    * earn Known even if every comparison made by the validator passed. */
   readonly requestedFacts?: RequestedFactsReport;
+  /** The validator required search evidence. Survives a missing or
+   * redacted coverage link, including on failed and unverified reports. */
+  readonly searchEnrolled?: true;
   /** Zero-based links into this run's coverage and comparisons. Missing
    * place names come only from the app's confirmed, displayable question.
    * Null means an enrolled search could not bind a unique coverage row.
