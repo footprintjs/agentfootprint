@@ -187,6 +187,8 @@ export function withAnswerValidation(
       }
     }
     const identity = scope.runIdentity;
+    const live = servedRun(scope);
+    live?.search?.record(scope.$getValue('coverageDeclared'));
     const result = await executeAnswerValidation(
       raw,
       { parse: (value) => value },
@@ -205,7 +207,7 @@ export function withAnswerValidation(
       // detaches and freezes it before the check runs.
       ledgerAtCheck(scope.toolCallLedger, undispatchedCalls(scope)),
       agentRowsFor(scope, effectiveConfig, declaredClaims),
-      servedRun(scope),
+      live,
       parsed,
     );
     if (

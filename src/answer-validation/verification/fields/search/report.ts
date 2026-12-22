@@ -1,0 +1,143 @@
+import { copyJson } from '../../../../lib/boundedJson.js';
+import { readCallOccurrenceKey } from '../../../../lib/callOccurrence.js';
+import { sha256Hex } from '../../../../lib/sha256.js';
+import { stableJson } from '../../../../lib/stableJson.js';
+import { candidateAt } from '../../../paths.js';
+import type {
+  AnswerCheck,
+  AnswerValidationReport,
+  ResolvedAnswerValidation,
+} from '../../../types.js';
+import { verificationBindings } from '../../pin.js';
+import { projectionOf } from '../enrollment.js';
+import type { SearchEvidence } from './run.js';
+import { searchLimit } from './relation.js';
+
+type SearchCoverage = NonNullable<AnswerValidationReport['searchCoverage']>;
+type FieldReport = SearchCoverage['fields'][number];
+
+function rowDigest(row: unknown) {
+  const encoded = stableJson(row);
+  return encoded && sha256Hex(encoded);
+}
+
+function digest(
+  rowHash: string,
+  index: number,
+  fields: readonly FieldReport[],
+  checks: readonly AnswerCheck[],
+  candidate: string | undefined,
+) {
+  const decisions = fields.map(({ checkIndex }) => {
+    const check = checks[checkIndex];
+    return check && [check.id, check.path, check.disposition, check.reason];
+  });
+  const encoded = stableJson([rowHash, index, fields, decisions, candidate]);
+  return encoded && rowHash + '.' + sha256Hex(encoded);
+}
+
+/** An authenticated delivery can recheck the field links without the raw
+ * ledger. The standing fold additionally verifies the recorded row itself. */
+export function matchesSearchBinding(report: AnswerValidationReport, row?: object) {
+  const info = report.searchCoverage;
+  if (!info || !report.candidateDigest || !Array.isArray(report.checks)) return false;
+  const { coverageIndex, fields, bindingDigest } = info;
+  if (
+    !Number.isSafeInteger(coverageIndex) ||
+    coverageIndex < 0 ||
+    !Array.isArray(fields) ||
+    !fields.length ||
+    fields.length > 32 ||
+    typeof bindingDigest !== 'string' ||
+    !/^[a-f0-9]{64}\.[a-f0-9]{64}$/u.test(bindingDigest)
+  )
+    return false;
+  const hash = row ? rowDigest(row) : bindingDigest.slice(0, 64);
+  return (
+    !!hash &&
+    bindingDigest === digest(hash, coverageIndex, fields, report.checks, report.candidateDigest)
+  );
+}
+
+/** Field support is the intersection of a scalar match and coverage.
+ * Preserve failed comparisons and independent direct readings. */
+export function checkSearchFields(
+  config: ResolvedAnswerValidation,
+  checks: AnswerCheck[],
+  candidate: unknown,
+  candidateDigest: string | undefined,
+  evidence?: SearchEvidence,
+): SearchCoverage | null | undefined {
+  const plan = projectionOf(config.validate);
+  if (!plan?.searches) return;
+  const slots = verificationBindings(config);
+  const fields: FieldReport[] = [];
+  for (const field of plan.searches) {
+    const path = '/' + field.key;
+    const id = slots?.find((slot) => slot.path === path && slot.id.startsWith(field.key + ':'))?.id;
+    if (!id) continue;
+    const checkIndex = checks.findIndex((c) => c.id === id && c.path === path);
+    const check = checks[checkIndex];
+    if (!check) continue;
+    // A failed grant or disagreement still belongs to this call. Do not
+    // fall back to a tool's own, potentially private gap descriptions.
+    if (check.disposition !== 'checked-pass') {
+      fields.push(Object.freeze({ checkIndex }));
+      continue;
+    }
+    const limit = searchLimit(
+      field,
+      candidateAt(candidate, path),
+      evidence?.row,
+      evidence?.declaration,
+    );
+    if (limit)
+      checks[checkIndex] = Object.freeze({
+        id,
+        path,
+        disposition: 'unreachable',
+        reason: limit.reason,
+      });
+    const missing = limit?.missing;
+    fields.push(
+      Object.freeze({ checkIndex, ...(missing?.length && { missing: Object.freeze(missing) }) }),
+    );
+  }
+  if (!evidence || !fields.length) return null;
+  const hash = rowDigest(evidence.row);
+  const bindingDigest = hash && digest(hash, evidence.index, fields, checks, candidateDigest);
+  if (!bindingDigest) return null;
+  return Object.freeze({
+    coverageIndex: evidence.index,
+    fields: Object.freeze(fields),
+    bindingDigest,
+  });
+}
+
+/** Retain a single native row's exception only while its exact scope and
+ * linked comparisons survive. No tool IDs, field names or tool words copied. */
+export function retainedSearch(report: unknown, rows: unknown) {
+  if (!report || typeof report !== 'object' || !Object.hasOwn(report, 'searchCoverage')) return;
+  try {
+    const retained = copyJson(report, 1024 * 1024, true) as AnswerValidationReport;
+    const { searchCoverage: info, checks, status, unreachable, failed } = retained;
+    if (!info || !Array.isArray(rows) || !Number.isSafeInteger(info.coverageIndex)) return;
+    const { coverageIndex, fields } = info;
+    const row = copyJson(
+      Object.getOwnPropertyDescriptor(rows, String(coverageIndex))?.value,
+      128 * 1024,
+      true,
+    ) as object;
+    if (typeof readCallOccurrenceKey(row) !== 'string' || !matchesSearchBinding(retained, row))
+      return;
+    const supported =
+      status === 'passed' &&
+      unreachable === 0 &&
+      failed === 0 &&
+      fields.every(({ checkIndex }) => checks[checkIndex]?.disposition === 'checked-pass');
+    const missing = fields.flatMap((field) => field.missing ?? []);
+    return { coverageIndex, supported, missing };
+  } catch {
+    return;
+  }
+}

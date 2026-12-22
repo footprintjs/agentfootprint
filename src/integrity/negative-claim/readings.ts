@@ -121,8 +121,9 @@ export const returnedReading = (call: TurnCall): boolean =>
     call.emptiness === 'non-empty');
 
 /** The composed executed scope: the row's, or the scope composed for a call with no row. */
-export const scopeOf = (call: TurnCall): readonly SearchCheckedItem[] | undefined =>
-  call.row?.checked ?? call.scope;
+export const scopeOf = (
+  call: Pick<TurnCall, 'row' | 'scope'>,
+): readonly SearchCheckedItem[] | undefined => call.row?.checked ?? call.scope;
 
 const SCOPE_FACETS = new Set<string>([
   'source',
@@ -158,7 +159,10 @@ function valueOf(item: SearchCheckedItem): string {
  * The page the call asked for: its `page` item, or — for a row that composed none — the value
  * of the tool's `page` argument.
  */
-function pageOf(call: TurnCall, tool: DeclaredTool | undefined): string | undefined {
+function pageOf(
+  call: Pick<TurnCall, 'row' | 'scope' | 'arguments'>,
+  tool: DeclaredTool | undefined,
+): string | undefined {
   if ((scopeOf(call) ?? []).some((item) => (item.facet as string) === 'page')) return undefined;
   const page = tool?.search?.arguments.find((a) => a.role === 'page');
   return page === undefined ? undefined : spellValue(call.arguments[page.name] ?? null);
@@ -244,6 +248,16 @@ function compareGroup(
   const spell = (items: readonly SearchCheckedItem[]) =>
     new Set(items.map((item) => `${valueOf(item)}\u{1F}${item.from === 'host' ? 'host' : ''}`));
   if (facet === 'population') {
+    // An omitted population with a declared wildcard names the entire
+    // set. It is not a literal extra member of a list of places.
+    const allA = a.length === 1 && first.any === true && first.from === 'default';
+    const allB = b.length === 1 && b[0]?.any === true && b[0].from === 'default';
+    if (allA && allB) return 'equal';
+    if (allA) {
+      narrowed.push({ argument: first.argument ?? '', values: b.map((item) => item.value) });
+      return 'wider';
+    }
+    if (allB) return 'narrower';
     const sa = spell(a);
     const sb = spell(b);
     const aExtra = [...sa].some((v) => !sb.has(v));
@@ -300,8 +314,8 @@ function compareGroup(
  * compares the spans the calls ran with before any unresolved spelling — no clock is needed.
  */
 export function scopeRelation(
-  a: TurnCall,
-  b: TurnCall,
+  a: Pick<TurnCall, 'toolName' | 'arguments' | 'row' | 'scope'>,
+  b: Pick<TurnCall, 'toolName' | 'arguments' | 'row' | 'scope'>,
   tool: DeclaredTool | undefined,
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   _clock?: string,

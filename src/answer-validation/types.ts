@@ -310,6 +310,18 @@ export interface AnswerValidationReport {
   /** Independent of validator success. A partial or provisional report cannot
    * earn Known even if every comparison made by the validator passed. */
   readonly requestedFacts?: RequestedFactsReport;
+  /** Zero-based links into this run's coverage and comparisons. Missing
+   * place names come only from the app's confirmed, displayable question.
+   * Null means an enrolled search could not bind a unique coverage row.
+   * A missing link is never a reason to waive a recorded gap. */
+  readonly searchCoverage?: null | {
+    readonly coverageIndex: number;
+    readonly fields: readonly {
+      readonly checkIndex: number;
+      readonly missing?: readonly string[];
+    }[];
+    readonly bindingDigest: string;
+  };
   /** Source selected by toolFieldVerification. A host or parent reading is
    * host-attested. A served comparison requires the provider request.
    * Check the individual rows for outcomes. Older reports have no label. */

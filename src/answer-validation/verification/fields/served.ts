@@ -4,6 +4,7 @@ import type { Comparison, Decision, VerificationSetup, Verifier } from '../types
 import type { FactSelection } from '../observation/fact.js';
 import { enrollProjection } from './enrollment.js';
 import { servedSnapshot } from './live.js';
+import type { SearchField } from './search.js';
 import { scalar } from './projection.js';
 import { occurrenceOf, type Authority, type Source } from './source.js';
 
@@ -45,6 +46,7 @@ export function servedFields<T>(
   required: ReadonlyMap<string, string>,
   accepts: (field: string, value: unknown) => boolean,
   fact?: FactSelection,
+  searches?: readonly SearchField[],
 ): VerificationSetup<T> {
   if (source.mode !== 'tool') throw new Error('Served verification requires a native tool.');
   const { task, revision, allowed, read } = plan;
@@ -67,6 +69,7 @@ export function servedFields<T>(
       target?.field,
       target?.argument,
       ...(fact ? [fact] : []),
+      ...(searches ? [searches] : []),
     ]),
   );
   const selector = {
@@ -173,6 +176,7 @@ export function servedFields<T>(
     name: source.name,
     fields: [...required.keys()],
     ...(fact && { fact }),
+    ...(searches && { searches }),
     allowed,
     ...(target && { target: { field: target.field, argument: target.argument } }),
   });

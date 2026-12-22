@@ -11,7 +11,14 @@ it.each([
 ] as const)(
   'revisits a recorded role on %s and stops a second false negative',
   async (reason, revisit) => {
-    const field: FindingField = { id: 'f', status: 'unknown', observations: [], reason };
+    const field: FindingField = {
+      id: 'f',
+      status: 'unknown',
+      observations: [],
+      reason,
+      readScopes: [],
+      unreadScopes: [],
+    };
     const trace = traceFor(field, 'none', false);
     const draft = {
       factId: 'f',

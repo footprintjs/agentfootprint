@@ -5,10 +5,18 @@ import { toolBytesOf } from '../../../lib/toolBytes.js';
 import { utf8Length } from '../../../lib/utf8.js';
 import type { LLMMessage } from '../../../provider-contract/types.js';
 import { isPlaceholder } from '../../../redaction/marker.js';
+import {
+  COVERAGE_MARKER,
+  readCoverageLedger,
+  readDeclaredLedger,
+} from '../../../semantics/coverage/recognize.js';
+import type { SearchField } from './search.js';
 import { selectFact, type FactSelection } from '../observation/fact.js';
 
 export interface ServedFieldPlan {
   readonly fact?: FactSelection;
+  readonly searches?: readonly SearchField[];
+  readonly hostRead?: true;
   readonly name: string;
   readonly fields: readonly string[];
   readonly target?: { readonly argument: string; readonly field: string };
@@ -70,10 +78,26 @@ export function structured(value: unknown): unknown {
   }
 }
 
+/** Unwrap only a recognized coverage result. A domain object called result
+ * on its own is ordinary data, and a journaled null never falls back. */
+export function fieldBody(parsed: unknown, original = false) {
+  try {
+    // A raw tool object might contain getters. Only consult the recognizer
+    // on detached JSON. The literal 'declared' exists before composition.
+    if (!parsed || typeof parsed !== 'object' || !Object.hasOwn(parsed, COVERAGE_MARKER))
+      return parsed;
+    const data = copyJson(parsed, maxBytes, true);
+    const ledger = readCoverageLedger(data) ?? (original ? readDeclaredLedger(data) : undefined);
+    return ledger ? ledger.result : parsed;
+  } catch {
+    return;
+  }
+}
+
 /** Detached scalars only. The result itself can be edited in place by a later hook. */
 export function selectFields(plan: ServedFieldPlan, value: unknown) {
   const parsed = structured(value);
-  const data = plan.fact ? selectFact(plan.fact, parsed) : parsed;
+  const data = plan.fact ? selectFact(plan.fact, parsed) : fieldBody(parsed);
   const fields: Record<string, Scalar> = Object.create(null) as Record<string, Scalar>;
   for (const key of plan.fields) {
     const field = scalar(data, key);

@@ -4,6 +4,7 @@ import { requestedFactsReport, admittedLookup } from './requestedFacts/report.js
 import { candidateAt, readRequiredPaths } from './paths.js';
 /** One explicit JSON-answer validation; the runner owns when to invoke it. */
 import { fieldSourceLabel } from './verification/fields/enrollment.js';
+import { checkSearchFields } from './verification/fields/search.js';
 import type { ServedRun } from './verification/fields/live.js';
 import { carryVerificationPin, verificationBindings } from './verification/pin.js';
 import { applyOutputSchema, type OutputSchemaParser } from './outputSchema.js';
@@ -234,6 +235,7 @@ export async function executeAnswerValidation(
   let detachedCandidate: unknown;
   let candidateDigest: string | undefined;
   let checks: AnswerCheck[] = [];
+  const searchEvidence = served?.search?.evidence();
   let agentRows: readonly AnswerCheck[] = [];
   let active = true;
   let stop: (() => void) | undefined;
@@ -360,6 +362,13 @@ export async function executeAnswerValidation(
     }
     controller.abort();
   }
+  const searchCoverage = checkSearchFields(
+    config,
+    checks,
+    detachedCandidate,
+    candidateDigest,
+    searchEvidence,
+  );
   // Required paths are application obligations. A library row or a skipped
   // application check cannot claim that the application compared a field.
   let unverifiedRequiredPaths: readonly string[] | undefined;
@@ -435,6 +444,7 @@ export async function executeAnswerValidation(
   }
   const report: AnswerValidationReport = Object.freeze({
     ...source,
+    ...(searchCoverage !== undefined && { searchCoverage }),
     ...(requestedFacts && { requestedFacts }),
     validatorId: config.id,
     validatorVersion: config.version,

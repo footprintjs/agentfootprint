@@ -22,7 +22,7 @@ const policy: ToolFieldVerificationOptions = {
   revision: receipt.revision,
   fields: [
     { key: 'station', kind: 'text' },
-    { key: 'samples', kind: 'count' },
+    { key: 'samples', kind: 'count', from: 'reading' },
     { key: 'depth_m', kind: 'measurement' },
   ],
   source: { mode: 'tool', name: 'read' },
@@ -371,4 +371,16 @@ describe('tool field verification', () => {
       await agent.shutdown();
     }
   });
+});
+
+it('pins the confirmed question and meaning before the first call', () => {
+  const pin = (where: string[], nothingFound: boolean) => {
+    const fields: ToolFieldVerificationOptions['fields'] = [
+      { key: 'found', kind: 'boolean', from: 'search', asked: where, nothingFound },
+    ];
+    const plan = toolFieldVerification({ ...policy, fields });
+    return verificationPin(resolveAnswerValidation(routeVerification(plan)));
+  };
+  expect(pin(['A'], false)).not.toBe(pin(['B'], false));
+  expect(pin(['A'], false)).not.toBe(pin(['A'], true));
 });

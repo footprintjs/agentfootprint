@@ -1,0 +1,1 @@
+| Check a search result against the requested scope before accepting presence, absence or a total. A match in one requested log can settle existence while the total remains unresolved | `toolFieldVerification` | `src/answer-validation/verification/fields/index.ts` | unreleased |

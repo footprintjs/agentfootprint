@@ -10,6 +10,11 @@ interface FindingContract {
   readonly revision: string;
   readonly unit: string;
   readonly predicate: string;
+  /**
+   * Required places in request order. Use names the question supplied or the app
+   * authorized for display. A finder reads at most two places per fact, so three
+   * or more required scopes can never establish `absent-in-scope`.
+   */
   readonly scopes: readonly string[];
 }
 

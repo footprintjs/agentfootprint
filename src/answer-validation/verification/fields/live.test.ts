@@ -29,7 +29,7 @@ function liveGrant() {
     revision: 'r1',
     projection: 'served',
     source: { mode: 'tool', name: 'sample' },
-    fields: [{ key: 'count', kind: 'count' }],
+    fields: [{ key: 'count', kind: 'count', from: 'reading' }],
     target: { field: 'count', argument: 'limit', value: 0 },
     allowed: allow,
     read: (occurrence) => ({ occurrence, revision: 'r1', values: {} }),

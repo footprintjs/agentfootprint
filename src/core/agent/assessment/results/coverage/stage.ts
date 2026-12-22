@@ -26,7 +26,7 @@ export function declaredWordsReader(
   periodOccurrenceOf?: (pointer: AssessmentPointer) => string | undefined,
 ) => AssessmentToolWords | undefined {
   if (!Array.isArray(words)) return () => undefined;
-  const byIndex = new Set<number>();
+  const byIndex = new Map<number, CoverageRow>();
   const byOccurrence = new Map<string, number[]>();
   for (const row of coverage) {
     const key = row.occurrenceKey;
@@ -38,7 +38,7 @@ export function declaredWordsReader(
       readCallOccurrenceKey(visible) !== key
     )
       continue;
-    byIndex.add(row.index);
+    byIndex.set(row.index, row);
     const rows = byOccurrence.get(key);
     if (rows === undefined) byOccurrence.set(key, [row.index]);
     else rows.push(row.index);
@@ -79,6 +79,13 @@ export function declaredWordsReader(
     for (const index of selected) {
       const visible = rowAt(words, index);
       if (visible === null || typeof visible !== 'object') continue;
+      // The tool may name private or unrelated places. For an enrolled
+      // search, describe only omissions identified in the confirmed request.
+      const search = byIndex.get(index)?.search;
+      if (search) {
+        for (const text of search.missing) add('notChecked', { text });
+        continue;
+      }
       const row = readDeclaredWords(visible);
       if (row === undefined) continue;
       const name = Object.getOwnPropertyDescriptor(visible, 'toolName')?.value as unknown;

@@ -21,6 +21,7 @@
 
 import { isDevMode, type TypedScope } from 'footprintjs';
 
+import { servedRun } from '../../../answer-validation/verification/fields/live.js';
 import { createVerificationState, reserveResultIdentity } from '../findings/verificationState.js';
 import { readDeclaredAbsence, readDeclaredLedger } from '../../../semantics/coverage/recognize.js';
 import { refusal } from '../../../semantics/coverage/refusal.js';
@@ -185,6 +186,7 @@ export function buildSearchCoverage(runIdOf: RunIdOf): SearchCoverageFunnel {
         ...(boundary.status !== undefined && { status: boundary.status }),
       };
       const out = composeSearchCoverage(searchCall, value);
+      servedRun(scope)?.search?.compose(searchCall, out?.outcome === 'composed');
       if (out === undefined) return undefined;
       if (out.outcome === 'declined') {
         warnDeclined(call.toolName);

@@ -122,6 +122,14 @@ export interface FindingField {
   readonly status: FindingAssessment['status'];
   readonly reason: FindingAssessment['reason'] | FinderSelection['reason'] | FindingStop;
   readonly stopped?: FindingStop;
+  /** Requested places with accepted receipts, including failed and incomplete reads. */
+  readonly readScopes: readonly string[];
+  /** Requested places never dispatched. Unconfirmed model proposals expose no names. */
+  readonly unreadScopes: readonly string[];
+  /** Requested place associated with the assessment gap, when known. */
+  readonly gapScope?: string;
+  /** A dispatch without an accepted receipt. Execution remains unknown. */
+  readonly unconfirmedScope?: string;
   /** Available for configured strategies when an eligible recovery was considered. */
   readonly recoveryDecision?: RecoveryDecision;
   /** Observed counts only. This never asserts a computed measurement. */

@@ -36,7 +36,7 @@ export function observationsOf(key: object) {
 
 export function enrollProjection<T>(setup: VerificationSetup<T>, projection: ServedFieldPlan) {
   seal(setup);
-  sources.set(setup.read, 'served');
+  sources.set(setup.read, projection.hostRead ? 'host-read' : 'served');
   projections.set(setup.read, projection);
   return setup;
 }

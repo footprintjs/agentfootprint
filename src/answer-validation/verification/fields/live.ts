@@ -4,6 +4,7 @@ import type { LLMMessage } from '../../../provider-contract/types.js';
 import type { AnswerToolCallsView, ResolvedAnswerValidation } from '../../types.js';
 import {
   bodyDigest,
+  fieldBody,
   project,
   scalar,
   selectFields,
@@ -11,6 +12,7 @@ import {
   type Entry,
   type ServedFieldPlan,
 } from './projection.js';
+import { SearchRun } from './search.js';
 import { projectionOf } from './enrollment.js';
 
 const scopes = new WeakMap<object, ServedRun>();
@@ -34,6 +36,7 @@ export function servedSnapshot(calls: AnswerToolCallsView, reader: object, id: s
 /** Owned by one fresh native component. No value or capability goes on chart state. */
 export class ServedRun {
   private entry?: Entry;
+  search?: SearchRun;
   private snapshot?: ReturnType<typeof project>;
   private closed = false;
   private visible?: () => boolean;
@@ -53,6 +56,7 @@ export class ServedRun {
     if (this.entry || !nativeKey || !id || id.length > 256) return this.close();
     const argument = this.plan.target && scalar(args, this.plan.target.argument);
     this.entry = { id, nativeKey, argument };
+    if (this.plan.searches) this.search = new SearchRun(name, id, nativeKey, args);
   }
 
   private current(name: string, id: string, nativeKey: string | undefined) {
@@ -73,7 +77,7 @@ export class ServedRun {
       return;
     }
     if (call && this.plan.target)
-      call.returned = scalar(structured(result), this.plan.target.field);
+      call.returned = scalar(fieldBody(structured(result), true), this.plan.target.field);
   }
 
   beforeResultHooks(name: string, id: string, nativeKey: string | undefined, content: unknown) {
@@ -91,7 +95,7 @@ export class ServedRun {
       }
       return;
     }
-    if (call) call.beforeHooks = selectFields(this.plan, content);
+    if (call && !this.plan.hostRead) call.beforeHooks = selectFields(this.plan, content);
   }
 
   settle(
@@ -117,7 +121,7 @@ export class ServedRun {
     wire: readonly LLMMessage[],
     positions?: readonly (number | undefined)[],
   ) {
-    if (!this.entry || !this.visible?.()) return;
+    if (this.plan.hostRead || !this.entry || !this.visible?.()) return;
     try {
       this.snapshot = project(this.plan, this.entry, committed, wire, positions);
     } catch {
@@ -143,7 +147,7 @@ export class ServedRun {
       return (
         attached &&
         id !== undefined &&
-        this.snapshot !== undefined &&
+        (this.plan.hostRead || this.snapshot !== undefined) &&
         this.plan.allowed() === true &&
         this.plan.allowed(id) === true &&
         this.visible?.() === true
@@ -158,6 +162,7 @@ export class ServedRun {
   close() {
     this.closed = true;
     this.entry = undefined;
+    this.search = undefined;
     this.snapshot = undefined;
     this.visible = undefined;
   }

@@ -1,6 +1,7 @@
 import { copyJson, ownData } from '../../../lib/boundedJson.js';
 import { sha256Hex } from '../../../lib/sha256.js';
 import type { AnswerToolCallsView } from '../../types.js';
+import type { SearchField } from './search.js';
 import type { VerificationSetup } from '../types.js';
 
 /** @inline */
@@ -43,7 +44,7 @@ export function occurrenceOf(source: Source, { complete, calls }: AnswerToolCall
   return undefined;
 }
 
-function sourceSelector(input: Source) {
+function sourceSelector(input: Source, searches?: readonly SearchField[]) {
   const source = ownData(input, ['mode', 'name', 'occurrence']);
   const { mode } = source;
   const key = mode === 'tool' ? source.name : mode === 'parent' ? source.occurrence : undefined;
@@ -56,15 +57,18 @@ function sourceSelector(input: Source) {
     throw new Error('Invalid tool field source.');
   // A checkpoint must not resume with a different tool or parent. Split the
   // digest between the two bounded selectors, keeping actual IDs out of reports.
-  const digest = sha256Hex(JSON.stringify([mode, key]));
+  const digest = sha256Hex(JSON.stringify([mode, key, ...(searches ? [searches] : [])]));
   return {
     source: source as unknown as Source,
     selector: { scope: 'source.' + digest.slice(0, 32), contract: 'fields.' + digest.slice(32) },
   };
 }
 
-export function fieldSource({ source: input, allowed, read, revision }: Authority) {
-  const { source, selector } = sourceSelector(input);
+export function fieldSource(
+  { source: input, allowed, read, revision }: Authority,
+  searches?: readonly SearchField[],
+) {
+  const { source, selector } = sourceSelector(input, searches);
   if (typeof allowed !== 'function' || typeof read !== 'function')
     throw new Error('Missing tool field authority.');
   async function resolve(occurrence: string, signal: AbortSignal) {

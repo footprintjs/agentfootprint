@@ -118,8 +118,8 @@ Start recording before the run. Each enrolled field has a numbered stage in Fina
 
 A station reports a depth of 3.5 metres. The answer says 35. Here the model also
 reports the correct station and gives the sample count as the string `"12"`. The parser
-converts that count to a number. The saved run shows six decisions from
-one authorized read. Three compare field values. Three check the station identity.
+converts that count to a number. The saved run shows seven decisions from
+one authorized read. Four compare field values. Three check the station identity.
 
 The station also returns `flooded: false`. The declared boolean check rejects a draft that says `true`. Missing evidence remains unknown. A names-and-numbers check alone cannot detect a reversed boolean.
 
@@ -145,6 +145,8 @@ to distinguish `host-read`, `parent-read` and `served`.
 
 Use a trusted selection for `target`. The example checks the requested station
 against the tool argument, original return and proposed answer separately.
+Without `target`, a direct reading can still be **Known** when the wrong sensor
+was read. The library cannot check the selection on its own.
 Change the revision when the selection, data or grant changes. A missing or
 ambiguous tool message cannot verify the fields. Use a complete, compact JSON
 object within 128 KiB. The comparison ends at the provider interface. A matching
@@ -152,6 +154,7 @@ value can still be wrong in the original source.
 
 | Kind | Valid reference | Comparison |
 | --- | --- | --- |
+| `boolean` | True or false | Exact, without conversion |
 | `text` | A string containing a non-whitespace character | Exact, including case and spaces |
 | `count` | A nonnegative safe integer | Exact, including zero |
 | `measurement` | A finite number in the agreed unit | Exact, without rounding or conversion |
@@ -172,6 +175,50 @@ A missing claim or invalid reference leaves a gap. A valid reference and
 a different value produce a failed comparison. By default the agent observes
 the result. Inspect it before displaying the answer, as above, or pass
 `{ ...plan, base: yourValidationPolicy }` to retain an enforcing policy.
+
+## Check a search before saying nothing was found
+
+A user asks whether a restart occurred in log A or B, and how many occurred in
+total. The tool finds a restart in A and leaves B unread. That settles the
+first question. The total remains unknown.
+
+<CodeFile path="examples/features/140-tool-field-verification.ts" region="search" />
+
+For each boolean and count choose `from: 'reading'` for a direct observation or
+`from: 'search'` for a search result. Text and measurements default to a direct
+reading. Before generation, set `asked` to the app's request or a complete
+user-confirmed request. A model proposal needs confirmation first. Update
+`revision` whenever the request changes.
+
+- For a tool with `search`, pass the requested arguments as an object and use
+  `coverage(result, { checked: 'declared' })`. The library uses declared defaults.
+  An omitted scope argument with no declared default leaves the check unresolved.
+  A population default of `{ any: true }` covers every place. If the tool also
+  says it skipped the only place it searched, it cannot establish a match.
+- For a tool listing places with `coverage()`, pass the exact names in an array.
+  Use only place names the user supplied or the app authorizes for display.
+  A match needs an actual place inside the request with no conflicting gap.
+  If the result declares a period, absence and totals require the store to
+  hold the entire queried interval.
+- Both readers require one successful tool call and its recorded coverage.
+  The served reader takes fields from `result` in a coverage envelope.
+  An ordinary `truncated` field gives no coverage information.
+
+By default `false` and a count of zero mean absence. Use `nothingFound: true`
+for a boolean such as `allClear`. An absence needs a finished search of at
+least the requested scope. A positive boolean can use an unfinished search
+entirely inside it. A positive total or other aggregate needs a finished search
+of exactly the requested scope. A declared search must be complete and free
+of gaps to count as finished. A listed search must cover the required places
+without gaps.
+
+Inspect `answerValidation()?.checks` for the field's reason and
+`searchCoverage` in the report for links and missing requested places.
+A `null` link means no unique coverage row could be verified. The warning
+then omits the tool's descriptions of missing places.
+An unresolved field is `unreachable`. Enforcement withholds the answer.
+Observation records **Not sure** and still returns the candidate. For
+authorized partial answers use requested facts and review delivery.
 
 ## Check that the answer covers the request
 
@@ -259,6 +306,15 @@ A meter search returns no matches in the west garden. The request also covers th
 <CodeFile path="examples/features/154-finding.ts" region="search" />
 
 Call `findEvidence` once per turn. Pass the complete trusted request list. Set the subject and time window on each request. Register the finder with the matching task, version, metric, intent, revision, unit, predicate and scopes. A proposed request needs confirmation. Finder selection uses the greatest declared priority and declines ties. Recovery defaults to off. Enabling it allows one extra read per fact, subject to the remaining turn budget and fresh authorization. The host enforces the actual access, cost, cancellation and read-only contract in its normal tool runner. Use distinct input IDs for distinct effective reads. Only a recorded transient failure permits an identical retry. A repaired receipt covers the whole effective scope.
+
+Each fact allows at most two reads, so a request with three or more `scopes`
+can never establish `absent-in-scope`. Use only names the question supplied
+or the app authorized for display. `readScopes` lists requested places with
+accepted receipts, including failed and incomplete reads. `unreadScopes` lists
+places the finder never dispatched. An attempted dispatch without an accepted
+receipt leaves execution uncertain (`unconfirmedScope`). Check `status`,
+`reason` and `gapScope` before interpreting a result. A model proposal alone
+exposes no scope names in the field.
 
 ### Choose how to recover a missing fact
 
