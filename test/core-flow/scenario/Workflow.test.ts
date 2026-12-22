@@ -216,17 +216,25 @@ describe('workflow — honesty at the boundary', () => {
       () => ({ when: new Date('2026-08-02T00:00:00.000Z'), note: undefined, id: 'A-42' }),
     );
     const read = new Step<{ when: Date; note?: string; id: string }, string>('read', (i) =>
-      JSON.stringify({ when: i.when, hasNote: 'note' in i, id: i.id }),
+      JSON.stringify({
+        when: i.when,
+        kind: Object.prototype.toString.call(i.when),
+        hasNote: 'note' in i,
+        id: i.id,
+      }),
     );
 
     const out = await workflow(make, read).run({ message: 'x' });
-    const { when, ...rest } = JSON.parse(out as string) as Record<string, unknown>;
+    const { when, kind, ...rest } = JSON.parse(out as string) as Record<string, unknown>;
 
     // Documented limit, pinned: `undefined` fields drop, plain fields are untouched.
     expect(rest).toEqual({ hasNote: false, id: 'A-42' });
     // footprintjs 15.3.0 and earlier hand the Date over as `{}`; a later engine keeps it. Both are in the
     // supported range, so a step can count on neither. Anything else would be a wrong value.
-    expect([{}, '2026-08-02T00:00:00.000Z']).toContainEqual(when);
+    expect([
+      { when: {}, kind: '[object Object]' },
+      { when: '2026-08-02T00:00:00.000Z', kind: '[object Date]' },
+    ]).toContainEqual({ when, kind });
   });
 
   it('LIMIT: the workflow’s own input stays visible to later steps; a produced key wins', async () => {
