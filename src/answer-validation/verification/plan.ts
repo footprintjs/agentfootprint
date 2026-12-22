@@ -27,7 +27,21 @@ function registry(verifiers: readonly Verifier[]) {
   requireValid(supplied && !supplied.unread, 'registry');
   const registry = new Map<string, Verifier>();
   for (const item of supplied.entries) {
-    const { key, reasons, compare } = ownData(item, ['key', 'reasons', 'compare']);
+    const { key, reasons, compare, shows, whole } = ownData(item, [
+      'key',
+      'reasons',
+      'compare',
+      'shows',
+      'whole',
+    ]);
+    requireValid(
+      shows === undefined || shows === 'support' || shows === 'no-disagreement',
+      'pass meaning',
+    );
+    requireValid(
+      whole === undefined || (whole === true && shows !== undefined),
+      'comparison scope',
+    );
     requireValid(
       typeof key === 'string' &&
         /^[a-zA-Z0-9][a-zA-Z0-9_./-]{0,47}@[1-9][0-9]{0,8}$/u.test(key) &&
@@ -45,7 +59,13 @@ function registry(verifiers: readonly Verifier[]) {
     );
     registry.set(
       key,
-      Object.freeze({ key, reasons: labels, compare: compare as Verifier['compare'] }),
+      Object.freeze({
+        key,
+        reasons: labels,
+        ...(shows && { shows }),
+        ...(whole && { whole: true as const }),
+        compare: compare as Verifier['compare'],
+      }),
     );
   }
   return registry;
@@ -122,6 +142,7 @@ export function compile<T>(setup: VerificationSetup<T>, base?: ResolvedAnswerVal
       obligation,
       timeoutMs,
       verifier?.reasons ?? [],
+      ...(verifier?.shows ? [verifier.shows, !!verifier.whole] : []),
     ]),
     host: base && [
       base.id,

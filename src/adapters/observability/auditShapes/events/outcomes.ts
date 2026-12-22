@@ -281,6 +281,8 @@ export function outcomesShapes() {
     'agentfootprint.answer.assessed': eventShape<'agentfootprint.answer.assessed'>({
       turn: num,
       iteration: num,
+      ruleVersion: num,
+      compared: bool,
       assessment: oneOf('known', 'not-applicable', 'unknown', 'unrefuted'),
       standing: oneOf('ask', 'consistent', 'known', 'not-assessed', 'not-sure'),
       reasons: boundAssessmentReasons,

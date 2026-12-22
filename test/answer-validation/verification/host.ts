@@ -20,6 +20,7 @@ export const evidence = { occurrence: 'call7', revision: 'rev-A', data: { count:
 export const pass: Decision = { disposition: 'checked-pass', reason: 'match' };
 export const plugin: Verifier = {
   key: 'numbers@1',
+  shows: 'support',
   reasons: ['match', 'mismatch'],
   compare: () => pass,
 };

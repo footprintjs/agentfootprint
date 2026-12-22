@@ -117,10 +117,9 @@ export function toolFieldVerification<T = unknown>(
       return kind !== undefined && accepts(kind, value);
     });
   }
-  noteHostReader(witness, source.mode);
   const kinds = [...new Set(required.values())];
   const verifiers = kinds.map(check);
-  return {
+  const setup: VerificationSetup<T> = {
     task,
     revision,
     obligations,
@@ -150,4 +149,6 @@ export function toolFieldVerification<T = unknown>(
         : proposed.disposition === 'checked-fail' && proposed.reason === 'differs-from-read';
     },
   };
+  noteHostReader(setup, source.mode);
+  return setup;
 }

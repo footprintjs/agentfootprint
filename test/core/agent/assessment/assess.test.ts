@@ -1,3 +1,34 @@
+import { draftComparisons } from '../../../../src/answer-validation/scope/coverage.js';
+function comparedReport(mode = 'enforce') {
+  const checks = [
+    {
+      id: 'reading',
+      path: '/reading',
+      disposition: 'checked-pass',
+      comparison: { basis: 'record', shows: 'support' },
+    },
+  ] as const;
+  const candidateDigest = 'sha-256:' + 'b'.repeat(64);
+  return {
+    mode,
+    status: 'passed',
+    schemaAccepted: true,
+    candidateDigest,
+    checks,
+    failed: 0,
+    unreachable: 0,
+    checked: 1,
+    comparisons: draftComparisons(
+      { reading: 2 },
+      checks,
+      candidateDigest,
+      undefined,
+      mode,
+      1,
+      false,
+    ),
+  };
+}
 /**
  * The standing fold — `core/agent/assessment/assess.ts` · `assessAnswer` — over
  * hand-built committed records.
@@ -67,6 +98,7 @@ describe('UNIT — the value, by precedence', () => {
   it('nothing on the record → not-applicable / not-assessed (never a guess)', () => {
     const a = assessAnswer({});
     expect(a).toEqual({
+      ruleVersion: 2,
       assessment: 'not-applicable',
       standing: 'not-assessed',
       reasons: [],
@@ -75,10 +107,10 @@ describe('UNIT — the value, by precedence', () => {
     });
   });
 
-  it('rows came back and nothing fired → unrefuted / consistent — NEVER known from silence', () => {
+  it('rows came back without a comparison → not assessed — NEVER known from silence', () => {
     const a = run({ history: [user('q'), tool('c1', [{ id: 1 }])] });
-    expect(a.assessment).toBe('unrefuted');
-    expect(a.standing).toBe('consistent');
+    expect(a.assessment).toBe('not-applicable');
+    expect(a.standing).toBe('not-assessed');
     expect(a.checked).toEqual([
       { layer: 3, check: 'tool-coverage', ran: 0, of: 1, witness: [] },
       {
@@ -89,28 +121,29 @@ describe('UNIT — the value, by precedence', () => {
         witness: [{ kind: 'history', index: 1, path: '/toolCallId', toolCallId: 'c1' }],
       },
     ]);
-    // A declared boundary with no gap is a membership pass too: still consistent, never known.
+    // A declared boundary with no gap is a membership pass too: still unassessed.
     const bounded = run({
       history: [user('q'), tool('c1', coverage([{ id: 1 }], { checked: ['all of A'] }))],
       coverageDeclared: [ledgerRow('c1')],
     });
-    expect(bounded.standing).toBe('consistent');
+    expect(bounded.standing).toBe('not-assessed');
     expect(bounded.support).toBeUndefined();
   });
 
   it('known needs a SUPPORTING row: a passed ENFORCE answer check for these bytes', () => {
-    const passed = { mode: 'enforce', status: 'passed', candidateDigest: 'sha256:abc', checked: 2 };
+    const passed = comparedReport();
     const a = run({ answerValidation: passed });
     expect(a).toMatchObject({
       assessment: 'known',
       standing: 'known',
-      support: { kind: 'answer-validation', reportDigest: 'sha256:abc' },
+      support: { kind: 'answer-validation', reportDigest: passed.candidateDigest },
     });
     // Observe mode, or a report that names no bytes, supports nothing — the check still ran.
-    expect(run({ answerValidation: { ...passed, mode: 'observe' } }).standing).toBe('consistent');
+    expect(run({ answerValidation: comparedReport('observe') }).standing).toBe('consistent');
+    expect(run({ answerValidation: { ...passed, mode: 'observe' } }).standing).toBe('not-assessed');
     const { candidateDigest: _d, ...noDigest } = passed;
     void _d;
-    expect(run({ answerValidation: noDigest }).standing).toBe('consistent');
+    expect(run({ answerValidation: noDigest }).standing).toBe('not-assessed');
   });
 
   it('a reason outranks support: known is never reported beside a fired reason', () => {
@@ -503,10 +536,10 @@ describe('UNIT — conflict rows require returned readings for this turn', () =>
       },
     });
     const line = standingLineOf(assessmentDataOf(a), [], false, standingFactsOf(a, new Map()));
-    expect(a.standing).toBe(uncertain ? 'not-sure' : 'consistent');
+    expect(a.standing).toBe(uncertain ? 'not-sure' : 'not-assessed');
     if (!uncertain) {
       expect(a.reasons).toEqual([]);
-      expect(line).toMatch(/^Consistent/);
+      expect(line).toMatch(/^Not assessed/);
       return;
     }
     expect(a.reasons).toEqual([
@@ -571,7 +604,7 @@ describe('UNIT — conflict rows require returned readings for this turn', () =>
 describe('UNIT — this turn only', () => {
   it('reads after the last message a PERSON said; earlier turns’ results are not this answer’s', () => {
     const a = run({ history: [user('t1'), tool('c0', []), user('t2'), tool('c2', [{ id: 1 }])] });
-    expect(a.standing).toBe('consistent');
+    expect(a.standing).toBe('not-assessed');
     expect(a.turnFrom).toBe('person');
   });
 
@@ -635,8 +668,8 @@ describe('UNIT — how the turn ended: a pause, read from the committed state it
   });
 
   it('a resume clears it: an empty call id is no pause', () => {
-    expect(run({ history, pausedToolCallId: '' }).standing).toBe('consistent');
-    expect(run({ history, pausedToolCallId: 7 }).standing).toBe('consistent');
+    expect(run({ history, pausedToolCallId: '' }).standing).toBe('not-assessed');
+    expect(run({ history, pausedToolCallId: 7 }).standing).toBe('not-assessed');
   });
 
   it('SECURITY — a checkpoint’s pause data is not a pause: only the committed state is read', () => {
@@ -688,7 +721,7 @@ describe('UNIT — caller errors throw; the record is read, never refused', () =
         { type: 'agentfootprint.integrity.context_error', payload: {} },
       ],
     };
-    expect(assessAnswer(loud as never).standing).toBe('consistent');
+    expect(assessAnswer(loud as never).standing).toBe('not-assessed');
   });
 });
 
@@ -747,10 +780,12 @@ describe('PROPERTY — the laws hold over 3,000 generated records', () => {
     if (chance(0.15)) state.unsupportedValues = { values: [], candidates: 2, revised: chance(0.5) };
     if (chance(0.1)) state.stoppedEarly = { reason: 'max-iterations', iteration: 9 };
     if (chance(0.3)) {
+      const compared = chance(0.8);
+      const mode = pick(['enforce', 'observe']);
       state.answerValidation = {
-        mode: pick(['enforce', 'observe']),
+        ...(compared ? comparedReport(mode) : {}),
+        mode,
         status: pick(['passed', 'passed', 'failed', 'unverified']),
-        ...(chance(0.8) && { candidateDigest: 'd' }),
       };
     }
     if (chance(0.1)) state.pausedToolCallId = pick(['c9', '']);
@@ -791,7 +826,7 @@ describe('PROPERTY — the laws hold over 3,000 generated records', () => {
       }
       expect(a.reasons.length > 0).toBe(a.assessment === 'unknown');
       const ran = a.checked.some((c) => c.ran > 0);
-      if (a.assessment === 'not-applicable') expect(ran).toBe(false);
+      if (a.assessment === 'not-applicable') expect(a.compared).toBeUndefined();
       if (a.assessment === 'unrefuted') expect(ran).toBe(true);
       // The owner's word follows the value alone.
       const word = {

@@ -80,7 +80,7 @@ export {
  * 14: the retained scope of a declared time claim.
  * 15: operational and absence claims without a bound check.
  */
-export const STANDING_LINE_VERSION = 15;
+export const STANDING_LINE_VERSION = 16;
 
 /**
  * WHEN the line is said — `.answerLayer({ standingLine: { when } })`:
@@ -161,6 +161,9 @@ export const STANDING_LINE_OPENINGS: Readonly<Record<AnswerAssessment['standing'
 
 /** The answer's standing as data — the projection filed on `turn_end` and on the event. */
 export interface AnswerAssessmentData {
+  /** Missing on recordings made before value comparisons were required. */
+  readonly ruleVersion?: 1 | 2;
+  readonly compared?: true;
   readonly assessment: AnswerAssessment['assessment'];
   readonly standing: AnswerAssessment['standing'];
   readonly reasons: readonly AssessmentReason[];
@@ -181,6 +184,8 @@ export interface AnswerAssessmentData {
  */
 export function assessmentDataOf(a: AnswerAssessment): AnswerAssessmentData {
   return {
+    ...(a.ruleVersion && { ruleVersion: a.ruleVersion }),
+    ...(a.compared && { compared: true as const }),
     assessment: a.assessment,
     standing: a.standing,
     reasons: a.reasons.map((r) => r.reason),
@@ -212,7 +217,9 @@ const ASSESSMENTS: readonly AnswerAssessment['assessment'][] = [
  */
 export function assessmentDataFrom(value: unknown): AnswerAssessmentData | undefined {
   if (!isRecord(value)) return undefined;
-  const { assessment, standing, reasons, checked } = value;
+  const { assessment, standing, reasons, checked, ruleVersion, compared } = value;
+  if (ruleVersion !== undefined && ruleVersion !== 1 && ruleVersion !== 2) return;
+  if (compared !== undefined && compared !== true) return;
   const review = value.review === undefined ? undefined : answerReviewRecordOf(value.review);
   if (value.review !== undefined && review === undefined) return undefined;
   if (!ASSESSMENTS.includes(assessment as AnswerAssessment['assessment'])) return undefined;
@@ -235,6 +242,8 @@ export function assessmentDataFrom(value: unknown): AnswerAssessmentData | undef
     });
   }
   return {
+    ...(ruleVersion !== undefined && { ruleVersion }),
+    ...(compared === true && { compared }),
     assessment: assessment as AnswerAssessment['assessment'],
     standing: standing as AnswerAssessment['standing'],
     reasons: [...(reasons as readonly AssessmentReason[])],
@@ -549,6 +558,8 @@ export function standingLineOf(
         : `${opening}${ran.length} checks ran and none fired: ${names}. This is not a verification.`;
     }
     case 'not-assessed':
+      if (data.ruleVersion === 2 && data.checked.some((c) => c.ran > 0))
+        return `${opening}checks ran, but they did not compare every value in this answer.`;
       return `${opening}no check applied to this answer.`;
   }
 }

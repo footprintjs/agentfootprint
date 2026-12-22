@@ -28,7 +28,7 @@ async function capture(extra?: RedactionPolicy, withdraw = false) {
   const config = routeVerification(
     setup({
       routes: [{ ...route, verifier }],
-      verifiers: [{ key: verifier, reasons: [reason], compare }],
+      verifiers: [{ key: verifier, shows: 'support', reasons: [reason], compare }],
       allowed: () => active,
       async read(_obligation, context) {
         const resolved = await context.artifacts.resolve(meta.ref, { kind });
@@ -83,7 +83,13 @@ describe('STAND decisions do not duplicate private verifier data', () => {
     const { report, ref, write } = await capture();
     expect(report.resolvedRefs).toEqual([ref]);
     expect(report.checks).toEqual([
-      { id: row.id + ':' + verifier, reason, path: row.path, disposition: 'checked-pass' },
+      {
+        id: row.id + ':' + verifier,
+        reason,
+        path: row.path,
+        disposition: 'checked-pass',
+        comparison: { basis: 'verifier', shows: 'support' },
+      },
     ]);
     expect(write).toEqual({ standVerifierDecision: pointer });
   });

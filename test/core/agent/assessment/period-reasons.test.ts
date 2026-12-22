@@ -110,7 +110,7 @@ describe('UNIT — one reason per verdict', () => {
         });
         expect(a.standing).toBe('not-sure');
       } else {
-        expect(a.standing).toBe('consistent'); // a check ran, none fired — never "known"
+        expect(a.standing).toBe('not-assessed'); // a check ran, none fired — never "known"
       }
       expect(periodChecks(a)).toEqual([
         {

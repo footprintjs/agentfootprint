@@ -1,3 +1,4 @@
+import { creditOf } from '../scope/comparison.js';
 import { claimShapeOf } from '../../integrity/unsupported-claim/evaluate.js';
 import { candidateAt } from '../paths.js';
 import type { AnswerCheck, AnswerToolCallsView, ResolvedAnswerValidation } from '../types.js';
@@ -57,7 +58,8 @@ function decision(
     !blocked &&
     shape.kind === 'value' &&
     claim?.disposition === 'not-applicable' &&
-    check?.disposition === 'checked-pass' &&
+    check?.path !== undefined &&
+    creditOf(check, check.path, value !== null && typeof value === 'object') === 'support' &&
     (lookup === undefined || lookup === 'returned') &&
     (time === undefined || time === 'supported')
   )
@@ -94,7 +96,7 @@ export function requestedFactsReport(
         : checks[timeCheckIndex]?.disposition;
     const time =
       period &&
-      (when === 'checked-pass'
+      (when === 'checked-pass' && creditOf(checks[timeCheckIndex], path) === 'support'
         ? 'supported'
         : when === 'checked-fail'
         ? 'contradiction'

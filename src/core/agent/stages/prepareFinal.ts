@@ -409,6 +409,8 @@ function finalStageFor(arms: BoundFinalStageArms): FinalStage {
 /** The answer layer's standing as detached plain data — the fields the projection declares, nothing else. */
 function copyAssessment(value: AnswerAssessmentData): AnswerAssessmentData {
   return {
+    ...(value.ruleVersion && { ruleVersion: value.ruleVersion }),
+    ...(value.compared && { compared: true as const }),
     assessment: value.assessment,
     standing: value.standing,
     reasons: [...value.reasons],

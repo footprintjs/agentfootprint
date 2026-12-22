@@ -71,10 +71,23 @@ export function fixture(value = 72, twin = false) {
       validate(v) {
         return {
           checks: [
-            ...(twin ? [{ id: 'rain', path: '/rain', disposition: 'checked-pass' as const }] : []),
+            ...(twin
+              ? [
+                  {
+                    id: 'rain',
+                    path: '/rain',
+                    comparedWith: { call: 'sample', shows: 'support' as const },
+                    disposition:
+                      (v as { rain?: unknown })?.rain === 72
+                        ? ('checked-pass' as const)
+                        : ('checked-fail' as const),
+                  },
+                ]
+              : []),
             {
               id: 'temperature',
               path: '/tempF',
+              comparedWith: { call: 'sample', shows: 'support' },
               disposition:
                 (v as { tempF?: unknown })?.tempF === 72 ? 'checked-pass' : 'checked-fail',
             },
