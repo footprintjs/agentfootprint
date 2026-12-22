@@ -243,7 +243,15 @@ values, record them in `bears`, for example
 `{ filter: 'city', values: ['Boston'] }`. When Boston is the only searched
 city, that restriction prevents the search from establishing a match.
 Changing its description to the name of another log cannot remove it.
-A Denver restriction still leaves a warning alongside a Boston match.
+A restriction declared as `bears: { filter: 'city', values: ['Denver'] }`
+still allows an otherwise supported Boston match with a warning.
+
+If you omit `values` from a filter restriction in `search.gaps`, the
+restriction covers every value of that filter, so the search cannot
+establish a match even when the call omits the filter. The tool can still
+run. A description such as “Denver kiosks” alone does not narrow the
+restriction to Denver.
+
 Keep a separate record of the fact's source if you need to establish
 which individual log contained a match. A Boolean for the whole call
 cannot establish that attribution.
