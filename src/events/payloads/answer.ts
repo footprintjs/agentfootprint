@@ -22,6 +22,8 @@ export interface AnswerAssessmentPayload {
   readonly ruleVersion?: 1 | 2;
   /** The draft had a comparison for every value. */
   readonly compared?: true;
+  /** The comparison record reached its limit before covering the full draft. */
+  readonly comparisonsTruncated?: true;
   /** The value: `known | unrefuted | unknown | not-applicable`. */
   readonly assessment: 'known' | 'unrefuted' | 'unknown' | 'not-applicable';
   /** The owner's words for it: known · consistent · not sure · ask · not assessed. */

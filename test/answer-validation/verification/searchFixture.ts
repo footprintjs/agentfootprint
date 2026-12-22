@@ -47,6 +47,7 @@ type Case = {
   calls?: Args[];
   declared?: ToolSearch;
   gap?: string;
+  exclusions?: Pick<CoverageDeclaration, 'notChecked' | 'cannotCover'>;
   period?: DeclaredPeriod;
   listed?: CoverageDeclaration & { period?: DeclaredPeriod };
   cut?: boolean;
@@ -118,6 +119,7 @@ async function verify(o: Case) {
               checked: 'declared',
               ...(o.period && { period: o.period }),
               ...(o.gap && { notChecked: [o.gap] }),
+              ...o.exclusions,
             })
           : o.listed
           ? coverage(body, o.listed)

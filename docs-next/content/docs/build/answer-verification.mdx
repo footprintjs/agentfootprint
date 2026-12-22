@@ -212,6 +212,31 @@ of exactly the requested scope. A declared search must be complete and free
 of gaps to count as finished. A listed search must cover the required places
 without gaps.
 
+A result that both checks and rules out a required source, subject, filter,
+time window or location cannot support a match. For example, a restart in A
+can establish presence across A and B if only B was skipped. It cannot do so
+if the result also says it skipped the requested week. Text windows like
+`2h` and `24h` are compared literally unless resolved to intervals.
+A search declared by an MCP server cannot establish either presence or
+absence. Use a trusted local tool that records coverage.
+
+A tool returning `absent()` has recorded a negative finding. For this
+field verifier it still needs `coverage()` around the actual Boolean or count
+and an explicit description of the search. A host-supplied negative alone
+is withheld with `search-coverage-required`. A failed lookup never proves zero.
+
+### Human approval during a search
+
+With a host reader, a lookup can run before or after approval. To resume a
+completed lookup, use the original authenticated checkpoint and the same
+registered local tool, search declaration, request and revision. Preserve
+the call, result, coverage and time limits. The host must still authorize
+that occurrence. The verifier checks these records without repeating the
+lookup. If a native record is missing, ambiguous, changed or outside the
+read limits, it cannot support an answer. Older checkpoints without this
+binding need a new investigation. A served projection needs its live model
+message and stays unavailable on resume.
+
 Inspect `answerValidation()?.checks` for the field's reason and
 `searchCoverage` in the report for links and missing requested places.
 A `null` link means no unique coverage row could be verified. The warning
@@ -373,9 +398,17 @@ remains unchecked. Use `whole: true` on `/restart` only if you actually
 compared every descendant. The app is responsible for declaring that scope.
 A type check alone cannot satisfy a required path.
 
-The draft report covers at most 128 paths of up to 256 characters each.
-Compared paths reference the original check. Descendants and unchecked values
-use numeric positions to avoid recording model-supplied keys. An incomplete inventory earns no positive standing. An unchecked
+The comparison record starts with room for 128 paths. Raising `limits.maxChecks`
+also raises this allowance to a maximum of 1,024. Paths can use up to 256
+characters each, and the record has a separate 256 KiB limit. A supported
+whole object or array uses one entry. Compared paths reference the original
+check. Other positions use numbers to avoid copying model-supplied keys.
+When the record is cut, `comparisons.truncated` and the assessment's
+`comparisonsTruncated` flag explain why it cannot establish a positive label.
+Keep the events to read the historical label under `original` when the
+current assessment differs. A snapshot alone cannot supply it.
+
+An unchecked
 sentence makes the draft `not-assessed`. The host may separately verify and
 deliver sentences composed from supported requested facts. If the request
 also asks for an unresolved fact, review mode keeps the gap visible and

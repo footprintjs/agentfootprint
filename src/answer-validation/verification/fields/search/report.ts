@@ -1,4 +1,4 @@
-import { copyJson } from '../../../../lib/boundedJson.js';
+import { copyJson, readOwnList } from '../../../../lib/boundedJson.js';
 import { readCallOccurrenceKey } from '../../../../lib/callOccurrence.js';
 import { sha256Hex } from '../../../../lib/sha256.js';
 import { stableJson } from '../../../../lib/stableJson.js';
@@ -11,7 +11,8 @@ import type {
 import { verificationBindings } from '../../pin.js';
 import { projectionOf } from '../enrollment.js';
 import type { SearchEvidence } from './run.js';
-import { searchLimit } from './relation.js';
+import type { DeclaredCoverage } from '../../../../semantics/coverage/types.js';
+import { excludedFacet, searchLimit } from './relation.js';
 
 type SearchCoverage = NonNullable<AnswerValidationReport['searchCoverage']>;
 type FieldReport = SearchCoverage['fields'][number];
@@ -127,14 +128,31 @@ export function retainedSearch(report: unknown, rows: unknown) {
       Object.getOwnPropertyDescriptor(rows, String(coverageIndex))?.value,
       128 * 1024,
       true,
-    ) as object;
-    if (typeof readCallOccurrenceKey(row) !== 'string' || !matchesSearchBinding(retained, row))
+    ) as DeclaredCoverage;
+    const address = readCallOccurrenceKey(row);
+    const list = readOwnList(rows, 10000);
+    if (
+      typeof address !== 'string' ||
+      !list ||
+      list.unread ||
+      list.entries.some(
+        (other, i) =>
+          i !== coverageIndex &&
+          other &&
+          typeof other === 'object' &&
+          readCallOccurrenceKey(other) === address,
+      ) ||
+      !matchesSearchBinding(retained, row)
+    )
       return;
     const supported =
       status === 'passed' &&
       unreachable === 0 &&
       failed === 0 &&
       fields.every(({ checkIndex }) => checks[checkIndex]?.disposition === 'checked-pass');
+    // Earlier trials bound the exact row but only compared population gaps.
+    // A faithful recording can still contain an unsupported decision.
+    if (supported && (row.kind !== 'ledger' || row.checked.some(excludedFacet(row)))) return;
     const missing = fields.flatMap((field) => field.missing ?? []);
     return { coverageIndex, supported, missing };
   } catch {

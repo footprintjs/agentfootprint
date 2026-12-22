@@ -5,6 +5,7 @@
   "contract": {
     "fields": {
       "verificationPlanPin": ["8a77582ff19aa66b62f6add9bf629519548a815112e647f2889e4c30bd5d94e1",true,false],
+      "searchResumePin": ["8a77582ff19aa66b62f6add9bf629519548a815112e647f2889e4c30bd5d94e1",true,false],
       "codeExecutionReceipt": ["66a328502d5e6ac9dc3cf339b5482df0f0d04d9fc43a664d88a374f678846cf3",true,false],
       "previousCodeExecutionReceipt": ["78a35b7f7a4d35a5447ba97a4af048f667860eba2729cca548aca8ea06ae50fc",true,false],
       "answerExecutionClaims": ["dd34f21852175846e4945ecf1ccae88cadf2348fe7ef44caef72d17b56e75f7d",true,false],
@@ -195,6 +196,7 @@
       "settledToolCallsComplete": ["3b4c223ff55b39025cefdafb25bd0e5131735182688da0b3f11f896a28ac6357",true,false]
     },
     "comments": {
+      "785cc567493a4c58ad13a8fc00d8b828bb95cdc81b36d2fab3ac47cd5599b6b4": 1,
       "736149e50ec5f6d070de50a93ec68c50b1684b7c4d0506a03492b7df81ae8388": 1,
       "2fb6043b302e057fbee3598bcd0e8ca76bbcd0cbb7cc3c3bc096dede75070472": 1,
       "2a86fa652f2eaa07219d243fae786e039929776e04d46b6146c289a9ab39be2e": 1,

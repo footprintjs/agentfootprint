@@ -1,4 +1,4 @@
-import { draftCredit } from '../../../../answer-validation/scope/coverage.js';
+import { draftCredit, draftTruncated } from '../../../../answer-validation/scope/coverage.js';
 import { knownScope } from '../../../../answer-validation/scope/read.js';
 import { coversRequest } from '../../../../answer-validation/requestedFacts/record.js';
 import { observationSupport } from '../../../../answer-validation/verification/observation/support.js';
@@ -87,6 +87,7 @@ export function readAnswerRows(
   if (requested || (isRecord(report) && report.status === 'passed')) {
     try {
       retained = retain('answerValidation', report);
+      if (draftTruncated(retained)) g.comparisonsTruncated = true;
       if (requested || retained !== undefined) report = retained;
     } catch {
       return;
@@ -130,6 +131,7 @@ export function readAnswerRows(
   const digest = str(report.candidateDigest);
   // A recorder may retain the report but omit the compared values or their
   // roles. No older or incomplete report earns a new positive standing.
+  if (g.comparisonsTruncated) return;
   const credit = draftCredit(retained);
   if (!credit) return;
   g.compared = true;

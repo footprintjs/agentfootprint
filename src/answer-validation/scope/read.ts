@@ -1,4 +1,5 @@
 /** Rebuild the scope of Known from the positive rows in this report only. */
+import { scopeBinding } from './coverage.js';
 import { creditOf, type AdmittedCheck } from './comparison.js';
 import { isPlaceholder } from '../../redaction/marker.js';
 import { comparisonSource, displayField, type SupportSource } from './fields.js';
@@ -47,6 +48,8 @@ export function knownScope(report: unknown, digest: string): { scope?: KnownScop
     count > checks.length
   )
     return {};
+  const inventory = own(report, 'comparisons');
+  if (inventory !== undefined && own(inventory, 'scopeDigest') !== scopeBinding(checks)) return {};
   const groups = new Map<string, { sources: Set<SupportSource>; indexes: number[] }>();
   for (let i = 0; i < checks.length; i++) {
     const row = own(checks, String(i));

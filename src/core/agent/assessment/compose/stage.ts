@@ -50,6 +50,7 @@ export function composeWarning(
     ...verdict,
     ruleVersion: 2,
     ...(g.compared && { compared: true as const }),
+    ...(g.comparisonsTruncated && { comparisonsTruncated: true as const }),
     reasons,
     ...(verdict.assessment === 'known' && g.support !== undefined && { support: g.support }),
     checked: g.checked,

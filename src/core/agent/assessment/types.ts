@@ -348,6 +348,8 @@ export interface AnswerAssessment {
   readonly ruleVersion?: 1 | 2;
   /** Every value in the draft had a comparison. Independent of how many checks ran. */
   readonly compared?: true;
+  /** The comparison record reached its limit before covering the full draft. */
+  readonly comparisonsTruncated?: true;
   /** Original recorded decision if a different rule or verdict is read back. */
   readonly original?: Pick<AnswerAssessment, 'standing' | 'assessment' | 'ruleVersion'>;
   /** Field changes from the saved answer-validation report. An absent

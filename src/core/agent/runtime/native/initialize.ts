@@ -6,6 +6,7 @@ type AgentConstructorInputs = Parameters<typeof configureAgent> extends [
   ? Inputs
   : never;
 import { ValidationPrecheck } from '../../stages/validationCandidate.js';
+import { resumeSearchCatalog } from '../../stages/searchCoverage.js';
 import { openServedRun } from '../../../../answer-validation/verification/fields/live.js';
 import { configureAgent } from '../configuration/configure.js';
 import { hostedTurns } from '../../hostTurn.js';
@@ -78,10 +79,12 @@ export function initializeAgent(
       ...this.configuration.argumentHandoffs,
     },
     componentSetup: (component, value, entry) => {
-      const served =
-        entry && entry.kind !== 'resume'
-          ? openServedRun(this.configuration.answerValidationConfig)
-          : undefined;
+      const served = entry
+        ? openServedRun(
+            this.configuration.answerValidationConfig,
+            entry.kind === 'resume' ? resumeSearchCatalog(this.configuration.registry) : undefined,
+          )
+        : undefined;
       if (served) component.onFinalize(() => served.close());
       const { reliabilityConfig, answerValidationConfig, evidenceGate } = this.configuration;
       if (reliabilityConfig && answerValidationConfig && !evidenceGate?.timeClaim) {

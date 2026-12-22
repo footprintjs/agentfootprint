@@ -1,6 +1,7 @@
 import { copyJson, ownData } from '../../../lib/boundedJson.js';
 import { sha256Hex } from '../../../lib/sha256.js';
 import type { AnswerToolCallsView } from '../../types.js';
+import { hostSearchMatches } from './live.js';
 import type { SearchField } from './search.js';
 import type { VerificationSetup } from '../types.js';
 
@@ -84,7 +85,13 @@ export function fieldSource(
   const snapshots = new WeakMap<AnswerToolCallsView, ReturnType<typeof resolve>>();
   const witness: VerificationSetup['read'] = async ({ id }, { toolCalls, signal }) => {
     const occurrence = occurrenceOf(source, toolCalls);
-    if (!occurrence || allowed(occurrence) !== true || signal.aborted) return;
+    if (
+      !occurrence ||
+      (searches && !hostSearchMatches(toolCalls, occurrence)) ||
+      allowed(occurrence) !== true ||
+      signal.aborted
+    )
+      return;
     let pending = snapshots.get(toolCalls);
     if (!pending) {
       pending = resolve(occurrence, signal);

@@ -153,10 +153,7 @@ describe('Complete comparison of a container is explicit and bounded', () => {
     expect(partial.content).toBeUndefined();
     const complete = await compareContainer(true, [path]);
     expect(complete.report.status).toBe('passed');
-    expect(complete.report.comparisons?.paths).toEqual([
-      { positions: [0, 0], checkIndex: 0 },
-      { positions: [0, 1], checkIndex: 0 },
-    ]);
+    expect(complete.report.comparisons?.paths).toEqual([{ checkIndex: 0, container: true }]);
   });
   it('requires the actual descendant even for a whole-object check', async () => {
     const result = await compareContainer(true, ['/a~1b~0/2']);
@@ -164,10 +161,10 @@ describe('Complete comparison of a container is explicit and bounded', () => {
   });
   it('retains an explicit entry for an empty container', async () => {
     const result = await compareContainer(true, ['/a~1b~0'], []);
-    expect(result.report.comparisons?.paths).toEqual([{ checkIndex: 0 }]);
+    expect(result.report.comparisons?.paths).toEqual([{ checkIndex: 0, container: true }]);
   });
-  it.each([128, 129])('records the bound at %i values', async (n) => {
-    const result = await compareContainer(true, ['/a~1b~0'], Array(n).fill(1));
+  it.each([128, 129])('records the default bound at %i unchecked values', async (n) => {
+    const result = await compareContainer(false, [], Array(n).fill(1));
     expect(result.report.comparisons?.paths).toHaveLength(128);
     expect(result.report.comparisons?.truncated).toBe(n > 128);
     expect(Object.isFrozen(result.report.comparisons?.paths)).toBe(true);

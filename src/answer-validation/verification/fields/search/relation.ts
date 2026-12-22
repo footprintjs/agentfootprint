@@ -45,6 +45,15 @@ function listed(asked: readonly string[], row: DeclaredCoverage): Scope | undefi
   };
 }
 
+export function excludedFacet(row: DeclaredCoverage) {
+  // A match depends on every checked facet, including source and filters.
+  // Only a population can also be excluded by its bare place name.
+  const excluded = new Set([...row.notChecked, ...row.cannotCover].map((item) => item.what));
+  return (p: { what: string; facet?: string; value?: unknown }) =>
+    excluded.has(p.what) ||
+    (p.facet === 'population' && p.value !== undefined && excluded.has(valueText(p.value)));
+}
+
 function composed(
   asked: Readonly<Record<string, unknown>>,
   row: DeclaredCoverage,
@@ -59,12 +68,7 @@ function composed(
   )
     return;
   const { search, hostFilled, period, dispatchedAt } = declaration;
-  // A declared argument means the tool looked here only if the same
-  // result has not explicitly disowned the place or its composed label.
-  const excluded = new Set([...row.notChecked, ...row.cannotCover].map((item) => item.what));
-  const disowned = (p: (typeof row.checked)[number]) =>
-    p.facet === 'population' &&
-    (excluded.has(p.what) || (p.value !== undefined && excluded.has(valueText(p.value))));
+  const disowned = excludedFacet(row);
   // Paging, caps and output formatting do not define the population. Their
   // limits remain gaps on the actual row, even when both scopes are equal.
   const args = search.arguments.filter(({ role }) => !['page', 'cap', 'inert'].includes(role));
@@ -122,6 +126,7 @@ export function searchLimit(
   row?: DeclaredCoverage,
   declaration?: Declaration,
 ) {
+  if (row?.kind === 'absence') return { reason: 'search-coverage-required' };
   if (!row || row.kind !== 'ledger') return { reason: 'search-unrecorded' };
   let period: ReturnType<typeof periodVerdict> = 'covered';
   try {

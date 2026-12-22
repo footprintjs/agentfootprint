@@ -164,6 +164,7 @@ export interface AnswerAssessmentData {
   /** Missing on recordings made before value comparisons were required. */
   readonly ruleVersion?: 1 | 2;
   readonly compared?: true;
+  readonly comparisonsTruncated?: true;
   readonly assessment: AnswerAssessment['assessment'];
   readonly standing: AnswerAssessment['standing'];
   readonly reasons: readonly AssessmentReason[];
@@ -186,6 +187,7 @@ export function assessmentDataOf(a: AnswerAssessment): AnswerAssessmentData {
   return {
     ...(a.ruleVersion && { ruleVersion: a.ruleVersion }),
     ...(a.compared && { compared: true as const }),
+    ...(a.comparisonsTruncated && { comparisonsTruncated: true as const }),
     assessment: a.assessment,
     standing: a.standing,
     reasons: a.reasons.map((r) => r.reason),
@@ -217,9 +219,11 @@ const ASSESSMENTS: readonly AnswerAssessment['assessment'][] = [
  */
 export function assessmentDataFrom(value: unknown): AnswerAssessmentData | undefined {
   if (!isRecord(value)) return undefined;
-  const { assessment, standing, reasons, checked, ruleVersion, compared } = value;
+  const { assessment, standing, reasons, checked, ruleVersion, compared, comparisonsTruncated } =
+    value;
   if (ruleVersion !== undefined && ruleVersion !== 1 && ruleVersion !== 2) return;
   if (compared !== undefined && compared !== true) return;
+  if (comparisonsTruncated !== undefined && (comparisonsTruncated !== true || compared)) return;
   const review = value.review === undefined ? undefined : answerReviewRecordOf(value.review);
   if (value.review !== undefined && review === undefined) return undefined;
   if (!ASSESSMENTS.includes(assessment as AnswerAssessment['assessment'])) return undefined;
@@ -244,6 +248,7 @@ export function assessmentDataFrom(value: unknown): AnswerAssessmentData | undef
   return {
     ...(ruleVersion !== undefined && { ruleVersion }),
     ...(compared === true && { compared }),
+    ...(comparisonsTruncated === true && { comparisonsTruncated }),
     assessment: assessment as AnswerAssessment['assessment'],
     standing: standing as AnswerAssessment['standing'],
     reasons: [...(reasons as readonly AssessmentReason[])],
@@ -558,6 +563,8 @@ export function standingLineOf(
         : `${opening}${ran.length} checks ran and none fired: ${names}. This is not a verification.`;
     }
     case 'not-assessed':
+      if (data.comparisonsTruncated)
+        return `${opening}the comparison record was truncated at its size limit.`;
       if (data.ruleVersion === 2 && data.checked.some((c) => c.ran > 0))
         return `${opening}checks ran, but they did not compare every value in this answer.`;
       return `${opening}no check applied to this answer.`;

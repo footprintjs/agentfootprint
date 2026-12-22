@@ -9,6 +9,7 @@ export interface Gathered {
   readonly fired: Map<AssessmentReason, AssessmentPointer[]>;
   readonly checked: CheckRan[];
   compared?: true;
+  comparisonsTruncated?: true;
   support?: AnswerAssessment['support'];
   citations?: AnswerAssessment['citations'];
   timeScope?: AnswerAssessment['timeScope'];

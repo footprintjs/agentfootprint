@@ -188,6 +188,14 @@ export function withAnswerValidation(
     }
     const identity = scope.runIdentity;
     const live = servedRun(scope);
+    if (live?.needsRestore) {
+      live.restore(
+        scope.searchResumePin,
+        scope.verificationPlanPin,
+        scope.$getValue('coverageDeclared'),
+        scope.$getValue('history'),
+      );
+    }
     live?.search?.record(scope.$getValue('coverageDeclared'));
     const result = await executeAnswerValidation(
       raw,

@@ -471,6 +471,8 @@ export async function executeAnswerValidation(
           checked,
           !!requestedFacts,
           searchCoverage?.bindingDigest,
+          config.limits.maxChecks,
+          source.toolFieldSource,
         ),
       }),
     ...(requestedFacts && { requestedFacts }),

@@ -1,5 +1,6 @@
 import { copyJson, readOwnList } from '../../../../lib/boundedJson.js';
 import { readCallOccurrenceKey } from '../../../../lib/callOccurrence.js';
+import { sha256Hex } from '../../../../lib/sha256.js';
 import { stableJson } from '../../../../lib/stableJson.js';
 import type { DeclaredCoverage } from '../../../../semantics/coverage/types.js';
 import type { SearchCall } from '../../../../semantics/coverage/search/compose.js';
@@ -59,11 +60,30 @@ export class SearchRun {
       if (indexes.length !== 1) return;
       const index = indexes[0];
       const row = copyJson(list.entries[index], 128 * 1024, true) as DeclaredCoverage;
-      if (row.toolName === this.name && row.toolCallId === this.id && row.kind === 'ledger')
+      if (
+        row.toolName === this.name &&
+        row.toolCallId === this.id &&
+        (row.kind === 'ledger' || row.kind === 'absence')
+      )
         this.basis = { row, index, declaration: this.declaration };
     } catch {
       // Missing, opaque and over-limit coverage cannot establish a scope.
     }
+  }
+
+  /** Bind the admitted native observation for an interrupted host read.
+   * The application authenticates its checkpoints. This consistency check
+   * cannot make an arbitrary supplied checkpoint trustworthy. */
+  pin(rows: unknown, body: string | undefined, plan: string | undefined) {
+    if (!this.args || !body || !plan) return;
+    this.record(rows);
+    if (!this.basis) return;
+    const { index, row, declaration } = this.basis;
+    const dispatched = declaration?.dispatchedAt ?? '';
+    const material = stableJson([plan, this.args, body, index, row, declaration ?? null]);
+    if (material && dispatched.length <= 48)
+      return [index, dispatched, sha256Hex(material)].join('/');
+    return;
   }
 
   evidence() {

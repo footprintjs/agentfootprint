@@ -1,3 +1,5 @@
+import { readCallOccurrenceKey } from '../../../lib/callOccurrence.js';
+import { toolBytesOf } from '../../../lib/toolBytes.js';
 import { copyJson } from '../../../lib/boundedJson.js';
 import { originalFact } from '../observation/fact.js';
 import type { LLMMessage } from '../../../provider-contract/types.js';
@@ -13,18 +15,28 @@ import {
   type ServedFieldPlan,
 } from './projection.js';
 import { SearchRun } from './search.js';
+import { restoreSearch, type SearchCatalog } from './search/resume.js';
 import { projectionOf } from './enrollment.js';
 
 const scopes = new WeakMap<object, ServedRun>();
 const views = new WeakMap<AnswerToolCallsView, ServedRun>();
 
-export function openServedRun(config: ResolvedAnswerValidation | undefined) {
+export function openServedRun(
+  config: ResolvedAnswerValidation | undefined,
+  resume?: SearchCatalog,
+) {
   const plan = config && projectionOf(config.validate);
-  return plan && new ServedRun(plan);
+  if (resume && (!plan?.hostRead || !plan.searches)) return;
+  return plan && new ServedRun(plan, resume);
 }
 
 export function servedRun(scope: object) {
   return scopes.get(scope);
+}
+
+/** Host reads and coverage must name the very same native occurrence. */
+export function hostSearchMatches(calls: AnswerToolCallsView, id: string) {
+  return views.get(calls)?.ownsHostSearch(id) === true;
 }
 
 export function servedSnapshot(calls: AnswerToolCallsView, reader: object, id: string) {
@@ -40,7 +52,21 @@ export class ServedRun {
   private snapshot?: ReturnType<typeof project>;
   private closed = false;
   private visible?: () => boolean;
-  constructor(readonly plan: ServedFieldPlan) {}
+  constructor(readonly plan: ServedFieldPlan, private readonly resume?: SearchCatalog) {}
+
+  /** Rebind only an already settled host read. A fresh lookup on this leg
+   * always goes through enter() and the ordinary native dispatch. */
+  get needsRestore() {
+    return !!this.resume && !this.closed && !this.entry && this.visible?.() === true;
+  }
+
+  restore(pin: unknown, plan: string | undefined, rows: unknown, history: unknown) {
+    if (!this.needsRestore || !this.resume) return;
+    const prior = restoreSearch(this.resume, this.plan.name, pin, plan, rows, history);
+    if (!prior) return;
+    this.entry = prior.entry;
+    this.search = prior.run;
+  }
 
   bind(scope: object, visible: () => boolean) {
     if (!this.closed && visible()) {
@@ -112,6 +138,26 @@ export class ServedRun {
     call.rewritten = rewritten;
   }
 
+  /** Capture the committed body after the library has added period notes.
+   * This includes both normal dispatch and a lookup approved on resume. */
+  pinSearch(message: LLMMessage, rows: unknown, plan: string | undefined) {
+    if (
+      !this.search ||
+      !this.plan.hostRead ||
+      !this.visible?.() ||
+      message.role !== 'tool' ||
+      message.toolName !== this.plan.name ||
+      message.toolCallId !== this.entry?.id ||
+      readCallOccurrenceKey(message) !== this.entry?.nativeKey
+    )
+      return;
+    return this.search.pin(rows, bodyDigest(toolBytesOf(message)), plan);
+  }
+
+  ownsHostSearch(id: string) {
+    return this.plan.hostRead && this.entry?.id === id && this.visible?.() === true;
+  }
+
   resetRequest() {
     this.snapshot = undefined;
   }
@@ -147,7 +193,11 @@ export class ServedRun {
       return (
         attached &&
         id !== undefined &&
-        (this.plan.hostRead || this.snapshot !== undefined) &&
+        (this.plan.hostRead
+          ? calls.calls.some(
+              (call) => call.name === this.plan.name && call.callId === id && call.outcome === 'ok',
+            )
+          : this.snapshot !== undefined) &&
         this.plan.allowed() === true &&
         this.plan.allowed(id) === true &&
         this.visible?.() === true

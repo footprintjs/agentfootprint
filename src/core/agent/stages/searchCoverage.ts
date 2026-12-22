@@ -33,7 +33,7 @@ import type { CoverageReading } from '../../../semantics/coverage/read.js';
 import type { ToolResultStatus } from '../../../semantics/toolOutcome.js';
 import { hostFillsOf } from '../../../tools/hostFilled.js';
 import { searchOf } from '../../../tools/searchOf.js';
-import type { Tool } from '../../../tools/tools.js';
+import type { Tool, ToolRegistryEntry } from '../../../tools/tools.js';
 import type { ToolParty } from '../../slots/buildToolsSlot.js';
 import type { AgentState } from '../types.js';
 
@@ -119,6 +119,18 @@ function warnDeclined(toolName: string): void {
 /** A declaration that arrived over MCP or from a ToolProvider is not first-party. */
 const isRemote = (tool: Tool, party: ToolParty | undefined): boolean =>
   tool.source !== undefined || party?.channel === 'provider';
+
+// Re-read only a static local definition. Never open a provider, execute a
+// tool, or reuse a function taken from a checkpoint to verify a prior call.
+export function resumeSearchCatalog(registry: readonly ToolRegistryEntry[]) {
+  return (name: string) => {
+    const tool = registry.find((entry) => entry.name === name)?.tool;
+    if (!tool || isRemote(tool, undefined)) return;
+    const { search, problem } = searchOf(tool);
+    if (problem) return;
+    return { search, hostFilled: hostFillsOf(tool), period: tool.period };
+  };
+}
 
 /** A run with no id of its own (a composition member with no link) still mints one. */
 const UNIDENTIFIED_RUN = 'unidentified-run';

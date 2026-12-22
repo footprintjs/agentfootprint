@@ -283,6 +283,7 @@ export function outcomesShapes() {
       iteration: num,
       ruleVersion: num,
       compared: bool,
+      comparisonsTruncated: bool,
       assessment: oneOf('known', 'not-applicable', 'unknown', 'unrefuted'),
       standing: oneOf('ask', 'consistent', 'known', 'not-assessed', 'not-sure'),
       reasons: boundAssessmentReasons,
