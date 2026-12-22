@@ -161,6 +161,7 @@ export function requestFactory(environment: RequestEnvironment) {
       ...(environment.configuration.recordReceiptValue !== false && {
         receiptDigests: run.value.receiptDigests,
       }),
+      messageReuse: run.value.messageReuse,
       provider: environment.provider,
       model: environment.model,
       ...(environment.temperature !== undefined && { temperature: environment.temperature }),

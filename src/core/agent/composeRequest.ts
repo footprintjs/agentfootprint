@@ -172,9 +172,10 @@ export function stripFrameworkFields(
   });
 }
 
-// Committed history swaps immutable entries. A record-only address on every
-// tool message would otherwise mint a fresh port object on every iteration,
-// defeat the receipt's by-object memo and hash the whole conversation again.
+// The call stage hands over an unchanged history entry as the same object on
+// every call (`messageReuse.ts`). A record-only address on every tool message
+// would otherwise mint a fresh port object on every iteration, defeat the
+// receipt's by-object memo and hash the whole conversation again.
 // Weak keys tie each projection to that history entry's own lifetime.
 // The memo is for request assembly and receipts. Cache preparation receives
 // its own editable copy of the assembled request.

@@ -9,6 +9,7 @@ import type {
 } from '../../../../provider-contract/types.js';
 import type { CacheStrategy } from '../../../../cache/types.js';
 import type { ExternalGround } from '../../../../integrity/unsupported-argument/check.js';
+import type { MessageReuse } from '../../messageReuse.js';
 import type { ReceiptDigests } from '../../receipt/receiptDigests.js';
 import type { SourceConsultation } from '../../honesty/sourceConsultation.js';
 import type { EvictedTurnsHandle } from '../../window/evictedTurns.js';
@@ -386,4 +387,10 @@ export interface CallLLMStageDeps {
    * receipt's bytes are the same either way.
    */
   readonly receiptDigests?: ReceiptDigests;
+  /**
+   * Gives an unchanged message the object the previous call used
+   * (`core/agent/messageReuse.ts`), for the memos keyed by a message object.
+   * Absent ⇒ the messages are used as read; what a call sends is the same.
+   */
+  readonly messageReuse?: MessageReuse;
 }

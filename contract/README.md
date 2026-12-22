@@ -26,7 +26,7 @@ forms are refused until their surface has explicit coverage.
 All source-imported symbols, including type-only imports, are compiled against
 both the installed CommonJS and ESM declaration entry points. Runtime behaviors
 run independently through both public formats. The tests cover this consumer's
-replay/value basis, backward and forward slices, key timelines, read-source
+replay/value basis, equality by content, backward and forward slices, key timelines, read-source
 strategies, stage identifiers, stop filtering, range indexing, requirement-result
 admission, `/cause` graph/explanation reads, and `/canonical-json` (the canonical form and
 closed refusal codes the LLM ledger's stored lines and MAC input rest on). Saved-record loading belongs to

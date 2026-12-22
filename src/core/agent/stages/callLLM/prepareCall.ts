@@ -118,7 +118,10 @@ export async function prepareCall(scope: TypedScope<AgentState>, deps: CallLLMSt
   // internals on someone's wire. Stripping removes a FIELD, never a message,
   // so `messages[i]` is still the message the cache marker's index names.
   // `committed` keeps both markers for the readers below that must see them.
-  const recorded = (scope.history as readonly LLMMessage[] | undefined) ?? [];
+  // An unchanged message keeps the object the previous call used, so nothing
+  // keyed by a message object works it out again (`messageReuse.ts`).
+  const read = (scope.history as readonly LLMMessage[] | undefined) ?? [];
+  const recorded = deps.messageReuse?.reuse(read) ?? read;
   const committed =
     deps.skillListingChecker !== undefined && recorded.some((entry) => 'skillListing' in entry)
       ? await projectSkillListingHistory(
