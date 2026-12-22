@@ -384,3 +384,16 @@ it('pins the confirmed question and meaning before the first call', () => {
   expect(pin(['A'], false)).not.toBe(pin(['B'], false));
   expect(pin(['A'], false)).not.toBe(pin(['A'], true));
 });
+
+it.each([parent, policy.source])('keeps the approved reader and comparator together', (source) => {
+  const selected = toolFieldVerification({ ...policy, source });
+  expect(() => routeVerification({ ...selected, admit: () => true })).toThrow(
+    /plan cannot be changed/,
+  );
+  expect(() =>
+    routeVerification({
+      ...selected,
+      verifiers: selected.verifiers.map((v) => ({ ...v, shows: 'no-disagreement' as const })),
+    }),
+  ).toThrow(/plan cannot be changed/);
+});

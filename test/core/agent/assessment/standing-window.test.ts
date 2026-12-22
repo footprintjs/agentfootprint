@@ -305,7 +305,7 @@ it.each(windowDoors)('discloses visible current-turn results lost through %s', a
     const lost = retained.historyAtRequest.at(-1)!.filter((id) => !delivered.includes(id));
     expect(lost).toContain('c1');
     expect(delivered).toContain('c5');
-    expect(before.event.standing).toBe('consistent');
+    expect(before.event.standing).toBe('not-assessed');
     expect(before.returned).not.toContain('dropped from the conversation');
     expect(after.event.standing).toBe('not-sure');
     const warning = dropClause(lost.length);
@@ -438,7 +438,7 @@ describe.each(windowDoors)('standing through %s', (door) => {
       expect([...after.event.reasons].sort()).toEqual(
         [...before.event.reasons, DROP_REASON].sort(),
       );
-      if (fixture.reason === undefined) expect(before.event.standing).toBe('consistent');
+      if (fixture.reason === undefined) expect(before.event.standing).toBe('not-assessed');
       const delivered = evicted.historyAtRequest.at(-1)!;
       const withheldOrSynthetic =
         fixture.reason === 'result-withheld' || fixture.reason === 'call-not-completed';

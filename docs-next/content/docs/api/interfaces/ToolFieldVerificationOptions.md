@@ -4,7 +4,7 @@ title: ToolFieldVerificationOptions
 
 # Interface: ToolFieldVerificationOptions
 
-Defined in: [src/answer-validation/verification/fields/index.ts:17](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/index.ts#L17)
+Defined in: [src/answer-validation/verification/fields/index.ts:16](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/index.ts#L16)
 
 Trusted field requirements for one structured response, fixed before the model answers.
 Bind the reader to the current authorized run, tool occurrence and data revision.
@@ -21,12 +21,17 @@ The synchronous grant check runs before reading and through final admission.
 
 ### fields
 
-> `readonly` **fields**: readonly `object`[]
+> `readonly` **fields**: readonly (`object` & `object` \| `object` & `object` \| `object` & `object` & `object` \| `object` & `object` & `object` \| `object` & `object` & `object` \| `object` & `object` & `object`)[]
 
-Defined in: [src/answer-validation/verification/fields/index.ts:35](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/index.ts#L35)
+Defined in: [src/answer-validation/verification/fields/index.ts:39](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/index.ts#L39)
 
 One to 32 distinct non-sensitive top-level keys in replay order.
-Name each requirement with a key and its kind, 'boolean', 'text', 'count' or 'measurement'.
+A boolean or count must say where it comes from. Use `from: 'reading'`
+for direct values, or `from: 'search'` with trusted `asked` arguments
+for a tool that declares its search, or an exact list of place names
+for a tool that lists coverage. Only supply approved display names.
+`nothingFound` defaults to false for booleans and zero for counts.
+Change revision whenever the confirmed question changes.
 
 ***
 
@@ -34,7 +39,7 @@ Name each requirement with a key and its kind, 'boolean', 'text', 'count' or 'me
 
 > `readonly` `optional` **projection?**: `"served"`
 
-Defined in: [src/answer-validation/verification/fields/index.ts:20](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/index.ts#L20)
+Defined in: [src/answer-validation/verification/fields/index.ts:19](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/index.ts#L19)
 
 Opt into the actual compact JSON object submitted to the answering provider.
 Only a fresh native tool call qualifies. No fallback to host-supplied values.
@@ -45,7 +50,7 @@ Only a fresh native tool call qualifies. No fallback to host-supplied values.
 
 > `readonly` **revision**: `string`
 
-Defined in: [src/answer-validation/verification/fields/source.ts:20](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/source.ts#L20)
+Defined in: [src/answer-validation/verification/fields/source.ts:21](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/source.ts#L21)
 
 Change this when the data, access grant or meaning of the fields changes.
 
@@ -59,7 +64,7 @@ Change this when the data, access grant or meaning of the fields changes.
 
 > `readonly` **source**: \{ `mode`: `"tool"`; `name`: `string`; \} \| \{ `mode`: `"parent"`; `occurrence`: `string`; \}
 
-Defined in: [src/answer-validation/verification/fields/source.ts:22](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/source.ts#L22)
+Defined in: [src/answer-validation/verification/fields/source.ts:23](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/source.ts#L23)
 
 Select one successful named call here or authorize an exact parent call in a tool-free child.
 
@@ -73,7 +78,7 @@ Select one successful named call here or authorize an exact parent call in a too
 
 > `readonly` `optional` **target?**: `object`
 
-Defined in: [src/answer-validation/verification/fields/index.ts:25](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/index.ts#L25)
+Defined in: [src/answer-validation/verification/fields/index.ts:24](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/index.ts#L24)
 
 With projection 'served', independently check a trusted request value
 against an effective argument, the returned field and the proposed field.
@@ -98,7 +103,7 @@ Uses three additional checks. This validates the answer after execution.
 
 > `readonly` **task**: `string`
 
-Defined in: [src/answer-validation/verification/fields/index.ts:31](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/index.ts#L31)
+Defined in: [src/answer-validation/verification/fields/index.ts:30](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/index.ts#L30)
 
 Stable, non-sensitive task ID used to pin the plan.
 
@@ -108,7 +113,7 @@ Stable, non-sensitive task ID used to pin the plan.
 
 > **allowed**(`occurrence?`): `boolean`
 
-Defined in: [src/answer-validation/verification/fields/source.ts:24](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/source.ts#L24)
+Defined in: [src/answer-validation/verification/fields/source.ts:25](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/source.ts#L25)
 
 Recheck the current grant and the occurrence, when supplied. Return true synchronously.
 
@@ -132,7 +137,7 @@ Recheck the current grant and the occurrence, when supplied. Return true synchro
 
 > **read**(`occurrence`, `signal`): \{ `occurrence`: `string`; `revision`: `string`; `values`: `Readonly`\<`Record`\<`string`, `unknown`\>\>; \} \| `Promise`\<\{ `occurrence`: `string`; `revision`: `string`; `values`: `Readonly`\<`Record`\<`string`, `unknown`\>\>; \} \| `undefined`\> \| `undefined`
 
-Defined in: [src/answer-validation/verification/fields/source.ts:30](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/source.ts#L30)
+Defined in: [src/answer-validation/verification/fields/source.ts:31](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/source.ts#L31)
 
 Read the current call's projected values once per validation. Honor cancellation and
 return undefined when unavailable. Keep the values within 128 KiB of JSON.

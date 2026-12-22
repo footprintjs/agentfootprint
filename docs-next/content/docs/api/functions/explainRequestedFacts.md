@@ -6,7 +6,7 @@ title: explainRequestedFacts
 
 > **explainRequestedFacts**(`__namedParameters`): readonly [`RequestedFactExplanation`](/docs/api/interfaces/RequestedFactExplanation)[] \| `undefined`
 
-Defined in: [src/answer-validation/explanation/facts.ts:195](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/explanation/facts.ts#L195)
+Defined in: [src/answer-validation/explanation/facts.ts:206](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/explanation/facts.ts#L206)
 
 Compose authorized, requested facts in declaration order after settlement.
 Only a supported number or boolean can contribute a value. Missing scope gives

@@ -1,3 +1,4 @@
+import { draftCredit } from '../../../../answer-validation/scope/coverage.js';
 import { knownScope } from '../../../../answer-validation/scope/read.js';
 import { coversRequest } from '../../../../answer-validation/requestedFacts/record.js';
 import { observationSupport } from '../../../../answer-validation/verification/observation/support.js';
@@ -127,8 +128,12 @@ export function readAnswerRows(
     }
   }
   const digest = str(report.candidateDigest);
-  // The ONE tie check this version can read: a passed ENFORCE report that names its bytes.
-  if (report.status === 'passed' && report.mode === 'enforce' && digest !== undefined) {
+  // A recorder may retain the report but omit the compared values or their
+  // roles. No older or incomplete report earns a new positive standing.
+  const credit = draftCredit(retained);
+  if (!credit) return;
+  g.compared = true;
+  if (credit === 'support' && report.mode === 'enforce' && digest !== undefined) {
     g.support = {
       kind: 'answer-validation',
       reportDigest: digest,

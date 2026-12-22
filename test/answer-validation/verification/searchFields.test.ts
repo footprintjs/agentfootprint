@@ -309,6 +309,9 @@ describe.each([false, true])('search results, served=%s', (served) => {
   it('refuses a coverage row deleted after an exact result', async () => {
     const { saved } = await verify({ body: { restarts: 3 }, served, listed: { checked: places } });
     expect(assessAnswer(saved).standing).toBe('known');
+    const detached = structuredClone(saved);
+    delete detached.snapshot.sharedState.answerValidation.searchCoverage;
+    expect(assessAnswer(detached).standing).toBe('not-sure');
     saved.snapshot.sharedState.coverageDeclared = [];
     expect(assessAnswer(saved).standing).toBe('not-sure');
   });

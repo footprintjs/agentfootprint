@@ -4,7 +4,7 @@ title: DeliveredNegative
 
 # Interface: DeliveredNegative
 
-Defined in: [src/events/payloads/answer.ts:71](https://github.com/footprintjs/agentfootprint/blob/main/src/events/payloads/answer.ts#L71)
+Defined in: [src/events/payloads/answer.ts:75](https://github.com/footprintjs/agentfootprint/blob/main/src/events/payloads/answer.ts#L75)
 
 One library-written negative statement, shared by delivery and its event.
 
@@ -14,7 +14,7 @@ One library-written negative statement, shared by delivery and its event.
 
 > `readonly` `optional` **about?**: `string` \| `number`
 
-Defined in: [src/events/payloads/answer.ts:75](https://github.com/footprintjs/agentfootprint/blob/main/src/events/payloads/answer.ts#L75)
+Defined in: [src/events/payloads/answer.ts:79](https://github.com/footprintjs/agentfootprint/blob/main/src/events/payloads/answer.ts#L79)
 
 The single public population value derived from admitted searches, never model wording.
 Omitted for multiple or unknown subjects; their individual scopes remain in the statement.
@@ -25,7 +25,7 @@ Omitted for multiple or unknown subjects; their individual scopes remain in the 
 
 > `readonly` **delivery**: `"record-composed"`
 
-Defined in: [src/events/payloads/answer.ts:78](https://github.com/footprintjs/agentfootprint/blob/main/src/events/payloads/answer.ts#L78)
+Defined in: [src/events/payloads/answer.ts:82](https://github.com/footprintjs/agentfootprint/blob/main/src/events/payloads/answer.ts#L82)
 
 ***
 
@@ -33,7 +33,7 @@ Defined in: [src/events/payloads/answer.ts:78](https://github.com/footprintjs/ag
 
 > `readonly` **kind**: `"unknown"` \| `"none"` \| `"not-found"` \| `"complete"`
 
-Defined in: [src/events/payloads/answer.ts:72](https://github.com/footprintjs/agentfootprint/blob/main/src/events/payloads/answer.ts#L72)
+Defined in: [src/events/payloads/answer.ts:76](https://github.com/footprintjs/agentfootprint/blob/main/src/events/payloads/answer.ts#L76)
 
 ***
 
@@ -41,7 +41,7 @@ Defined in: [src/events/payloads/answer.ts:72](https://github.com/footprintjs/ag
 
 > `readonly` **restsOn**: readonly `string`[]
 
-Defined in: [src/events/payloads/answer.ts:76](https://github.com/footprintjs/agentfootprint/blob/main/src/events/payloads/answer.ts#L76)
+Defined in: [src/events/payloads/answer.ts:80](https://github.com/footprintjs/agentfootprint/blob/main/src/events/payloads/answer.ts#L80)
 
 ***
 
@@ -49,7 +49,7 @@ Defined in: [src/events/payloads/answer.ts:76](https://github.com/footprintjs/ag
 
 > `readonly` **statement**: `string`
 
-Defined in: [src/events/payloads/answer.ts:77](https://github.com/footprintjs/agentfootprint/blob/main/src/events/payloads/answer.ts#L77)
+Defined in: [src/events/payloads/answer.ts:81](https://github.com/footprintjs/agentfootprint/blob/main/src/events/payloads/answer.ts#L81)
 
 ***
 
@@ -57,4 +57,4 @@ Defined in: [src/events/payloads/answer.ts:77](https://github.com/footprintjs/ag
 
 > `readonly` **version**: `string`
 
-Defined in: [src/events/payloads/answer.ts:79](https://github.com/footprintjs/agentfootprint/blob/main/src/events/payloads/answer.ts#L79)
+Defined in: [src/events/payloads/answer.ts:83](https://github.com/footprintjs/agentfootprint/blob/main/src/events/payloads/answer.ts#L83)

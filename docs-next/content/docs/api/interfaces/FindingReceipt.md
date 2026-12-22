@@ -4,7 +4,7 @@ title: FindingReceipt
 
 # Interface: FindingReceipt
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:48](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L48)
+Defined in: [src/answer-validation/discovery/policy/types.ts:53](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L53)
 
 Trusted projection of one executed read. Every field describes the effective search.
 
@@ -14,7 +14,7 @@ Trusted projection of one executed read. Every field describes the effective sea
 
 > `readonly` **authorized**: `boolean`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:60](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L60)
+Defined in: [src/answer-validation/discovery/policy/types.ts:65](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L65)
 
 ***
 
@@ -22,7 +22,7 @@ Defined in: [src/answer-validation/discovery/policy/types.ts:60](https://github.
 
 > `readonly` `optional` **complete?**: `boolean`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:70](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L70)
+Defined in: [src/answer-validation/discovery/policy/types.ts:75](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L75)
 
 ***
 
@@ -30,7 +30,7 @@ Defined in: [src/answer-validation/discovery/policy/types.ts:70](https://github.
 
 > `readonly` `optional` **conflict?**: `boolean`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:72](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L72)
+Defined in: [src/answer-validation/discovery/policy/types.ts:77](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L77)
 
 ***
 
@@ -38,7 +38,7 @@ Defined in: [src/answer-validation/discovery/policy/types.ts:72](https://github.
 
 > `readonly` `optional` **examined?**: `number`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:67](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L67)
+Defined in: [src/answer-validation/discovery/policy/types.ts:72](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L72)
 
 Counts share a single basis, such as distinct intervals. Omission never means zero.
 
@@ -48,7 +48,7 @@ Counts share a single basis, such as distinct intervals. Omission never means ze
 
 > `readonly` `optional` **gaps?**: `boolean`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:71](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L71)
+Defined in: [src/answer-validation/discovery/policy/types.ts:76](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L76)
 
 ***
 
@@ -56,7 +56,7 @@ Defined in: [src/answer-validation/discovery/policy/types.ts:71](https://github.
 
 > `readonly` **identity**: `"unresolved"` \| `"bound"` \| `"ambiguous"`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:61](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L61)
+Defined in: [src/answer-validation/discovery/policy/types.ts:66](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L66)
 
 ***
 
@@ -64,7 +64,7 @@ Defined in: [src/answer-validation/discovery/policy/types.ts:61](https://github.
 
 > `readonly` `optional` **matches?**: `number`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:68](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L68)
+Defined in: [src/answer-validation/discovery/policy/types.ts:73](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L73)
 
 ***
 
@@ -72,7 +72,7 @@ Defined in: [src/answer-validation/discovery/policy/types.ts:68](https://github.
 
 > `readonly` **metric**: `string`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:52](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L52)
+Defined in: [src/answer-validation/discovery/policy/types.ts:57](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L57)
 
 ***
 
@@ -80,7 +80,7 @@ Defined in: [src/answer-validation/discovery/policy/types.ts:52](https://github.
 
 > `readonly` `optional` **negative?**: `object`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:74](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L74)
+Defined in: [src/answer-validation/discovery/policy/types.ts:79](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L79)
 
 The typed negative check for this occurrence and predicate, from the trusted run.
 
@@ -143,7 +143,7 @@ On a `'stale-turn'` check: the turn the cited result was read on, and when
 
 > `readonly` `optional` **observedAt?**: `number`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:65](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L65)
+Defined in: [src/answer-validation/discovery/policy/types.ts:70](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L70)
 
 Source snapshot time in Unix milliseconds.
 
@@ -153,7 +153,7 @@ Source snapshot time in Unix milliseconds.
 
 > `readonly` **occurrence**: `string`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:58](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L58)
+Defined in: [src/answer-validation/discovery/policy/types.ts:63](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L63)
 
 Library-minted result identity. Never a provider call id or an array index.
 
@@ -163,7 +163,7 @@ Library-minted result identity. Never a provider call id or an array index.
 
 > `readonly` **outcome**: `"returned"` \| `"failed"`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:62](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L62)
+Defined in: [src/answer-validation/discovery/policy/types.ts:67](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L67)
 
 ***
 
@@ -171,7 +171,7 @@ Defined in: [src/answer-validation/discovery/policy/types.ts:62](https://github.
 
 > `readonly` **predicate**: `string`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:54](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L54)
+Defined in: [src/answer-validation/discovery/policy/types.ts:59](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L59)
 
 ***
 
@@ -179,7 +179,7 @@ Defined in: [src/answer-validation/discovery/policy/types.ts:54](https://github.
 
 > `readonly` **requestId**: `string`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:49](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L49)
+Defined in: [src/answer-validation/discovery/policy/types.ts:54](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L54)
 
 ***
 
@@ -187,7 +187,7 @@ Defined in: [src/answer-validation/discovery/policy/types.ts:49](https://github.
 
 > `readonly` **revision**: `string`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:55](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L55)
+Defined in: [src/answer-validation/discovery/policy/types.ts:60](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L60)
 
 ***
 
@@ -195,7 +195,7 @@ Defined in: [src/answer-validation/discovery/policy/types.ts:55](https://github.
 
 > `readonly` **scope**: `string`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:50](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L50)
+Defined in: [src/answer-validation/discovery/policy/types.ts:55](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L55)
 
 ***
 
@@ -203,7 +203,7 @@ Defined in: [src/answer-validation/discovery/policy/types.ts:50](https://github.
 
 > `readonly` **subject**: `string`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:51](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L51)
+Defined in: [src/answer-validation/discovery/policy/types.ts:56](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L56)
 
 ***
 
@@ -211,7 +211,7 @@ Defined in: [src/answer-validation/discovery/policy/types.ts:51](https://github.
 
 > `readonly` **tool**: `string`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:59](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L59)
+Defined in: [src/answer-validation/discovery/policy/types.ts:64](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L64)
 
 ***
 
@@ -219,7 +219,7 @@ Defined in: [src/answer-validation/discovery/policy/types.ts:59](https://github.
 
 > `readonly` `optional` **transient?**: `boolean`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:63](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L63)
+Defined in: [src/answer-validation/discovery/policy/types.ts:68](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L68)
 
 ***
 
@@ -227,7 +227,7 @@ Defined in: [src/answer-validation/discovery/policy/types.ts:63](https://github.
 
 > `readonly` **unit**: `string`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:53](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L53)
+Defined in: [src/answer-validation/discovery/policy/types.ts:58](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L58)
 
 ***
 
@@ -235,7 +235,7 @@ Defined in: [src/answer-validation/discovery/policy/types.ts:53](https://github.
 
 > `readonly` `optional` **usable?**: `number`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:69](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L69)
+Defined in: [src/answer-validation/discovery/policy/types.ts:74](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L74)
 
 ***
 
@@ -243,7 +243,7 @@ Defined in: [src/answer-validation/discovery/policy/types.ts:69](https://github.
 
 > `readonly` **window**: `object`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:56](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L56)
+Defined in: [src/answer-validation/discovery/policy/types.ts:61](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L61)
 
 #### end
 

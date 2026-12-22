@@ -56,3 +56,10 @@ describe('group standing and coverage', () => {
     );
   });
 });
+
+it('keeps the group incomplete when one delivered prose answer lacks a comparison', () => {
+  expect(reduceGroupStanding([known, { standing: 'not-assessed', coverage: 'complete' }])).toEqual({
+    standing: 'not-assessed',
+    coverage: 'incomplete',
+  });
+});

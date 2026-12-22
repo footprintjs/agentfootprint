@@ -30,6 +30,10 @@ export interface Comparison {
   readonly evidence: Witness;
 }
 export interface Verifier {
+  /** The meaning of a pass, fixed before generation. Omit for a shape check. */
+  readonly shows?: 'support' | 'no-disagreement';
+  /** Only for a comparison of every value below the obligation path. */
+  readonly whole?: true;
   readonly key: string;
   /** Only these diagnostic codes may be saved. */
   readonly reasons: readonly string[];

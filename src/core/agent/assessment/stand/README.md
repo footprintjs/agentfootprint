@@ -9,9 +9,9 @@ flowchart TD
     R -->|Yes| A{Input requested?}
     A -->|Yes| Ask[Ask]
     A -->|No| Warn[Not sure]
-    R -->|No| S{Supporting verdict for these bytes?}
+    R -->|No| S{Enforced support for all values and requested facts?}
     S -->|Yes| K[Known]
-    S -->|No| C{A check ran?}
+    S -->|No| C{Every value compared?}
     C -->|Yes| U[Consistent]
     C -->|No| N
 ```

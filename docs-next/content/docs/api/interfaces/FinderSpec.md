@@ -4,7 +4,7 @@ title: FinderSpec
 
 # Interface: FinderSpec
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:28](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L28)
+Defined in: [src/answer-validation/discovery/policy/types.ts:33](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L33)
 
 Metadata only. The host retains the executable route and rechecks access before each read.
 
@@ -18,7 +18,7 @@ Metadata only. The host retains the executable route and rechecks access before 
 
 > `readonly` **id**: `string`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:29](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L29)
+Defined in: [src/answer-validation/discovery/policy/types.ts:34](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L34)
 
 ***
 
@@ -62,7 +62,7 @@ Defined in: [src/answer-validation/discovery/policy/types.ts:12](https://github.
 
 > `readonly` **priority**: `number`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:32](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L32)
+Defined in: [src/answer-validation/discovery/policy/types.ts:37](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L37)
 
 Greatest priority wins among exact matches. A tie remains unresolved.
 
@@ -84,7 +84,11 @@ Defined in: [src/answer-validation/discovery/policy/types.ts:10](https://github.
 
 > `readonly` **scopes**: readonly `string`[]
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:13](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L13)
+Defined in: [src/answer-validation/discovery/policy/types.ts:18](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L18)
+
+Required places in request order. Use names the question supplied or the app
+authorized for display. A finder reads at most two places per fact, so three
+or more required scopes can never establish `absent-in-scope`.
 
 #### Inherited from
 
@@ -108,7 +112,7 @@ Defined in: [src/answer-validation/discovery/policy/types.ts:5](https://github.c
 
 > `readonly` **tool**: `string`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:30](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L30)
+Defined in: [src/answer-validation/discovery/policy/types.ts:35](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L35)
 
 ***
 

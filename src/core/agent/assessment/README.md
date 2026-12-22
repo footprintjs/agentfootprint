@@ -25,7 +25,7 @@ The runnable example is `examples/features/73-answer-standing.ts`: three lookups
 answer one question — a bare `[]` reads "not sure" (`empty-undeclared`), an
 `absent()` that names a gap reads "not sure" with the reasons a person can act on
 (`coverage-gap`, `declared-absent`), and rows with nothing declared read
-"consistent with the record" — never "known".
+"not assessed" because no comparison covered the answer.
 
 ## Warning flow
 
@@ -143,7 +143,7 @@ correct answer reads as doubt, though it only says nothing was checkable.
 
 **What silence means — say it to your users.** No line is never a check. Under
 `'not-sure-or-ask'` an answer without a line means no reason fired, and that includes
-"nothing could be checked" (`not-assessed`). The data still says which: read
+incomplete comparisons (`not-assessed`). The data still says which: read
 `standing` and `checked`. An app that hides BOTH the line and the data leaves the
 person unable to tell "checked" from "not assessed"; the material limitations — the
 limits block — stay visible in every mode.
@@ -154,7 +154,7 @@ Agent.create({ provider, model })
   .limitsTravelWithTheAnswer()
   .answerLayer({ standingLine: { when: 'not-sure-or-ask' } })
   .build();
-// rows came back → 'Port eth1/7 on switch A is down.'  (consistent: no line; turn_end still says so)
+// rows came back → 'Port eth1/7 on switch A is down.'  (not assessed, no line under this setting)
 // [] came back   → '…\n\n---\n\nNot sure — a lookup came back empty without saying what it searched.'
 ```
 
@@ -169,9 +169,15 @@ second value set:
 |---|---|---|
 | `unknown` | `ask` | a reason of the ask class fired: the turn ended in a pause still waiting for a person |
 | `unknown` | `not-sure` | any other reason fired |
-| `known` | `known` | a SUPPORTING row, and no reason: a passed enforce answer check (`.answerValidation()`) for these exact bytes |
-| `unrefuted` | `consistent` | at least one check ran, none fired, nothing supports — never "verified" |
-| `not-applicable` | `not-assessed` | no check's verdict is on the committed record |
+| `known` | `known` | Every draft value has supporting evidence, validation is enforced and all requested facts are covered |
+| `unrefuted` | `consistent` | Every draft value was compared. At least one pass means only no disagreement, or validation only observes |
+| `not-applicable` | `not-assessed` | At least one value lacks a comparison, or the answer is prose. The record still lists checks that ran |
+
+Rule version 2 evaluates the draft. The host may deliver a separate sentence
+composed from checked, authorized values. Its verdict applies only to that
+sentence. The optional `original` on a saved assessment preserves an earlier
+or different label alongside the current reading. A missing rule version on
+a saved label means rule 1. A missing comparison record earns no support.
 
 Precedence: ask > not sure > known > consistent > not assessed.
 
@@ -201,9 +207,7 @@ is a verdict, so `ran` equals `of`. Under declared sources
 `of` is the rows the check judged (they carry `claimed`), `ran` the ones it
 reached a verdict on (all but `uncheckable`). A traced source — the person's
 quoted words or a declared phrase, their answer, a result, the app — fires
-nothing, so a turn whose values all check out reads "consistent with the
-record"; no argument row ever supports "known": a membership pass only keeps a
-reason from firing.
+nothing. An argument check alone leaves the answer unassessed.
 
 The results layer's `period` rows (honesty layer 3, `core/agent/results/README.md`)
 are read for this turn too — but EVERY row, never the last per call: the layer
@@ -471,8 +475,7 @@ accountForAnswer(recording).facts.standing.value; // 'ask'
 
 ## Eight rules the fold keeps
 
-1. **No "known" from silence.** Nothing fired is `unrefuted`, and `checked`
-   shows how little ran.
+1. **Every value needs a comparison.** `checked` includes type checks and membership checks even when the draft remains unassessed.
 2. **No membership pass supports.** A result that came back non-empty, a value
    found in a result, a declared boundary with no gap: each can keep a reason
    from firing; none supports "known". Only a tie check does.
@@ -517,10 +520,8 @@ accountForAnswer(recording).facts.standing.value; // 'ask'
 `test/core/agent/assessment/rq3-parity.test.ts` runs this fold and a
 transcription of the study's registered RQ3 algorithm (standing per turn from
 recorded EVENTS) over the same recorded runs: ASKED ↔ `ask`, NOT-COVERED ↔
-`coverage-gap`, DECLARED-ABSENT ↔ `declared-absent`, FOUND ↔ `unrefuted` (never
-`known`), UNKNOWN ↔ "the record cannot vouch" (`not-applicable`, or only
-`empty-undeclared` or `call-not-completed` reasons). Three differences are named and pinned, all in one
-direction — the fold says more, never less: RQ3 scopes to the entity the
+`coverage-gap`, DECLARED-ABSENT ↔ `declared-absent`, FOUND without a comparison → `not-applicable`, UNKNOWN ↔ "the record cannot vouch" (`not-applicable`, or only
+`empty-undeclared` or `call-not-completed` reasons). The new `no-answer-comparison` difference keeps the study’s FOUND unchanged while STAND withholds reassurance. Three earlier differences remain pinned. RQ3 scopes to the entity the
 question names and the fold reads every call of the turn (`entity-scope`); RQ3's
 DECLARED-ABSENT reads only the last lookup and the fold reads every one
 (`last-lookup`); RQ3's ASKED reads a typed ask only and the fold reads every

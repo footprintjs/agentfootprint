@@ -3,23 +3,41 @@ import { copyJson, ownData } from '../../lib/boundedJson.js';
 import { checkAfterLoad } from './run.js';
 import type { Verifier } from './types.js';
 
-type Declaration = Pick<Verifier, 'key' | 'reasons'> & {
+type Declaration = Pick<Verifier, 'key' | 'reasons' | 'whole' | 'shows'> & {
   readonly load: () => Promise<Verifier>;
 };
 
 /** Pin the manifest at enrollment. Only a routed comparison needs the algorithm. */
 export function lazyVerifier(source: Declaration): Verifier {
-  const { key, reasons, load } = ownData(source, ['key', 'reasons', 'load']);
+  const { key, reasons, load, shows, whole } = ownData(source, [
+    'key',
+    'reasons',
+    'load',
+    'shows',
+    'whole',
+  ]);
+  if (
+    (shows !== undefined && shows !== 'support' && shows !== 'no-disagreement') ||
+    (whole !== undefined && (whole !== true || !shows))
+  )
+    throw new Error('Invalid lazy verifier declaration.');
   const labels = copyJson(reasons, 4096, true);
   if (typeof key !== 'string' || !Array.isArray(labels) || typeof load !== 'function')
     throw new Error('Invalid lazy verifier declaration.');
-  const manifest = { key, reasons: labels };
+  const manifest: Pick<Verifier, 'key' | 'reasons' | 'shows' | 'whole'> = {
+    key,
+    reasons: labels,
+    ...(shows && { shows }),
+    ...(whole && { whole: true as const }),
+  };
 
   const resolve = async (): Promise<Verifier> => {
-    const loaded = ownData(await load(), ['key', 'reasons', 'compare']);
+    const loaded = ownData(await load(), ['key', 'reasons', 'compare', 'shows', 'whole']);
     const codes = copyJson(loaded.reasons, 4096, true);
     if (
       loaded.key !== key ||
+      loaded.shows !== shows ||
+      loaded.whole !== whole ||
       typeof loaded.compare !== 'function' ||
       !Array.isArray(codes) ||
       codes.length !== labels.length ||

@@ -9,7 +9,7 @@ import { verificationPin } from '../../../src/answer-validation/verification/pin
 import { evidence, execute, pass, plugin, route, row, setup } from './host.js';
 
 const defer = (load: () => Promise<Verifier>) =>
-  lazyVerifier({ key: plugin.key, reasons: plugin.reasons, load });
+  lazyVerifier({ key: plugin.key, shows: plugin.shows, reasons: plugin.reasons, load });
 
 describe('lazy verifier enrollment', () => {
   it('pins the same policy without loading code for skipped or refused checks', async () => {
@@ -40,7 +40,7 @@ describe('lazy verifier enrollment', () => {
     const compare = vi.fn(() => pass);
     const implementation = { ...plugin, compare };
     const load = vi.fn(async () => implementation);
-    const source = { key: plugin.key, reasons: [...plugin.reasons], load };
+    const source = { key: plugin.key, shows: plugin.shows, reasons: [...plugin.reasons], load };
     const lazy = lazyVerifier(source);
     source.reasons.reverse();
     source.load = vi.fn(async () => {
@@ -64,6 +64,8 @@ describe('lazy verifier enrollment', () => {
 
   it.each([
     { key: 'numbers@2' },
+    { shows: 'no-disagreement' as const },
+    { whole: true as const },
     { reasons: ['match'] },
     { reasons: ['mismatch', 'match'] },
     { reasons: [...plugin.reasons, 'new'] },

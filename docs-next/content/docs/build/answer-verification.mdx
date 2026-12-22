@@ -352,3 +352,35 @@ All these APIs come from `agentfootprint`. Keep the same host binding for the du
 | Deliver | Read the delivery state of the `FindingReport` first. Each permitted `FindingField` lists its scope and count. Keep a `SavedFindingProof` private. |
 | Reopen | A `FindingProofHost` takes a trusted `FindingProofPin` with each `FindingProofReference` and authorizes each `FindingProofAccess`. A `FindingProofResult` can be unknown, unavailable or a recorded `FindingProofStep`. Follow a `FindingProofLink` only under the same pin. |
 | Acknowledge | Call `bindActionClaim` to issue an `ActionClaimBinding`. Combine the unedited `ActionCorrectionResponse` and original history in `ActionAcknowledgmentInput`. Call `assessActionAcknowledgment` with fresh access. For a recorded `ActionAcknowledgment`, each `ActionAcknowledgmentField` separates the original verdict, position taken and any corrected count. |
+
+## Compare every value before labeling an answer
+
+Give each passing application check a JSON Pointer and a `comparedWith` declaration.
+For example, after comparing a reading with a successful call, return
+`{ id: 'temperature', path: '/tempF', disposition: 'checked-pass', comparedWith: { call: 'sample', shows: 'support' } }`.
+The [settled answer example](https://github.com/footprintjs/agentfootprint/blob/main/examples/features/153-settled-answer.ts)
+shows the whole turn.
+
+The library checks that the call succeeded exactly once in the recorded run.
+Alternatively, name an `artifact` resolved by this validation, or a `record`
+from your application. Your app vouches for the record’s existence and for the
+comparison in every case. Set `shows` to `'no-disagreement'` when a passing
+comparison only rules out a conflict. Register a routed verifier’s `shows`
+on the verifier itself. Its admitted witness supplies the evidence.
+
+Check `/restart/found` when you compare only the Boolean. A sibling reason
+remains unchecked. Use `whole: true` on `/restart` only if you actually
+compared every descendant. The app is responsible for declaring that scope.
+A type check alone cannot satisfy a required path.
+
+The draft report covers at most 128 paths of up to 256 characters each.
+Compared paths reference the original check. Descendants and unchecked values
+use numeric positions to avoid recording model-supplied keys. An incomplete inventory earns no positive standing. An unchecked
+sentence makes the draft `not-assessed`. The host may separately verify and
+deliver sentences composed from supported requested facts. If the request
+also asks for an unresolved fact, review mode keeps the gap visible and
+strict mode withholds the reply.
+
+Prose previously labeled `consistent` becomes `not-assessed`, and its group
+becomes incomplete. To show just warnings and questions use
+`standingLine: { when: 'not-sure-or-ask' }`. The default display is unchanged.

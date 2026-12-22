@@ -43,6 +43,7 @@ const policy: AnswerValidationOptions<LogReply> = {
         {
           id: 'availability',
           path: '/logAvailable',
+          comparedWith: { record: 'incident-log-index', shows: 'support' },
           disposition: candidate.logAvailable ? 'checked-fail' : 'checked-pass',
         },
       ],

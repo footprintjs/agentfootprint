@@ -106,7 +106,6 @@ export function toolFieldVerification<T = unknown>(
       searches,
     );
   }
-  noteHostReader(witness, source.mode);
   const kinds = [...new Set(required.values())];
   const verifiers = kinds.map(check);
   const setup: VerificationSetup<T> = {
@@ -139,7 +138,14 @@ export function toolFieldVerification<T = unknown>(
         : proposed.disposition === 'checked-fail' && proposed.reason === 'differs-from-read';
     },
   };
-  return searches && source.mode === 'tool'
-    ? enrollProjection(setup, { name: source.name, fields: [], allowed, searches, hostRead: true })
-    : setup;
+  if (searches && source.mode === 'tool')
+    return enrollProjection(setup, {
+      name: source.name,
+      fields: [],
+      allowed,
+      searches,
+      hostRead: true,
+    });
+  noteHostReader(setup, source.mode);
+  return setup;
 }
