@@ -649,13 +649,19 @@ export class Graph extends RunnerBase<GraphInput, GraphOutput, GraphRunValues> {
           //
           // The child reads its own outcome (`childOutcome.ts`): an agent's
           // validated answer arrives as its text, not the object it leaves as.
-          // Keep the child's error for both mount paths. A failed fork
-          // member is absent at the join. A linear mount can reject directly.
+          // A node that ended on a verdict is a FAILED node: its error is
+          // recorded and nothing is landed, so the node is absent and the level
+          // join names it and closes the graph. The mapper does not throw to say
+          // so: engines treat a mapper's throw differently (16 ends a linear run
+          // before the join, an earlier one goes on).
           outputMapper: (sfOutput, _parent, binding?: unknown) => {
             const nodeErrors = this.runExecution().forScope(binding).value.nodeErrors;
             try {
               const outcome = childOutcome(node.runner, sfOutput);
-              if ('verdict' in outcome) throw childError(outcome.verdict);
+              if ('verdict' in outcome) {
+                rememberNodeFailure(nodeErrors, node.id, childError(outcome.verdict));
+                return {};
+              }
               return { results: { [node.id]: outcome.answer } };
             } catch (err) {
               rememberNodeFailure(nodeErrors, node.id, err);

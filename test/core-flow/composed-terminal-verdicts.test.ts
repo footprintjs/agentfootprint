@@ -437,3 +437,70 @@ describe('a composed agent that ends on a terminal verdict fails the composition
     }
   }
 });
+
+/**
+ * An engine decides for itself what a mapper's throw does: FootPrintJS 16 ends a
+ * linear run there, an earlier one goes on. So a graph never throws to report a
+ * node that ended on a verdict: the level join runs, names the node and closes
+ * the graph — run directly or mounted, alone in its level or not.
+ */
+describe('a graph node that ends on a verdict is named, and the graph is closed', () => {
+  const refused = () => VERDICTS['message denied at output']!('classic');
+  const REASON = "graph 'g': node 'agent' failed: Message denied at 'output' by 'gate': no output";
+  const graphOf = (...others: readonly string[]) =>
+    graph({
+      id: 'g',
+      nodes: [
+        { id: 'agent', runner: refused() },
+        ...others.map((id) => ({ id, runner: probe().runner })),
+      ],
+      edges: [],
+    });
+
+  /** The enter and exit events of the graph, in order. */
+  function marksOf(runner: { on: (type: '*', listener: (event: never) => void) => unknown }) {
+    const marks: string[] = [];
+    runner.on('*', (event: { type: string; payload: { id?: string; status?: string } }) => {
+      if (event.payload.id !== 'g') return;
+      if (event.type === 'agentfootprint.composition.enter') marks.push('enter');
+      if (event.type === 'agentfootprint.composition.exit') {
+        marks.push(`exit ${String(event.payload.status)}`);
+      }
+    });
+    return marks;
+  }
+
+  for (const [place, make] of [
+    ['alone in its level', () => graphOf()],
+    ['beside another node', () => graphOf('other')],
+    [
+      'mounted in a Sequence',
+      () =>
+        Sequence.create()
+          .step('graph', graphOf() as never)
+          .build(),
+    ],
+  ] as const) {
+    it(place, async () => {
+      const runner = make();
+      const marks = marksOf(runner as never);
+      const error = await rejection(runner.run({ message: 'hello' }));
+      expect((error as Error).message).toBe(REASON);
+      expect(marks).toEqual(['enter', 'exit err']);
+    });
+  }
+
+  it('mounted in a tolerant Parallel, whose other branch still answers', async () => {
+    const runner = Parallel.create()
+      .branch('graph', graphOf() as never)
+      .branch('other', probe().runner)
+      .mergeOutcomesWithFn((outcomes) => JSON.stringify(outcomes))
+      .build();
+    const marks = marksOf(runner as never);
+    expect(JSON.parse(String(await runner.run({ message: 'hello' })))).toEqual({
+      graph: { ok: false, error: REASON },
+      other: { ok: true, value: 'hello' },
+    });
+    expect(marks).toEqual(['enter', 'exit err']);
+  });
+});

@@ -56,7 +56,23 @@ function decisionProjection(decision: RoutingDecision) {
   };
 }
 
+/**
+ * What the router's mount lands on the swarm's state: its decision, or why the
+ * answer is not one. `Dispatch` raises that reason. The mapper does not throw to
+ * say so: an engine before 16 hides a mapper's throw, and the swarm then acted
+ * on the decision of the round before.
+ */
+function routingUpdate(answer: unknown): Record<string, unknown> {
+  try {
+    return { routingDecision: decisionProjection(requireRoutingDecision(answer)) };
+  } catch (error) {
+    return { routingRefusal: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 function decisionOf(scope: TypedScope<SwarmState>): RoutingDecision {
+  const refusal = scope.$getValue('routingRefusal');
+  if (typeof refusal === 'string') throw new TypeError(refusal);
   const stored = scope.$getValue('routingDecision');
   if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
     throw new TypeError('Swarm: missing invocation routing decision');
@@ -252,7 +268,7 @@ class SwarmRunner extends RunnerBase<{ message: string }, string> {
         outputMapper: (output) => {
           const outcome = childOutcome(router, output);
           if ('verdict' in outcome) return carryVerdict(outcome.verdict);
-          return { routingDecision: decisionProjection(requireRoutingDecision(outcome.answer)) };
+          return routingUpdate(outcome.answer);
         },
       });
     } else {
