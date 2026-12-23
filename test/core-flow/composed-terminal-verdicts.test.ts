@@ -30,6 +30,8 @@ import {
   defineTool,
   deny,
   graph,
+  isPaused,
+  pauseHere,
   workflow,
   type LLMProvider,
 } from '../../src/index.js';
@@ -490,17 +492,57 @@ describe('a graph node that ends on a verdict is named, and the graph is closed'
     });
   }
 
-  it('mounted in a tolerant Parallel, whose other branch still answers', async () => {
-    const runner = Parallel.create()
-      .branch('graph', graphOf() as never)
-      .branch('other', probe().runner)
-      .mergeOutcomesWithFn((outcomes) => JSON.stringify(outcomes))
-      .build();
-    const marks = marksOf(runner as never);
-    expect(JSON.parse(String(await runner.run({ message: 'hello' })))).toEqual({
-      graph: { ok: false, error: REASON },
-      other: { ok: true, value: 'hello' },
+  // A throw in a fork would reach the outer composition first, without the names.
+  for (const [place, others] of [
+    ['alone in its level', []],
+    ['beside another node', ['other']],
+  ] as const) {
+    it(`mounted in a tolerant Parallel, ${place}`, async () => {
+      const runner = Parallel.create()
+        .branch('graph', graphOf(...others) as never)
+        .branch('other', probe().runner)
+        .mergeOutcomesWithFn((outcomes) => JSON.stringify(outcomes))
+        .build();
+      const marks = marksOf(runner as never);
+      expect(JSON.parse(String(await runner.run({ message: 'hello' })))).toEqual({
+        graph: { ok: false, error: REASON },
+        other: { ok: true, value: 'hello' },
+      });
+      expect(marks).toEqual(['enter', 'exit err']);
     });
+  }
+
+  // A resumed node no longer runs inside its fork, so nothing would contain a throw.
+  it('beside another node, after it paused and was resumed', async () => {
+    const asksThenRefused = Agent.create({
+      provider: mock({
+        replies: [{ toolCalls: [{ id: 't1', name: 'ask', args: {} }] }, { content: 'secret' }],
+      }),
+      model: 'mock',
+    })
+      .tool(
+        defineTool({
+          name: 'ask',
+          description: 'ask a person',
+          inputSchema: { type: 'object', properties: {} },
+          execute: () => pauseHere({ question: 'go on?' }),
+        }),
+      )
+      .act({ output: [{ name: 'gate', onMessage: () => deny('no output') }] })
+      .build();
+    const runner = graph({
+      id: 'g',
+      nodes: [
+        { id: 'agent', runner: asksThenRefused },
+        { id: 'other', runner: probe().runner },
+      ],
+      edges: [],
+    });
+    const marks = marksOf(runner as never);
+    const paused = await runner.run({ message: 'hello' });
+    if (!isPaused(paused)) throw new Error('the graph did not pause');
+    const error = await rejection(runner.resume(paused.checkpoint, 'yes'));
+    expect((error as Error).message).toBe(REASON);
     expect(marks).toEqual(['enter', 'exit err']);
   });
 });
