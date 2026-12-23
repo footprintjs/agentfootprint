@@ -128,7 +128,7 @@ export function buildParallelChart(context: ParallelChartContext): FlowChart {
     // message comes from the recorder-captured `branchErrors` map.
     //
     // The recorder and mapper share the first error for each branch.
-    const failedIds = branches.map((b) => b.id).filter((id) => !(id in results));
+    const failedIds = branches.map((b) => b.id).filter((id) => !Object.hasOwn(results, id));
     const isTolerant = merge.kind === 'outcomes-fn';
     const failedRequired = failedIds.filter((id) => requiredIds.has(id));
     if (failedIds.length > 0 && (!isTolerant || failedRequired.length > 0)) {
@@ -176,7 +176,7 @@ export function buildParallelChart(context: ParallelChartContext): FlowChart {
         // Tolerant-mode: synthesize BranchOutcome map for the consumer.
         const outcomes: Record<string, BranchOutcome> = {};
         for (const b of branches) {
-          if (b.id in results) {
+          if (Object.hasOwn(results, b.id)) {
             outcomes[b.id] = { ok: true, value: results[b.id]! };
           } else {
             outcomes[b.id] = {

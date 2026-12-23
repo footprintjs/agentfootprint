@@ -504,3 +504,37 @@ describe('a graph node that ends on a verdict is named, and the graph is closed'
     expect(marks).toEqual(['enter', 'exit err']);
   });
 });
+
+/** Absence is how a failed child is found, and every object answers to `toString`. */
+describe('a refused child is found when its id is a name every object has', () => {
+  const refused = () => VERDICTS['message denied at output']!('classic');
+  const REASON = "Message denied at 'output' by 'gate': no output";
+
+  it('graph names the node', async () => {
+    const g = graph({ id: 'g', nodes: [{ id: 'toString', runner: refused() }], edges: [] });
+    const error = await rejection(g.run({ message: 'hello' }));
+    expect((error as Error).message).toBe(`graph 'g': node 'toString' failed: ${REASON}`);
+  });
+
+  it('a strict Parallel rejects and names the branch', async () => {
+    const strict = Parallel.create()
+      .branch('toString', refused())
+      .branch('other', probe().runner)
+      .mergeWithFn((results) => JSON.stringify(results))
+      .build();
+    const error = await rejection(strict.run({ message: 'hello' }));
+    expect((error as Error).message).toContain(`toString: ${REASON}`);
+  });
+
+  it('a tolerant Parallel hands the merge a failed branch', async () => {
+    const tolerant = Parallel.create()
+      .branch('toString', refused())
+      .branch('other', probe().runner)
+      .mergeOutcomesWithFn((outcomes) => JSON.stringify(Object.entries(outcomes)))
+      .build();
+    expect(JSON.parse(String(await tolerant.run({ message: 'hello' })))).toEqual([
+      ['toString', { ok: false, error: REASON }],
+      ['other', { ok: true, value: 'hello' }],
+    ]);
+  });
+});

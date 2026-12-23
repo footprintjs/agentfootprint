@@ -23,10 +23,11 @@
  *   the child's own error (`raiseChildVerdict`) before anything after the
  *   child runs.
  * - Parallel and graph() report failed children themselves, with the child's
- *   error (`childError`). graph() records it and lands nothing, so the level
- *   join names the node on every engine. Parallel's branch mapper records it
- *   and throws, so a fork whose branches are all required can stop at once;
- *   otherwise the merge names the branch.
+ *   error (`childError`): the mapper records it and the answer is absent, so
+ *   the level join or the merge names the child. In a fork the mapper throws
+ *   it, and a fork whose branches are all required can stop at once. A graph
+ *   node alone in its level lands nothing instead, so the join runs on every
+ *   engine.
  */
 import {
   readsItsOwnOutcome,
