@@ -8,7 +8,7 @@ import { assertRecord } from './protocol.mjs';
 const engineFloor = '14.11.0';
 const readerFloor = '3.4.0';
 const COHORT = Object.freeze({
-  footprintjs: Object.freeze({ version: '15.2.0', range: '^' + engineFloor + ' || ^15.0.0', foottracePeerRange: '^3.1.0 || ^4.0.0' }),
+  footprintjs: Object.freeze({ version: '16.0.0', range: '^' + engineFloor + ' || ^15.0.0 || ^16.0.0', foottracePeerRange: '^3.1.0 || ^4.0.0' }),
   foottrace: Object.freeze({ version: '4.0.0', range: '^' + readerFloor + ' || ^4.0.0' }),
   contextfootprint: Object.freeze({ version: '0.1.1', range: '0.1.1' }),
 });
@@ -179,6 +179,7 @@ export function packedEnginePairs(value) {
   const pairs = [
     { footprintjs: engineFloor, foottrace: readerFloor },
     { footprintjs: '15.0.0', foottrace: readerFloor },
+    { footprintjs: '15.2.0', foottrace: selected.foottrace.version },
     { footprintjs: selected.footprintjs.version, foottrace: selected.foottrace.version },
   ];
   // Exercise strict npm resolution without an app-provided reader as well.

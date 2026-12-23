@@ -154,10 +154,10 @@ unchanged registry CLI pass, ordinary CI clearance or permission to publish.
 ## Modules and checks
 
 `publishedSetup.mjs` is the pure document constructor for the original source
-with published FootPrint 15.2.0, Foottrace 4.0.0 and ContextFootprint 0.1.1.
+with published FootPrint 16.0.0, Foottrace 4.0.0 and ContextFootprint 0.1.1.
 The source version must agree across the source manifest, lock and package.
-AgentFootprint declares the engine peer/development range `^14.11.0 || ^15.0.0` and the
-Foottrace range `^3.4.0 || ^4.0.0`. FootPrint 15.2.0 declares its own Foottrace peer
+AgentFootprint declares the engine peer/development range `^14.11.0 || ^15.0.0 || ^16.0.0`
+and the Foottrace range `^3.4.0 || ^4.0.0`. FootPrint 16.0.0 declares its own Foottrace peer
 range `^3.1.0 || ^4.0.0`, which the contract checks separately. The temporary roots
 install the exact cohort versions listed above. Other reader and engine versions
 are outside this proof, including versions that satisfy the package ranges.
@@ -244,8 +244,8 @@ success is controller proof only. Neither this gate nor a source artifact is
 permission to merge, publish or claim all downstream consumers are compatible.
 
 The separate packed check installs the original AgentFootprint archive in
-six fresh consumers. It checks FootPrint 14.11.0 and 15.0.0 with Foottrace 3.4.0,
-and FootPrint 15.2.0 with Foottrace 4.0.0. It repeats each strict install without
+eight fresh consumers. It checks FootPrint 14.11.0 and 15.0.0 with Foottrace 3.4.0,
+and FootPrint 15.2.0 and 16.0.0 with Foottrace 4.0.0. It repeats each strict install without
 an explicit Foottrace dependency. Each host must resolve one physical reader
 from both packages. Each consumer records a mock run through the
 public CJS and ESM entry points. The recording must identify its actual
