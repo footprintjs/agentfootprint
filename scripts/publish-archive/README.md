@@ -25,7 +25,7 @@ policies. AF's default does not inherit any dependency-only member allowance.
 
 `publishedDependency.cjs` exports
 `inspectPublishedDependency(bytes, {name, version, integrity})` for exactly the
-published FootPrint 15.2.0, Foottrace 4.0.0 and ContextFootprint 0.1.1 inputs.
+published FootPrint 16.0.0, Foottrace 4.0.0 and ContextFootprint 0.1.1 inputs.
 The engine is pinned to the exact published version. The policy refuses
 prereleases and other stable versions. This dependency profile
 keeps the authored AgentFootprint source version and the default AgentFootprint

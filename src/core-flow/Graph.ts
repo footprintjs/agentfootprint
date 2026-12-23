@@ -219,7 +219,7 @@ function nodeFailureMessage(graphId: string, nodeId: string, reason: string): st
   return `graph '${graphId}': node '${nodeId}' failed: ${reason}`;
 }
 
-/** Retain the first mapper failure before the native mount swallows it. */
+/** Keep the first mapper failure for the level join or raw rejection. */
 function rememberNodeFailure(
   errors: Map<string, NodeErrorRecord>,
   nodeId: string,
@@ -628,11 +628,8 @@ export class Graph extends RunnerBase<GraphInput, GraphOutput, GraphRunValues> {
           ? builder.addSubFlowChart.bind(builder)
           : builder.addSubFlowChartNext.bind(builder);
         builder = mount(node.id, node.runner.getSpec(), node.name ?? node.id, {
-          // A THROW from an inputMapper (a broken hand-off, or a join that
-          // rejects what it got) is caught by footprintjs's SubflowExecutor
-          // and turned into a plain "this subflow did not run" — the reason
-          // never reaches parent scope. Record it first, so the level join
-          // can name what actually happened instead of 'unknown error'.
+          // Keep the hand-off error before the engine handles it. An earlier
+          // engine may omit the event, and a fork may reach the level join.
           inputMapper: (parent, binding?: unknown) => {
             const nodeErrors = this.runExecution().forScope(binding).value.nodeErrors;
             try {
@@ -652,10 +649,8 @@ export class Graph extends RunnerBase<GraphInput, GraphOutput, GraphRunValues> {
           //
           // The child reads its own outcome (`childOutcome.ts`): an agent's
           // validated answer arrives as its text, not the object it leaves as.
-          // A node that ended on a verdict is a FAILED node: the mapper throws
-          // the child's own error — recorded first, as the inputMapper does,
-          // because footprintjs swallows a mapper throw — so the node is
-          // absent and the level join names it.
+          // Keep the child's error for both mount paths. A failed fork
+          // member is absent at the join. A linear mount can reject directly.
           outputMapper: (sfOutput, _parent, binding?: unknown) => {
             const nodeErrors = this.runExecution().forScope(binding).value.nodeErrors;
             try {

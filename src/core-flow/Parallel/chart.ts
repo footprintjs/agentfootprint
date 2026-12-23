@@ -84,9 +84,8 @@ export function buildParallelChart(context: ParallelChartContext): FlowChart {
   // and either throws (strict mode) or synthesizes `BranchOutcome`
   // entries for the tolerant `outcomes-fn` merge.
   //
-  // The outputMapper itself is wrapped (`wrapBranchOutputMapper`) so a
-  // MAPPER throw is also attributed to its branch — see the helper's
-  // JSDoc for why footprintjs can't attribute that class on its own.
+  // The wrapper records mapper failures even on engines that omit
+  // the corresponding event.
   for (const branch of branches) {
     builder = builder.addSubFlowChart(branch.id, branch.runner.getSpec(), branch.name, {
       inputMapper: (parent) => {
@@ -128,15 +127,7 @@ export function buildParallelChart(context: ParallelChartContext): FlowChart {
     // fire — i.e., one whose subflow errored. The specific error
     // message comes from the recorder-captured `branchErrors` map.
     //
-    // footprintjs does NOT fire `FlowRecorder.onError` for errors
-    // thrown INSIDE `applyOutputMapping` (those are caught separately
-    // in `SubflowExecutor` and routed to
-    // `parentContext.addError('outputMapperError', ...)`), so the
-    // recorder alone would miss mapper-class failures. The
-    // `wrapBranchOutputMapper` wrapper on every branch mount records
-    // those into `branchErrors` before rethrowing, so both strict-mode
-    // aggregation and tolerant-mode `BranchOutcome.error` print the
-    // real message instead of `unknown error`.
+    // The recorder and mapper share the first error for each branch.
     const failedIds = branches.map((b) => b.id).filter((id) => !(id in results));
     const isTolerant = merge.kind === 'outcomes-fn';
     const failedRequired = failedIds.filter((id) => requiredIds.has(id));
