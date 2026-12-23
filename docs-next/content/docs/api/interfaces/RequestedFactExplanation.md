@@ -22,7 +22,7 @@ Zero-based comparison in this report, when available.
 
 ### lookup?
 
-> `readonly` `optional` **lookup?**: `"unavailable"` \| `"returned"` \| `"failed"` \| `"no-lookup"` \| `"not-run"` \| `"no-match"`
+> `readonly` `optional` **lookup?**: `"returned"` \| `"unavailable"` \| `"failed"` \| `"no-lookup"` \| `"not-run"` \| `"no-match"`
 
 Defined in: [src/answer-validation/explanation/facts.ts:34](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/explanation/facts.ts#L34)
 
