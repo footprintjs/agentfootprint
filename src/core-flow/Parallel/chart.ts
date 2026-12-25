@@ -3,7 +3,7 @@ import { parentRunIn, withParentRun } from '../../core/memberRun.js';
 import { composedInput } from '../../core/messageFrom.js';
 import { typedEmit } from '../../recorders/core/typedEmit.js';
 import { childError, childOutcome } from '../childOutcome.js';
-import { wrapBranchOutputMapper } from './mapper.js';
+import { rememberBranchFailure, wrapBranchOutputMapper } from './mapper.js';
 import { mergeWithLLM, truncate } from './merge.js';
 import type {
   BranchEntry,
@@ -98,14 +98,23 @@ export function buildParallelChart(context: ParallelChartContext): FlowChart {
         return withParentRun(mapped, parentRunIn(parent), branch.runner);
       },
       // The child reads its own outcome (`childOutcome.ts`). A branch that
-      // ended on a verdict is a FAILED branch: its mapper throws the child's
-      // own error, which the wrapper attributes.
+      // ended on a verdict is a FAILED branch: its error is recorded and
+      // nothing is landed, so the branch is absent and the merge reports it.
+      // Only a fork that stops at the first failure needs the throw. Elsewhere
+      // it would also fire an engine error on FootPrintJS 16 and later, and an
+      // outer composition would keep that bare reason: without this Parallel's
+      // name, or even when this merge forgave it.
       outputMapper: wrapBranchOutputMapper(
         branch.id,
         (binding) => context.errorsFor(binding),
-        (sfOutput) => {
+        (sfOutput, branchErrors) => {
           const outcome = childOutcome(branch.runner, sfOutput);
-          if ('verdict' in outcome) throw childError(outcome.verdict);
+          if ('verdict' in outcome) {
+            const refusal = childError(outcome.verdict);
+            if (context.failFastEngaged) throw refusal;
+            rememberBranchFailure(branchErrors, branch.id, refusal);
+            return {};
+          }
           return {
             branchResults: {
               [branch.id]: typeof outcome.answer === 'string' ? outcome.answer : '',
