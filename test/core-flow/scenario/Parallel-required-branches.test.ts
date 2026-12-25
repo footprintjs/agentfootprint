@@ -31,6 +31,9 @@ import { LLMCall } from '../../../src/core/LLMCall.js';
 import { MockProvider } from '../../../src/adapters/llm/MockProvider.js';
 import type { LLMProvider, LLMResponse } from '../../../src/provider-contract/types.js';
 import { expectWithinReferenceUnits, measureAsync } from '../../helpers/perf.js';
+import { deny } from '../../../src/index.js';
+import { mock } from '../../../src/llm-providers.js';
+import { refuseAnswer } from '../../../src/lib/refuseAnswer.js';
 
 function ok(reply: string) {
   return LLMCall.create({ provider: new MockProvider({ reply }), model: 'mock' })
@@ -264,6 +267,50 @@ describe('Parallel required — scenario: required failure rejects the run', () 
     }
     await gate;
   });
+
+  // Engines before 16 go on after a mapper throw, and wait for every branch.
+  it.runIf(refuseAnswer !== undefined)(
+    'all-required: a refused branch stops the fork before a slow sibling finishes',
+    async () => {
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let slowFinished = false;
+      const slow = LLMCall.create({
+        provider: {
+          name: 'held',
+          complete: async () => {
+            await gate;
+            slowFinished = true;
+            return {
+              content: 'S',
+              toolCalls: [],
+              usage: { input: 0, output: 0 },
+              stopReason: 'stop',
+            };
+          },
+        },
+        model: 'mock',
+      }).build();
+      const refused = Agent.create({ provider: mock({ reply: 'secret' }), model: 'mock' })
+        .act({ output: [{ name: 'gate', onMessage: () => deny('no output') }] })
+        .build();
+      const par = Parallel.create()
+        .branch('slow', slow, { required: true })
+        .branch('refused', refused, { required: true })
+        .mergeWithFn((r) => Object.values(r).join(','))
+        .build();
+      try {
+        await expect(par.run({ message: 'go' })).rejects.toThrow(
+          /required branch 'refused' failed: .*no output/,
+        );
+        expect(slowFinished).toBe(false);
+      } finally {
+        release();
+      }
+    },
+  );
 
   it('all-required abort still emits composition.exit with status=err (enter/exit pairing)', async () => {
     const par = Parallel.create()

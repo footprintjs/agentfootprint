@@ -16,6 +16,8 @@ A host can use `resumeToolResult` after `pauseHere` to report content and a tool
 
 `handler.ts` hands every error to `openQuestion.ts` · `throwFromAnsweredStep`; the arguments' own ask, which `../batch/execute.ts` resumes, does the same. Until the leg's answer is taken (`core/answerConsumption.ts`) the error refuses the answer through the engine's `refuseAnswer`: `resume()` rejects with it wherever the agent is mounted, and the same checkpoint can be answered again. Why it matters: since FootPrintJS 17 a plain throw after an answer is a failed step, and a `Parallel` that accepts failed branches would go on past a question nobody answered. Once the answer is taken, an error is the step's own.
 
+One limit on FootPrintJS 17: the engine runs the mappers on the way to the step again, and with them the app's `pipeVia()` of a `Sequence` or `join` of a `graph()`. When such a function throws during `resume()`, this step is never reached and nothing can refuse the answer. A `Parallel` that accepts failed branches then goes on without that branch. The tool does not run, and the merge is told that the branch failed.
+
 ## The plain door marks a person's typed answer
 
 The plain door lands the answer to a tool that already entered. The next tool entry uses the ordinary dispatch gates.

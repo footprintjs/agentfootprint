@@ -5,11 +5,13 @@ export function rememberBranchFailure(
   branchErrors: Map<string, BranchErrorRecord>,
   branchId: string,
   error: unknown,
+  refused = false,
 ): void {
   if (branchErrors.has(branchId)) return;
   branchErrors.set(branchId, {
     message: error instanceof Error ? error.message : String(error),
     raw: error,
+    ...(refused && { refused }),
   });
 }
 

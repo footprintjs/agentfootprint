@@ -98,7 +98,7 @@ export function buildParallelChart(context: ParallelChartContext): FlowChart {
         return withParentRun(mapped, parentRunIn(parent), branch.runner);
       },
       // The child reads its own outcome (`childOutcome.ts`). A branch that
-      // ended on a verdict is a FAILED branch: its error is recorded and
+      // ended on a verdict is a FAILED branch: its error is remembered and
       // nothing is landed, so the branch is absent and the merge reports it.
       // Only a fork that stops at the first failure needs the throw. Elsewhere
       // it would also fire an engine error on FootPrintJS 16 and later, and an
@@ -112,7 +112,7 @@ export function buildParallelChart(context: ParallelChartContext): FlowChart {
           if ('verdict' in outcome) {
             const refusal = childError(outcome.verdict);
             if (context.failFastEngaged) throw refusal;
-            rememberBranchFailure(branchErrors, branch.id, refusal);
+            rememberBranchFailure(branchErrors, branch.id, refusal, true);
             return {};
           }
           return {
@@ -167,6 +167,20 @@ export function buildParallelChart(context: ParallelChartContext): FlowChart {
       throw new Error(
         `Parallel '${compositionId}': ${failedIds.length} branch(es) failed:\n${details}\n` +
           `(use .mergeOutcomesWithFn() for tolerant-mode partial-failure handling)`,
+      );
+    }
+
+    // This merge goes on without them. The engine recorded a branch that threw,
+    // but not one that was refused, nor one from before a resume: say so here,
+    // or the finished run would read as if nothing had failed.
+    const unrecorded = failedIds.filter((id) => {
+      const known = branchErrors.get(id);
+      return known === undefined || known.refused === true;
+    });
+    if (unrecorded.length > 0) {
+      scope.$error(
+        'failedBranches',
+        unrecorded.map((id) => `${id}: ${branchErrors.get(id)?.message ?? 'unknown error'}`),
       );
     }
 

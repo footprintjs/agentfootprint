@@ -36,6 +36,7 @@ import {
   type LLMProvider,
 } from '../../src/index.js';
 import { mock } from '../../src/llm-providers.js';
+import { callTraceTool, traceToolpack } from '../../src/observe.js';
 
 const MODES = ['classic', 'dynamic', 'dynamic-grouped'] as const;
 type Mode = (typeof MODES)[number];
@@ -597,6 +598,16 @@ describe('a Parallel branch that ends on a verdict is reported by the merge alon
       expect((error as Error).message).toContain(`graph 'g': node 'fork' failed: ${NAMED}`);
     });
   }
+
+  it('a forgiven refusal stays visible in the record of the run', async () => {
+    const runner = tolerant(refused());
+    await runner.run({ message: 'hello' });
+    const pack = traceToolpack({ snapshot: runner.getLastSnapshot()! });
+    const overview = await callTraceTool(pack, 'run_overview', {});
+    expect(overview).toContain('completed with 1 step error(s)');
+    expect(overview).toContain('failedBranches');
+    expect(JSON.stringify(runner.getLastSnapshot()!.executionTree)).toContain(`branch: ${REASON}`);
+  });
 
   it('a forgiven refusal is not given as the reason of a later failure', async () => {
     const forgivesThenFails = Sequence.create()

@@ -23,7 +23,7 @@
  *   the child's own error (`raiseChildVerdict`) before anything after the
  *   child runs.
  * - Parallel and graph() report failed children themselves, with the child's
- *   error (`childError`). They record it and land nothing, so the merge or the
+ *   error (`childError`). They remember it and land nothing, so the merge or the
  *   level join names the branch or node on every engine. Only a Parallel whose
  *   branches are all required throws it as well, so its fork can stop at once.
  */

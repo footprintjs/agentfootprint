@@ -26,6 +26,8 @@ import {
 } from '../../../src/index.js';
 import type { LLMProvider, LLMResponse } from '../../../src/provider-contract/types.js';
 import { refuseAnswer } from '../../../src/lib/refuseAnswer.js';
+import type { AnswerConsumption } from '../../../src/core/answerConsumption.js';
+import { throwFromAnsweredStep } from '../../../src/core/agent/stages/toolCalls/resume/openQuestion.js';
 
 type Call = { id: string; name: string; args: Record<string, unknown> };
 type Checkpoint = RunnerPauseOutcome['checkpoint'];
@@ -257,6 +259,61 @@ describe('an error before the answer is taken', () => {
     down = false;
     expect(await run.resume(stored(asked), right)).toBe('asks:ok free:ok');
     expect(exec).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('an error before the answer is taken, from the tool catalog', () => {
+  it('leaves the question open', async () => {
+    const exec = vi.fn(() => 'refunded');
+    let down = false;
+    const { run, merged } = besideDone(
+      agentOf(callsOnce('refund'))
+        .toolProvider({
+          id: 'catalog',
+          list: async () => {
+            if (down) throw new Error('catalog is down');
+            return [refund(exec)];
+          },
+        })
+        .build(),
+    );
+    const asked = checkInOf(await run.run({ message: 'go' }));
+    const right = checkInApproved({ request: asked.checkIn, by: 'maya' });
+    down = true;
+    await expect(run.resume(stored(asked), right)).rejects.toThrow('catalog is down');
+    expect(merged).not.toHaveBeenCalled();
+    expect(exec).not.toHaveBeenCalled();
+    down = false;
+    expect(await run.resume(stored(asked), right)).toBe('asks:ok free:ok');
+    expect(exec).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe.runIf(refuseAnswer !== undefined)('which errors refuse the answer', () => {
+  // The engine's refusal names a scope that is not one, so it shows whether it was called.
+  const thrownBy = (consumed: boolean, error: unknown): unknown => {
+    try {
+      return throwFromAnsweredStep({}, { consumed } as AnswerConsumption, error);
+    } catch (thrown) {
+      return thrown;
+    }
+  };
+  const named = (name: string) => Object.assign(new Error('next question'), { name });
+
+  it('none after it is taken, and never the next question', () => {
+    const failure = new Error('failed');
+    expect(thrownBy(true, failure)).toBe(failure);
+    for (const name of ['PauseSignal', 'InterruptSignal']) {
+      const question = named(name);
+      expect(thrownBy(false, question)).toBe(question);
+    }
+  });
+
+  it('every other one, also a value that only carries the name of a question', () => {
+    const trapped = new Proxy({}, { get: () => expect.unreachable('read') });
+    for (const error of [new Error('failed'), { name: 'PauseSignal' }, null, trapped]) {
+      expect(String((thrownBy(false, error) as Error).message)).toContain('refuseAnswer(scope');
+    }
   });
 });
 

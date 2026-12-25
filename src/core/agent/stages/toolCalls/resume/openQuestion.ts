@@ -16,8 +16,9 @@ import type { AnswerConsumption } from '../../../../answerConsumption.js';
 
 /** A pause travels as a throw, too. It asks the next question, and is no failure. */
 function isQuestion(error: unknown): boolean {
-  const name = (error as { name?: unknown } | null | undefined)?.name;
-  return name === 'PauseSignal' || name === 'InterruptSignal';
+  return (
+    error instanceof Error && (error.name === 'PauseSignal' || error.name === 'InterruptSignal')
+  );
 }
 
 /**
