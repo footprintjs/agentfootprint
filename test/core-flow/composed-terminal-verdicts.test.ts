@@ -36,6 +36,7 @@ import {
   type LLMProvider,
 } from '../../src/index.js';
 import { mock } from '../../src/llm-providers.js';
+import { callTraceTool, traceToolpack } from '../../src/observe.js';
 
 const MODES = ['classic', 'dynamic', 'dynamic-grouped'] as const;
 type Mode = (typeof MODES)[number];
@@ -440,6 +441,25 @@ describe('a composed agent that ends on a terminal verdict fails the composition
   }
 });
 
+/** Asks a person, and ends on a denied message once it was answered. */
+const asksThenRefused = () =>
+  Agent.create({
+    provider: mock({
+      replies: [{ toolCalls: [{ id: 't1', name: 'ask', args: {} }] }, { content: 'secret' }],
+    }),
+    model: 'mock',
+  })
+    .tool(
+      defineTool({
+        name: 'ask',
+        description: 'ask a person',
+        inputSchema: { type: 'object', properties: {} },
+        execute: () => pauseHere({ question: 'go on?' }),
+      }),
+    )
+    .act({ output: [{ name: 'gate', onMessage: () => deny('no output') }] })
+    .build();
+
 /**
  * An engine decides for itself what a mapper's throw does: FootPrintJS 16 ends a
  * linear run there, an earlier one goes on. So a graph never throws to report a
@@ -514,26 +534,10 @@ describe('a graph node that ends on a verdict is named, and the graph is closed'
 
   // A resumed node no longer runs inside its fork, so nothing would contain a throw.
   it('beside another node, after it paused and was resumed', async () => {
-    const asksThenRefused = Agent.create({
-      provider: mock({
-        replies: [{ toolCalls: [{ id: 't1', name: 'ask', args: {} }] }, { content: 'secret' }],
-      }),
-      model: 'mock',
-    })
-      .tool(
-        defineTool({
-          name: 'ask',
-          description: 'ask a person',
-          inputSchema: { type: 'object', properties: {} },
-          execute: () => pauseHere({ question: 'go on?' }),
-        }),
-      )
-      .act({ output: [{ name: 'gate', onMessage: () => deny('no output') }] })
-      .build();
     const runner = graph({
       id: 'g',
       nodes: [
-        { id: 'agent', runner: asksThenRefused },
+        { id: 'agent', runner: asksThenRefused() },
         { id: 'other', runner: probe().runner },
       ],
       edges: [],
@@ -544,6 +548,118 @@ describe('a graph node that ends on a verdict is named, and the graph is closed'
     const error = await rejection(runner.resume(paused.checkpoint, 'yes'));
     expect((error as Error).message).toBe(REASON);
     expect(marks).toEqual(['enter', 'exit err']);
+  });
+});
+
+/**
+ * The same rule for a `Parallel`: its merge reports a refused branch. A throw out
+ * of the branch would also fire an engine error on FootPrintJS 16 and later, and
+ * every composition around this one would hear the bare reason first.
+ */
+describe('a Parallel branch that ends on a verdict is reported by the merge alone', () => {
+  const refused = () => VERDICTS['message denied at output']!('classic');
+  const REASON = "Message denied at 'output' by 'gate': no output";
+  const NAMED = `Parallel 'inner': 1 branch(es) failed:\n  agent: ${REASON}`;
+  const strict = () =>
+    Parallel.create({ id: 'inner' })
+      .branch('agent', refused())
+      .branch('other', probe().runner)
+      .mergeWithFn((results) => JSON.stringify(results))
+      .build();
+  const tolerant = (branch: { getSpec: Agent['getSpec'] }) =>
+    Parallel.create({ id: 'outer' })
+      .branch('branch', branch as never)
+      .branch('other', probe().runner)
+      .mergeOutcomesWithFn((outcomes) => JSON.stringify(outcomes))
+      .build();
+  const outcomesOf = async (answer: Promise<unknown>) =>
+    JSON.parse(String(await answer)) as Record<string, { ok: boolean; error?: string }>;
+
+  it('a strict one inside a tolerant one keeps its name in the reason', async () => {
+    const outcomes = await outcomesOf(tolerant(strict()).run({ message: 'hello' }));
+    expect(outcomes.branch!.ok).toBe(false);
+    expect(outcomes.branch!.error).toContain(NAMED);
+  });
+
+  for (const [place, others] of [
+    ['alone in its level', []],
+    ['beside another node', ['other']],
+  ] as const) {
+    it(`a strict one as a graph node, ${place}, is named with its graph`, async () => {
+      const g = graph({
+        id: 'g',
+        nodes: [
+          { id: 'fork', runner: strict() },
+          ...others.map((id) => ({ id, runner: probe().runner })),
+        ],
+        edges: [],
+      });
+      const error = await rejection(g.run({ message: 'hello' }));
+      expect((error as Error).message).toContain(`graph 'g': node 'fork' failed: ${NAMED}`);
+    });
+  }
+
+  it('a forgiven refusal stays visible in the record of the run', async () => {
+    const runner = tolerant(refused());
+    await runner.run({ message: 'hello' });
+    const pack = traceToolpack({ snapshot: runner.getLastSnapshot()! });
+    const overview = await callTraceTool(pack, 'run_overview', {});
+    expect(overview).toContain('completed with 1 step error(s)');
+    expect(overview).toContain('failedBranches');
+    const notes: unknown[] = [];
+    JSON.stringify(runner.getLastSnapshot()!.executionTree, (key, value) => {
+      if (key === 'failedBranches') notes.push(value);
+      return value;
+    });
+    // The kind of error only: the reason can be text the app hides.
+    expect(JSON.stringify(notes)).toContain('branch: MessageDeniedError');
+    expect(JSON.stringify(notes)).not.toContain(REASON);
+  });
+
+  it('a forgiven refusal keeps a reason the app hides out of the record', async () => {
+    const hiding = Agent.create({
+      provider: mock({ reply: 'x' }),
+      model: 'mock',
+      redact: { keys: ['messageDeniedReason', 'middlewareDecisions', 'lastMessageDecision'] },
+    })
+      .act({ output: [{ name: 'gate', onMessage: () => deny('blocked for SECRET-77') }] })
+      .build();
+    const runner = tolerant(hiding);
+    const outcomes = await outcomesOf(runner.run({ message: 'hello' }));
+    expect(outcomes.branch!.error).toContain('SECRET-77'); // the merge itself is told
+    const record = JSON.stringify(runner.getLastSnapshot());
+    expect(record).toContain('branch: MessageDeniedError');
+    expect(record).not.toContain('SECRET-77');
+  });
+
+  it('a forgiven refusal is not given as the reason of a later failure', async () => {
+    const forgivesThenFails = Sequence.create()
+      .step('forgives', tolerant(refused()) as never)
+      .step(
+        'fails',
+        LLMCall.create({
+          provider: {
+            name: 'down',
+            complete: async () => {
+              throw new Error('upstream 500');
+            },
+          },
+          model: 'mock',
+        }).build(),
+      )
+      .build();
+    const outcomes = await outcomesOf(tolerant(forgivesThenFails).run({ message: 'hello' }));
+    expect(outcomes.branch).toEqual({ ok: false, error: 'upstream 500' });
+  });
+
+  it('a tolerant merge gets the refused branch after it paused and was resumed', async () => {
+    const runner = tolerant(asksThenRefused());
+    const paused = await runner.run({ message: 'hello' });
+    if (!isPaused(paused)) throw new Error('the Parallel did not pause');
+    expect(await outcomesOf(runner.resume(paused.checkpoint, 'yes') as Promise<unknown>)).toEqual({
+      branch: { ok: false, error: REASON },
+      other: { ok: true, value: 'hello' },
+    });
   });
 });
 

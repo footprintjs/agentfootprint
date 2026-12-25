@@ -167,6 +167,8 @@ export interface ParallelBranchOptions {
 export interface BranchErrorRecord {
   readonly message: string;
   readonly raw: unknown;
+  /** The branch ended on a refusal, so the engine has no error of its own for it. */
+  readonly refused?: true;
 }
 
 export type MergeStrategy =

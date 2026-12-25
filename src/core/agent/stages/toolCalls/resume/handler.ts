@@ -9,6 +9,7 @@ import { findingsReferenceRefusal } from '../../../findings/admission.js';
 import type { ToolCallOperations } from '../compose.js';
 import { callOccurrenceField, readCallOccurrenceKey } from '../../../../../lib/callOccurrence.js';
 import { keyedPausedProposal } from './pausedOccurrence.js';
+import { throwFromAnsweredStep } from './openQuestion.js';
 
 /** Existing native resume admission and four door-specific continuations. */
 export function buildToolResume(
@@ -190,6 +191,8 @@ export function buildToolResume(
   return async (scope, input) => {
     try {
       return await resume(scope, input);
+    } catch (error) {
+      return throwFromAnsweredStep(scope, deps.resources?.answer, error);
     } finally {
       if (deps.servedTools !== undefined) {
         deps.servedTools.pinned = undefined;

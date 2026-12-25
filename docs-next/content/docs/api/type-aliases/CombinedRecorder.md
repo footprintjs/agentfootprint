@@ -6,7 +6,9 @@ title: CombinedRecorder
 
 > **CombinedRecorder** = `Partial`\<`Omit`\<[`ScopeRecorder`](/docs/api/interfaces/ScopeRecorder), `SharedLifecycleOverlap` \| `SharedLifecycle`\>\> & `Partial`\<`Omit`\<[`FlowRecorder`](/docs/api/interfaces/FlowRecorder), `SharedLifecycleOverlap` \| `SharedLifecycle`\>\> & `Partial`\<`Omit`\<[`EmitRecorder`](/docs/api/interfaces/EmitRecorder), `SharedLifecycle`\>\> & `object`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/recorder/CombinedRecorder.d.ts:96
+Defined in: node\_modules/footprintjs/dist/types/lib/recorder/CombinedRecorder.d.ts:98
+
+The shape of a recorder: an `id`, and a function for each moment that it wants to hear.
 
 A recorder that MAY observe any combination of supported event streams.
 

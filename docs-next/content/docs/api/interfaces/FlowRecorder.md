@@ -38,7 +38,7 @@ Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts
 
 > `optional` **clear**(): `void`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:562
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:572
 
 Called before each run to reset per-run state. Implement for stateful recorders.
 
@@ -52,7 +52,10 @@ Called before each run to reset per-run state. Implement for stateful recorders.
 
 > `optional` **onAttempt**(`event`): `void`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:528
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:538
+
+Called after every try, with what happened and what comes next. A step has tries when it has a `retry()` or a time
+limit, or makes a `$call()`.
 
 Called at the end of EVERY attempt — a stage's own, and the calls and
 observed attempts it makes during the stage (filter on `record.kind`) —
@@ -64,6 +67,8 @@ FlowAttemptEvent.
 ##### event
 
 `FlowAttemptEvent`
+
+The try, and the decision after it.
 
 #### Returns
 
@@ -111,13 +116,17 @@ Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts
 
 > `optional` **onError**(`event`): `void`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:521
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:526
+
+Called when a step fails.
 
 #### Parameters
 
 ##### event
 
 [`FlowErrorEvent`](/docs/api/interfaces/flow-events#interface-flowerrorevent)
+
+The step, and its error.
 
 #### Returns
 
@@ -183,7 +192,7 @@ Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts
 
 > `optional` **onPause**(`event`): `void`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:541
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:551
 
 #### Parameters
 
@@ -201,7 +210,7 @@ Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts
 
 > `optional` **onResume**(`event`): `void`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:542
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:552
 
 #### Parameters
 
@@ -219,7 +228,7 @@ Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts
 
 > `optional` **onRunEnd**(`event`): `void`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:553
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:563
 
 Called once per top-level `executor.run()` AFTER traversal completes
 cleanly. Carries `event.payload = chart's return value`. NOT fired on
@@ -241,7 +250,7 @@ pause (the run didn't end) or uncaught error.
 
 > `optional` **onRunFailed**(`event`): `void`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:560
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:570
 
 Called once per top-level `executor.run()` when the run throws a
 non-pause error, BEFORE the exception propagates. The TERMINAL
@@ -264,7 +273,7 @@ failure instead of waiting forever. NOT fired on pause.
 
 > `optional` **onRunStart**(`event`): `void`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:547
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:557
 
 Called once per top-level `executor.run()` BEFORE traversal begins.
 Carries `event.payload = run({input})`. Subflow-traversers don't fire it.
@@ -321,7 +330,7 @@ Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts
 
 > `optional` **onStageRetry**(`event`): `void`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:535
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:545
 
 Called once per failed attempt that WILL be retried, for stages carrying a
 declared `retry` policy. The final failure arrives via `onError` instead,
@@ -400,7 +409,7 @@ Called when a dynamic subflow is registered during traversal.
 
 > `optional` **onThrottled**(`event`): `void`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:540
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:550
 
 Called when a fork child's error is classified as throttling by the
 executor's `throttlingErrorChecker` — see FlowThrottledEvent.
@@ -421,7 +430,7 @@ executor's `throttlingErrorChecker` — see FlowThrottledEvent.
 
 > `optional` **toSnapshot**(): `RecorderBundle`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:564
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:574
 
 Optional: expose collected data for inclusion in snapshots.
 
