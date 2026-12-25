@@ -129,6 +129,11 @@ import { RunnerBase, type RunnerCoreValues } from '../core/RunnerBase.js';
 import type { RunnerInvocation } from '../core/runnerExecution.js';
 import { typedEmit } from '../recorders/core/typedEmit.js';
 import { childError, childOutcome } from './childOutcome.js';
+import {
+  nodeFailureMessage,
+  rememberNodeFailure,
+  type NodeErrorRecord,
+} from './graphNodeErrors.js';
 import { parentRunIn, readsParentRun, withParentRun } from '../core/memberRun.js';
 import { requestOf } from '../core/requestOfRun.js';
 import type { MemoryIdentity } from '../memory/identity/types.js';
@@ -195,41 +200,6 @@ export type GraphOutput = Record<string, unknown>;
 
 interface GraphState {
   [k: string]: unknown;
-}
-
-/**
- * A node's first failure. `raw` is the ORIGINAL thrown value, used to
- * correlate a raw rejection back to its node by identity; `message` is the
- * bare reason (no `TypeError:` prefix) printed in the attributed error.
- */
-interface NodeErrorRecord {
-  readonly message: string;
-  readonly raw: unknown;
-}
-
-/**
- * The one sentence every node failure is reported with, whatever mount the
- * level used. A graph has two mount paths — a fork for concurrent levels, a
- * sequential mount for single-node ones — and footprintjs surfaces failures
- * differently through each (a fork child's error is swallowed into absence;
- * a sequential child's rejects the run raw). Consumers should not have to
- * know which one they got, so both are reported like this.
- */
-function nodeFailureMessage(graphId: string, nodeId: string, reason: string): string {
-  return `graph '${graphId}': node '${nodeId}' failed: ${reason}`;
-}
-
-/** Keep the first mapper failure for the level join or raw rejection. */
-function rememberNodeFailure(
-  errors: Map<string, NodeErrorRecord>,
-  nodeId: string,
-  error: unknown,
-): void {
-  if (errors.has(nodeId)) return;
-  errors.set(nodeId, {
-    message: error instanceof Error ? error.message : String(error),
-    raw: error,
-  });
 }
 
 /** Private values belong to the actual native runtime, including mounted graphs. */
@@ -649,13 +619,19 @@ export class Graph extends RunnerBase<GraphInput, GraphOutput, GraphRunValues> {
           //
           // The child reads its own outcome (`childOutcome.ts`): an agent's
           // validated answer arrives as its text, not the object it leaves as.
-          // Keep the child's error for both mount paths. A failed fork
-          // member is absent at the join. A linear mount can reject directly.
+          // A node that ended on a verdict is a FAILED node: its error is
+          // recorded and nothing is landed, so the node is absent and the level
+          // join names it and closes the graph. The mapper does not throw to say
+          // so: engines treat a mapper's throw differently (16 ends a linear run
+          // before the join, an earlier one goes on).
           outputMapper: (sfOutput, _parent, binding?: unknown) => {
             const nodeErrors = this.runExecution().forScope(binding).value.nodeErrors;
             try {
               const outcome = childOutcome(node.runner, sfOutput);
-              if ('verdict' in outcome) throw childError(outcome.verdict);
+              if ('verdict' in outcome) {
+                rememberNodeFailure(nodeErrors, node.id, childError(outcome.verdict));
+                return {};
+              }
               return { results: { [node.id]: outcome.answer } };
             } catch (err) {
               rememberNodeFailure(nodeErrors, node.id, err);
@@ -678,7 +654,7 @@ export class Graph extends RunnerBase<GraphInput, GraphOutput, GraphRunValues> {
           // read returns `{}` while `$getValue` returns the real record.
           const nodeErrors = this.runExecution().forScope(scope).value.nodeErrors;
           const results = (scope.$getValue('results') as Record<string, unknown>) ?? {};
-          const missing = level.map((n) => n.id).filter((id) => !(id in results));
+          const missing = level.map((n) => n.id).filter((id) => !Object.hasOwn(results, id));
           if (missing.length > 0) {
             typedEmit(scope, 'agentfootprint.composition.exit', {
               kind: 'Sequence',

@@ -5,8 +5,10 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import { flowChart } from 'footprintjs';
 import { swarm } from '../../../src/patterns/Swarm.js';
 import { LLMCall } from '../../../src/core/LLMCall.js';
+import { RunnerBase } from '../../../src/core/RunnerBase.js';
 import { MockProvider } from '../../../src/adapters/llm/MockProvider.js';
 import type { LLMProvider, LLMResponse } from '../../../src/provider-contract/types.js';
 
@@ -23,6 +25,26 @@ function tagged(tag: string): LLMProvider {
       };
     },
   };
+}
+
+/** A router that hands on whatever `answer` returns, a decision or not. */
+class RouterStep extends RunnerBase<{ message: string }, never> {
+  readonly id = 'router';
+  readonly name = 'router';
+  constructor(answer: () => unknown) {
+    super();
+    this.initChart(() => flowChart('Route', (() => answer()) as never, 'route').build(), {
+      runnerId: this.id,
+      compositionPath: [this.name],
+      initialize: () => ({}),
+    });
+  }
+  async run(): Promise<never> {
+    throw new Error('RouterStep: mounted only');
+  }
+  async resume(): Promise<never> {
+    throw new Error('RouterStep: no pause');
+  }
 }
 
 describe('Swarm', () => {
@@ -157,5 +179,42 @@ describe('Swarm', () => {
     await runner.run({ message: 'start' });
     // Loop budget caps handoffs at 4 even though routing would continue forever.
     expect(iterations).toBe(4);
+  });
+
+  it('stops at a router answer that is not a decision, never on the one before', async () => {
+    const asked: string[] = [];
+    const answers: readonly unknown[] = [{ agentId: 'desk', message: 'first' }, 'not a decision'];
+    let round = 0;
+    const step = new RouterStep(() => answers[round++]);
+    const desk = LLMCall.create({
+      provider: {
+        name: 'desk',
+        complete: async (req): Promise<LLMResponse> => {
+          asked.push(String(req.messages.at(-1)?.content));
+          return {
+            content: 'desk answer',
+            toolCalls: [],
+            usage: { input: 1, output: 1 },
+            stopReason: 'stop',
+          };
+        },
+      },
+      model: 'm',
+    })
+      .system('')
+      .build();
+    const runner = swarm({
+      agents: [
+        { id: 'desk', runner: desk },
+        { id: 'spare', runner: desk },
+      ],
+      router: { step },
+      maxHandoffs: 3,
+    });
+
+    await expect(runner.run({ message: 'hello' })).rejects.toThrow(
+      'Swarm: router must return a RoutingDecision object',
+    );
+    expect(asked).toEqual(['first']);
   });
 });

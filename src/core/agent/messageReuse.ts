@@ -8,10 +8,11 @@
  * Why it exists: three memos are keyed by a message OBJECT, so that a run works
  * out each message once instead of once per call — the wire projection
  * (`composeRequest.ts`), the receipt's digests (`receipt/receiptDigests.ts`) and
- * the context check's hashes (`contextBinding/composition.ts`). footprintjs 16
- * gives every step its own copy of what it reads from state, so the same history
- * arrives as new objects on every call; without this step all three would miss
- * and a run would hash its whole conversation again on every call.
+ * the context check's hashes (`contextBinding/composition.ts`). They hit only
+ * while a message that did not change arrives as the SAME object. footprintjs
+ * hands it over that way today and does not promise to: were a step given its own
+ * copy of the history, all three would miss and a run would hash its whole
+ * conversation again on every call.
  *
  * The pattern is structural sharing, as state libraries do it: compare by
  * content, keep the earlier reference. What a call sends does not change.

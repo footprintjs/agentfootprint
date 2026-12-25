@@ -22,9 +22,11 @@
  *   is: they carry the verdict onto their own state (`carryVerdict`) and raise
  *   the child's own error (`raiseChildVerdict`) before anything after the
  *   child runs.
- * - Parallel and graph() report failed children themselves: the child's
- *   outputMapper throws the child's error (`childError`), so the merge or the
- *   level join reports that branch or node as failed with its message.
+ * - Parallel and graph() report failed children themselves, with the child's
+ *   error (`childError`). graph() records it and lands nothing, so the level
+ *   join names the node on every engine. Parallel's branch mapper records it
+ *   and throws, so a fork whose branches are all required can stop at once;
+ *   otherwise the merge names the branch.
  */
 import {
   readsItsOwnOutcome,

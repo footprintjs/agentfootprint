@@ -30,6 +30,8 @@ import {
   defineTool,
   deny,
   graph,
+  isPaused,
+  pauseHere,
   workflow,
   type LLMProvider,
 } from '../../src/index.js';
@@ -436,4 +438,145 @@ describe('a composed agent that ends on a terminal verdict fails the composition
       });
     }
   }
+});
+
+/**
+ * An engine decides for itself what a mapper's throw does: FootPrintJS 16 ends a
+ * linear run there, an earlier one goes on. So a graph never throws to report a
+ * node that ended on a verdict: the level join runs, names the node and closes
+ * the graph — run directly or mounted, alone in its level or not.
+ */
+describe('a graph node that ends on a verdict is named, and the graph is closed', () => {
+  const refused = () => VERDICTS['message denied at output']!('classic');
+  const REASON = "graph 'g': node 'agent' failed: Message denied at 'output' by 'gate': no output";
+  const graphOf = (...others: readonly string[]) =>
+    graph({
+      id: 'g',
+      nodes: [
+        { id: 'agent', runner: refused() },
+        ...others.map((id) => ({ id, runner: probe().runner })),
+      ],
+      edges: [],
+    });
+
+  /** The enter and exit events of the graph, in order. */
+  function marksOf(runner: { on: (type: '*', listener: (event: never) => void) => unknown }) {
+    const marks: string[] = [];
+    runner.on('*', (event: { type: string; payload: { id?: string; status?: string } }) => {
+      if (event.payload.id !== 'g') return;
+      if (event.type === 'agentfootprint.composition.enter') marks.push('enter');
+      if (event.type === 'agentfootprint.composition.exit') {
+        marks.push(`exit ${String(event.payload.status)}`);
+      }
+    });
+    return marks;
+  }
+
+  for (const [place, make] of [
+    ['alone in its level', () => graphOf()],
+    ['beside another node', () => graphOf('other')],
+    [
+      'mounted in a Sequence',
+      () =>
+        Sequence.create()
+          .step('graph', graphOf() as never)
+          .build(),
+    ],
+  ] as const) {
+    it(place, async () => {
+      const runner = make();
+      const marks = marksOf(runner as never);
+      const error = await rejection(runner.run({ message: 'hello' }));
+      expect((error as Error).message).toBe(REASON);
+      expect(marks).toEqual(['enter', 'exit err']);
+    });
+  }
+
+  // A throw in a fork would reach the outer composition first, without the names.
+  for (const [place, others] of [
+    ['alone in its level', []],
+    ['beside another node', ['other']],
+  ] as const) {
+    it(`mounted in a tolerant Parallel, ${place}`, async () => {
+      const runner = Parallel.create()
+        .branch('graph', graphOf(...others) as never)
+        .branch('other', probe().runner)
+        .mergeOutcomesWithFn((outcomes) => JSON.stringify(outcomes))
+        .build();
+      const marks = marksOf(runner as never);
+      expect(JSON.parse(String(await runner.run({ message: 'hello' })))).toEqual({
+        graph: { ok: false, error: REASON },
+        other: { ok: true, value: 'hello' },
+      });
+      expect(marks).toEqual(['enter', 'exit err']);
+    });
+  }
+
+  // A resumed node no longer runs inside its fork, so nothing would contain a throw.
+  it('beside another node, after it paused and was resumed', async () => {
+    const asksThenRefused = Agent.create({
+      provider: mock({
+        replies: [{ toolCalls: [{ id: 't1', name: 'ask', args: {} }] }, { content: 'secret' }],
+      }),
+      model: 'mock',
+    })
+      .tool(
+        defineTool({
+          name: 'ask',
+          description: 'ask a person',
+          inputSchema: { type: 'object', properties: {} },
+          execute: () => pauseHere({ question: 'go on?' }),
+        }),
+      )
+      .act({ output: [{ name: 'gate', onMessage: () => deny('no output') }] })
+      .build();
+    const runner = graph({
+      id: 'g',
+      nodes: [
+        { id: 'agent', runner: asksThenRefused },
+        { id: 'other', runner: probe().runner },
+      ],
+      edges: [],
+    });
+    const marks = marksOf(runner as never);
+    const paused = await runner.run({ message: 'hello' });
+    if (!isPaused(paused)) throw new Error('the graph did not pause');
+    const error = await rejection(runner.resume(paused.checkpoint, 'yes'));
+    expect((error as Error).message).toBe(REASON);
+    expect(marks).toEqual(['enter', 'exit err']);
+  });
+});
+
+/** Absence is how a failed child is found, and every object answers to `toString`. */
+describe('a refused child is found when its id is a name every object has', () => {
+  const refused = () => VERDICTS['message denied at output']!('classic');
+  const REASON = "Message denied at 'output' by 'gate': no output";
+
+  it('graph names the node', async () => {
+    const g = graph({ id: 'g', nodes: [{ id: 'toString', runner: refused() }], edges: [] });
+    const error = await rejection(g.run({ message: 'hello' }));
+    expect((error as Error).message).toBe(`graph 'g': node 'toString' failed: ${REASON}`);
+  });
+
+  it('a strict Parallel rejects and names the branch', async () => {
+    const strict = Parallel.create()
+      .branch('toString', refused())
+      .branch('other', probe().runner)
+      .mergeWithFn((results) => JSON.stringify(results))
+      .build();
+    const error = await rejection(strict.run({ message: 'hello' }));
+    expect((error as Error).message).toContain(`toString: ${REASON}`);
+  });
+
+  it('a tolerant Parallel hands the merge a failed branch', async () => {
+    const tolerant = Parallel.create()
+      .branch('toString', refused())
+      .branch('other', probe().runner)
+      .mergeOutcomesWithFn((outcomes) => JSON.stringify(Object.entries(outcomes)))
+      .build();
+    expect(JSON.parse(String(await tolerant.run({ message: 'hello' })))).toEqual([
+      ['toString', { ok: false, error: REASON }],
+      ['other', { ok: true, value: 'hello' }],
+    ]);
+  });
 });
