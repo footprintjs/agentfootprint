@@ -97,6 +97,7 @@ import {
   DecisionRequiredError,
   ResumeDecisionError,
   type ConsentGate,
+  type ResumeRefusalGate,
   type ConsentGateKind,
 } from './pause.js';
 
@@ -127,7 +128,11 @@ export interface GatedCall {
   readonly policy?: unknown;
 }
 
-/** A consent gate's request as the paused run's state carries it (`AgentState.pausedRequest`). */
+/**
+ * A paused request as the paused run's state carries it (`AgentState.pausedRequest`): a consent gate's
+ * ({@link mintConsentRequest}), or the once-only record of a pause no decision answers
+ * ({@link mintAnswerRecord}).
+ */
 export interface PendingRequest {
   /** The id a decision quotes — 64 hex characters. */
   readonly id: string;
@@ -167,6 +172,8 @@ export interface BoundRequest {
  * process's memory: "once" holds across this process's agents — a pool that
  * rebuilds an evicted instance, a server that builds an agent per request —
  * and only there. A restart forgets it, and another process never saw it.
+ * An answered missing detail and a finished sign-in are recorded here too: the
+ * call they were waiting for runs then, and the same saved pause runs it once.
  * When more than one process can resume the same paused run, or a restart
  * must not forget, give every agent that can resume it one ledger backed by a
  * store they all reach (`Agent.create({ decisionLedger })`).
@@ -538,6 +545,18 @@ export function mintConsentRequest(
 }
 
 /**
+ * The once-only record of a pause that runs a call when it is answered, but asks for no decision: a missing
+ * detail the inputs layer asked for, or a sign-in the person finishes elsewhere. Its id is random and bound to
+ * nothing: it is not put to the person and no answer quotes it. The resume that uses the pause spends it
+ * (`toolCalls/resume/answerOnce.ts`), so the same saved pause cannot run its call twice.
+ *
+ * It names no ledger: such a pause is never closed as "did not run" ({@link proveNeverRan}).
+ */
+export function mintAnswerRecord(): PendingRequest {
+  return { id: randomHex(32), nonce: randomHex(16) };
+}
+
+/**
  * The paused call as the paused run's state records it — the one reading both
  * the resume's early check and the dispatch loop take, so they cannot disagree
  * about what the request was bound to.
@@ -767,8 +786,8 @@ export function checkDecisionAgainst(
  */
 export async function spendDecision(
   ledger: DecisionLedger,
-  decision: CheckInDecision,
-  gate: ConsentGateKind,
+  decision: Pick<CheckInDecision, 'requestId' | 'approved'>,
+  gate: ResumeRefusalGate,
   signal?: AbortSignal,
   consumption?: AnswerConsumption,
 ): Promise<void> {

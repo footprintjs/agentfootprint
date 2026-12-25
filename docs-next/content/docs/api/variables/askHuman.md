@@ -6,7 +6,7 @@ title: askHuman
 
 > `const` **askHuman**: (`data`) => `never` = `pauseHere`
 
-Defined in: [src/core/pause.ts:563](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L563)
+Defined in: [src/core/pause.ts:577](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L577)
 
 Ergonomic alias for `pauseHere(data)` — the human-in-the-loop name.
 

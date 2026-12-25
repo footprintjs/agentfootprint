@@ -358,6 +358,78 @@ describe('scenario — an AG-UI frontend runs an agentfootprint agent', () => {
     expect(refunded).toEqual([40]);
   });
 
+  it('a sign-in whose resume failed after the payment ran: the same answer again is refused, and the payment ran once', async () => {
+    const paid: string[] = [];
+    const pay = defineTool({
+      name: 'pay',
+      description: 'Pay the invoice.',
+      inputSchema: { type: 'object', properties: {} },
+      needs: { credential: 'bank' },
+      execute: async () => {
+        paid.push('invoice');
+        return 'paid';
+      },
+    });
+    const usage = { input: 1, output: 1 };
+    const world = { signedIn: false, modelDown: true };
+    const provider = {
+      name: 'flaky',
+      complete: async (req: LLMRequest) => {
+        const last = req.messages[req.messages.length - 1];
+        if (last?.role === 'tool' && world.modelDown) throw new Error('model unavailable');
+        return last?.content === 'Pay it'
+          ? {
+              content: '',
+              toolCalls: [{ id: 'p1', name: 'pay', args: {} }],
+              usage,
+              stopReason: 'tool_use',
+            }
+          : { content: 'noted', toolCalls: [], usage, stopReason: 'stop' };
+      },
+    } as never;
+    const credentials = {
+      name: 'vault',
+      getCredential: async () =>
+        world.signedIn
+          ? { status: 'issued' as const, credential: { kind: 'bearer', token: 'T' } }
+          : {
+              status: 'authorization-required' as const,
+              authorizationUrl: 'https://bank.example/authorize',
+              sessionId: 's1',
+            },
+    } as never;
+    // Every request builds its agent with a ledger of its own: only the store can say it was used.
+    const host: Host = {
+      agent: () =>
+        Agent.create({
+          provider,
+          model: 'm',
+          credentials,
+          decisionLedger: inMemoryDecisionLedger(),
+        })
+          .system('s')
+          .tool(pay)
+          .build(),
+      threads: signedIn,
+      sessions: memorySessions(),
+    };
+    const client = frontend(host);
+    client.addMessage({ id: 'u1', role: 'user', content: 'Pay it' });
+    await client.runAgent();
+    const [interrupt] = client.pendingInterrupts;
+    const answer = { interruptId: interrupt!.id, status: 'resolved' as const, payload: 'done' };
+    world.signedIn = true;
+    await client.runAgent({ resume: [answer] });
+    expect(paid).toEqual(['invoice']);
+
+    world.modelDown = false;
+    await expect(client.runAgent({ resume: [answer] })).rejects.toThrow('ERR_RESUME_DECISION');
+    const reopened = frontend(host);
+    reopened.addMessage({ id: 'u2', role: 'user', content: 'is it done?' });
+    expect((await reopened.runAgent()).result).toBe('noted');
+    expect(paid).toEqual(['invoice']);
+  });
+
   it('a check-in whose run finished but whose result could not be stored is answered — whatever the store’s error calls itself', async () => {
     const refunded: number[] = [];
     const refund = defineTool<{ amount: number }, string>({

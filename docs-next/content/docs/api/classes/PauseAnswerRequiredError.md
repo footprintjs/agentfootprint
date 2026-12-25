@@ -4,7 +4,7 @@ title: PauseAnswerRequiredError
 
 # Class: PauseAnswerRequiredError
 
-Defined in: [src/core/pause.ts:475](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L475)
+Defined in: [src/core/pause.ts:489](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L489)
 
 Raised when an `askHuman()` / `pauseHere()` pause is resumed with NO answer.
 
@@ -32,7 +32,7 @@ and resume the same checkpoint again.
 
 > **new PauseAnswerRequiredError**(`ctx`): `PauseAnswerRequiredError`
 
-Defined in: [src/core/pause.ts:482](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L482)
+Defined in: [src/core/pause.ts:496](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L496)
 
 #### Parameters
 
@@ -72,7 +72,7 @@ Defined in: node\_modules/typescript/lib/lib.es2022.error.d.ts:24
 
 > `readonly` **code**: `"ERR_PAUSE_ANSWER_REQUIRED"`
 
-Defined in: [src/core/pause.ts:476](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L476)
+Defined in: [src/core/pause.ts:490](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L490)
 
 ***
 
@@ -138,7 +138,7 @@ not capture any frames.
 
 > `readonly` **toolCallId**: `string`
 
-Defined in: [src/core/pause.ts:480](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L480)
+Defined in: [src/core/pause.ts:494](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L494)
 
 The tool call id the pause is filed under.
 
@@ -148,7 +148,7 @@ The tool call id the pause is filed under.
 
 > `readonly` **toolName**: `string`
 
-Defined in: [src/core/pause.ts:478](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L478)
+Defined in: [src/core/pause.ts:492](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L492)
 
 The tool whose `execute()` paused.
 

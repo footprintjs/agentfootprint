@@ -1713,6 +1713,34 @@ function removeContingentAnswerWitness(
   projected.trace.splice(traceIndex, 1);
 }
 
+/**
+ * The argument question carries a random once-only id since its archived captures (`core/consentRequest.ts` ·
+ * `mintAnswerRecord`): written in the commit that asks, cleared in the commit that uses the answer.
+ */
+function removeAnswerRecord(
+  snapshot: Snapshot,
+  projectedLog: readonly HistoricalCommit[],
+  answered: boolean,
+): void {
+  const key = 'pausedRequest';
+  const at = snapshot.commitLog.flatMap(({ trace }, index) =>
+    trace.some(({ path }) => path === key) ? [index] : [],
+  );
+  expect(at).toHaveLength(1);
+  const commit = snapshot.commitLog[at[0]!]!;
+  expect(commit.stageId).toBe('tool-calls');
+  expect(commit.trace.filter(({ path }) => path === key)).toEqual([{ path: key, verb: 'set' }]);
+  if (answered) expect(commit.overwrite[key]).toBeUndefined();
+  else
+    expect(commit.overwrite[key]).toEqual({
+      id: expect.stringMatching(/^[0-9a-f]{64}$/) as string,
+      nonce: expect.stringMatching(/^[0-9a-f]{32}$/) as string,
+    });
+  const projected = projectedLog[at[0]!]!;
+  delete projected.overwrite[key];
+  projected.trace = projected.trace.filter((row) => (row as { path?: unknown }).path !== key);
+}
+
 /** What a scenario is judged by: the whole log, and the served view of every epoch. */
 function projection(snapshot: Snapshot, scenario?: string): unknown {
   const epochs = epochLocations(snapshot);
@@ -1731,6 +1759,8 @@ function projection(snapshot: Snapshot, scenario?: string): unknown {
   removeVerifiedSourceLinkConsumers(snapshot, prior.commitLog, epochs);
   if (scenario === 'agent-findings-contingent')
     removeContingentAnswerWitness(snapshot, prior.commitLog);
+  if (scenario === 'agent-arguments-ask' || scenario === 'agent-arguments-ask-resumed')
+    removeAnswerRecord(snapshot, prior.commitLog, scenario === 'agent-arguments-ask-resumed');
   return prior;
 }
 

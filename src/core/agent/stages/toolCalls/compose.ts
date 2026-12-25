@@ -301,6 +301,7 @@ export function composeToolCallOperations(deps: ToolCallsHandlerDeps) {
     endCall,
   });
   const { resumeCredential } = buildResumeCredential(deps, {
+    decisionLedger,
     resolveTool,
     resolveCredentialAndExecute,
     afterMoment,

@@ -38,8 +38,11 @@ import { sourceEvidenceHaltOf } from '../../../sourceEvidence/permissions.js';
 import { innerCallsFieldOf } from '../../../innerToolCalls.js';
 import { haltResumedCall } from '../routing/policyHalt.js';
 import { takeArguments } from '../../../innerCallArguments.js';
+import type { DecisionLedger } from '../../../../consentRequest.js';
+import { useAnswerOnce } from './answerOnce.js';
 
 interface ResumeCredentialLinks {
+  readonly decisionLedger: DecisionLedger;
   readonly endCall: ToolResourcesOperations['endCall'];
   readonly resolveTool: ReturnType<typeof buildToolResolver>;
   readonly resolveCredentialAndExecute: ResumedInvocation['resolveCredentialAndExecute'];
@@ -77,7 +80,8 @@ export function buildResumeCredential(
   ): Promise<void> => {
     const { toolName, toolCallId, startMs } = frame;
     const occurrence = callOccurrenceField(frame.callOccurrenceKey);
-    deps.resources?.answer.record();
+    // One saved pause runs its call once: used up here, before the sign-in is asked for again.
+    await useAnswerOnce(scope, links.decisionLedger, 'credential', deps.resources?.answer);
 
     const iteration = scope.iteration as number;
     const storedArgs = scope.$getValue('pausedCredentialArgs');

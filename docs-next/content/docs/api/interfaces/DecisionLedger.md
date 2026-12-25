@@ -4,7 +4,7 @@ title: DecisionLedger
 
 # Interface: DecisionLedger
 
-Defined in: [src/core/consentRequest.ts:174](https://github.com/footprintjs/agentfootprint/blob/main/src/core/consentRequest.ts#L174)
+Defined in: [src/core/consentRequest.ts:181](https://github.com/footprintjs/agentfootprint/blob/main/src/core/consentRequest.ts#L181)
 
 Where the consent requests that have been answered are recorded, so one
 decision runs one call — once per LEDGER.
@@ -13,6 +13,8 @@ By default every agent that names none spends in one ledger in this
 process's memory: "once" holds across this process's agents — a pool that
 rebuilds an evicted instance, a server that builds an agent per request —
 and only there. A restart forgets it, and another process never saw it.
+An answered missing detail and a finished sign-in are recorded here too: the
+call they were waiting for runs then, and the same saved pause runs it once.
 When more than one process can resume the same paused run, or a restart
 must not forget, give every agent that can resume it one ledger backed by a
 store they all reach (`Agent.create({ decisionLedger })`).
@@ -23,7 +25,7 @@ store they all reach (`Agent.create({ decisionLedger })`).
 
 > `readonly` `optional` **storeId?**: `string`
 
-Defined in: [src/core/consentRequest.ts:195](https://github.com/footprintjs/agentfootprint/blob/main/src/core/consentRequest.ts#L195)
+Defined in: [src/core/consentRequest.ts:202](https://github.com/footprintjs/agentfootprint/blob/main/src/core/consentRequest.ts#L202)
 
 OPTIONAL — the identity of the store this ledger records into. A host that
 closes a pause no answer can reach asks the ledger the pause was minted
@@ -50,7 +52,7 @@ Spends in it are permanent too (no expiry) — see `spend`.
 
 > `optional` **isSpent**(`requestId`): `boolean` \| `Promise`\<`boolean`\>
 
-Defined in: [src/core/consentRequest.ts:223](https://github.com/footprintjs/agentfootprint/blob/main/src/core/consentRequest.ts#L223)
+Defined in: [src/core/consentRequest.ts:230](https://github.com/footprintjs/agentfootprint/blob/main/src/core/consentRequest.ts#L230)
 
 OPTIONAL advisory observation after a failed [DecisionLedger.spend](/docs/api/interfaces/DecisionLedger#spend).
 `false` must mean this exact request is absent; `true` must mean it is
@@ -79,7 +81,7 @@ promoted into that definitive capability.
 
 > **spend**(`requestId`): `boolean` \| `Promise`\<`boolean`\>
 
-Defined in: [src/core/consentRequest.ts:210](https://github.com/footprintjs/agentfootprint/blob/main/src/core/consentRequest.ts#L210)
+Defined in: [src/core/consentRequest.ts:217](https://github.com/footprintjs/agentfootprint/blob/main/src/core/consentRequest.ts#L217)
 
 Record `requestId` as answered. Resolve `true` when THIS call recorded it
 and `false` when it was already recorded — atomically per id: of two

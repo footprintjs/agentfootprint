@@ -12,7 +12,7 @@
  */
 import { quotedText } from '../lib/quotedText.js';
 import type { HiddenViewChange } from './checkInHiddenArgs.js';
-import type { ResumeDecisionRefusal } from './pause.js';
+import type { ResumeDecisionRefusal, ResumeRefusalGate } from './pause.js';
 
 /** At most this many names of each side are written; the rest are counted. */
 const NAMES_SHOWN = 12;
@@ -47,6 +47,7 @@ const CLOSED_BY_A_HOST =
 export function resumeDecisionMessage(
   reason: ResumeDecisionRefusal,
   viewChange?: HiddenViewChange,
+  gate?: ResumeRefusalGate,
 ): string {
   switch (reason) {
     case 'no-request':
@@ -89,6 +90,15 @@ export function resumeDecisionMessage(
         `the pause and ask again in a new run. ${CLOSED_BY_A_HOST}`
       );
     case 'already-answered':
+      if (gate === 'input' || gate === 'credential') {
+        return (
+          `[resume] this saved pause was already used by an earlier resume — ` +
+          `${gate === 'input' ? 'an answer' : 'a finished sign-in'} continues one saved pause ` +
+          `once, because the call it was waiting for runs then. This resume ran nothing. Whether ` +
+          `the earlier resume finished, and so whether the call ran, is not known here: check the ` +
+          `call's own record (its system, the conversation) before the person is asked again.`
+        );
+      }
       return (
         `[resume] the request this decision names was already answered by an earlier resume — ` +
         `one decision runs one call, and a request is spent the moment a resume uses its ` +

@@ -26,6 +26,7 @@ import {
   type InitialArgumentAdmission,
 } from '../../../../../tools/initialArgumentConstraint.js';
 import { matchesInitialArgumentIdentity } from './initialArgumentAdmission.js';
+import { mintAnswerRecord } from '../../../../consentRequest.js';
 
 type CallStartFacts = ReturnType<ReturnType<typeof buildCallStart>['beginDispatchCall']>;
 type DispatchContext = ReturnType<
@@ -168,6 +169,8 @@ export async function admitToolCredential(
         scope.pausedCredential = true;
         scope.pausedCredentialArgs = pending.args;
         scope.pausedCredentialService = frame.need.credential;
+        // The resume runs the call, so the pause can be used once (`resume/answerOnce.ts`).
+        scope.pausedRequest = mintAnswerRecord();
         scope.pausedGatePolicy = pauseGatePolicy(deps, {
           gate: 'credential',
           toolCallId: frame.tc.id,

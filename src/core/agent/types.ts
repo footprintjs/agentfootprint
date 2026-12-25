@@ -579,7 +579,8 @@ export interface AgentOptions
    * one decision runs one call — a check-in's or a middleware ask's, approved
    * or declined. A resume that presents a decision for a request already in
    * the ledger is refused (`ResumeDecisionError`, `'already-answered'`) and the
-   * tool does not run.
+   * tool does not run. The same holds for a saved pause that waited for a
+   * missing detail (`askOrAssume`) or for a sign-in: it can be used once.
    *
    * "Once" holds per ledger. Default: one in-memory ledger per process, shared
    * by every agent that names none — a server that builds an agent per

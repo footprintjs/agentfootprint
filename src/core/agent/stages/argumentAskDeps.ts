@@ -10,7 +10,8 @@ import type { AskedArgument } from '../arguments/sourceCorrection.js';
 export interface ArgumentAskDeps {
   /** Already refused calls do not acquire new obligations. */
   readonly excludedCallAddresses?: readonly BatchAddress[];
-  readonly admitAnswer?: () => void;
+  /** The answer fits its question: use the question up, or refuse it as used before (`toolCalls/resume/answerOnce.ts`). */
+  readonly admitAnswer?: () => Promise<void>;
   readonly saveParties?: () => void;
   /** Immediately before a newly raised input pause, while this batch is wholly undispatched. */
   readonly beforePause?: (asked: readonly AskedArgument[]) => void;
