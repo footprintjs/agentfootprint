@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [22.1.3] - 2026-12-25
+
+### Changed
+
+- **Use the latest stable FootPrintJS engine with AgentFootprint.** Existing applications can keep either previously supported engine line. If you write your own sub-flow mappers, keep them synchronous and return values the engine can store. The new engine marks a failed output mapper as a failed step. A linear run rejects, while a best-effort fork keeps the failure in its branch.
+
+- **AgentFootprint now accepts FootPrintJS 17.** Applications on 14.11, 15 or 16 can stay there.
+
+  What changes when you move to FootPrintJS 17: a branch that fails after a person's answer was accepted is a failed branch, as it is in a run that never paused. A `Parallel` with `.mergeOutcomesWithFn()` then goes on and hands the merge `{ ok: false, error }`, where `resume()` used to reject. Mark a branch `{ required: true }` if the run must not go on without it. A strict `Parallel` still rejects, but with its own error, which names the branch, and no longer with the branch's error object: code that checks the class or `code` of that error needs a look. When that `Parallel` is mounted in another composition, the reason can read `unknown error`, as it already does in a run that never paused.
+
+  What stays the same: an answer that is not accepted never closes the question. An approval for another request, a decision for the wrong call, an answer with a missing value, or a decision store or tool catalog that cannot be reached: `resume()` rejects with the same typed error as before, wherever the agent is mounted, and the same checkpoint can be answered again.
+
+  One limit: your own `pipeVia()` or graph `join` in front of an agent that asked runs again on a resume. If it throws there, a `Parallel` that accepts failed branches goes on without that branch. The tool does not run, and the merge gets `{ ok: false, error }`.
+
+### Fixed
+
+- **A refused `graph()` node, a refused `Parallel` branch and a bad `swarm()` router answer are reported the same way on every supported FootPrintJS.** On FootPrintJS 16, a `graph()` whose agent was alone in its level and ended on a refusal (a denied message, a policy halt, a refused answer) sent no `composition.exit` event, and inside another composition its error lost the graph's and the node's name. Both are back. `swarm()` now stops with the reason when its router answers with something that is not a routing decision. Before FootPrintJS 16, from the second round on, it went on with the decision of the round before.
+
+  On FootPrintJS 16, a `Parallel` inside another composition lost its own name in the error when a branch ended on a refusal. When its merge had accepted the refusal and a later step failed, the outer composition gave the refusal as the reason. And a branch that paused, was resumed and was then refused rejected the whole run instead of reaching the merge. All three now read as on FootPrintJS 15. One exception stays: a refusal inside a `Parallel` whose branches are all required, accepted by the composition around it, can still be given as the reason of a later failure.
+
+  When a merge accepts a refused branch, the run's record now names the branch and the kind of error on the merge step, under `failedBranches`, and no longer shows the error on the branch's own step. The error's text is left out of that note, because it can hold something you hide in the record.
+
+  A failed `graph()` node or `Parallel` branch whose id is also a name every JavaScript object has, such as `toString`, is now reported as failed. It was missed, and the run could end `ok`.
+
+  On FootPrintJS 16 and later, a `Parallel` whose branches are all required stops as soon as one of them ends on a refusal, as it already did for a thrown error. `run()` then reports `required branch 'x' failed: ...`. Inside another composition you get the branch's own error and no `composition.exit` for the Parallel, the limit already documented for thrown errors.
+
+  Correction to the 22.1.2 notes: FootPrintJS 16.0.0 does not give every step its own copy of what it reads. The saving described there holds either way.
+
 ## [22.1.2] - 2026-12-22
 
 ### Fixed
