@@ -17,7 +17,9 @@ FlowChartExecutor to apply across all stages.
 
 > `optional` **diagnostics?**: `Pick`\<`RedactionPolicy`, `"keys"` \| `"patterns"` \| `"fields"`\>
 
-Defined in: node\_modules/footprintjs/dist/types/lib/memory/redaction.d.ts:107
+Defined in: node\_modules/footprintjs/dist/types/lib/memory/redaction.d.ts:119
+
+Names to hide only in what `$debug()`, `$error()` and their like write.
 
 Diagnostic-only selectors, IN ADDITION to the state selectors above (which
 already cover a diagnostic entry by its name: `keys: ['token']` masks
@@ -33,7 +35,9 @@ intact. Applied before retention, not retroactively to existing bags.
 
 > `optional` **emitPatterns?**: `RegExp`[]
 
-Defined in: node\_modules/footprintjs/dist/types/lib/memory/redaction.d.ts:121
+Defined in: node\_modules/footprintjs/dist/types/lib/memory/redaction.d.ts:135
+
+Hides what `$emit()` sends, by the name of the event.
 
 Regex patterns matched against `EmitEvent.name` for `scope.$emit(...)`
 calls. Any emit event whose name matches has its payload replaced with
@@ -53,7 +57,9 @@ Example:
 
 > `optional` **fields?**: `Record`\<`string`, `string`[]\>
 
-Defined in: node\_modules/footprintjs/dist/types/lib/memory/redaction.d.ts:97
+Defined in: node\_modules/footprintjs/dist/types/lib/memory/redaction.d.ts:107
+
+Hides only some fields of an object: `{ customer: ['email'] }`.
 
 Field-level redaction within objects — key → array of fields to scrub.
  Supports dot-notation for nested paths (e.g. 'address.zip').
@@ -64,7 +70,9 @@ Field-level redaction within objects — key → array of fields to scrub.
 
 > `optional` **keys?**: `string`[]
 
-Defined in: node\_modules/footprintjs/dist/types/lib/memory/redaction.d.ts:81
+Defined in: node\_modules/footprintjs/dist/types/lib/memory/redaction.d.ts:85
+
+The exact names to hide, such as `'creditCard'`.
 
 Exact key names to always redact (e.g. ['ssn', 'creditCard']).
 
@@ -74,7 +82,9 @@ Exact key names to always redact (e.g. ['ssn', 'creditCard']).
 
 > `optional` **patterns?**: `RegExp`[]
 
-Defined in: node\_modules/footprintjs/dist/types/lib/memory/redaction.d.ts:94
+Defined in: node\_modules/footprintjs/dist/types/lib/memory/redaction.d.ts:100
+
+Hides every key whose name matches, such as `/token/i`.
 
 Regex patterns — any key matching a pattern is auto-redacted.
 

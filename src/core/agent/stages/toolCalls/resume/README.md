@@ -12,6 +12,10 @@ Keep credential consent checkpoints in trusted storage because the resume relies
 
 A host can use `resumeToolResult` after `pauseHere` to report content and a tool status. Only the issued object opts in. Ordinary answers, including JSON copies, carry no declaration. The same outcome rules as direct dispatch apply to the answered call, and the remaining unexecuted siblings keep their separate records.
 
+## An answer that was not taken leaves the question open
+
+`handler.ts` hands every error to `openQuestion.ts` · `throwFromAnsweredStep`; the arguments' own ask, which `../batch/execute.ts` resumes, does the same. Until the leg's answer is taken (`core/answerConsumption.ts`) the error refuses the answer through the engine's `refuseAnswer`: `resume()` rejects with it wherever the agent is mounted, and the same checkpoint can be answered again. Why it matters: since FootPrintJS 17 a plain throw after an answer is a failed step, and a `Parallel` that accepts failed branches would go on past a question nobody answered. Once the answer is taken, an error is the step's own.
+
 ## The plain door marks a person's typed answer
 
 The plain door lands the answer to a tool that already entered. The next tool entry uses the ordinary dispatch gates.
