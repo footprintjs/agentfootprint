@@ -237,6 +237,27 @@ describe.each([
     expect(pay).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['nothing', undefined],
+    ['null', null],
+    ['a word', 'down'],
+    ['an error', new Error('down')],
+  ])('runs nothing when the ledger fails with %s', async (_what, reason) => {
+    const pay = vi.fn(() => 'paid');
+    const ledger: DecisionLedger = { spend: () => Promise.reject(reason) };
+    const asked = await askedBy(kind.agent({ pay, ledger }));
+    const [tried] = await Promise.allSettled([
+      kind.agent({ pay, ledger }).resume(stored(asked), kind.answer(asked) as never),
+    ]);
+    expect(tried!.status).toBe('rejected');
+    expect(pay).not.toHaveBeenCalled();
+    // Nothing was used: with a ledger that answers, the same pause runs its call.
+    expect(await kind.agent({ pay }).resume(stored(asked), kind.answer(asked) as never)).toContain(
+      'done',
+    );
+    expect(pay).toHaveBeenCalledTimes(1);
+  });
+
   it('stays open when the resume was stopped before it used the answer', async () => {
     const pay = vi.fn(() => 'paid');
     const agent = kind.agent({ pay });

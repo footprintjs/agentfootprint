@@ -4,7 +4,7 @@ title: DecisionRequiredError
 
 # Class: DecisionRequiredError
 
-Defined in: [src/core/pause.ts:325](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L325)
+Defined in: [src/core/pause.ts:326](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L326)
 
 ## Extends
 
@@ -16,7 +16,7 @@ Defined in: [src/core/pause.ts:325](https://github.com/footprintjs/agentfootprin
 
 > **new DecisionRequiredError**(`gate`, `input`): `DecisionRequiredError`
 
-Defined in: [src/core/pause.ts:342](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L342)
+Defined in: [src/core/pause.ts:343](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L343)
 
 #### Parameters
 
@@ -54,7 +54,7 @@ Defined in: node\_modules/typescript/lib/lib.es2022.error.d.ts:24
 
 > `readonly` **code**: `"ERR_DECISION_REQUIRED"`
 
-Defined in: [src/core/pause.ts:326](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L326)
+Defined in: [src/core/pause.ts:327](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L327)
 
 ***
 
@@ -62,7 +62,7 @@ Defined in: [src/core/pause.ts:326](https://github.com/footprintjs/agentfootprin
 
 > `readonly` **gate**: [`ConsentGateKind`](/docs/api/type-aliases/ConsentGateKind)
 
-Defined in: [src/core/pause.ts:328](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L328)
+Defined in: [src/core/pause.ts:329](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L329)
 
 Which gate is outstanding.
 
@@ -84,7 +84,7 @@ Defined in: node\_modules/typescript/lib/lib.es5.d.ts:1077
 
 > `readonly` `optional` **middleware?**: `string`
 
-Defined in: [src/core/pause.ts:332](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L332)
+Defined in: [src/core/pause.ts:333](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L333)
 
 `'ask'` only — the middleware that asked.
 
@@ -106,7 +106,7 @@ Defined in: node\_modules/typescript/lib/lib.es5.d.ts:1076
 
 > `readonly` **received**: `string`
 
-Defined in: [src/core/pause.ts:340](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L340)
+Defined in: [src/core/pause.ts:341](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L341)
 
 What arrived instead, as a TYPE NAME only (`'a string'`, `'nothing'`, …).
 
@@ -154,7 +154,7 @@ not capture any frames.
 
 > `readonly` `optional` **toolName?**: `string`
 
-Defined in: [src/core/pause.ts:330](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L330)
+Defined in: [src/core/pause.ts:331](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L331)
 
 The tool the gate is about, when the pause named one.
 

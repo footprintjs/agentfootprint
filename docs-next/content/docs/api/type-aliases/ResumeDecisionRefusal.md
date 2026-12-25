@@ -6,7 +6,7 @@ title: ResumeDecisionRefusal
 
 > **ResumeDecisionRefusal** = `"no-request"` \| `"request-not-recorded"` \| `"other-request"` \| `"call-changed"` \| `"chain-changed"` \| `"already-answered"` \| `"ledger-changed"` \| `"closed-by-host"` \| `"view-changed"`
 
-Defined in: [src/core/pause.ts:414](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L414)
+Defined in: [src/core/pause.ts:415](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L415)
 
 Why a decision could not answer the request a run is paused on — the
 [ResumeDecisionError](/docs/api/classes/ResumeDecisionError) `reason`:

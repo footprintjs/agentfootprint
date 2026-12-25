@@ -4,7 +4,7 @@ title: ResumeDecisionError
 
 # Class: ResumeDecisionError
 
-Defined in: [src/core/pause.ts:452](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L452)
+Defined in: [src/core/pause.ts:453](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L453)
 
 Raised by a resume when the decision cannot answer the request the run is
 paused on. **The tool never runs**: the refusal comes before it, and a
@@ -42,7 +42,7 @@ pause (`PendingAsk.checkIn` / `.ask`), never in an error.
 
 > **new ResumeDecisionError**(`reason`, `gate`, `viewChange?`): `ResumeDecisionError`
 
-Defined in: [src/core/pause.ts:460](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L460)
+Defined in: [src/core/pause.ts:461](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L461)
 
 #### Parameters
 
@@ -86,7 +86,7 @@ Defined in: node\_modules/typescript/lib/lib.es2022.error.d.ts:24
 
 > `readonly` **code**: `"ERR_RESUME_DECISION"`
 
-Defined in: [src/core/pause.ts:453](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L453)
+Defined in: [src/core/pause.ts:454](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L454)
 
 ***
 
@@ -94,7 +94,7 @@ Defined in: [src/core/pause.ts:453](https://github.com/footprintjs/agentfootprin
 
 > `readonly` **gate**: `ResumeRefusalGate`
 
-Defined in: [src/core/pause.ts:457](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L457)
+Defined in: [src/core/pause.ts:458](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L458)
 
 What the run is paused on.
 
@@ -128,7 +128,7 @@ Defined in: node\_modules/typescript/lib/lib.es5.d.ts:1076
 
 > `readonly` **reason**: [`ResumeDecisionRefusal`](/docs/api/type-aliases/ResumeDecisionRefusal)
 
-Defined in: [src/core/pause.ts:455](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L455)
+Defined in: [src/core/pause.ts:456](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L456)
 
 Which rule refused the decision.
 
