@@ -5,7 +5,7 @@ type: fixed
 
 On FootPrintJS 16, a `Parallel` inside another composition lost its own name in the error when a branch ended on a refusal. When its merge had accepted the refusal and a later step failed, the outer composition gave the refusal as the reason. And a branch that paused, was resumed and was then refused rejected the whole run instead of reaching the merge. All three now read as on FootPrintJS 15. One exception stays: a refusal inside a `Parallel` whose branches are all required, accepted by the composition around it, can still be given as the reason of a later failure.
 
-When a merge accepts a refused branch, the run's record now shows that error on the merge step, under `failedBranches`, and no longer on the branch's own step.
+When a merge accepts a refused branch, the run's record now names the branch and the kind of error on the merge step, under `failedBranches`, and no longer shows the error on the branch's own step. The error's text is left out of that note, because it can hold something you hide in the record.
 
 A failed `graph()` node or `Parallel` branch whose id is also a name every JavaScript object has, such as `toString`, is now reported as failed. It was missed, and the run could end `ok`.
 

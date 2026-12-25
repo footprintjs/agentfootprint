@@ -172,7 +172,8 @@ export function buildParallelChart(context: ParallelChartContext): FlowChart {
 
     // This merge goes on without them. The engine recorded a branch that threw,
     // but not one that was refused, nor one from before a resume: say so here,
-    // or the finished run would read as if nothing had failed.
+    // or the finished run would read as if nothing had failed. Only the KIND of
+    // error is written: its text can hold what the app hides in the record.
     const unrecorded = failedIds.filter((id) => {
       const known = branchErrors.get(id);
       return known === undefined || known.refused === true;
@@ -180,7 +181,10 @@ export function buildParallelChart(context: ParallelChartContext): FlowChart {
     if (unrecorded.length > 0) {
       scope.$error(
         'failedBranches',
-        unrecorded.map((id) => `${id}: ${branchErrors.get(id)?.message ?? 'unknown error'}`),
+        unrecorded.map((id) => {
+          const raw = branchErrors.get(id)?.raw;
+          return `${id}: ${raw instanceof Error ? raw.name : 'unknown error'}`;
+        }),
       );
     }
 

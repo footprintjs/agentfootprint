@@ -606,7 +606,30 @@ describe('a Parallel branch that ends on a verdict is reported by the merge alon
     const overview = await callTraceTool(pack, 'run_overview', {});
     expect(overview).toContain('completed with 1 step error(s)');
     expect(overview).toContain('failedBranches');
-    expect(JSON.stringify(runner.getLastSnapshot()!.executionTree)).toContain(`branch: ${REASON}`);
+    const notes: unknown[] = [];
+    JSON.stringify(runner.getLastSnapshot()!.executionTree, (key, value) => {
+      if (key === 'failedBranches') notes.push(value);
+      return value;
+    });
+    // The kind of error only: the reason can be text the app hides.
+    expect(JSON.stringify(notes)).toContain('branch: MessageDeniedError');
+    expect(JSON.stringify(notes)).not.toContain(REASON);
+  });
+
+  it('a forgiven refusal keeps a reason the app hides out of the record', async () => {
+    const hiding = Agent.create({
+      provider: mock({ reply: 'x' }),
+      model: 'mock',
+      redact: { keys: ['messageDeniedReason', 'middlewareDecisions', 'lastMessageDecision'] },
+    })
+      .act({ output: [{ name: 'gate', onMessage: () => deny('blocked for SECRET-77') }] })
+      .build();
+    const runner = tolerant(hiding);
+    const outcomes = await outcomesOf(runner.run({ message: 'hello' }));
+    expect(outcomes.branch!.error).toContain('SECRET-77'); // the merge itself is told
+    const record = JSON.stringify(runner.getLastSnapshot());
+    expect(record).toContain('branch: MessageDeniedError');
+    expect(record).not.toContain('SECRET-77');
   });
 
   it('a forgiven refusal is not given as the reason of a later failure', async () => {
