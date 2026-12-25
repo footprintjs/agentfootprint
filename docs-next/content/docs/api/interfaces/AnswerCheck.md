@@ -10,11 +10,21 @@ One named obligation. Only checked-pass/checked-fail count as checks run.
 
 ## Properties
 
+### comparedWith?
+
+> `readonly` `optional` **comparedWith?**: `ComparedWith`
+
+Defined in: [src/answer-validation/types.ts:9](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L9)
+
+A value comparison, distinct from checking only its type or shape.
+
+***
+
 ### disposition
 
 > `readonly` **disposition**: `Disposition`
 
-Defined in: [src/answer-validation/types.ts:9](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L9)
+Defined in: [src/answer-validation/types.ts:11](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L11)
 
 ***
 
@@ -22,7 +32,7 @@ Defined in: [src/answer-validation/types.ts:9](https://github.com/footprintjs/ag
 
 > `readonly` `optional` **evidenceRefs?**: readonly `string`[]
 
-Defined in: [src/answer-validation/types.ts:18](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L18)
+Defined in: [src/answer-validation/types.ts:20](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L20)
 
 Must have resolved through this validation's artifact capability.
 
@@ -32,7 +42,7 @@ Must have resolved through this validation's artifact capability.
 
 > `readonly` **id**: `string`
 
-Defined in: [src/answer-validation/types.ts:8](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L8)
+Defined in: [src/answer-validation/types.ts:10](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L10)
 
 ***
 
@@ -40,7 +50,7 @@ Defined in: [src/answer-validation/types.ts:8](https://github.com/footprintjs/ag
 
 > `readonly` `optional` **iteration?**: `number`
 
-Defined in: [src/answer-validation/types.ts:32](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L32)
+Defined in: [src/answer-validation/types.ts:34](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L34)
 
 The iteration in which that call ran.
 
@@ -50,7 +60,7 @@ The iteration in which that call ran.
 
 > `readonly` `optional` **lookup?**: `"no-match"`
 
-Defined in: [src/answer-validation/types.ts:13](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L13)
+Defined in: [src/answer-validation/types.ts:15](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L15)
 
 With requestedFacts only, the host positively attests a completed
 search found no matching record. Requires an exact not-applicable row
@@ -62,7 +72,7 @@ for a named lookup. A missing result is not a no-match attestation.
 
 > `readonly` `optional` **path?**: `string`
 
-Defined in: [src/answer-validation/types.ts:16](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L16)
+Defined in: [src/answer-validation/types.ts:18](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L18)
 
 ***
 
@@ -70,7 +80,7 @@ Defined in: [src/answer-validation/types.ts:16](https://github.com/footprintjs/a
 
 > `readonly` `optional` **reason?**: `string`
 
-Defined in: [src/answer-validation/types.ts:15](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L15)
+Defined in: [src/answer-validation/types.ts:17](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L17)
 
 Short diagnostic data, never interpreted as an instruction.
 
@@ -80,7 +90,7 @@ Short diagnostic data, never interpreted as an instruction.
 
 > `readonly` `optional` **toolCallId?**: `string`
 
-Defined in: [src/answer-validation/types.ts:30](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L30)
+Defined in: [src/answer-validation/types.ts:32](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L32)
 
 Which occurrence returned an overclaim, when known to the library.
 
@@ -90,7 +100,7 @@ Which occurrence returned an overclaim, when known to the library.
 
 > `readonly` `optional` **tools?**: readonly `string`[]
 
-Defined in: [src/answer-validation/types.ts:28](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L28)
+Defined in: [src/answer-validation/types.ts:30](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L30)
 
 The registered names of the tools a LIBRARY row is about: present only on a
 `.negativeClaims()` row (`agent:negative-claims:…`) that names one, beside its
@@ -98,4 +108,4 @@ code in `reason` — the tools whose reads a typed negative cited, or the tool
 whose refusal said more than it read (`reason: 'declaration-overclaimed'`).
 Names only, never a value.
 An app validator's row never carries it: its rows are read as `id`,
-`disposition`, `reason`, `path` and `evidenceRefs` only.
+`disposition`, `reason`, `path` `evidenceRefs` and an optional `comparedWith` declaration.

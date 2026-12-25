@@ -4,7 +4,7 @@ title: AnswerValidationOptions<T>
 
 # Interface: AnswerValidationOptions\<T\>
 
-Defined in: [src/answer-validation/types.ts:146](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L146)
+Defined in: [src/answer-validation/types.ts:148](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L148)
 
 Opt-in contract. The callback cannot replace the accepted answer.
 
@@ -20,7 +20,7 @@ Opt-in contract. The callback cannot replace the accepted answer.
 
 > `readonly` `optional` **agentChecks?**: readonly [`AgentCheckName`](/docs/api/type-aliases/AgentCheckName)[]
 
-Defined in: [src/answer-validation/types.ts:271](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L271)
+Defined in: [src/answer-validation/types.ts:274](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L274)
 
 The agent's own answer checks that take part in this validation. Opt-in:
 omitted, the report holds your checks alone, exactly as before.
@@ -132,7 +132,7 @@ Agent.create({ provider, model })
 
 > `readonly` **id**: `string`
 
-Defined in: [src/answer-validation/types.ts:147](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L147)
+Defined in: [src/answer-validation/types.ts:149](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L149)
 
 ***
 
@@ -140,7 +140,7 @@ Defined in: [src/answer-validation/types.ts:147](https://github.com/footprintjs/
 
 > `readonly` `optional` **limits?**: `AnswerValidationLimits`
 
-Defined in: [src/answer-validation/types.ts:151](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L151)
+Defined in: [src/answer-validation/types.ts:153](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L153)
 
 ***
 
@@ -148,7 +148,7 @@ Defined in: [src/answer-validation/types.ts:151](https://github.com/footprintjs/
 
 > `readonly` `optional` **mode?**: `"enforce"` \| `"observe"`
 
-Defined in: [src/answer-validation/types.ts:150](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L150)
+Defined in: [src/answer-validation/types.ts:152](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L152)
 
 Enforce withholds non-passing results; observe records them. Default enforce.
 
@@ -158,7 +158,7 @@ Enforce withholds non-passing results; observe records them. Default enforce.
 
 > `readonly` `optional` **requestedFacts?**: `object`
 
-Defined in: [src/answer-validation/types.ts:166](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L166)
+Defined in: [src/answer-validation/types.ts:169](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L169)
 
 Coverage of this request's structured .claims() fields, independent of
 individual validation checks. Build a fresh policy for each request.
@@ -195,12 +195,13 @@ Opaque revision. Change it when the request, scope or grant changes.
 
 > `readonly` `optional` **requiredPaths?**: readonly `string`[]
 
-Defined in: [src/answer-validation/types.ts:159](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L159)
+Defined in: [src/answer-validation/types.ts:162](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L162)
 
 Candidate fields the application requires a check to actually compare.
 Use distinct, non-root JSON Pointers such as `'/answer'` or `'/facts/total'`
 and put the matching pointer in the application's `AnswerCheck.path`.
-A missing field or a path with no checked-pass/checked-fail row is unverified.
+Missing values and passes without a declared comparison remain unverified.
+An explicit whole comparison also covers descendants of that container.
 Scope a projection before validation if unchecked fields should be discarded.
 
 ***
@@ -209,7 +210,7 @@ Scope a projection before validation if unchecked fields should be discarded.
 
 > `readonly` **version**: `string`
 
-Defined in: [src/answer-validation/types.ts:148](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L148)
+Defined in: [src/answer-validation/types.ts:150](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L150)
 
 ## Methods
 
@@ -217,7 +218,7 @@ Defined in: [src/answer-validation/types.ts:148](https://github.com/footprintjs/
 
 > **validate**(`candidate`, `context`): `AnswerValidationResult` \| `Promise`\<`AnswerValidationResult`\>
 
-Defined in: [src/answer-validation/types.ts:272](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L272)
+Defined in: [src/answer-validation/types.ts:275](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L275)
 
 #### Parameters
 

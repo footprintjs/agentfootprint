@@ -79,6 +79,7 @@ export async function run(input: string): Promise<string> {
             {
               id: 'temperature',
               path: '/tempF',
+              comparedWith: { call: 'sample', shows: 'support' },
               disposition:
                 (value as { tempF?: unknown })?.tempF === reading ? 'checked-pass' : 'checked-fail',
             },
@@ -97,7 +98,14 @@ export async function run(input: string): Promise<string> {
         return undefined;
       },
     }).read();
-    return 'text' in final ? final.text : final.kind;
+    // Retain the host delivery decision separately from the draft assessment.
+    // A verified sentence about temperature cannot verify the draft about rain.
+    const delivery = {
+      subject: 'delivered',
+      kind: final.kind,
+      text: 'text' in final ? final.text : undefined,
+    };
+    return delivery.text ?? delivery.kind;
     // #endregion delivery
   } finally {
     await agent.shutdown();

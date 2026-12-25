@@ -1,3 +1,4 @@
+import { creditOf, type AdmittedCheck } from '../scope/comparison.js';
 import { copyJson } from '../../lib/boundedJson.js';
 import { sha256Hex } from '../../lib/sha256.js';
 import { stableJson } from '../../lib/stableJson.js';
@@ -34,7 +35,7 @@ export function scopedNoMatch(
   const row = checks[timeCheckIndex];
   return (
     row?.path === path &&
-    row.disposition === 'checked-pass' &&
+    creditOf(row, path) === 'support' &&
     !!row.id &&
     row.id !== check.id &&
     !row.id.startsWith('agent:') &&
@@ -110,6 +111,7 @@ export function bindingDigest(
       (field !== undefined && path !== '/' + field)
     )
       return false;
+    if (field !== undefined && creditOf(row as AdmittedCheck, path) !== 'support') return false;
     ids.push(id, path);
     return true;
   }

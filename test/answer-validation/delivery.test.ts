@@ -410,6 +410,7 @@ it('refuses a fake log when only the other candidate fields were checked', async
           {
             id: 'log-available',
             path: '/available',
+            comparedWith: { record: 'log-status', shows: 'support' },
             disposition: answer.available ? 'checked-fail' : 'checked-pass',
           },
         ],

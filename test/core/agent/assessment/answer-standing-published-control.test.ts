@@ -100,7 +100,9 @@ it('SCENARIO — answering a question saved by 15.0.1 does not claim a check tha
 
   const answer = await agent.resume(saved, 'Group A');
 
+  // The historical bytes are unchanged. Only the newly completed turn uses the current rule.
   const assessment = {
+    ruleVersion: 2,
     assessment: 'not-applicable',
     standing: 'not-assessed',
     reasons: [],

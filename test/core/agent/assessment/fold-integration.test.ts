@@ -184,13 +184,17 @@ describe('INTEGRATION — layer 3: what the tools declared, and what came back',
     ]);
   });
 
-  it('rows came back and nothing declared a limit → consistent with the record, never known', async () => {
+  it('rows came back and nothing declared a limit → no comparison of the answer', async () => {
     const { live } = await foldOf(() =>
       Agent.create({ provider: callThen('list_ports', 'Port 3 is down.'), model: 'mock' })
         .tool(lookup('list_ports', () => [{ port: 3, state: 'down' }]))
         .build(),
     );
-    expect(live).toMatchObject({ assessment: 'unrefuted', standing: 'consistent', reasons: [] });
+    expect(live).toMatchObject({
+      assessment: 'not-applicable',
+      standing: 'not-assessed',
+      reasons: [],
+    });
     expect(live.support).toBeUndefined();
   });
 
@@ -254,7 +258,7 @@ describe('INTEGRATION — layer 3: what the tools declared, and what came back',
     // The fold reads committed rows only: the projection in history carries no marker, so the
     // shape is not read — but the declared boundary is a coverage row, and a check ran.
     expect(live.checked.find((c) => c.check === 'tool-coverage')).toMatchObject({ ran: 1, of: 1 });
-    expect(live.standing).toBe('consistent');
+    expect(live.standing).toBe('not-assessed');
   });
 });
 
@@ -373,7 +377,14 @@ describe('INTEGRATION — layer 4: the answer’s own rows', () => {
           id: 'count-check',
           version: '1',
           validate: (c) => ({
-            checks: [{ id: 'three', disposition: c.count === 3 ? 'checked-pass' : 'checked-fail' }],
+            checks: [
+              {
+                id: 'three',
+                path: '/count',
+                comparedWith: { record: 'expected-count', shows: 'support' },
+                disposition: c.count === 3 ? 'checked-pass' : 'checked-fail',
+              },
+            ],
           }),
         })
         .build(),
@@ -392,7 +403,14 @@ describe('INTEGRATION — layer 4: the answer’s own rows', () => {
           version: '1',
           mode: 'observe',
           validate: (c) => ({
-            checks: [{ id: 'three', disposition: c.count === 3 ? 'checked-pass' : 'checked-fail' }],
+            checks: [
+              {
+                id: 'three',
+                path: '/count',
+                comparedWith: { record: 'expected-count', shows: 'support' },
+                disposition: c.count === 3 ? 'checked-pass' : 'checked-fail',
+              },
+            ],
           }),
         })
         .build(),
@@ -642,7 +660,7 @@ describe('EDGE — a typed ask, a resumed leg, a continued conversation', () => 
     expect(reasons((await agent.assessment())!)).toEqual(['empty-undeclared']);
     await agent.run({ message: 'and now?', continueFrom: agent.checkpoint()! } as never);
     const turn2 = (await agent.assessment())!;
-    expect(turn2.standing).toBe('consistent');
+    expect(turn2.standing).toBe('not-assessed');
     expect(turn2.checked.find((c) => c.check === 'result-shape')).toMatchObject({ ran: 1, of: 1 });
   });
 

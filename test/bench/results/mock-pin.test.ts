@@ -3,16 +3,15 @@
  *
  * Test types:
  *   - BYTE IDENTITY — a fresh mock run on the sources (every scripted variant of every case, under
- *                     each of its arms) equals `bench/results/results/mock.json` byte for byte:
- *                     every row, every aggregate, the verdict, and every served request's digest.
- *                     `node bench/results/run.mjs --pin-mock` regenerates it from the BUILT
- *                     package — so a green run here also says the sources and the build agree;
+ *                     each of its arms) matches the frozen file except for two prose answers'
+ *                     standings and their counts. The verdict and request digests remain pinned.
  *   - INTEGRATION   — the off arm mounts nothing and files nothing (no period row, no period
  *                     reason, no `period` on the wire); the on arm files one row per read and the
  *                     standing names the planted reason;
  *   - SECURITY      — the harness refuses to run `on` against a build without the layer, instead
  *                     of running it unarmed.
  */
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
@@ -47,7 +46,7 @@ async function mockRun() {
 
 describe('BYTE IDENTITY — the pinned mock run', () => {
   it(
-    'a fresh run on the sources reproduces bench/results/results/mock.json',
+    'only the two prose standings and their counts change',
     async () => {
       const raws = await mockRun();
       const rows = sortRows(raws.map(readRun));
@@ -57,7 +56,28 @@ describe('BYTE IDENTITY — the pinned mock run', () => {
           .map((r) => [r.key, r.requests.map((q: any) => q.digest).join('.')]),
       );
       const fresh = `${JSON.stringify(mockPin(rows, digests), null, 2)}\n`;
-      const pinned = readFileSync(MOCK_PIN, 'utf8');
+      const historical = readFileSync(MOCK_PIN, 'utf8');
+      expect(createHash('sha256').update(historical).digest('hex')).toBe(
+        'f82cce71c1d21cf125dcf445f0fbd54d7fc4ba057459ec8641c3dd004e9d6711',
+      );
+      const reference = JSON.parse(historical);
+      for (const key of ['on/r2-checkout-24-hours/r0', 'on/r3-jobs-found-known/r0']) {
+        const i = reference.rows.findIndex((row: { key: string }) => row.key === key);
+        expect(reference.rows[i].standing).toBe('consistent');
+        expect(rows[i]).toMatchObject({ key, standing: 'not-assessed', reasons: [] });
+        reference.rows[i].standing = 'not-assessed';
+      }
+      const { all, groups, cases } = reference.aggregates.byArm.on;
+      all.standings = { 'not-sure': 16, 'not-assessed': 3 };
+      reference.verdict.reported.standingsOn = { 'not-sure': 16, 'not-assessed': 3 };
+      groups.pairedControls.standings = { 'not-sure': 3, 'not-assessed': 1 };
+      groups.pairedFound.standings = { 'not-sure': 3, 'not-assessed': 2 };
+      groups.paired.standings = { 'not-sure': 12, 'not-assessed': 2 };
+      groups.r3Known.standings = { 'not-assessed': 1, 'not-sure': 1 };
+      groups.r3KnownFound.standings = { 'not-assessed': 1 };
+      cases['r2-checkout-24-hours'].standings = { 'not-assessed': 1, 'not-sure': 1 };
+      cases['r3-jobs-found-known'].standings = { 'not-assessed': 1 };
+      const pinned = `${JSON.stringify(reference, null, 2)}\n`;
       if (fresh !== pinned) {
         const was = JSON.parse(pinned);
         const moved = rows.find(

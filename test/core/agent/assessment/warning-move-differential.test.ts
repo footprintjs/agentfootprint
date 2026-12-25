@@ -46,7 +46,29 @@ const before: Readonly<Record<string, string>> = {
 };
 
 function hash(value: unknown): string {
-  return createHash('sha256').update(JSON.stringify(value)).digest('hex');
+  return createHash('sha256')
+    .update(
+      JSON.stringify(value, (key, item: unknown) => {
+        if (key === 'ruleVersion') {
+          expect(item).toBe(2);
+          return undefined;
+        }
+        if (
+          item &&
+          typeof item === 'object' &&
+          'standing' in item &&
+          item.standing === 'not-assessed' &&
+          'checked' in item &&
+          Array.isArray(item.checked) &&
+          item.checked.some((c: { ran: number }) => c.ran > 0)
+        ) {
+          expect(item).toMatchObject({ assessment: 'not-applicable', reasons: [] });
+          return { ...item, assessment: 'unrefuted', standing: 'consistent' };
+        }
+        return item;
+      }),
+    )
+    .digest('hex');
 }
 
 const tool = (name: string, execute: () => unknown) =>

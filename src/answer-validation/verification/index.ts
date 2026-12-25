@@ -1,5 +1,4 @@
 import { copyJson, ownData } from '../../lib/boundedJson.js';
-import { candidateAt } from '../paths.js';
 import type {
   AnswerCheck,
   AnswerValidationContext,
@@ -37,12 +36,7 @@ async function original(
   const compared = rows.filter(
     (r) => r.disposition === 'checked-pass' || r.disposition === 'checked-fail',
   );
-  if (
-    !compared.length ||
-    base.requiredPaths?.some(
-      (path) => candidateAt(answer, path) === undefined || !compared.some((r) => r.path === path),
-    )
-  ) {
+  if (!compared.length) {
     return [
       ...rows,
       {
@@ -159,14 +153,17 @@ export function routeVerification<T = unknown>(
     },
     pin,
     Object.freeze(
-      slots.map(({ id, obligation }) =>
+      slots.map(({ id, obligation, verifier }) =>
         Object.freeze({
           id,
           path: obligation.path,
+          ...(verifier?.shows && { shows: verifier.shows }),
+          ...(verifier?.whole && { whole: true as const }),
           ...(comparesToolEvidence(read, obligation.id) && { toolOnly: true as const }),
         }),
       ),
     ),
     read,
+    base?.requiredPaths,
   );
 }
