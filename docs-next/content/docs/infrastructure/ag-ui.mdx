@@ -204,10 +204,34 @@ Everything else is refused with its own code:
 | `state` / `context` with no validator (or one that refused) | `ERR_STATE_NOT_CARRIED` · `ERR_CONTEXT_NOT_CARRIED` (`…_REFUSED`) |
 | a tool result for a call the thread is not waiting on | `ERR_UNKNOWN_TOOL_CALL` |
 | an answer when nothing waits (409), or to another interrupt | `ERR_NO_PENDING_ASK` · `ERR_UNKNOWN_INTERRUPT` |
+| an answer to an interrupt an earlier answer already used (409) | `ERR_RESUME_DECISION` |
 | a new message while a run waits on an answer (409) | `ERR_AWAITING_DECISION` |
 | cancelling an interrupt — a decline is an answer | `ERR_CANCEL_NOT_CARRIED` |
 | a continued conversation on a host that keeps none | `ERR_CONVERSATION_NOT_KEPT` |
 | a newest message that is not the person's, or empty; a media part | `ERR_NO_USER_TURN` · `ERR_MEDIA_NOT_CARRIED` |
+
+### When the run fails after an answer was used
+
+An answer to an approval, a missing detail or a sign-in is used once, just before
+its tool runs. If the run fails after that, the page reads `RUN_ERROR`, and the
+same answer again is refused with 409, `ERR_RESUME_DECISION`: the tool may have
+run. The conversation can go on, but the official client does not know it. It
+keeps the interrupt after a `RUN_ERROR` and refuses the next message ("Thread has
+1 pending interrupt(s) not addressed by resume"). So let the interrupt go when you
+read that 409:
+
+```ts
+try {
+  await agent.runAgent({ resume: [answer] });
+} catch (error) {
+  if (!String(error).includes('ERR_RESUME_DECISION')) throw error;
+  agent.pendingInterrupts = []; // used: the next message continues the conversation
+}
+```
+
+An answer that was not used keeps its interrupt, and the page can answer it again.
+A sign-in that is not done yet is such a case, unless the agent has gone on to
+another tool.
 
 ## Frontend tools
 

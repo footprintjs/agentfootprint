@@ -101,6 +101,8 @@ export interface ResumedInvocationLinks {
   readonly sessionContext: ToolResourcesOperations['sessionContext'];
   readonly toolDispatchCtx: ToolContextOperations['toolDispatchCtx'];
   readonly endCall: ToolResourcesOperations['endCall'];
+  /** Use the saved sign-in pause up, just before its call runs (`resume/answerOnce.ts`). */
+  readonly useSignIn: (scope: TypedScope<AgentState>) => Promise<void>;
   readonly searchFunnel: ReturnType<typeof buildSearchCoverage>;
   readonly runFactsOf: ToolResourcesOperations['runFactsOf'];
   readonly programOfCall: ToolScriptsOperations['programOfCall'];

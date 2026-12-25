@@ -26,7 +26,7 @@ import {
   resumeNestedTool,
 } from '../execution/nestedTool.js';
 import { throwFromAnsweredStep } from '../resume/openQuestion.js';
-import { noteAnswerTakenUp, useAnswerOnce } from '../resume/answerOnce.js';
+import { noteAnswerTakenUp, useAnswerOnce, useOpenSignIn } from '../resume/answerOnce.js';
 
 /** The existing native batch handler: original waits, one serial call loop, and defined pause propagation. */
 export function buildToolBatchExecution(
@@ -70,6 +70,11 @@ export function buildToolBatchExecution(
       // microtask, no behaviour change whatsoever.
       const durable = deps.awaitDurable?.();
       if (durable) await durable;
+      // This leg came back before the sign-in was done and went on: the saved pause must not start this again.
+      const signIn = answering
+        ? undefined
+        : useOpenSignIn(scope, operations.decisionLedger, deps.resources?.answer);
+      if (signIn) await signIn;
       // The time layer: a resume whose pause was the inputs layer's argument
       // ask re-runs THIS function from its top — the kept clock is recorded
       // against the resume's `time` here, first, exactly as the resume door

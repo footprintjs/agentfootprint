@@ -57,6 +57,7 @@ import {
   closedByAHost,
   consentLedgerOf,
   consentRulesOf,
+  hasUnreadableRequest,
   pausedCallIdOf,
   pausedRequestIdOf,
   pausedRequestLedgerOf,
@@ -204,8 +205,9 @@ function askedRequestOf(paused: PausedRun): string | undefined {
 
 /**
  * The watch a door opens BEFORE it hands an answer to its runner, and releases
- * once {@link afterFailedAnswer} has decided — `undefined` for a pause no
- * decision answers. Keyed by the pause's request, never by the answer object.
+ * once {@link afterFailedAnswer} has decided — `undefined` for a pause that
+ * is not used once ({@link askedRequestOf}). Keyed by the pause's request,
+ * never by the answer object.
  */
 export function watchAnswer(paused: PausedRun): DecisionUseWatch | undefined {
   const asked = askedRequestOf(paused);
@@ -219,8 +221,9 @@ export function watchAnswer(paused: PausedRun): DecisionUseWatch | undefined {
 export type FailedAnswerOutcome = 'marked' | 'closed' | 'kept';
 
 /**
- * After a resume of a consent gate — or what followed it, storing its result
- * included — FAILED, at any door that keeps the pause: when the watch says
+ * After a resume of a pause that is used once ({@link askedRequestOf}) — or
+ * what followed it, storing its result included — FAILED, at any door that
+ * keeps the pause: when the watch says
  * its decision may have been used (`DecisionUseWatch.mayHaveBeenUsed`),
  * persist the pause marked answered; otherwise nothing of it was used and the
  * pause stays answerable.
@@ -280,7 +283,7 @@ export async function afterFailedAnswer(input: {
 }): Promise<FailedAnswerOutcome> {
   const { store, sessionId, paused, watch } = input;
   const asked = askedRequestOf(paused);
-  // Only a consent gate's pause is answered by a decision.
+  // Any other pause records no use.
   if (asked === undefined || watch === undefined) return 'kept';
   // No optional marker read precedes the distinction between refusal and use.
   if (!(await watch.mayHaveBeenUsed(input.signal))) {
@@ -444,7 +447,12 @@ export function unanswerablePause(
   } catch {
     return undefined;
   }
-  if (gate === undefined) return undefined;
+  if (gate === undefined) {
+    const kind = gateOf(paused);
+    return (kind === 'input' || kind === 'credential') && hasUnreadableRequest(paused.checkpoint)
+      ? 'request-not-recorded'
+      : undefined;
+  }
   return unanswerableReason(
     paused.checkpoint,
     gate.kind,

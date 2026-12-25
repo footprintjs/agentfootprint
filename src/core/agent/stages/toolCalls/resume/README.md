@@ -18,6 +18,16 @@ A host can use `resumeToolResult` after `pauseHere` to report content and a tool
 
 One limit on FootPrintJS 17: the engine runs the mappers on the way to the step again, and with them the app's `pipeVia()` of a `Sequence` or `join` of a `graph()`. When such a function throws during `resume()`, this step is never reached and nothing can refuse the answer. A `Parallel` that accepts failed branches then goes on without that branch. The tool does not run, and the merge is told that the branch failed.
 
+## A saved pause that takes no decision runs its call once
+
+An answered check-in or ask spends its request before the call. A missing detail and a sign-in take no decision, but the call they wait for runs as soon as they are answered, so `answerOnce.ts` spends the record each of them carries (`core/consentRequest.ts` · `mintAnswerRecord`) in the same ledger. When, exactly:
+
+- **A missing detail:** when the answer fits its question, before the batch runs (`../batch/execute.ts`).
+- **A sign-in:** at the last moment before the waiting tool runs, after its credential was issued (`../execution/resumedInvocation.ts`). If the sign-in is still missing, nothing ran and the pause stays open: the person signs in and the app resumes it again.
+- **A sign-in that was still missing, once the run goes on to another tool call:** before the first call of that batch (`useOpenSignIn`). Resuming the first pause after that would run the later calls twice.
+
+A record that is there but cannot be read is refused (`'request-not-recorded'`). Only a pause without any record is an older one, answered as before and not counted.
+
 ## The plain door marks a person's typed answer
 
 The plain door lands the answer to a tool that already entered. The next tool entry uses the ordinary dispatch gates.

@@ -203,6 +203,27 @@ describe.each([
     await server.close();
   });
 
+  it('is closed when its record was damaged in the store: nothing runs, and the conversation goes on', async () => {
+    const world = newWorld();
+    const inner = memorySessions();
+    const sessions: SessionLifecycle = {
+      hydrate: async (id) =>
+        JSON.parse(
+          JSON.stringify((await inner.hydrate(id)) ?? null).replace(
+            /"nonce":"[^"]*"/g,
+            '"nonce":"[REDACTED]"',
+          ),
+        ) ?? undefined,
+      persist: (id, envelope) => inner.persist(id, envelope),
+    };
+    const server = await serve(kind, world, sessions);
+    const awaiting = await asked(server, world);
+    expect((await server.send('', kind.answer(awaiting))).error).toBeDefined();
+    expect((await server.send('is it done?')).output).toBe('noted');
+    expect(world.pay).not.toHaveBeenCalled();
+    await server.close();
+  });
+
   it('still waits when the answer was not used: the store of used answers was down', async () => {
     const world = newWorld();
     const sessions = memorySessions();
@@ -225,6 +246,23 @@ describe.each([
     expect(world.pay).toHaveBeenCalledTimes(1);
     await server.close();
   });
+});
+
+it('a sign-in that is not done yet leaves the stored question open: done, the next answer pays once', async () => {
+  const world = newWorld();
+  const sessions = memorySessions();
+  const server = await serve(signIn, world, sessions);
+  const awaiting = await asked(server, world);
+  world.bank.signedIn = false;
+  expect(await server.send('', signIn.answer(awaiting))).toMatchObject({
+    code: 'ERR_CREDENTIAL_CONSENT_REQUIRED',
+  });
+  expect(world.pay).not.toHaveBeenCalled();
+  expect(readStoredSession((await sessions.hydrate('s'))!).waiting).toBeDefined();
+  world.bank.signedIn = true;
+  expect((await server.send('', signIn.answer(awaiting))).output).toBe('paid it');
+  expect(world.pay).toHaveBeenCalledTimes(1);
+  await server.close();
 });
 
 it('a wrong value leaves the stored question open', async () => {

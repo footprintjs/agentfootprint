@@ -358,7 +358,8 @@ describe('scenario — an AG-UI frontend runs an agentfootprint agent', () => {
     expect(refunded).toEqual([40]);
   });
 
-  it('a sign-in whose resume failed after the payment ran: the same answer again is refused, and the payment ran once', async () => {
+  /** A client whose turn pays an invoice, behind a sign-in at the bank. */
+  function payingAfterSignIn(world: { signedIn: boolean; modelDown: boolean }) {
     const paid: string[] = [];
     const pay = defineTool({
       name: 'pay',
@@ -371,7 +372,6 @@ describe('scenario — an AG-UI frontend runs an agentfootprint agent', () => {
       },
     });
     const usage = { input: 1, output: 1 };
-    const world = { signedIn: false, modelDown: true };
     const provider = {
       name: 'flaky',
       complete: async (req: LLMRequest) => {
@@ -413,20 +413,50 @@ describe('scenario — an AG-UI frontend runs an agentfootprint agent', () => {
       threads: signedIn,
       sessions: memorySessions(),
     };
-    const client = frontend(host);
+    return { host, paid };
+  }
+
+  async function askedToSignIn(client: ReturnType<typeof frontend>) {
     client.addMessage({ id: 'u1', role: 'user', content: 'Pay it' });
     await client.runAgent();
     const [interrupt] = client.pendingInterrupts;
-    const answer = { interruptId: interrupt!.id, status: 'resolved' as const, payload: 'done' };
+    return { interruptId: interrupt!.id, status: 'resolved' as const, payload: 'done' };
+  }
+
+  it('a sign-in answered before it is done: the same page answers again when it is, and talks on', async () => {
+    const world = { signedIn: false, modelDown: false };
+    const { host, paid } = payingAfterSignIn(world);
+    const client = frontend(host);
+    const answer = await askedToSignIn(client);
+    await client.runAgent({ resume: [answer] });
+    expect(paid).toEqual([]);
+    expect(client.pendingInterrupts.map(({ id }) => id)).toEqual([answer.interruptId]);
+
+    world.signedIn = true;
+    await client.runAgent({ resume: [answer] });
+    expect(paid).toEqual(['invoice']);
+    expect(client.pendingInterrupts).toEqual([]);
+    client.addMessage({ id: 'u2', role: 'user', content: 'is it done?' });
+    expect((await client.runAgent()).result).toBe('noted');
+    expect(paid).toEqual(['invoice']);
+  });
+
+  it('a sign-in whose resume failed after the payment ran: the same answer again is refused, and the payment ran once', async () => {
+    const world = { signedIn: false, modelDown: true };
+    const { host, paid } = payingAfterSignIn(world);
+    const client = frontend(host);
+    const answer = await askedToSignIn(client);
     world.signedIn = true;
     await client.runAgent({ resume: [answer] });
     expect(paid).toEqual(['invoice']);
 
     world.modelDown = false;
     await expect(client.runAgent({ resume: [answer] })).rejects.toThrow('ERR_RESUME_DECISION');
-    const reopened = frontend(host);
-    reopened.addMessage({ id: 'u2', role: 'user', content: 'is it done?' });
-    expect((await reopened.runAgent()).result).toBe('noted');
+    // The client keeps an interrupt after a failed run. The guide's advice: let it go on that refusal.
+    client.addMessage({ id: 'u2', role: 'user', content: 'is it done?' });
+    await expect(client.runAgent()).rejects.toThrow('not addressed by resume');
+    client.pendingInterrupts = [];
+    expect((await client.runAgent()).result).toBe('noted');
     expect(paid).toEqual(['invoice']);
   });
 

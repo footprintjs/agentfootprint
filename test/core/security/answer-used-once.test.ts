@@ -6,7 +6,8 @@
  * resume the same copy twice: a second click, a retry, another server. The call must not run again. The second
  * resume is refused, `'already-answered'`, as it is for a check-in and a rule's ask.
  *
- * What does not use the pause up leaves it open: a wrong answer, a stopped resume, a store that is down.
+ * What does not use the pause up leaves it open: a wrong answer, a stopped resume, a store that is down, a sign-in
+ * that is not done yet. That last one lets the run go on, so the next tool call of any kind uses it up.
  */
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -264,6 +265,18 @@ describe.each([
     expect(pay).toHaveBeenCalledTimes(1);
   });
 
+  it('refuses a pause whose record the store damaged: nobody can count it', async () => {
+    const pay = vi.fn(() => 'paid');
+    const asked = await askedBy(kind.agent({ pay }));
+    const damaged = stored(asked);
+    const record = (damaged.sharedState as Record<string, { nonce: string }>).pausedRequest!;
+    record.nonce = '[REDACTED]';
+    await expect(
+      kind.agent({ pay }).resume(damaged, kind.answer(asked) as never),
+    ).rejects.toMatchObject({ reason: 'request-not-recorded', gate: kind.gate });
+    expect(pay).not.toHaveBeenCalled();
+  });
+
   it('keeps the record out of what the person is shown', async () => {
     const { checkpoint, ...shown } = await askedBy(kind.agent());
     const { id, nonce } = (checkpoint.sharedState as Record<string, { id: string; nonce: string }>)
@@ -335,7 +348,7 @@ describe('a missing detail', () => {
 });
 
 describe('a sign-in', () => {
-  it('that is still not done uses that pause up; the next call asks again, and its pause is open', async () => {
+  it('that is still not done, when the model calls again: the new pause replaces the first', async () => {
     const pay = vi.fn(() => 'paid');
     const { state, credentials } = bank();
     let calls = 0;
@@ -367,29 +380,128 @@ describe('a sign-in', () => {
     expect(pay).toHaveBeenCalledTimes(1);
   });
 
-  it('that is still not done, when the model gives up: the turn raises, and the pause is used up', async () => {
+  /** `pay` waits for a sign-in; `log` needs none. Replies come in the order given, then `done`. */
+  const signInAgent = (replies: readonly Call[][], ledger?: DecisionLedger) => {
     const pay = vi.fn(() => 'paid');
+    const log = vi.fn(() => 'logged');
     const { state, credentials } = bank();
-    const agent = agentWith({}, credentials)
+    let calls = 0;
+    const provider: LLMProvider = {
+      name: 'mock',
+      complete: async () => {
+        const next = replies[calls++];
+        return next === undefined ? reply('done') : reply('', next);
+      },
+    };
+    const agent = agentWith({ provider, ...(ledger !== undefined && { ledger }) }, credentials)
       .tool(
         payTool(pay, {
           inputSchema: { type: 'object', properties: {} },
           needs: { credential: 'bank' },
         }),
       )
+      .tool(
+        defineTool({
+          name: 'log',
+          description: 'Write it down',
+          inputSchema: accountParameter,
+          askOrAssume: whichAccount,
+          execute: log,
+        } as never),
+      )
       .build();
+    return { agent, pay, log, state };
+  };
+  const callPay: Call = { id: 'p1', name: 'pay', args: {} };
+  const missing = { code: 'ERR_CREDENTIAL_CONSENT_REQUIRED' };
+
+  it('that is still not done, when the model gives up: the turn raises, and the pause still waits', async () => {
+    const { agent, pay, state } = signInAgent([[callPay]]);
     const asked = await askedBy(agent);
-    await expect(agent.resume(stored(asked), undefined as never)).rejects.toMatchObject({
-      code: 'ERR_CREDENTIAL_CONSENT_REQUIRED',
-    });
+    const resume = () => agent.resume(stored(asked), undefined as never);
+    await expect(resume()).rejects.toMatchObject(missing);
+    await expect(resume()).rejects.toMatchObject(missing);
+    expect(pay).not.toHaveBeenCalled();
     state.signedIn = true;
-    // The run went on past this question, so its saved copy cannot start that part again. A new run can.
-    await expect(agent.resume(stored(asked), undefined as never)).rejects.toMatchObject(
+    expect(await resume()).toContain('done');
+    await expect(resume()).rejects.toMatchObject(refusedAsUsed('credential'));
+    expect(pay).toHaveBeenCalledTimes(1);
+  });
+
+  it('that is still not done, when the model runs another tool: the pause cannot run that part twice', async () => {
+    const { agent, pay, log, state } = signInAgent([
+      [callPay],
+      [{ id: 'l1', name: 'log', args: { account: 'main' } }],
+    ]);
+    const asked = await askedBy(agent);
+    const resume = () => agent.resume(stored(asked), undefined as never);
+    await expect(resume()).rejects.toMatchObject(missing);
+    expect(log).toHaveBeenCalledTimes(1);
+    state.signedIn = true;
+    await expect(resume()).rejects.toMatchObject(refusedAsUsed('credential'));
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(pay).not.toHaveBeenCalled();
+  });
+
+  it('that is still not done, when the model then needs a detail: only the new question is open', async () => {
+    const { agent, pay, log, state } = signInAgent([
+      [callPay],
+      [{ id: 'l1', name: 'log', args: {} }],
+    ]);
+    const first = await askedBy(agent);
+    const second = (await agent.resume(stored(first), undefined as never)) as Paused;
+    if (!isInputPause(second as never)) throw new Error('the account is missing: it must ask');
+    state.signedIn = true;
+    await expect(agent.resume(stored(first), undefined as never)).rejects.toMatchObject(
       refusedAsUsed('credential'),
     );
-    expect(pay).not.toHaveBeenCalled();
-    expect(await agent.run({ message: 'pay it' })).toContain('done');
-    expect(pay).toHaveBeenCalledTimes(1);
+    expect([pay.mock.calls.length, log.mock.calls.length]).toEqual([0, 0]);
+    expect(await agent.resume(stored(second), missingDetail.answer(second) as never)).toContain(
+      'done',
+    );
+    expect([pay.mock.calls.length, log.mock.calls.length]).toEqual([0, 1]);
+  });
+
+  it('that is still not done, resumed twice at once: one goes on, the other is refused', async () => {
+    const used = new Set<string>();
+    const ledger: DecisionLedger = {
+      spend: async (id) => !used.has(id) && used.add(id) !== undefined,
+    };
+    const logs = [{ id: 'l1', name: 'log', args: { account: 'main' } }];
+    const servers = [1, 2, 3].map(() => signInAgent([logs], ledger));
+    const asked = await askedBy(signInAgent([[callPay]], ledger).agent);
+    const all = await Promise.allSettled(
+      servers.map(({ agent }) => agent.resume(stored(asked), undefined as never)),
+    );
+    const reasons = all.map((one) => (one as PromiseRejectedResult).reason?.code);
+    expect(reasons.sort()).toEqual([
+      'ERR_CREDENTIAL_CONSENT_REQUIRED',
+      'ERR_RESUME_DECISION',
+      'ERR_RESUME_DECISION',
+    ]);
+    expect(servers.reduce((sum, { log }) => sum + log.mock.calls.length, 0)).toBe(1);
+  });
+
+  it('that is still not done, with a ledger that is down: no other tool runs, and the pause still waits', async () => {
+    let down = true;
+    const used = new Set<string>();
+    const ledger: DecisionLedger = {
+      spend: async (id) => {
+        if (down) throw new Error('store is down');
+        return !used.has(id) && used.add(id) !== undefined;
+      },
+    };
+    const { agent, pay, log, state } = signInAgent(
+      [[callPay], [{ id: 'l1', name: 'log', args: { account: 'main' } }]],
+      ledger,
+    );
+    const asked = await askedBy(agent);
+    await expect(agent.resume(stored(asked), undefined as never)).rejects.toThrow('store is down');
+    expect(log).not.toHaveBeenCalled();
+    down = false;
+    state.signedIn = true;
+    expect(await agent.resume(stored(asked), undefined as never)).toBe('done');
+    expect([pay.mock.calls.length, log.mock.calls.length]).toEqual([1, 0]);
   });
 
   it('after a missing detail of the same call is its own pause: each is used once', async () => {

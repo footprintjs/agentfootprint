@@ -56,7 +56,7 @@ Those are different conversations, so the caller picks. Before 8.18.0 the librar
 
 A consent gate is different: a tool's `checkIn` or a middleware's `ask` is answered with a DECISION (`checkInApproved({ request, by })` / `checkInDeclined(...)`), and raises `DecisionRequiredError` when it gets a value instead. The decision names the request it answers (`outcome.checkIn` / `outcome.ask`), so it answers that pause once and no other — see [Check-in](doc:checkin#a-decision-answers-one-request-once).
 
-A plain answer is not counted. Nothing refuses a second `resume()` of the same `askHuman`, `pauseHere` or `requestInput` checkpoint: the run goes on from the question again, and the model may call its tools again. Keep one resume per saved pause in your app. `standingAgent` replaces the stored pause when the resumed run ends or asks again, but keeps it when that run fails. For a call that must not run twice, such as a payment, put a check-in on that tool.
+A plain answer is not counted. Nothing refuses a second `resume()` of the same `askHuman`, `pauseHere` or `requestInput` checkpoint: the run goes on from the question again, and the model may call its tools again. Keep one resume per saved pause in your app. `standingAgent` replaces the stored pause when the resumed run ends or asks again, but keeps it when that run fails (with `durability: 'sync'` or `'async'`, only until the run's first write). For a call that must not run twice, such as a payment, put a check-in on that tool.
 
 ## Report a page tool result
 

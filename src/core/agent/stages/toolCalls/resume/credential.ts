@@ -38,11 +38,8 @@ import { sourceEvidenceHaltOf } from '../../../sourceEvidence/permissions.js';
 import { innerCallsFieldOf } from '../../../innerToolCalls.js';
 import { haltResumedCall } from '../routing/policyHalt.js';
 import { takeArguments } from '../../../innerCallArguments.js';
-import type { DecisionLedger } from '../../../../consentRequest.js';
-import { useAnswerOnce } from './answerOnce.js';
 
 interface ResumeCredentialLinks {
-  readonly decisionLedger: DecisionLedger;
   readonly endCall: ToolResourcesOperations['endCall'];
   readonly resolveTool: ReturnType<typeof buildToolResolver>;
   readonly resolveCredentialAndExecute: ResumedInvocation['resolveCredentialAndExecute'];
@@ -80,9 +77,6 @@ export function buildResumeCredential(
   ): Promise<void> => {
     const { toolName, toolCallId, startMs } = frame;
     const occurrence = callOccurrenceField(frame.callOccurrenceKey);
-    // One saved pause runs its call once: used up here, before the sign-in is asked for again.
-    await useAnswerOnce(scope, links.decisionLedger, 'credential', deps.resources?.answer);
-
     const iteration = scope.iteration as number;
     const storedArgs = scope.$getValue('pausedCredentialArgs');
     const taken = storedArgs === undefined ? undefined : takeArguments(storedArgs);
@@ -108,6 +102,9 @@ export function buildResumeCredential(
               scriptSeen,
             )
           : { result: `Tool '${toolName}' could not be authorized after the wait.`, error: true };
+      // Not run, for example when the sign-in is still missing: the run goes on, and the saved pause stays open
+      // until the next tool call (`answerOnce.ts`).
+      deps.resources?.answer.record();
       let result = dispatched.result;
       const error = dispatched.error;
       let modelResult: unknown;

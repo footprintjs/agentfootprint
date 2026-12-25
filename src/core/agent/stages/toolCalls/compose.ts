@@ -33,6 +33,7 @@ import { buildResumeAsk } from './resume/ask.js';
 import { buildResumeCheckIn } from './resume/checkIn.js';
 import { buildResumeCredential } from './resume/credential.js';
 import { buildResumePlain } from './resume/plain.js';
+import { useAnswerOnce } from './resume/answerOnce.js';
 import { buildFindingsAdmission } from './batch/findingsAdmission.js';
 import { buildDispatchContext } from './batch/dispatchContext.js';
 import { buildCallStart } from './execution/callStart.js';
@@ -250,6 +251,8 @@ export function composeToolCallOperations(deps: ToolCallsHandlerDeps) {
     sessionContext,
     toolDispatchCtx,
     endCall,
+    useSignIn: (scope) =>
+      useAnswerOnce(scope, decisionLedger, 'credential', deps.resources?.answer),
     searchFunnel,
     runFactsOf,
     programOfCall,
@@ -301,7 +304,6 @@ export function composeToolCallOperations(deps: ToolCallsHandlerDeps) {
     endCall,
   });
   const { resumeCredential } = buildResumeCredential(deps, {
-    decisionLedger,
     resolveTool,
     resolveCredentialAndExecute,
     afterMoment,

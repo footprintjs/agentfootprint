@@ -191,7 +191,8 @@ export type ConsentGateKind = 'checkIn' | 'ask';
 /**
  * What a refused resume was paused on: a consent gate, or one of the library's own two questions whose
  * answer is no decision — `'input'` (a missing detail the inputs layer asked for) and `'credential'` (a
- * sign-in the person finishes elsewhere). Those two are refused only as `'already-answered'`.
+ * sign-in the person finishes elsewhere). Those two are refused only as `'already-answered'`, or as
+ * `'request-not-recorded'` when the record that counts their use cannot be read.
  */
 export type ResumeRefusalGate = ConsentGateKind | 'input' | 'credential';
 

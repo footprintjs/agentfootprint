@@ -59,6 +59,14 @@ export function resumeDecisionMessage(
         `say which request it answers, so it answers none. Nothing was executed.`
       );
     case 'request-not-recorded':
+      if (gate === 'input' || gate === 'credential') {
+        return (
+          `[resume] the record this saved pause carries, so that it is used once, cannot be read: ` +
+          `something changed the checkpoint where it is kept. Nobody can tell whether the pause ` +
+          `was used before. Nothing was executed; abandon this pause and ask again in a new run. ` +
+          CLOSED_BY_A_HOST
+        );
+      }
       return (
         `[resume] this run paused on a consent gate without a record of the request it asked — ` +
         `a checkpoint written before requests were named, or one whose record was removed. No ` +
