@@ -46,7 +46,7 @@ export function publishedFixture(t, hooks = {}) {
   });
   write(join(base, 'keep-parent.txt'), 'keep parent');
   write(join(sourceRoot, 'keep-source.txt'), 'keep source');
-  const versions = { footprintjs: '15.2.0', foottrace: '4.0.0', contextfootprint: '0.1.1' };
+  const versions = { footprintjs: '16.0.0', foottrace: '4.0.0', contextfootprint: '0.1.1' };
   const archives = {},
     payloads = {},
     selected = {};
@@ -92,8 +92,8 @@ export function publishedFixture(t, hooks = {}) {
     type: 'commonjs',
     exports,
     dependencies: { foottrace: '^3.4.0 || ^4.0.0', contextfootprint: '0.1.1' },
-    peerDependencies: { footprintjs: '^14.11.0 || ^15.0.0' },
-    devDependencies: { footprintjs: '^14.11.0 || ^15.0.0', typescript: '~5.4.5' },
+    peerDependencies: { footprintjs: '^14.11.0 || ^15.0.0 || ^16.0.0' },
+    devDependencies: { footprintjs: '^14.11.0 || ^15.0.0 || ^16.0.0', typescript: '~5.4.5' },
   };
   const compilerRecord = { version: '5.4.5', resolved: 'https://registry.npmjs.org/typescript/-/typescript-5.4.5.tgz', integrity: 'sha512-' + Buffer.alloc(64, 4).toString('base64'), dev: true };
   const lock = {

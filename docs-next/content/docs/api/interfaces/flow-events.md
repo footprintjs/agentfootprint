@@ -105,7 +105,7 @@ Defined in: node\_modules/footprintjs/dist/types/lib/scope/types.d.ts:17
 
 ## Interface: FlowBreakEvent
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:304
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:298
 
 Event passed to FlowRecorder.onBreak.
 
@@ -115,7 +115,7 @@ Event passed to FlowRecorder.onBreak.
 
 > `optional` **propagatedFromSubflow?**: `string`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:322
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:316
 
 When true, this break event was raised on the PARENT because an inner
 subflow's break propagated up (via `SubflowMountOptions.propagateBreak`).
@@ -128,7 +128,7 @@ The originating inner break fires its own `onBreak` event separately
 
 > `optional` **reason?**: `string`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:315
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:309
 
 Optional free-form reason supplied by `scope.$break(reason)`. Absent
 when the stage invoked `$break()` without an argument. Propagates when
@@ -143,7 +143,7 @@ selected key, or `logs.breakReason` is selected by name.
 
 > **stageName**: `string`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:305
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:299
 
 ***
 
@@ -151,7 +151,7 @@ Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts
 
 > `optional` **traversalContext?**: [`TraversalContext`](/docs/api/interfaces/TraversalContext)
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:306
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:300
 
 
 ---
@@ -159,9 +159,13 @@ Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts
 
 ## Interface: FlowDecisionEvent
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:247
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/decisionEvent.d.ts:6
 
-Event passed to FlowRecorder.onDecision.
+Event passed to FlowRecorder.onDecision. `fellBack` and `returned` are present only when the chart's default ran.
+
+### Extends
+
+- `Partial`\<`DecisionFallback`\>
 
 ### Properties
 
@@ -169,7 +173,9 @@ Event passed to FlowRecorder.onDecision.
 
 > **chosen**: `string`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:249
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/decisionEvent.d.ts:9
+
+Display name of the branch that ran.
 
 ***
 
@@ -177,7 +183,7 @@ Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts
 
 > **decider**: `string`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:248
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/decisionEvent.d.ts:7
 
 ***
 
@@ -185,7 +191,7 @@ Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts
 
 > `optional` **description?**: `string`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:251
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/decisionEvent.d.ts:11
 
 ***
 
@@ -193,9 +199,21 @@ Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts
 
 > `optional` **evidence?**: `DecisionEvidence`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:254
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/decisionEvent.d.ts:14
 
 Structured decision evidence from decide() helper.
+
+***
+
+#### fellBack?
+
+> `optional` **fellBack?**: `true`
+
+Defined in: node\_modules/footprintjs/dist/types/lib/recorder/decisionFallback.d.ts:2
+
+##### Inherited from
+
+`Partial.fellBack`
 
 ***
 
@@ -203,7 +221,22 @@ Structured decision evidence from decide() helper.
 
 > `optional` **rationale?**: `string`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:250
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/decisionEvent.d.ts:10
+
+***
+
+#### returned?
+
+> `optional` **returned?**: `string`
+
+Defined in: node\_modules/footprintjs/dist/types/lib/recorder/decisionFallback.d.ts:7
+
+The id the decider returned, as text, cut to 80 characters. It is `'[REDACTED]'` when the stage read a value
+the redaction policy selects, as a break reason is (`docs/guides/scope.md`).
+
+##### Inherited from
+
+`Partial.returned`
 
 ***
 
@@ -211,7 +244,7 @@ Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts
 
 > `optional` **traversalContext?**: [`TraversalContext`](/docs/api/interfaces/TraversalContext)
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:252
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/decisionEvent.d.ts:12
 
 
 ---
@@ -219,17 +252,28 @@ Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts
 
 ## Interface: FlowErrorEvent
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:325
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:319
 
 Event passed to FlowRecorder.onError.
 
 ### Properties
 
+#### caughtInto?
+
+> `optional` **caughtInto?**: `string`
+
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:328
+
+The state key the step keeps this error under (`catchError`). Present: the run goes on. Absent: this failure goes
+up, and ends the run unless a mount above keeps it or a best-effort fan-out goes on without the branch.
+
+***
+
 #### channel?
 
 > `optional` **channel?**: `"flow"`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:337
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:336
 
 Explicit channel discriminant — `'flow'` on every engine-dispatched
 event. `isFlowEvent()` checks it first (backlog B3); optional so
@@ -242,7 +286,7 @@ back to the legacy pipelineId-absence heuristic.
 
 > **message**: `string`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:327
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:321
 
 ***
 
@@ -250,7 +294,7 @@ Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts
 
 > **stageName**: `string`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:326
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:320
 
 ***
 
@@ -258,7 +302,7 @@ Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts
 
 > **structuredError**: `StructuredErrorInfo`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:329
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:323
 
 Structured error details — preserves field-level issues, error codes, etc.
 
@@ -268,7 +312,7 @@ Structured error details — preserves field-level issues, error codes, etc.
 
 > `optional` **traversalContext?**: [`TraversalContext`](/docs/api/interfaces/TraversalContext)
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:330
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:329
 
 
 ---
@@ -276,7 +320,7 @@ Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts
 
 ## Interface: FlowForkEvent
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:257
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:251
 
 Event passed to FlowRecorder.onFork.
 
@@ -286,7 +330,127 @@ Event passed to FlowRecorder.onFork.
 
 > **children**: `string`[]
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:259
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:253
+
+***
+
+#### parent
+
+> **parent**: `string`
+
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:252
+
+***
+
+#### traversalContext?
+
+> `optional` **traversalContext?**: [`TraversalContext`](/docs/api/interfaces/TraversalContext)
+
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:254
+
+
+---
+
+
+## Interface: FlowLoopEvent
+
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:291
+
+Event passed to FlowRecorder.onLoop.
+
+### Properties
+
+#### description?
+
+> `optional` **description?**: `string`
+
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:294
+
+***
+
+#### iteration
+
+> **iteration**: `number`
+
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:293
+
+***
+
+#### target
+
+> **target**: `string`
+
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:292
+
+***
+
+#### traversalContext?
+
+> `optional` **traversalContext?**: [`TraversalContext`](/docs/api/interfaces/TraversalContext)
+
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:295
+
+
+---
+
+
+## Interface: FlowNextEvent
+
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:243
+
+Event passed to FlowRecorder.onNext.
+
+### Properties
+
+#### description?
+
+> `optional` **description?**: `string`
+
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:246
+
+***
+
+#### from
+
+> **from**: `string`
+
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:244
+
+***
+
+#### to
+
+> **to**: `string`
+
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:245
+
+***
+
+#### traversalContext?
+
+> `optional` **traversalContext?**: [`TraversalContext`](/docs/api/interfaces/TraversalContext)
+
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:247
+
+
+---
+
+
+## Interface: FlowSelectedEvent
+
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:257
+
+Event passed to FlowRecorder.onSelected.
+
+### Properties
+
+#### evidence?
+
+> `optional` **evidence?**: `SelectionEvidence`
+
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:263
+
+Structured selection evidence from select() helper.
 
 ***
 
@@ -298,131 +462,11 @@ Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts
 
 ***
 
-#### traversalContext?
-
-> `optional` **traversalContext?**: [`TraversalContext`](/docs/api/interfaces/TraversalContext)
-
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:260
-
-
----
-
-
-## Interface: FlowLoopEvent
-
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:297
-
-Event passed to FlowRecorder.onLoop.
-
-### Properties
-
-#### description?
-
-> `optional` **description?**: `string`
-
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:300
-
-***
-
-#### iteration
-
-> **iteration**: `number`
-
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:299
-
-***
-
-#### target
-
-> **target**: `string`
-
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:298
-
-***
-
-#### traversalContext?
-
-> `optional` **traversalContext?**: [`TraversalContext`](/docs/api/interfaces/TraversalContext)
-
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:301
-
-
----
-
-
-## Interface: FlowNextEvent
-
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:240
-
-Event passed to FlowRecorder.onNext.
-
-### Properties
-
-#### description?
-
-> `optional` **description?**: `string`
-
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:243
-
-***
-
-#### from
-
-> **from**: `string`
-
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:241
-
-***
-
-#### to
-
-> **to**: `string`
-
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:242
-
-***
-
-#### traversalContext?
-
-> `optional` **traversalContext?**: [`TraversalContext`](/docs/api/interfaces/TraversalContext)
-
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:244
-
-
----
-
-
-## Interface: FlowSelectedEvent
-
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:263
-
-Event passed to FlowRecorder.onSelected.
-
-### Properties
-
-#### evidence?
-
-> `optional` **evidence?**: `SelectionEvidence`
-
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:269
-
-Structured selection evidence from select() helper.
-
-***
-
-#### parent
-
-> **parent**: `string`
-
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:264
-
-***
-
 #### selected
 
 > **selected**: `string`[]
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:265
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:259
 
 ***
 
@@ -430,7 +474,7 @@ Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts
 
 > **total**: `number`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:266
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:260
 
 ***
 
@@ -438,7 +482,7 @@ Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts
 
 > `optional` **traversalContext?**: [`TraversalContext`](/docs/api/interfaces/TraversalContext)
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:267
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:261
 
 
 ---
@@ -446,7 +490,7 @@ Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts
 
 ## Interface: FlowStageEvent
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:227
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:230
 
 Event passed to FlowRecorder.onStageExecuted.
 
@@ -456,7 +500,7 @@ Event passed to FlowRecorder.onStageExecuted.
 
 > `optional` **description?**: `string`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:229
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:232
 
 ***
 
@@ -464,7 +508,7 @@ Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts
 
 > **stageName**: `string`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:228
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:231
 
 ***
 
@@ -472,7 +516,7 @@ Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts
 
 > **stageType**: `StageType`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:237
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:240
 
 Which kind of stage completed. The engine fires `onStageExecuted`
 uniformly for every stage kind (proposal #003); consumers route by
@@ -484,7 +528,7 @@ uniformly for every stage kind (proposal #003); consumers route by
 
 > `optional` **traversalContext?**: [`TraversalContext`](/docs/api/interfaces/TraversalContext)
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:231
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:234
 
 Traversal context from the engine — read-only, set by traverser.
 
@@ -494,7 +538,7 @@ Traversal context from the engine — read-only, set by traverser.
 
 ## Interface: FlowSubflowEvent
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:272
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:266
 
 Event passed to FlowRecorder.onSubflow.
 
@@ -504,7 +548,7 @@ Event passed to FlowRecorder.onSubflow.
 
 > `optional` **description?**: `string`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:277
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:271
 
 Build-time description of what this subflow does.
 
@@ -514,7 +558,7 @@ Build-time description of what this subflow does.
 
 > `optional` **mappedInput?**: `Record`\<`string`, `unknown`\>
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:280
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:274
 
 Mapped input values sent INTO the subflow (from inputMapper/inputKeys). Present on entry events.
 
@@ -524,7 +568,7 @@ Mapped input values sent INTO the subflow (from inputMapper/inputKeys). Present 
 
 > **name**: `string`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:273
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:267
 
 ***
 
@@ -532,7 +576,7 @@ Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts
 
 > `optional` **outputState?**: `Record`\<`string`, `unknown`\>
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:282
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:276
 
 Subflow shared state at exit. Present on exit events.
 
@@ -542,7 +586,7 @@ Subflow shared state at exit. Present on exit events.
 
 > `optional` **subflowId?**: `string`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:275
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:269
 
 Subflow identifier — use this to look up the full spec via the manifest.
 
@@ -552,7 +596,7 @@ Subflow identifier — use this to look up the full spec via the manifest.
 
 > `optional` **traversalContext?**: [`TraversalContext`](/docs/api/interfaces/TraversalContext)
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:278
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:272
 
 
 ---
@@ -560,7 +604,7 @@ Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts
 
 ## Interface: FlowSubflowRegisteredEvent
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:285
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:279
 
 Event passed to FlowRecorder.onSubflowRegistered (dynamic subflow attachment).
 
@@ -570,7 +614,7 @@ Event passed to FlowRecorder.onSubflowRegistered (dynamic subflow attachment).
 
 > `optional` **description?**: `string`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:291
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:285
 
 Build-time description.
 
@@ -580,7 +624,7 @@ Build-time description.
 
 > **name**: `string`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:289
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:283
 
 Human-readable name.
 
@@ -590,7 +634,7 @@ Human-readable name.
 
 > `optional` **specStructure?**: `unknown`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:293
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:287
 
 Full spec structure (when available from buildTimeStructure).
 
@@ -600,7 +644,7 @@ Full spec structure (when available from buildTimeStructure).
 
 > **subflowId**: `string`
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:287
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:281
 
 Subflow identifier.
 
@@ -610,4 +654,4 @@ Subflow identifier.
 
 > `optional` **traversalContext?**: [`TraversalContext`](/docs/api/interfaces/TraversalContext)
 
-Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:294
+Defined in: node\_modules/footprintjs/dist/types/lib/engine/narrative/types.d.ts:288

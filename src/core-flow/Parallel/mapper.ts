@@ -1,20 +1,10 @@
 import type { BranchErrorRecord } from './types.js';
 
 /**
- * Wrap a branch's `outputMapper` so a mapper throw is ATTRIBUTED to its
- * branch before footprintjs swallows it.
- *
- * footprintjs's `SubflowExecutor` catches outputMapper errors into
- * `parentContext.addError('outputMapperError', ...)` WITHOUT firing
- * `FlowRecorder.onError` — so Parallel's internal `parallel-branch-errors`
- * recorder never sees them, and the Merge stage would fall back to
- * `'unknown error'` for the missing branch id. Recording into the
- * branch-error map here (first error per branch wins, mirroring the
- * recorder's semantics) closes that attribution gap. The error is then
- * RETHROWN so footprintjs's existing bookkeeping stays untouched: the
- * `outputMapperError` debug entry is still written and the branch id is
- * still absent from `branchResults` (which is how the Merge stage detects
- * the failure).
+ * Record an output mapper failure against its branch before rethrowing.
+ * Older engines omit the mapper error event. Newer ones can report it
+ * at the mount. In either case the first error belongs to this branch,
+ * both for a tolerant merge and for a fail-fast rejection.
  *
  * @internal Exported for direct unit testing — not part of the public API
  * (not re-exported from the package barrel).

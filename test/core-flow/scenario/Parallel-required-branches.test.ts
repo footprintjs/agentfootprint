@@ -11,10 +11,8 @@
  *     failures are enforced at the Merge join (tolerant merges
  *     included), so an OPTIONAL sibling's throw stays tolerated.
  *
- * `wrapBranchOutputMapper` closes the outputMapper attribution gap:
- * footprintjs swallows mapper throws without firing
- * `FlowRecorder.onError`, so without the wrapper they'd surface as
- * `'unknown error'`.
+ * The branch keeps the original mapper error whether or not the engine
+ * reports it through `FlowRecorder.onError`.
  *
  * Tests cover: Unit · Scenario · Integration · Property · Security ·
  * Performance.

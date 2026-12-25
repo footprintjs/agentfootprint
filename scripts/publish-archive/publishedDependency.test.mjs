@@ -9,7 +9,7 @@ import strictJson from './strictJson.cjs';
 
 const { inspectPublishedDependency } = dependency;
 const hash = (bytes, algorithm = 'sha256', encoding = 'hex') => createHash(algorithm).update(bytes).digest(encoding);
-const versions = { footprintjs: '15.2.0', foottrace: '4.0.0', contextfootprint: '0.1.1' };
+const versions = { footprintjs: '16.0.0', foottrace: '4.0.0', contextfootprint: '0.1.1' };
 const manifest = (name) => ({ name, version: versions[name] });
 const expected = (name, bytes) => ({ name, version: versions[name], integrity: 'sha512-' + hash(bytes, 'sha512', 'base64') });
 const code = (run, refusal) => assert.throws(run, (error) => canonical.archiveRefusalCode(error) === refusal);
@@ -40,6 +40,7 @@ for (const [name, version] of [
   ['footprintjs', '14.8.0'], ['footprintjs', '14.10.0'], ['footprintjs', '14.10.1'], ['footprintjs', '14.11.0-rc.0'],
   ['footprintjs', '14.11.0'], ['footprintjs', '15.0.0-rc.0'], ['footprintjs', '15.0.1'],
   ['footprintjs', '15.0.0'], ['footprintjs', '15.1.0'], ['footprintjs', '15.2.0-rc.0'], ['footprintjs', '15.2.1'],
+  ['footprintjs', '15.2.0'], ['footprintjs', '16.0.0-rc.0'], ['footprintjs', '16.0.1'],
   ['foottrace', '2.0.0'], ['foottrace', '2.1.0'], ['foottrace', '2.3.2'], ['foottrace', '2.3.3'],
   ['foottrace', '3.1.0'], ['foottrace', '3.3.0'], ['foottrace', '3.3.1'],
   ['foottrace', '3.4.0-rc.0'], ['foottrace', '3.4.1'], ['foottrace', '3.4.0'],
