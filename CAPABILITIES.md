@@ -22,6 +22,7 @@ not in this table, search `src/index.ts` for the nearest noun before writing cod
 
 | If you are about to build… | It is | Where | Since |
 |---|---|---|---|
+| a sign-in question waits until the sign-in is done — resumed too early (the person clicked "done" first), no tool, no model call and no next step of a flow runs, and the same question comes back with a new link; when the credential provider is down, `resume()` rejects and the question stays open; a "no" ends it: the call does not run and the model reads that the person declined | `{ approved: false }` + `ERR_SIGN_IN_STILL_OPEN` + `ERR_SIGN_IN_NOT_CHECKED` | `src/core/signInStillOpen.ts` | 22.3.0 |
 | a saved pause for a missing detail or a sign-in runs its waiting call ONCE — a second resume of the same checkpoint (a second click, a retry, another server) is refused, so one saved pause cannot pay twice; once per ledger | `ResumeDecisionError` (`gate`) + `Agent.create({ decisionLedger })` | `src/core/consentRequest.ts` | 22.2.0 |
 | Explain a withheld finding and replay the original and replacement decisions | `FindingReviewRecord` | `src/answer-validation/discovery/investigation/types.ts` | 22.1.0 |
 | Show optional What was checked notes for an authorized reply without rerunning the agent | `answerDelivery` | `src/hosting/answerDelivery/index.ts` | 22.0.0 |
