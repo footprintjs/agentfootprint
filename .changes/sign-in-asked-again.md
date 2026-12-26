@@ -12,10 +12,10 @@ bump: minor
 
 What to know when you upgrade:
 
-- Show the question whenever `resume()` returns one, and use its new link: the old one may have expired. `standingAgent` and `streamHandler` answer an early click with the question again and keep it, for every `durability`. Over AG-UI it is a new interrupt, so the page answers that one next. The interrupt does not carry the link: your app hands it over, as it did for the first one.
+- Show the question whenever `resume()` returns one, and use its new link: the old one may have expired. `standingAgent` and `streamHandler` answer an early click with the question again and keep it, for every `durability`. Over AG-UI it is a new interrupt, so the page answers that one next; an answer to an earlier interrupt of the same sign-in is taken too, because the page may have lost a reply. The interrupt does not carry the link: your app hands it over, as it did for the first one.
 - Code that caught `CredentialConsentRequiredError` around `resume()` to ask again gets the question as the result instead. `run()` with `onAuthorizationRequired: 'tell-model'` still raises that error.
 - Each early click prints an error on the server's console, with the code `ERR_SIGN_IN_STILL_OPEN` and without the link. It is no failure: no `error.fatal` event is sent.
 - Your own `pipeVia()` or `join` function between two steps runs again on every `resume()`, also on one that came too early.
 - A chart that you resume with your own `FlowChartExecutor` cannot return the question. Its `resume()` rejects with the code `ERR_SIGN_IN_STILL_OPEN`, nothing ran, and the pause you hold is still open.
 - Pauses saved by an earlier release follow the new rule. Update every server that can resume the same pause: one that still runs an earlier release goes on too early and does not know the "no", as before.
-- Not changed: a permission that refuses the call when the person comes back ends the call, and a flow goes on. When a check-in or an `ask` is approved and the call then needs a sign-in, the model reads that it is missing, as before.
+- Not changed: a permission that refuses the call when the person comes back ends the call, and a flow goes on. When a check-in or an `ask` is approved, or a missing detail is given, and the call then needs a sign-in, a flow does not wait: the call does not run, the model reads that the sign-in is missing, and the flow goes on to its next step.

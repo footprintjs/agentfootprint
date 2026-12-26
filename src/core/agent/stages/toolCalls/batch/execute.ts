@@ -70,7 +70,7 @@ export function buildToolBatchExecution(
       // microtask, no behaviour change whatsoever.
       const durable = deps.awaitDurable?.();
       if (durable) await durable;
-      // This leg came back before the sign-in was done and went on: the saved pause must not start this again.
+      // The call that waited for a sign-in was refused and this leg went on: the saved pause must not start this again.
       const signIn = answering
         ? undefined
         : useOpenSignIn(scope, operations.decisionLedger, deps.resources?.answer);

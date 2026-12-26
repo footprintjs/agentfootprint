@@ -33,12 +33,12 @@ import {
 import {
   planAgUiTurn,
   readAgUiRequest,
-  readAgUiSuspension,
   runAgentInputReader,
   type AgUiRequestReader,
   type AgUiValidator,
 } from './request.js';
 import { agUiSerializer, type AgUiSerializerOptions } from './serializer.js';
+import { readAgUiSuspension } from './suspension.js';
 import type { AgUiEvent, AgUiRunInput, AgUiSuspension } from './types.js';
 
 /** What a translation is opened with — one run's ids, and the pause it continues. */

@@ -31,7 +31,7 @@
  *     (`sessions`, or the agent's memory under the bound session). A system or
  *     developer message is refused — the agent's instructions are its own;
  *   - an ANSWER is taken only for the pause the server is keeping, matched to
- *     the ids that pause handed out (`AgUiSuspension`): a resume entry naming
+ *     the ids that pause handed out (`suspension.ts`): a resume entry naming
  *     its interrupt, or the tool message answering the frontend tool call it is
  *     waiting on. Any other tool result is refused — never folded in. A
  *     decision answering a consent gate's interrupt is named for the request
@@ -59,13 +59,13 @@ import type {
   ThreadBinding,
 } from '../hosting/protocolAdapter.js';
 import type { Tool } from '../tools/tools.js';
+import { answersPause, readAgUiSuspension } from './suspension.js';
 import type {
   AgUiContentPart,
   AgUiMessage,
   AgUiResumeEntry,
   AgUiRunInput,
   AgUiSuspendedCall,
-  AgUiSuspension,
 } from './types.js';
 
 /** The longest thread or run id read — longer is refused, never truncated. */
@@ -478,7 +478,9 @@ function turnOf(input: AgUiRunInput, held: HeldConversation, facts: PlanFacts): 
       'this thread is waiting on the answer to its interrupt; send it in `resume`.',
       409,
     );
-  const known = resume.findIndex((entry) => entry.interruptId !== suspension.interruptId);
+  const known = resume.findIndex(
+    ({ interruptId }) => !answersPause(suspension, awaiting.pending.pauseData, interruptId),
+  );
   if (known >= 0 || resume.length !== 1)
     throw refused(
       'ERR_UNKNOWN_INTERRUPT',
@@ -570,37 +572,4 @@ function textOf(value: string | readonly AgUiContentPart[] | undefined, at: numb
     out += (part as { text: string }).text;
   }
   return out;
-}
-
-const isText = (value: unknown): value is string => typeof value === 'string';
-const texts = (value: unknown): value is readonly string[] =>
-  Array.isArray(value) && value.every(isText);
-
-/**
- * A stored suspension record, checked — the store holds bytes; a record that
- * is not one this adapter wrote is `undefined`, and nothing is matched to it.
- */
-export function readAgUiSuspension(value: unknown): AgUiSuspension | undefined {
-  if (!isRecord(value) || value.version !== 1 || !isText(value.runId)) return undefined;
-  if (value.interruptId !== undefined && !isText(value.interruptId)) return undefined;
-  if (typeof value.rootAgent !== 'boolean' || !Array.isArray(value.scopes)) return undefined;
-  const call = value.call;
-  if (
-    call !== undefined &&
-    (!isRecord(call) ||
-      !isText(call.toolCallId) ||
-      typeof call.client !== 'boolean' ||
-      !texts(call.mount))
-  )
-    return undefined;
-  for (const scope of value.scopes as unknown[]) {
-    if (!isRecord(scope) || !texts(scope.mount) || !texts(scope.steps)) return undefined;
-    if (!Array.isArray(scope.calls)) return undefined;
-    for (const open of scope.calls as unknown[])
-      if (!isRecord(open) || !isText(open.toolCallId) || typeof open.client !== 'boolean')
-        return undefined;
-    for (const field of ['subagentRunId', 'name', 'parentSubagentRunId', 'messageId'])
-      if (scope[field] !== undefined && !isText(scope[field])) return undefined;
-  }
-  return value as unknown as AgUiSuspension;
 }

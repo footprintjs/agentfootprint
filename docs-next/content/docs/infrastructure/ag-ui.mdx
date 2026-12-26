@@ -259,11 +259,13 @@ Keep the interrupt on every other error: the question may still be open.
   works. `standingAgent` sends the code `ERR_RESUME_DECISION` with it, so do not let go of
   an interrupt because a `RUN_ERROR` carries that code.
 - **A sign-in that could not be checked**, because the credential provider failed: send the same
-  answer again later.
+  answer again later. Its `RUN_ERROR` has no code. The code `ERR_SIGN_IN_NOT_CHECKED` is on the
+  error that `resume()` rejects with, on the server.
 
 **A sign-in that is not done yet is no error.** Nothing ran, and the run ends with the question
 again, as a new interrupt. The official client takes it over (`agent.pendingInterrupts`), so
-answer that one next: the id of the first interrupt is refused then (`ERR_UNKNOWN_INTERRUPT`).
+answer that one next. If that reply was lost and the page still holds the earlier interrupt, send
+the same answer again: while the sign-in waits, the host takes its earlier interrupts too.
 An interrupt never carries the sign-in link. Your app reads it from the pause that the host
 keeps, and has to hand over the new one, because the old link may have expired. The person can
 also say no: send the payload `{ approved: false }`

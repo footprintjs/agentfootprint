@@ -133,6 +133,12 @@ export interface AgUiSuspension {
   /** The interrupt the run waits on — absent when it waits on a frontend tool's result. */
   readonly interruptId?: string;
   /**
+   * The interrupts the same call waited on before this one, the newest last. While it waits for a sign-in, an answer to
+   * any of them is taken: a sign-in that is not done yet is asked again as a new interrupt, and the page may never have
+   * received that one. Absent when this is the call's first question.
+   */
+  readonly earlierInterruptIds?: readonly string[];
+  /**
    * The call the pause is about: its AG-UI id, where it is, and whether the
    * CLIENT answers it (a frontend tool — `pendingToolCallIds`) rather than the
    * run continuing it after the interrupt. It is also among its scope's `calls`.

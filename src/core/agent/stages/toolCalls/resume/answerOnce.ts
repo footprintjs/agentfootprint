@@ -1,11 +1,11 @@
 /**
- * answerOnce — a pause that asks for no decision, used once.
+ * answerOnce — a pause that asks for no approval, used once.
  *
- * Two of the library's own questions run a call as soon as they are answered, without a decision: a missing detail
- * (`arguments/ask.ts`) and a sign-in (`execution/credentialAdmission.ts`). An app may hold a saved copy of such a
- * pause and resume it again: a second click, a retry, another server. Without a record the call ran again, and a
- * payment could go out twice. So the pause carries an id (`core/answerRecord.ts`), and the resume that uses it
- * spends the id where the answered consent requests are spent, before the call. A second resume is refused,
+ * Two of the library's own questions run a call without an approval: a missing detail as soon as it is answered
+ * (`arguments/ask.ts`), and a sign-in as soon as it is done (`execution/credentialAdmission.ts`). An app may hold a
+ * saved copy of such a pause and resume it again: a second click, a retry, another server. Without a record the call
+ * ran again, and a payment could go out twice. So the pause carries an id (`core/answerRecord.ts`), and the resume that
+ * uses it spends the id where the answered consent requests are spent, before the call. A second resume is refused,
  * `'already-answered'`.
  *
  * A sign-in pause that is resumed before the person has signed in is not used, and nothing goes on: the question is

@@ -321,6 +321,25 @@ describe.each<DurabilityMode>(['exit', 'async', 'sync'])('a sign-in, durability:
   });
 });
 
+it('a "no" to a sign-in is kept as a "no" when the run fails after it', async () => {
+  const world = newWorld();
+  const server = await serve(signIn, world, memorySessions());
+  await server.send('pay it');
+  world.model.down = true;
+  const failed = await server.send('', { approved: false, note: 'not today' });
+  expect(failed.error).toContain('the model is down');
+
+  world.model.down = false;
+  expect((await server.send('is it done?')).output).toBe('noted');
+  // The model reads that the person declined, and not that the payment may have run.
+  const read = world.sent[world.sent.length - 1]!.filter(({ role }) => role === 'tool');
+  expect(read.map(({ content }) => content)).toEqual([
+    expect.stringContaining('declined by human'),
+  ]);
+  expect(world.pay).not.toHaveBeenCalled();
+  await server.close();
+});
+
 it('a wrong value leaves the stored question open', async () => {
   const world = newWorld();
   const sessions = memorySessions();

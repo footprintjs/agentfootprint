@@ -434,18 +434,96 @@ describe('scenario — an AG-UI frontend runs an agentfootprint agent', () => {
     const [again] = client.pendingInterrupts;
     expect(client.pendingInterrupts).toHaveLength(1);
     expect({ ...again, id: asked!.id }).toEqual(asked);
-    // The earlier question is no longer the one the thread waits on.
-    await expect(frontend(host).runAgent({ resume: [answer] })).rejects.toThrow(
-      'ERR_UNKNOWN_INTERRUPT',
-    );
-
     world.signedIn = true;
     await client.runAgent({ resume: [{ ...answer, interruptId: again!.id }] });
     expect(paid).toEqual(['invoice']);
     expect(client.pendingInterrupts).toEqual([]);
+    // Used once, whichever of its interrupts an answer names.
+    for (const { id } of [asked!, again!])
+      await expect(
+        frontend(host).runAgent({ resume: [{ ...answer, interruptId: id }] }),
+      ).rejects.toThrow('ERR_NO_PENDING_ASK');
     client.addMessage({ id: 'u2', role: 'user', content: 'is it done?' });
     expect((await client.runAgent()).result).toBe('noted');
     expect(paid).toEqual(['invoice']);
+  });
+
+  it('the interrupt of a sign-in does not answer the next question of the run', async () => {
+    const usage = { input: 1, output: 1 };
+    const sent: string[] = [];
+    const tool = (name: string, more: object) =>
+      defineTool({
+        name,
+        description: name,
+        inputSchema: { type: 'object', properties: {} },
+        execute: async () => {
+          sent.push(name);
+          return `${name} done`;
+        },
+        ...more,
+      } as never);
+    const calls = ['look_up', 'pay'];
+    const world = { signedIn: false };
+    const host: Host = {
+      agent: () =>
+        Agent.create({
+          model: 'm',
+          provider: {
+            name: 'mock',
+            complete: async ({ messages }: LLMRequest) => {
+              const next = calls[messages.filter(({ role }) => role === 'tool').length];
+              return next === undefined
+                ? { content: 'done', toolCalls: [], usage, stopReason: 'stop' }
+                : {
+                    content: '',
+                    toolCalls: [{ id: next, name: next, args: {} }],
+                    usage,
+                    stopReason: 'tool_use',
+                  };
+            },
+          } as never,
+          credentials: {
+            name: 'vault',
+            getCredential: async () =>
+              world.signedIn
+                ? { status: 'issued', credential: { kind: 'bearer', token: 'T' } }
+                : {
+                    status: 'authorization-required',
+                    authorizationUrl: 'https://bank.example/authorize',
+                    sessionId: 's1',
+                  },
+          } as never,
+          decisionLedger: inMemoryDecisionLedger(),
+        })
+          .system('s')
+          .tool(tool('look_up', { needs: { credential: 'bank' } }))
+          .tool(tool('pay', { checkIn: 'always' }))
+          .build(),
+      threads: signedIn,
+      sessions: memorySessions(),
+    };
+    const client = frontend(host);
+    const answer = await askedToSignIn(client);
+    await client.runAgent({ resume: [answer] });
+    const [again] = client.pendingInterrupts;
+    world.signedIn = true;
+    await client.runAgent({ resume: [{ ...answer, interruptId: again!.id }] });
+    expect(sent).toEqual(['look_up']);
+    const [toApprove] = client.pendingInterrupts;
+
+    const approve = { approved: true, by: 'sam', at: 1 };
+    for (const { interruptId } of [answer, { interruptId: again!.id }])
+      await expect(
+        frontend(host).runAgent({
+          resume: [{ interruptId, status: 'resolved', payload: approve }],
+        }),
+      ).rejects.toThrow('ERR_UNKNOWN_INTERRUPT');
+    expect(sent).toEqual(['look_up']);
+
+    await client.runAgent({
+      resume: [{ interruptId: toApprove!.id, status: 'resolved', payload: approve }],
+    });
+    expect(sent).toEqual(['look_up', 'pay']);
   });
 
   it('a sign-in whose resume failed after the payment ran: the same answer again is refused, and the payment ran once', async () => {

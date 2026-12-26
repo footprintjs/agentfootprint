@@ -153,7 +153,6 @@ const signIn: Question = {
   tool: { needs: { credential: 'bank' } },
   payload: async () => 'signed in',
 };
-
 const open: (() => Promise<void>)[] = [];
 afterEach(async () => {
   for (const close of open.splice(0)) await close();
@@ -362,13 +361,38 @@ describe.each(doors)('the guide’s code at %s', (name, door) => {
   );
 
   it.each(signIns)(
+    'a sign-in of %s whose new question was lost on the way is still answered: it pays once',
+    async (_who, build) => {
+      const { world, agent, codes, say, answer, loseNextReply } = await asked(door, signIn, build);
+      // Clicked too early twice, and the page never got the question back.
+      for (const _click of [1, 2]) {
+        loseNextReply();
+        await expect(answerAsTheGuideSays(agent, answer)).rejects.toThrow(
+          'the connection was lost',
+        );
+        expect(agent.pendingInterrupts.map(({ id }) => id)).toEqual([answer.interruptId]);
+        expect(world.paid).toEqual([]);
+      }
+
+      world.signedIn = true;
+      await answerAsTheGuideSays(agent, answer);
+      expect(codes).toEqual([]);
+      expect(world.paid).toEqual(['invoice']);
+      expect(agent.pendingInterrupts).toEqual([]);
+      expect(await say('Is it done?')).toBe('noted');
+      expect(world.paid).toEqual(['invoice']);
+    },
+  );
+
+  it.each(signIns)(
     'a sign-in of %s that cannot be checked keeps its question: the same answer pays once later',
     async (_who, build) => {
       const { world, agent, codes, answer } = await asked(door, signIn, build);
       world.signedIn = true;
       world.vaultDown = true;
       await answerAsTheGuideSays(agent, answer);
-      expect(codes).toHaveLength(1);
+      // As the guide says: the run failed, and nothing names the reason.
+      expect(codes).toEqual([undefined]);
       expect(world.paid).toEqual([]);
       expect(agent.pendingInterrupts.map(({ id }) => id)).toEqual([answer.interruptId]);
 

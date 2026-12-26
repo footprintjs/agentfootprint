@@ -335,6 +335,16 @@ it('an agent that asked again says that a person must answer', async () => {
   expect(await agent.assessment()).toMatchObject({ standing: 'ask' });
 });
 
+it('an agent of a new server that asked again takes no other message before the answer', async () => {
+  const world = newWorld();
+  const asked = (await agentFor(world, 'look_up').run({ message: 'go' })) as RunnerPauseOutcome;
+  const restarted = agentFor(world, 'look_up');
+  const again = await restarted.resume(stored(asked.checkpoint), undefined as never);
+  expect(isPaused(again)).toBe(true);
+  await expect(restarted.followUp('hello')).rejects.toMatchObject({ code: 'ERR_PENDING_QUESTION' });
+  expect(world.ran).toEqual([]);
+});
+
 it('an agent that asked again still knows its conversation', async () => {
   const world = newWorld();
   const agent = agentFor(world, 'look_up');

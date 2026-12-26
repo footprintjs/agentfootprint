@@ -1,9 +1,10 @@
 /**
- * answerRecord — the record of a pause that takes no decision, so that it is used once.
+ * answerRecord — the record of a pause that asks for no approval, so that it is used once.
  *
- * A missing detail and a sign-in run the call they wait for as soon as they are answered. Nobody decides anything,
- * so no consent request names them. Their pause carries this record instead, and the resume that uses the pause
- * spends its id in the agent's decision ledger. When that happens is the rule of `toolCalls/resume/answerOnce.ts`.
+ * A missing detail runs the call it waits for as soon as it is answered, and a sign-in as soon as it is done. Nobody
+ * approves anything, so no consent request names them. Their pause carries this record instead, and the resume that
+ * uses the pause spends its id in the agent's decision ledger. When that happens is the rule of
+ * `toolCalls/resume/answerOnce.ts`.
  */
 import type { FlowchartCheckpoint } from 'footprintjs';
 import { pausedStateOf } from './consentPauseState.js';
