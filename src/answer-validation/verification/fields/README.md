@@ -112,4 +112,31 @@ and the [served-field example](../../../../examples/features/140-tool-field-veri
 
 ## Boolean observations
 
-Declare an explicit `{ key: 'active', kind: 'boolean' }` field. Both true and false are evidence. A string, number, missing observation or expired grant cannot stand in for either. A negative sentence in arbitrary prose still requires a typed declaration. Render the claim from the verified field.
+Declare an explicit `{ key: 'active', kind: 'boolean', from: 'reading' }` field. Both true and false are evidence. A string, number, missing observation or expired grant cannot stand in for either. A negative sentence in arbitrary prose still requires a typed declaration. Render the claim from the verified field.
+
+## A reading or a search
+
+A direct reading may still be Known without `target` even if the wrong sensor
+was used. The library cannot distinguish that case without an independent
+selection. Use the served projection with a trusted target where identity matters.
+
+For a search use `from: 'search'` and a host-defined or user-confirmed `asked`
+object for a declared search, or a list of exact places for `coverage()`.
+Use only non-sensitive place names authorized for display to this reader.
+Change revision with the question. A model proposal alone is insufficient.
+
+The [search fold](search/README.md) runs on both projections. One positive
+match must come from a nonempty part of the request. Absence requires a
+finished search of at least the request. A positive count or other aggregate
+requires a finished search of exactly the request. A missing declaration,
+unresolved default or second call cannot satisfy these checks. A served
+coverage envelope contributes fields under `result`.
+
+A declared search from MCP supplies no affirmative or negative field proof.
+A statement contradicting its own coverage cannot establish a match.
+Free-text durations compare by equality. Use resolved intervals for inclusion.
+For Boolean and count fields use `coverage()` with a value. `absent()` alone
+gives `search-coverage-required`. A host reader may resume a recorded
+local lookup from the authenticated checkpoint or use a fresh one after
+approval. See [resume requirements](search/README.md). The served reader
+still needs the original uninterrupted request.

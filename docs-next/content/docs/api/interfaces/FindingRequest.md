@@ -4,7 +4,7 @@ title: FindingRequest
 
 # Interface: FindingRequest
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:17](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L17)
+Defined in: [src/answer-validation/discovery/policy/types.ts:22](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L22)
 
 A single fact pinned before discovery. Only the host can establish its origin.
 
@@ -18,7 +18,7 @@ A single fact pinned before discovery. Only the host can establish its origin.
 
 > `readonly` **id**: `string`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:18](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L18)
+Defined in: [src/answer-validation/discovery/policy/types.ts:23](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L23)
 
 ***
 
@@ -38,7 +38,7 @@ Defined in: [src/answer-validation/discovery/policy/types.ts:9](https://github.c
 
 > `readonly` `optional` **maxAgeMs?**: `number`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:24](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L24)
+Defined in: [src/answer-validation/discovery/policy/types.ts:29](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L29)
 
 Maximum age of the source snapshot at the pinned clock.
 
@@ -60,7 +60,7 @@ Defined in: [src/answer-validation/discovery/policy/types.ts:8](https://github.c
 
 > `readonly` **origin**: `"app"` \| `"user-confirmed"` \| `"model-proposed"`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:19](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L19)
+Defined in: [src/answer-validation/discovery/policy/types.ts:24](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L24)
 
 ***
 
@@ -92,7 +92,11 @@ Defined in: [src/answer-validation/discovery/policy/types.ts:10](https://github.
 
 > `readonly` **scopes**: readonly `string`[]
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:13](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L13)
+Defined in: [src/answer-validation/discovery/policy/types.ts:18](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L18)
+
+Required places in request order. Use names the question supplied or the app
+authorized for display. A finder reads at most two places per fact, so three
+or more required scopes can never establish `absent-in-scope`.
 
 #### Inherited from
 
@@ -104,7 +108,7 @@ Defined in: [src/answer-validation/discovery/policy/types.ts:13](https://github.
 
 > `readonly` **subject**: `string`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:20](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L20)
+Defined in: [src/answer-validation/discovery/policy/types.ts:25](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L25)
 
 ***
 
@@ -150,7 +154,7 @@ The required finder version. No fallback across versions.
 
 > `readonly` **window**: `object`
 
-Defined in: [src/answer-validation/discovery/policy/types.ts:22](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L22)
+Defined in: [src/answer-validation/discovery/policy/types.ts:27](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/discovery/policy/types.ts#L27)
 
 Half-open requested interval, in Unix milliseconds.
 

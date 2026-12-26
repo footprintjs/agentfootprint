@@ -16,7 +16,7 @@ export function composeWarning(
     gathered;
   if (asked.size > 0) {
     const withheld = { reasons: [], checked: [], turnFrom: from, keptOut: [...asked].sort() };
-    return { ...standingFor(withheld), ...withheld };
+    return { ...standingFor(withheld), ruleVersion: 2, ...withheld };
   }
   const detail = readReasonDetails(
     g,
@@ -40,9 +40,17 @@ export function composeWarning(
     detail,
     consultation,
   );
-  const verdict = standingFor({ reasons, checked: g.checked, support: g.support });
+  const verdict = standingFor({
+    reasons,
+    checked: g.checked,
+    support: g.support,
+    compared: g.compared,
+  });
   return {
     ...verdict,
+    ruleVersion: 2,
+    ...(g.compared && { compared: true as const }),
+    ...(g.comparisonsTruncated && { comparisonsTruncated: true as const }),
     reasons,
     ...(verdict.assessment === 'known' && g.support !== undefined && { support: g.support }),
     checked: g.checked,

@@ -131,6 +131,8 @@ export const fields0 = {
   collapsed: true,
   column: true,
   columns: true,
+  compared: true,
+  comparisonsTruncated: true,
   complete: true,
   completed: true,
   componentId: true,
@@ -298,6 +300,4 @@ export const fields0 = {
   iteration: true,
   iterationCount: true,
   k: true,
-  kept: true,
-  key: true,
 } as const;

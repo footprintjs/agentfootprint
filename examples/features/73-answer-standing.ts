@@ -11,9 +11,8 @@
  *     where it looked and what it did not check: still NOT SURE, now with the
  *     reasons a person can act on (`coverage-gap`, `declared-absent`).
  *
- * A third lookup returns rows and declares nothing: CONSISTENT WITH THE RECORD
- * — checks ran and none fired. Never "known": only a tie to a settled fact
- * (a passed enforce `.answerValidation()` report) supports that word.
+ * A third lookup returns rows. The answer remains NOT ASSESSED. A check
+ * that found rows cannot establish what the answer says about them.
  *
  * The fold reads committed rows, so the live agent and a reader of the saved
  * recording say the same thing.
@@ -34,7 +33,7 @@ export const meta: ExampleMeta = {
   description:
     'Three lookups answer the same question; agent.assessment() folds each answer’s standing from the ' +
     'committed record — an undeclared empty result and a declared absence are both "not sure", for ' +
-    'different reasons; rows with nothing declared are "consistent with the record", never "known".',
+    'different reasons; a lookup alone leaves the prose answer "not assessed".',
   defaultInput: 'Which ports on switch A are down?',
   // Scripted on purpose: the standing is pinned, which a live model would not reproduce.
   providerSlots: [],
@@ -93,8 +92,10 @@ export async function run(input: string): Promise<string> {
     () => ({ content: 'Request received.', effects: [], status: 'pending' }),
     input,
   );
-  check(pending.reasons.some((reason) => reason.reason === 'work-not-finished'),
-    'a pending tool result to leave an unfinished work warning');
+  check(
+    pending.reasons.some((reason) => reason.reason === 'work-not-finished'),
+    'a pending tool result to leave an unfinished work warning',
+  );
 
   const line = (label: string, a: typeof silent) =>
     `${label}: ${a.standing}${
@@ -113,7 +114,7 @@ export async function run(input: string): Promise<string> {
     declared.reasons.map((r) => r.reason).join() === 'coverage-gap,declared-absent',
     'the declared absence to name its gap',
   );
-  check(rows.standing === 'consistent', 'rows with nothing declared to read "consistent"');
+  check(rows.standing === 'not-assessed', 'a lookup alone leaves the answer unassessed');
   return `${silent.standing} · ${declared.standing} · ${rows.standing}`;
 }
 

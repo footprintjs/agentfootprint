@@ -338,21 +338,28 @@ export type AssessmentReasonSource =
  * One answer's assessment, folded from its committed record.
  *
  * `assessment` (the value) — precedence: a reason fired → `unknown`; else a
- * supporting row → `known`; else a check ran → `unrefuted`; else
+ * supporting comparison → `known`; else all values compared → `unrefuted`; else
  * `not-applicable`. Never `known` from silence: only a TIE check supports it
  * (in this version, a passed enforce `.answerValidation()` report for these
  * bytes), and a membership pass never does.
  */
 export interface AnswerAssessment {
+  /** Version of this assessment. Missing on labels saved under the first rule. */
+  readonly ruleVersion?: 1 | 2;
+  /** Every value in the draft had a comparison. Independent of how many checks ran. */
+  readonly compared?: true;
+  /** The comparison record reached its limit before covering the full draft. */
+  readonly comparisonsTruncated?: true;
+  /** Original recorded decision if a different rule or verdict is read back. */
+  readonly original?: Pick<AnswerAssessment, 'standing' | 'assessment' | 'ruleVersion'>;
   /** Field changes from the saved answer-validation report. An absent
    * comparison is unknown. Parser changes do not establish a standing. */
   readonly parserHistory?: import('../../../answer-validation/types.js').AnswerValidationReport['parserHistory'];
   readonly assessment: 'known' | 'unrefuted' | 'unknown' | 'not-applicable';
   /**
-   * The owner's words for it, as data: `known`; `consistent` (checks ran, none
+   * The owner's words for it, as data: `known`; `consistent` (all values compared, none
    * fired — never "known", never "verified"); `ask` (a reason of the ask
-   * class fired); `not-sure` (any other reason); `not-assessed` (nothing the
-   * record holds could be checked). Ask > not sure > known > consistent > not
+   * class fired); `not-sure` (any other reason); `not-assessed` (incomplete comparison). Ask > not sure > known > consistent > not
    * assessed.
    */
   readonly standing: 'known' | 'consistent' | 'not-sure' | 'ask' | 'not-assessed';

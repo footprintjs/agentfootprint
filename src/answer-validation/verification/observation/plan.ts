@@ -111,8 +111,8 @@ export function observationVerification<T = unknown>(
     routes,
     closed: true,
     verifiers: [
-      { key: 'observation@1', reasons: valueReasons, compare },
-      { key: 'freshness@1', reasons: timeReasons, compare },
+      { key: 'observation@1', shows: 'support', reasons: valueReasons, compare },
+      { key: 'freshness@1', shows: 'support', reasons: timeReasons, compare },
     ],
     ...observationSource(plan, slots),
     admit(input, proposed) {

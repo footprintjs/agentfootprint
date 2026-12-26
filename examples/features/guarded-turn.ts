@@ -71,6 +71,7 @@ export async function run(input: string): Promise<string> {
                   {
                     id: 'speed',
                     path: '/wind',
+                    comparedWith: { call: 'reading', shows: 'support' },
                     disposition: observed === 0 ? 'checked-pass' : 'checked-fail',
                   },
                 ],

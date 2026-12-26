@@ -8,15 +8,13 @@
  *
  * Test types:
  *   - BYTE IDENTITY — a fresh mock baseline on the sources (every scripted variant of every
- *                     case, arm `off`) equals `bench/inputs/results/mock.json` byte for byte: every
- *                     row, every aggregate, and every served request's digest (`requestsDigest`,
- *                     `harness.mjs` · `projectRequest`). `node bench/inputs/run.mjs --pin-mock`
- *                     regenerates it from the BUILT package — so a green run here also says the
- *                     sources and the build serve the same bytes;
+ *                     case, arm `off`) matches the frozen file except for the 22 prose standings
+ *                     and their counts. Keep every served request digest and other byte pinned.
  *   - UNIT          — the served tools ARE the sheet's schemas, byte for byte: nothing decorated,
  *                     `required` untouched, no reserved argument; and the run commits no key an
  *                     armed inputs layer would write.
  */
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
@@ -33,7 +31,7 @@ import { doors } from './doors.js';
 
 describe('BYTE IDENTITY — the pinned mock baseline', () => {
   it(
-    'a fresh run on the sources reproduces bench/inputs/results/mock.json byte for byte',
+    'only the 22 unassessed prose answers and their counts change',
     async () => {
       const plan = planOf({
         cases: CASES,
@@ -60,7 +58,38 @@ describe('BYTE IDENTITY — the pinned mock baseline', () => {
           (order.get(a.caseId) as number) - (order.get(b.caseId) as number) || a.rep - b.rep,
       );
       const fresh = `${JSON.stringify(mockPin(rows), null, 2)}\n`;
-      const pinned = readFileSync(MOCK_PIN, 'utf8');
+      const historical = readFileSync(MOCK_PIN, 'utf8');
+      expect(createHash('sha256').update(historical).digest('hex')).toBe(
+        'b7e92931b45a14fa46291307f9d9442f39fffc66c524a15ad976561777d58fdb',
+      );
+      const expected = JSON.parse(historical);
+      const before = { standing: 'consistent', assessment: 'unrefuted', reasons: [] };
+      const after = { standing: 'not-assessed', assessment: 'not-applicable', reasons: [] };
+      let changed = 0;
+      for (const [i, row] of expected.rows.entries()) {
+        if (row.standing.standing !== 'consistent') continue;
+        expect(row.standing).toEqual(before);
+        expect(rows[i]).toMatchObject({ key: row.key, standing: after });
+        row.standing = after;
+        changed++;
+      }
+      expect(changed).toBe(22);
+      const { sets, cases } = expected.aggregates.off;
+      for (const group of [...Object.values(sets), ...Object.values(cases)] as {
+        standing: Record<string, number>;
+      }[]) {
+        const counts: Record<string, number> = {};
+        for (const [key, n] of Object.entries(group.standing)) {
+          const label = key === 'consistent' ? 'not-assessed' : key;
+          counts[label] = (counts[label] ?? 0) + n;
+        }
+        group.standing = counts;
+      }
+      expect(expected.aggregates.off.sets.all.standing).toEqual({
+        'not-assessed': 38,
+        'not-sure': 6,
+      });
+      const pinned = `${JSON.stringify(expected, null, 2)}\n`;
       if (fresh !== pinned) {
         // Name the first row that moved, so a failure says where.
         const was = JSON.parse(pinned).rows;

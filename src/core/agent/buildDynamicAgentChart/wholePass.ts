@@ -134,6 +134,7 @@ const writable = [
   'sourceLinkRows',
   'sourceLinkRowsBounded',
   'coverageDeclared',
+  'searchResumePin',
   'citationSources',
   'acceptedCitationOffer',
   'answerCitations',
@@ -205,6 +206,34 @@ export function hasSlotCapture(value: unknown): boolean {
   const buckets = value[0] as State | undefined;
   return ['systemPrompt', 'messages', 'tools'].every((key) => Array.isArray(buckets?.[key]));
 }
+// The engine replaces top-level arrays but appends arrays nested in records.
+// The pass starts with its parent's settled calls. Emit only the new suffix.
+// Compare by position so a real second call with the same ID stays visible.
+function appendedCalls(prior: AgentState['toolCallLedger'], next: AgentState['toolCallLedger']) {
+  if (!prior) return next;
+  if (
+    !Array.isArray(prior.calls) ||
+    !Array.isArray(next?.calls) ||
+    prior.inFlight?.length ||
+    !prior.calls.every((before, index) => {
+      const after = next.calls[index];
+      return (
+        before &&
+        after &&
+        before.callId === after.callId &&
+        before.name === after.name &&
+        before.outcome === after.outcome
+      );
+    })
+  )
+    return { calls: [], complete: false };
+  return {
+    ...next,
+    complete: prior.complete === true && next.complete === true,
+    calls: next.calls.slice(prior.calls.length),
+  };
+}
+
 export function startPass(deps: AgentChartDeps) {
   const keys = [
     ...constants,
@@ -243,6 +272,11 @@ export function startPass(deps: AgentChartDeps) {
       const output: State = { [disposition]: pass[disposition] };
       for (const key of mutable)
         if (pass[key] !== undefined || parent[key] !== undefined) output[key] = pass[key];
+      if (parent.toolCallLedger !== undefined)
+        output.toolCallLedger = appendedCalls(
+          parent.toolCallLedger as AgentState['toolCallLedger'],
+          pass.toolCallLedger as AgentState['toolCallLedger'],
+        );
       return output;
     },
     arrayMerge: ArrayMergeMode.Replace,

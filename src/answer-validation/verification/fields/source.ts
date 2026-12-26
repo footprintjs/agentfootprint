@@ -1,6 +1,9 @@
 import { copyJson, ownData } from '../../../lib/boundedJson.js';
 import { sha256Hex } from '../../../lib/sha256.js';
+import { stableJson } from '../../../lib/stableJson.js';
 import type { AnswerToolCallsView } from '../../types.js';
+import { hostReadMatches } from './live.js';
+import type { SearchField } from './search.js';
 import type { VerificationSetup } from '../types.js';
 
 /** @inline */
@@ -43,7 +46,7 @@ export function occurrenceOf(source: Source, { complete, calls }: AnswerToolCall
   return undefined;
 }
 
-function sourceSelector(input: Source) {
+function sourceSelector(input: Source, searches?: readonly SearchField[]) {
   const source = ownData(input, ['mode', 'name', 'occurrence']);
   const { mode } = source;
   const key = mode === 'tool' ? source.name : mode === 'parent' ? source.occurrence : undefined;
@@ -56,15 +59,21 @@ function sourceSelector(input: Source) {
     throw new Error('Invalid tool field source.');
   // A checkpoint must not resume with a different tool or parent. Split the
   // digest between the two bounded selectors, keeping actual IDs out of reports.
-  const digest = sha256Hex(JSON.stringify([mode, key]));
+  // The host may rebuild the same request with its keys in another order.
+  const request = stableJson([mode, key, ...(searches ? [searches] : [])]);
+  if (!request) throw new Error('Invalid tool field source.');
+  const digest = sha256Hex(request);
   return {
     source: source as unknown as Source,
     selector: { scope: 'source.' + digest.slice(0, 32), contract: 'fields.' + digest.slice(32) },
   };
 }
 
-export function fieldSource({ source: input, allowed, read, revision }: Authority) {
-  const { source, selector } = sourceSelector(input);
+export function fieldSource(
+  { source: input, allowed, read, revision }: Authority,
+  searches?: readonly SearchField[],
+) {
+  const { source, selector } = sourceSelector(input, searches);
   if (typeof allowed !== 'function' || typeof read !== 'function')
     throw new Error('Missing tool field authority.');
   async function resolve(occurrence: string, signal: AbortSignal) {
@@ -80,7 +89,18 @@ export function fieldSource({ source: input, allowed, read, revision }: Authorit
   const snapshots = new WeakMap<AnswerToolCallsView, ReturnType<typeof resolve>>();
   const witness: VerificationSetup['read'] = async ({ id }, { toolCalls, signal }) => {
     const occurrence = occurrenceOf(source, toolCalls);
-    if (!occurrence || allowed(occurrence) !== true || signal.aborted) return;
+    if (
+      !occurrence ||
+      (searches &&
+        !hostReadMatches(
+          toolCalls,
+          occurrence,
+          searches.some((f) => f.key === id),
+        )) ||
+      allowed(occurrence) !== true ||
+      signal.aborted
+    )
+      return;
     let pending = snapshots.get(toolCalls);
     if (!pending) {
       pending = resolve(occurrence, signal);

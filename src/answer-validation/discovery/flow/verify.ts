@@ -43,6 +43,7 @@ function reconcile(request: FindingRequest, attempts: Attempt[], now: number) {
             status: earlier.status === 'partial' ? 'partial' : 'unknown',
             reason: regressed ? 'conflicting-evidence' : later.reason,
             recovery: 'stop',
+            scope: r.scope,
           };
           continue;
         }
@@ -67,13 +68,26 @@ export function verify(
   selected: FinderSelection,
   attempts: Attempt[],
   stopped?: FindingStop,
+  unconfirmedScope?: string,
 ): FindingField {
   const id = request.id;
+  // Use only the pinned app or user names. Catalog and receipt text cannot add a place.
+  const scopes =
+    request.origin === 'app' || request.origin === 'user-confirmed' ? request.scopes : [];
+  const readScopes = scopes.filter((scope) => attempts.some((a) => a.read.scope === scope));
+  const coverage = {
+    readScopes,
+    unreadScopes: scopes.filter(
+      (scope) => scope !== unconfirmedScope && !readScopes.includes(scope),
+    ),
+    ...(unconfirmedScope && scopes.includes(unconfirmedScope) && { unconfirmedScope }),
+  };
   const unknown = (reason: FindingField['reason']): FindingField => ({
     id,
     status: 'unknown',
     reason,
     observations: [],
+    ...coverage,
   });
   if (selected.kind !== 'selected') return unknown(selected.reason);
   if (turn.invalid()) return unknown('invalid-result');
@@ -83,7 +97,7 @@ export function verify(
   const now = Date.now();
   const {
     latest: current,
-    decision: { status, reason },
+    decision: { status, reason, scope },
   } = reconcile(request, attempts, now);
   const observations: FindingField['observations'][number][] = [];
   if (status === 'found' || status === 'partial') {
@@ -93,5 +107,13 @@ export function verify(
         observations.push({ scope: r.scope, matches: r.matches, usable: r.usable ?? null });
     }
   }
-  return { id, status, reason, ...(stopped && { stopped }), observations };
+  return {
+    id,
+    status,
+    reason,
+    ...(stopped && { stopped }),
+    observations,
+    ...coverage,
+    ...(scope && scopes.includes(scope) && { gapScope: scope }),
+  };
 }

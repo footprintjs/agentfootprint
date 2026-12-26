@@ -39,9 +39,15 @@ it('keeps unsupported no-match claims out of every guarded surface and stream', 
     validation: {
       id: 'weather',
       version: '1',
-      validate: () => ({
+      validate: (value) => ({
         checks: [
-          { id: 'temperature', path: '/tempF', disposition: 'checked-pass' },
+          {
+            id: 'temperature',
+            path: '/tempF',
+            comparedWith: { call: 'sample', shows: 'support' },
+            disposition:
+              (value as { tempF?: unknown }).tempF === 72 ? 'checked-pass' : 'checked-fail',
+          },
           { id: 'rain', path: '/rain', disposition: 'not-applicable', lookup: 'no-match' },
         ],
       }),

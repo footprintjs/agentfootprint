@@ -6,7 +6,7 @@ title: toolFieldVerification
 
 > **toolFieldVerification**\<`T`\>(`options`): [`AnswerVerificationSetup`](/docs/api/interfaces/AnswerVerificationSetup)\<`T`\>
 
-Defined in: [src/answer-validation/verification/fields/index.ts:76](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/index.ts#L76)
+Defined in: [src/answer-validation/verification/fields/index.ts:67](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/index.ts#L67)
 
 Construct a native answer verification plan for one scoped tool call.
 Each field routes to an exact text, nonnegative safe count or finite number check.

@@ -118,8 +118,8 @@ Start recording before the run. Each enrolled field has a numbered stage in Fina
 
 A station reports a depth of 3.5 metres. The answer says 35. Here the model also
 reports the correct station and gives the sample count as the string `"12"`. The parser
-converts that count to a number. The saved run shows six decisions from
-one authorized read. Three compare field values. Three check the station identity.
+converts that count to a number. The saved run shows seven decisions from
+one authorized read. Four compare field values. Three check the station identity.
 
 The station also returns `flooded: false`. The declared boolean check rejects a draft that says `true`. Missing evidence remains unknown. A names-and-numbers check alone cannot detect a reversed boolean.
 
@@ -145,6 +145,8 @@ to distinguish `host-read`, `parent-read` and `served`.
 
 Use a trusted selection for `target`. The example checks the requested station
 against the tool argument, original return and proposed answer separately.
+Without `target`, a direct reading can still be **Known** when the wrong sensor
+was read. The library cannot check the selection on its own.
 Change the revision when the selection, data or grant changes. A missing or
 ambiguous tool message cannot verify the fields. Use a complete, compact JSON
 object within 128 KiB. The comparison ends at the provider interface. A matching
@@ -152,6 +154,7 @@ value can still be wrong in the original source.
 
 | Kind | Valid reference | Comparison |
 | --- | --- | --- |
+| `boolean` | True or false | Exact, without conversion |
 | `text` | A string containing a non-whitespace character | Exact, including case and spaces |
 | `count` | A nonnegative safe integer | Exact, including zero |
 | `measurement` | A finite number in the agreed unit | Exact, without rounding or conversion |
@@ -172,6 +175,139 @@ A missing claim or invalid reference leaves a gap. A valid reference and
 a different value produce a failed comparison. By default the agent observes
 the result. Inspect it before displaying the answer, as above, or pass
 `{ ...plan, base: yourValidationPolicy }` to retain an enforcing policy.
+
+## Check a search before saying nothing was found
+
+A user asks whether a restart occurred in log A or B, and how many occurred in
+total. The tool finds a restart in A and leaves B unread. That settles the
+first question. The total remains unknown.
+
+<CodeFile path="examples/features/140-tool-field-verification.ts" region="search" />
+
+For each boolean and count choose `from: 'reading'` for a direct observation or
+`from: 'search'` for a search result. Text and measurements default to a direct
+reading. Before generation, set `asked` to the app's request or a complete
+user-confirmed request. A model proposal needs confirmation first. Update
+`revision` whenever the request changes.
+
+- For a tool with `search`, pass the requested arguments as an object and use
+  `coverage(result, { checked: 'declared' })`. The library uses declared defaults.
+  An omitted scope argument with no declared default leaves the check unresolved.
+  A population default of `{ any: true }` covers every place. If the tool also
+  says it skipped the only place it searched, it cannot establish a match.
+- For a tool listing places with `coverage()`, pass the exact names in an array.
+  Use only place names the user supplied or the app authorizes for display.
+  A match needs an actual place inside the request with no conflicting gap.
+  If the result declares a period, absence and totals require the store to
+  hold the entire queried interval.
+- Both readers require one successful tool call and its recorded coverage.
+  The served reader takes fields from `result` in a coverage envelope.
+  An ordinary `truncated` field gives no coverage information.
+
+By default `false` and a count of zero mean absence. Use `nothingFound: true`
+for a boolean such as `allClear`. An absence needs a finished search of at
+least the requested scope. A positive boolean can use an unfinished search
+entirely inside it. A positive total or other aggregate needs a finished search
+of exactly the requested scope. A declared search must be complete and free
+of gaps to count as finished. A listed search must cover the required places
+without gaps.
+
+A result that both checks and rules out a required source, subject, filter,
+time window or location cannot support a match. For example, a restart in A
+can establish presence across A and B if only B was skipped. It cannot do so
+if the result also says it skipped the requested week.
+
+Name a skipped place the way the question or the call names it, for example
+`log: B`. The checker also recognizes `log B`, `B`, the words declared in
+`said` and the names that the tool gives for the same `id` in `resolved`.
+`Orders` and `orders` are one name. A short name, a mixed-case name such as
+`iPhone` and a name with a digit keep their case, so `ORD-1` and `ord-1` are
+two.
+
+If more than one log shares a name, send its unique ID. An exact ID takes
+priority over names and aliases. An exact spelling takes priority over a
+case-insensitive match. If equally good matches identify different logs,
+the search cannot establish which log was checked. Enforcement withholds
+the answer. Reordering the same records cannot resolve the ambiguity.
+Multiple rows for one ID contribute all their names.
+
+Every gap reported through `notChecked`, `cannotCover` or `search.gaps`
+keeps a visible warning. For example, a confirmed restart in A can answer
+“Any restart in A or B?” when B was skipped. The answer is delivered with
+`not-sure` because the search has a gap. This includes gaps described under
+unfamiliar names and restrictions outside the request. A page limit alone
+still permits a verified match on the page that was read.
+
+Use `search.gaps` for a fixed limitation. If a restriction names filter
+values, record them in `bears`, for example
+`{ filter: 'city', values: ['Boston'] }`. When Boston is the only searched
+city, that restriction prevents the search from establishing a match.
+Changing its description to the name of another log cannot remove it.
+A restriction declared as `bears: { filter: 'city', values: ['Denver'] }`
+still allows an otherwise supported Boston match with a warning.
+
+If you omit `values` from a filter restriction in `search.gaps`, the
+restriction covers every value of that filter, so the search cannot
+establish a match even when the call omits the filter. The tool can still
+run. A description such as “Denver kiosks” alone does not narrow the
+restriction to Denver.
+
+Keep a separate record of the fact's source if you need to establish
+which individual log contained a match. A Boolean for the whole call
+cannot establish that attribution.
+
+For a search with a time argument, report the actual read in
+`period.queried`. Only then can the library check the read against the
+requested time. Declare the tool's `period` format and give each time argument the `period` role. If it needs a
+zone, give the zone argument the `period` role and include it in `asked`.
+The question and the call may write one window in two ways, such as `2h` and
+`120m`, or `10:00Z` and `04:00-06:00` on the same day.
+The library applies the existing time check at dispatch. Clock tolerance
+cannot bridge disjoint windows. Each end of an absolute window may be one
+millisecond off, unless the tool declares its `resolution`. Without a reported
+read, only the search arguments can be compared. A search without a time
+argument cannot establish a requested time, even if its answer earns `known`.
+Neither can a plain list of places, even if the tool reports
+`period.queried`. For a question about time, declare the search.
+
+Use a trusted local tool. Searches declared by MCP servers or
+`.toolProvider()` cannot establish support. With any `redact` option, or
+with the agent inside a Sequence, Parallel, Conditional or Loop, search
+fields report `missing-evidence`. Direct readings remain independently
+eligible for verification.
+
+A tool returning `absent()` has recorded a negative finding. For this
+field verifier it still needs `coverage()` around the actual Boolean or count
+and an explicit description of the search. A host-supplied negative alone
+is withheld with `search-coverage-required`. A failed lookup never proves zero.
+
+A tool that reports a partial search can still establish a supported match
+within the request. It cannot establish absence, zero or an exact total.
+An explicit absence status contradicts a positive match. A pending tool
+cannot establish a finished search.
+
+### Human approval during a search
+
+With a host reader, a lookup can run before or after approval. To resume a
+completed lookup, use the original authenticated checkpoint and the same
+registered local tool, search declaration, request and revision. Preserve
+the call, result, coverage and time limits. The host must still authorize
+that occurrence. The verifier checks these records without repeating the
+lookup. Local tools registered in skills are eligible. A resumed search keeps
+its original dispatch time. The application decides when a result is too old.
+If a native record is missing, ambiguous, changed or outside the
+read limits, it cannot support an answer. Earlier trial checkpoints and checkpoints without this
+binding need a new investigation. A served projection needs its live model
+message and stays unavailable on resume. Keep the answer layer enabled
+so the checkpoint records that the tool actually returned.
+
+Inspect `answerValidation()?.checks` for the field's reason and
+`searchCoverage` in the report for links and missing requested places.
+A `null` link means no unique coverage row could be verified. The warning
+then omits the tool's descriptions of missing places.
+An unresolved field is `unreachable`. Enforcement withholds the answer.
+Observation records **Not sure** and still returns the candidate. For
+authorized partial answers use requested facts and review delivery.
 
 ## Check that the answer covers the request
 
@@ -260,6 +396,15 @@ A meter search returns no matches in the west garden. The request also covers th
 
 Call `findEvidence` once per turn. Pass the complete trusted request list. Set the subject and time window on each request. Register the finder with the matching task, version, metric, intent, revision, unit, predicate and scopes. A proposed request needs confirmation. Finder selection uses the greatest declared priority and declines ties. Recovery defaults to off. Enabling it allows one extra read per fact, subject to the remaining turn budget and fresh authorization. The host enforces the actual access, cost, cancellation and read-only contract in its normal tool runner. Use distinct input IDs for distinct effective reads. Only a recorded transient failure permits an identical retry. A repaired receipt covers the whole effective scope.
 
+Each fact allows at most two reads, so a request with three or more `scopes`
+can never establish `absent-in-scope`. Use only names the question supplied
+or the app authorized for display. `readScopes` lists requested places with
+accepted receipts, including failed and incomplete reads. `unreadScopes` lists
+places the finder never dispatched. An attempted dispatch without an accepted
+receipt leaves execution uncertain (`unconfirmedScope`). Check `status`,
+`reason` and `gapScope` before interpreting a result. A model proposal alone
+exposes no scope names in the field.
+
 ### Choose how to recover a missing fact
 
 Register trusted, synchronous `recoveryStrategies` on the host. The highest-priority match wins. Here the automatic search checks both meters and finds four readings in the east. Pinning the lower-priority policy for `reading` stops after the empty west result. The east meter stays unchecked and the finding remains unknown.
@@ -296,3 +441,46 @@ All these APIs come from `agentfootprint`. Keep the same host binding for the du
 | Deliver | Read the delivery state of the `FindingReport` first. Each permitted `FindingField` lists its scope and count. Keep a `SavedFindingProof` private. |
 | Reopen | A `FindingProofHost` takes a trusted `FindingProofPin` with each `FindingProofReference` and authorizes each `FindingProofAccess`. A `FindingProofResult` can be unknown, unavailable or a recorded `FindingProofStep`. Follow a `FindingProofLink` only under the same pin. |
 | Acknowledge | Call `bindActionClaim` to issue an `ActionClaimBinding`. Combine the unedited `ActionCorrectionResponse` and original history in `ActionAcknowledgmentInput`. Call `assessActionAcknowledgment` with fresh access. For a recorded `ActionAcknowledgment`, each `ActionAcknowledgmentField` separates the original verdict, position taken and any corrected count. |
+
+## Compare every value before labeling an answer
+
+Give each passing application check a JSON Pointer below the root and a
+`comparedWith` declaration. The empty root pointer cannot carry this declaration.
+For example, after comparing a reading with a successful call, return
+`{ id: 'temperature', path: '/tempF', disposition: 'checked-pass', comparedWith: { call: 'sample', shows: 'support' } }`.
+The [settled answer example](https://github.com/footprintjs/agentfootprint/blob/main/examples/features/153-settled-answer.ts)
+shows the whole turn.
+
+The library checks that the call succeeded exactly once in the recorded run.
+Alternatively, name an `artifact` resolved by this validation, or a `record`
+from your application. Your app vouches for the record’s existence and for the
+comparison in every case. Set `shows` to `'no-disagreement'` when a passing
+comparison only rules out a conflict. Register a routed verifier’s `shows`
+on the verifier itself. Its admitted witness supplies the evidence.
+
+Check `/restart/found` when you compare only the Boolean. A sibling reason
+remains unchecked. Use `whole: true` on `/restart` only if you actually
+compared every descendant. The app is responsible for declaring that scope.
+A type check alone cannot satisfy a required path.
+
+The comparison record starts with room for 128 paths. Raising `limits.maxChecks`
+also raises this allowance to a maximum of 1,024. Paths can use up to 256
+characters each, and the record has a separate 256 KiB limit. A supported
+whole object or array uses one entry. Long lists of diagnostic evidence
+references do not consume the separate 8 KiB comparison check allowance.
+Compared paths reference the original
+check. Other positions use numbers to avoid copying model-supplied keys.
+When the record is cut, `comparisons.truncated` and the assessment's
+`comparisonsTruncated` flag explain why it cannot establish a positive label.
+Keep the events to read the historical label under `original` when the
+current assessment differs. A snapshot alone cannot supply it.
+
+An unchecked
+sentence makes the draft `not-assessed`. The host may separately verify and
+deliver sentences composed from supported requested facts. If the request
+also asks for an unresolved fact, review mode keeps the gap visible and
+strict mode withholds the reply.
+
+Prose previously labeled `consistent` becomes `not-assessed`, and its group
+becomes incomplete. To show just warnings and questions use
+`standingLine: { when: 'not-sure-or-ask' }`. The default display is unchanged.

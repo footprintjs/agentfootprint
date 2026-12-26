@@ -352,6 +352,8 @@ describe('contract: explicit answer checks', () => {
             checks: [
               {
                 id: 'sum',
+                path: '/total',
+                comparedWith: { artifact: meta.ref, shows: 'support' },
                 disposition:
                   (evidence.record.data as { total: number }).total === candidate.total
                     ? 'checked-pass'
@@ -413,7 +415,11 @@ describe('contract: explicit answer checks', () => {
 describe('required comparison paths', () => {
   const candidate = '{"facts":{"a/b~code":[5]},"answer":"An unobserved event."}';
   const factPath = '/facts/a~1b~0code/0';
-  const fact = { ...pass, path: factPath };
+  const fact = {
+    ...pass,
+    path: factPath,
+    comparedWith: { record: 'ledger', shows: 'support' },
+  } as const;
 
   it.each(['enforce', 'observe'] as const)(
     'records a skipped required comparison in %s mode',
@@ -459,7 +465,7 @@ describe('required comparison paths', () => {
       id: 'reply',
       version: '1',
       requiredPaths: ['/missing'],
-      validate: () => ({ checks: [{ ...pass, path: '/missing' }] }),
+      validate: () => ({ checks: [{ ...fact, path: '/missing' }] }),
     });
     const result = await executeAnswerValidation(candidate, parser, config, undefined, scope);
     expect(result.report).toMatchObject({

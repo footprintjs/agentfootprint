@@ -14,6 +14,7 @@ import { describe, expect, it } from 'vitest';
 
 import { sameName } from '../../src/lib/normalize.js';
 import { resolvedFor } from '../../src/semantics/coverage/search/binding.js';
+import { valueWords } from '../../src/semantics/coverage/search/valueWords.js';
 import { compareClaimValues } from '../../src/integrity/unsupported-claim/evaluate.js';
 
 describe('sameName — unit', () => {
@@ -47,5 +48,31 @@ describe('sameName — contract: one rule with the claim comparator', () => {
     expect(resolvedFor('service', 'PAYMENTS', [{ argument: 'service', id: 'payments' }])?.id).toBe(
       'payments',
     );
+  });
+
+  it('joins the names of one id, whatever the order of its entries, and of no other id', () => {
+    const entries = [
+      { argument: 'log', id: 'BOS-7', name: 'Boston' },
+      { argument: 'log', id: 'BOS-7', aliases: ['metro area'] },
+      { argument: 'log', id: 'bos-7', aliases: ['another log'] },
+      { argument: 'city', id: 'BOS-7', aliases: ['another argument'] },
+    ];
+    for (const resolved of [entries, [...entries].reverse()])
+      for (const sent of ['boston', 'BOS-7', 'Metro Area'])
+        expect(resolvedFor('log', sent, resolved)).toEqual({
+          id: 'BOS-7',
+          name: 'Boston',
+          aliases: ['metro area'],
+        });
+  });
+
+  it('declared words are found under that rule, for every spelling of the value', () => {
+    const said = { Boston: ['metro area'], 'ARRAY-X9': ['the array'] };
+    expect(valueWords(said, 'boston')).toEqual(['metro area']);
+    expect(valueWords(said, 'array-x9')).toBeUndefined();
+    expect(valueWords(said, 'constructor')).toBeUndefined();
+    for (const sent of ['Boston', 'BOSTON', 'boston'])
+      expect(valueWords({ Boston: ['one'], BOSTON: ['two'] }, sent)).toEqual(['one', 'two']);
+    expect(valueWords({ Boston: 'one' } as never, 'Boston')).toBeUndefined();
   });
 });

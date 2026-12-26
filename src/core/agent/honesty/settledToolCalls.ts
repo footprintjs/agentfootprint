@@ -1,6 +1,7 @@
 import { stageDeclaredToolHistory } from './declaredToolDispatch.js';
 import { recordedDeclaredToolFailure } from '../recordedCalls/declaredFailure.js';
 import { seedExecutionEvidence } from '../scripts/executionEvidence.js';
+import { servedRun } from '../../../answer-validation/verification/fields/live.js';
 import type { TypedScope } from 'footprintjs';
 import { readCallOccurrenceKey } from '../../../lib/callOccurrence.js';
 import { toolBytesOf } from '../../../lib/toolBytes.js';
@@ -12,6 +13,7 @@ import type { PendingResumeHistory } from '../runtime/conversation/seedHistory.j
 import { declaredByValue, readEmptiness } from '../emptiness.js';
 import {
   assessmentCallOutcome,
+  historyProposalForOccurrence,
   recordedToolFailureCategory,
   recordedToolExecution,
   readResultDispositionMark,
@@ -147,6 +149,23 @@ export function commitSettledToolHistory(
   scope: TypedScope<AgentState>,
   history: readonly LLMMessage[],
 ): void {
+  const live = servedRun(scope);
+  if (live?.plan.hostRead && live.search) {
+    for (const message of history.slice(scope.history.length)) {
+      if (message.role !== 'tool' || message.toolName !== live.plan.name) continue;
+      const key = readCallOccurrenceKey(message);
+      if (typeof key !== 'string') continue;
+      const call = historyProposalForOccurrence(history, key)?.call;
+      if (!call || call.name !== message.toolName || call.id !== message.toolCallId) continue;
+      const pin = live.pinSearch(
+        message,
+        scope.$getValue('coverageDeclared'),
+        scope.verificationPlanPin,
+        call.args,
+      );
+      if (pin) scope.searchResumePin = pin;
+    }
+  }
   const prior =
     'settledToolCalls' in scope
       ? (scope.$getValue('settledToolCalls') as AgentState['settledToolCalls'])

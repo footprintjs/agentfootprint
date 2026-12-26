@@ -1,11 +1,19 @@
+import { draftComparisons } from './scope/coverage.js';
+import { admitComparison, coversPath, periodOnly, type AdmittedCheck } from './scope/comparison.js';
 import { labelSupport } from './scope/fields.js';
 import { readRequestedFacts } from './requestedFacts/plan.js';
 import { requestedFactsReport, admittedLookup } from './requestedFacts/report.js';
-import { candidateAt, readRequiredPaths } from './paths.js';
+import { readRequiredPaths } from './paths.js';
 /** One explicit JSON-answer validation; the runner owns when to invoke it. */
 import { fieldSourceLabel } from './verification/fields/enrollment.js';
+import type { readTime as compareReadTime } from './verification/fields/search/readTime.js';
+import { checkSearchFields } from './verification/fields/search.js';
 import type { ServedRun } from './verification/fields/live.js';
-import { carryVerificationPin, verificationBindings } from './verification/pin.js';
+import {
+  carryVerificationPin,
+  verificationBasePaths,
+  verificationBindings,
+} from './verification/pin.js';
 import { applyOutputSchema, type OutputSchemaParser } from './outputSchema.js';
 import { copyJson as jsonCopy, ownData } from '../lib/boundedJson.js';
 import type { ArtifactScope, ArtifactStore } from '../artifacts/types.js';
@@ -136,7 +144,7 @@ function readChecks(
   config: ResolvedAnswerValidation,
   resolved: readonly string[],
   calls: AnswerToolCallsView,
-): AnswerCheck[] {
+): AdmittedCheck[] {
   // Bound before copying. The copy rejects getters, class instances, cycles,
   // decorated arrays and values JSON would otherwise silently discard.
   const source = ownData(value, ['checks']);
@@ -145,6 +153,8 @@ function readChecks(
   const detached = jsonCopy(source.checks, config.limits.maxChecks * 4096, false) as unknown[];
   const ids = new Set<string>();
   const refs = new Set(resolved);
+  const bindings = new Map(verificationBindings(config)?.map((slot) => [slot.id, slot]));
+  const fieldSource = fieldSourceLabel(config.validate).toolFieldSource;
   return detached.map((raw) => {
     const check = ownData(raw, [
       'id',
@@ -152,6 +162,7 @@ function readChecks(
       'reason',
       'path',
       'evidenceRefs',
+      'comparedWith',
       ...(config.requestedFacts ? ['lookup'] : []),
     ]);
 
@@ -181,8 +192,17 @@ function readChecks(
       if (new Set(evidenceRefs).size !== evidenceRefs.length)
         throw new Error('Duplicate evidence reference.');
     }
+    const comparison = admitComparison(
+      check.comparedWith,
+      bindings.get(id),
+      fieldSource,
+      { id, path, reason },
+      calls,
+      refs,
+    );
     return Object.freeze({
       id,
+      ...(comparison && check.disposition === 'checked-pass' && { comparison }),
       disposition: check.disposition as AnswerCheck['disposition'],
       ...(check.lookup !== undefined && admittedLookup(check, config.requestedFacts, calls)),
       ...(reason !== undefined && { reason }),
@@ -233,7 +253,9 @@ export async function executeAnswerValidation(
   let canonical: string | undefined;
   let detachedCandidate: unknown;
   let candidateDigest: string | undefined;
-  let checks: AnswerCheck[] = [];
+  const searchEvidence = served?.search?.evidence();
+  let readTime: typeof compareReadTime | undefined;
+  let checks: AdmittedCheck[] = [];
   let agentRows: readonly AnswerCheck[] = [];
   let active = true;
   let stop: (() => void) | undefined;
@@ -307,6 +329,13 @@ export async function executeAnswerValidation(
         return;
       }
       try {
+        // Keep conversions off the browser startup path. Load the period
+        // check within the validation deadline, before the final grant check.
+        if (searchEvidence?.declaration && searchEvidence.row.period) {
+          const time = await import('./verification/fields/search/readTime.js');
+          if (!active || controller.signal.aborted) return;
+          readTime = time.readTime;
+        }
         const digest = await computeArtifactDigest(canonical);
         if (!active || controller.signal.aborted) return;
         candidateDigest = digest;
@@ -360,19 +389,24 @@ export async function executeAnswerValidation(
     }
     controller.abort();
   }
+  const searchCoverage = checkSearchFields(
+    config,
+    checks,
+    detachedCandidate,
+    candidateDigest,
+    readTime,
+    searchEvidence,
+  );
   // Required paths are application obligations. A library row or a skipped
   // application check cannot claim that the application compared a field.
   let unverifiedRequiredPaths: readonly string[] | undefined;
   if (reason === undefined && schemaAccepted && config.requiredPaths !== undefined) {
-    const compared = new Set(
-      checks
-        .filter(
-          (check) => check.disposition === 'checked-pass' || check.disposition === 'checked-fail',
-        )
-        .map((check) => check.path),
-    );
+    const values = checks.filter((row) => !periodOnly(row.id, config.requestedFacts));
+    const base = verificationBasePaths(config);
+    const routed = new Set(verificationBindings(config)?.map(({ id }) => id));
+    const original = base ? values.filter(({ id }) => !routed.has(id)) : values;
     const missing = config.requiredPaths.filter(
-      (path) => !compared.has(path) || candidateAt(detachedCandidate, path) === undefined,
+      (path) => !coversPath(base?.includes(path) ? original : values, detachedCandidate, path),
     );
     if (missing.length > 0) unverifiedRequiredPaths = Object.freeze(missing);
   }
@@ -435,6 +469,22 @@ export async function executeAnswerValidation(
   }
   const report: AnswerValidationReport = Object.freeze({
     ...source,
+    ...(searchCoverage !== undefined && { searchEnrolled: true as const, searchCoverage }),
+    ...(status === 'passed' &&
+      candidateDigest && {
+        comparisons: draftComparisons(
+          detachedCandidate,
+          checks,
+          candidateDigest,
+          config.requestedFacts,
+          config.mode,
+          checked,
+          !!requestedFacts,
+          searchCoverage?.bindingDigest,
+          config.limits.maxChecks,
+          source.toolFieldSource,
+        ),
+      }),
     ...(requestedFacts && { requestedFacts }),
     validatorId: config.id,
     validatorVersion: config.version,

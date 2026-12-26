@@ -5,6 +5,8 @@ import type { Disposition } from '../integrity/disposition/types.js';
 
 /** One named obligation. Only checked-pass/checked-fail count as checks run. */
 export interface AnswerCheck {
+  /** A value comparison, distinct from checking only its type or shape. */
+  readonly comparedWith?: import('./scope/comparison.js').ComparedWith;
   readonly id: string;
   readonly disposition: Disposition;
   /** With requestedFacts only, the host positively attests a completed
@@ -23,7 +25,7 @@ export interface AnswerCheck {
    * whose refusal said more than it read (`reason: 'declaration-overclaimed'`).
    * Names only, never a value.
    * An app validator's row never carries it: its rows are read as `id`,
-   * `disposition`, `reason`, `path` and `evidenceRefs` only.
+   * `disposition`, `reason`, `path` `evidenceRefs` and an optional `comparedWith` declaration.
    */
   readonly tools?: readonly string[];
   /** Which occurrence returned an overclaim, when known to the library. */
@@ -153,7 +155,8 @@ export interface AnswerValidationOptions<T = unknown> {
    * Candidate fields the application requires a check to actually compare.
    * Use distinct, non-root JSON Pointers such as `'/answer'` or `'/facts/total'`
    * and put the matching pointer in the application's `AnswerCheck.path`.
-   * A missing field or a path with no checked-pass/checked-fail row is unverified.
+   * Missing values and passes without a declared comparison remain unverified.
+   * An explicit whole comparison also covers descendants of that container.
    * Scope a projection before validation if unchecked fields should be discarded.
    */
   readonly requiredPaths?: readonly string[];
@@ -293,6 +296,8 @@ export interface ResolvedAnswerValidation {
 
 /** Cloneable decision record. It contains no candidate or artifact payload. */
 export interface AnswerValidationReport {
+  /** Bounded value paths of the original draft. Absent on earlier records. */
+  readonly comparisons?: import('./scope/coverage.js').DraftComparisons;
   /**
    * Diagnostic comparison between the schema input and parsed answer for
    * this successful output attempt. Each zero-based index names a row of
@@ -310,6 +315,24 @@ export interface AnswerValidationReport {
   /** Independent of validator success. A partial or provisional report cannot
    * earn Known even if every comparison made by the validator passed. */
   readonly requestedFacts?: RequestedFactsReport;
+  /** The validator required search evidence. Survives a missing or
+   * redacted coverage link, including on failed and unverified reports. */
+  readonly searchEnrolled?: true;
+  /** Zero-based links into this run's coverage and comparisons. Missing
+   * place names come only from the app's confirmed, displayable question.
+   * Null means an enrolled search could not bind a unique coverage row.
+   * A missing link is never a reason to waive a recorded gap. */
+  readonly searchCoverage?: null | {
+    readonly coverageIndex: number;
+    readonly fields: readonly {
+      readonly checkIndex: number;
+      readonly missing?: readonly string[];
+      /** The tool reported a coverage gap, including a declared restriction.
+       * The check can pass, but the general gap warning stays. */
+      readonly unplaced?: true;
+    }[];
+    readonly bindingDigest: string;
+  };
   /** Source selected by toolFieldVerification. A host or parent reading is
    * host-attested. A served comparison requires the provider request.
    * Check the individual rows for outcomes. Older reports have no label. */
@@ -318,7 +341,8 @@ export interface AnswerValidationReport {
   readonly validatorVersion: string;
   readonly mode: 'enforce' | 'observe';
   /**
-   * `passed`: at least one comparison ran, and none failed or was unreachable.
+   * `passed` means at least one check ran and none failed or was unreachable.
+   * A passing shape check alone cannot establish support for an answer.
    * `failed`: a comparison found the answer wrong — even beside `unreachable`
    * rows, which `reason` then still names (`unreachable-checks`). An agent row
    * (`agentChecks`) that found a contradiction makes the report `failed` even
@@ -332,7 +356,7 @@ export interface AnswerValidationReport {
   readonly unreachable: number;
   readonly notApplicable: number;
   /** Only the library adds a support source, after a passing enforced field comparison. */
-  readonly checks: readonly (AnswerCheck & {
+  readonly checks: readonly (import('./scope/comparison.js').AdmittedCheck & {
     /** Binds the complete ordered result occurrences of an established negative. */
     readonly resultOccurrencesDigest?: string;
     readonly supportSource?: import('./scope/fields.js').SupportSource;

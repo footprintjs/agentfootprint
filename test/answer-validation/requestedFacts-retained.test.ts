@@ -55,6 +55,9 @@ async function capture(mask?: string, armed = true) {
         const check = (id: string, passed: boolean) => ({
           id,
           path: '/tempF',
+          ...((id === 'temperature' || (armed && id === 'observation-time')) && {
+            comparedWith: { call: 'reading', shows: 'support' as const },
+          }),
           disposition: passed ? ('checked-pass' as const) : ('checked-fail' as const),
         });
         return {
@@ -92,6 +95,8 @@ describe('requested facts require the retained comparisons', () => {
     'candidateDigest',
     'schemaAccepted',
     'checks.0.path',
+    'checks.0.comparison.shows',
+    'checks.0.comparison.basis',
     'checks.0.disposition',
     'checks.0.id',
     'checks.1.id',
@@ -116,6 +121,9 @@ describe('requested facts require the retained comparisons', () => {
 
   it('does not credit time or shape checks as evidence for a reading at the same path', async () => {
     const { stored, scope } = await capture();
+    expect(stored.snapshot.sharedState.answerValidation.comparisons.paths).toEqual([
+      { checkIndex: 0 },
+    ]);
     expect(scope?.fields).toEqual([
       { field: 'tempF', sources: ['application'], checkIndexes: [0] },
     ]);
@@ -125,14 +133,16 @@ describe('requested facts require the retained comparisons', () => {
     expect(assessAnswer(masked.stored).support?.scope).toBeUndefined();
   });
 
-  it('leaves an unrelated masked row and an unarmed request alone', async () => {
-    for (const { live, saved } of [
-      await capture('checks.2.id'),
-      await capture('checks.0.path', false),
-    ]) {
-      expect(live).toBe('known');
-      expect(saved).toBe(live);
-    }
+  it('leaves an unrelated masked row alone', async () => {
+    const { live, saved } = await capture('checks.2.id');
+    expect(live).toBe('known');
+    expect(saved).toBe(live);
+  });
+
+  it('requires a retained comparison path even without a requested list', async () => {
+    const { live, saved } = await capture('checks.0.path', false);
+    expect(live).not.toBe('known');
+    expect(saved).toBe(live);
   });
 
   it('refuses substituted rows and missing or failed claims on replay', async () => {

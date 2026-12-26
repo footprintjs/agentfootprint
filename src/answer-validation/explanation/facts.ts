@@ -11,6 +11,7 @@ import type { RequestedFactResult, RequestedFactsReport } from '../requestedFact
 import { displayField } from '../scope/fields.js';
 import { knownScope, type KnownScope } from '../scope/read.js';
 import type { AnswerValidationReport } from '../types.js';
+import { matchesSearchBinding } from '../verification/fields/search.js';
 import { readDelivery } from './delivered.js';
 import { renderAuthorizedScalar, type RequestedFactDisplay } from './scalar.js';
 
@@ -107,6 +108,12 @@ function explain(
     status === 'contradiction' &&
     check.disposition === 'checked-fail' &&
     check.reason === 'sources-disagree';
+  const search =
+    lookup === 'returned' &&
+    status === 'unverified' &&
+    check?.disposition === 'unreachable' &&
+    check.reason?.startsWith('search-') &&
+    report.searchCoverage?.fields.find((f) => f.checkIndex === checkIndex);
   const claims = report.checks.filter((row) => row.id === 'agent:claims:' + field);
   if (
     display.scoped !== true ||
@@ -129,6 +136,7 @@ function explain(
         check.id.startsWith('agent:') ||
         (!missing &&
           !incomparable &&
+          !search &&
           !['checked-pass', 'not-applicable', 'checked-fail'].includes(check.disposition)))) ||
     (lookup === 'no-match' &&
       (!scopedNoMatch(report.checks, path, check, time, item.timeCheckIndex) ||
@@ -167,6 +175,9 @@ function explain(
     const result = renderAuthorizedScalar(field, claim.face, display, check, item);
     if (!result) return uncertainty(label);
     ({ text, valueShown } = result);
+  } else if (search) {
+    text = `I couldn’t verify ${label}.`;
+    if (search.missing?.length) text += ` Missing coverage for ${search.missing.join(', ')}.`;
   } else if (incomparable || conflict) {
     if (claims[0].disposition !== 'not-applicable') return uncertainty(label);
     text =
@@ -204,6 +215,7 @@ export function explainRequestedFacts({
     const coverage = report.requestedFacts;
     if (
       !coverage ||
+      (report.searchCoverage != null && !matchesSearchBinding(report)) ||
       (report.delivery !== undefined &&
         report.delivery !== 'as-checked' &&
         report.delivery !== 'recorded') ||

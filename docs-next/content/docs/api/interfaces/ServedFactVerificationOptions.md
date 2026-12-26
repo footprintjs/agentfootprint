@@ -45,7 +45,7 @@ Defined in: [src/answer-validation/verification/observation/types.ts:63](https:/
 
 > `readonly` **revision**: `string`
 
-Defined in: [src/answer-validation/verification/fields/source.ts:20](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/source.ts#L20)
+Defined in: [src/answer-validation/verification/fields/source.ts:23](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/source.ts#L23)
 
 Change this when the data, access grant or meaning of the fields changes.
 
@@ -75,7 +75,7 @@ Defined in: [src/answer-validation/verification/observation/types.ts:62](https:/
 
 > **allowed**(`occurrence?`): `boolean`
 
-Defined in: [src/answer-validation/verification/fields/source.ts:24](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/source.ts#L24)
+Defined in: [src/answer-validation/verification/fields/source.ts:27](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/source.ts#L27)
 
 Recheck the current grant and the occurrence, when supplied. Return true synchronously.
 
@@ -99,7 +99,7 @@ Recheck the current grant and the occurrence, when supplied. Return true synchro
 
 > **read**(`occurrence`, `signal`): \{ `occurrence`: `string`; `revision`: `string`; `values`: `Readonly`\<`Record`\<`string`, `unknown`\>\>; \} \| `Promise`\<\{ `occurrence`: `string`; `revision`: `string`; `values`: `Readonly`\<`Record`\<`string`, `unknown`\>\>; \} \| `undefined`\> \| `undefined`
 
-Defined in: [src/answer-validation/verification/fields/source.ts:30](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/source.ts#L30)
+Defined in: [src/answer-validation/verification/fields/source.ts:33](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/fields/source.ts#L33)
 
 Read the current call's projected values once per validation. Honor cancellation and
 return undefined when unavailable. Keep the values within 128 KiB of JSON.

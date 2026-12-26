@@ -95,6 +95,7 @@ describe('standing reads results within the host rule', () => {
       });
       const text = `${BODY}${DIVIDER}Not sure — a result was kept out by a rule.`;
       const assessment = {
+        ruleVersion: 2,
         assessment: 'unknown',
         standing: 'not-sure',
         reasons: ['result-withheld'],
@@ -140,6 +141,7 @@ describe('standing reads results within the host rule', () => {
         delete sharedState.middlewareDecisions;
       }
       expect(assessmentDataOf(assessAnswer(proof.recording))).toEqual({
+        ruleVersion: 2,
         assessment: 'unknown',
         standing: 'not-sure',
         reasons: ['result-withheld'],

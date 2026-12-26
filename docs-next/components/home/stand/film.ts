@@ -975,13 +975,13 @@ export class Film extends Stage<FilmLabels> {
     const STEP = (T.namedA - START) / 5;
     const STATES = [
       { key: 'known', word: 'known', color: th.green, l: 1, r: 1, ghost: 0, crack: 0, angle: 0, lift: 0, ask: 0, label: 'STRUCTURED ANSWER', text: `order ${CASES.known.order} · status ${CASES.known.status}`, mono: true },
-      { key: 'consistent', word: 'consistent', color: th.muted, l: 1, r: 1, ghost: 1, crack: 0, angle: 0, lift: 0, ask: 0, label: 'ANSWER', text: CASES.consistent, mono: false },
+      { key: 'consistent', word: 'consistent', color: th.muted, l: 1, r: 1, ghost: 1, crack: 0, angle: 0, lift: 0, ask: 0, label: 'STRUCTURED ANSWER', text: `order ${CASES.known.order} · status ${CASES.known.status}`, mono: true },
       { key: 'notSure', word: 'not sure', color: th.amber, l: 1, r: 1, ghost: 0, crack: 1, angle: 0.07, lift: 0, ask: 0, label: 'ANSWER', text: REAL.answer, mono: false },
       { key: 'ask', word: 'ask', color: th.blue, l: 1, r: 0, ghost: 0, crack: 0, angle: 0, lift: 0, ask: 1, label: 'NO ANSWER YET', text: 'Waiting on a person.', mono: false },
       { key: 'notAssessed', word: 'not assessed', color: th.faint, l: 0, r: 0, ghost: 0, crack: 0, angle: 0.015, lift: -22, ask: 0, label: 'ANSWER', text: CASES.notAssessed, mono: false },
     ] as const;
     const LINES: Record<string, string> = {
-      known: 'standing: "known"',
+      known: REAL.known,
       consistent: REAL.consistent,
       notSure: REAL.notSure,
       ask: REAL.ask,
@@ -1045,7 +1045,7 @@ export class Film extends Stage<FilmLabels> {
 
     /* known gets its stamp */
     const stamp = fade(START, START + STEP, t, 0.08);
-    if (stamp > 0) this.chip(cx, plateY + plateH / 2 + (P ? 30 : 42), '✓ your check passed', { alpha: stamp, fg: th.green, border: th.green, size: P ? 10.5 : 12 });
+    if (stamp > 0) this.chip(cx, plateY + plateH / 2 + (P ? 30 : 42), '✓ both fields supported', { alpha: stamp, fg: th.green, border: th.green, size: P ? 10.5 : 12 });
 
     /* ask: the slab waits for a person */
     const askA = fade(START + STEP * 3, START + STEP * 4, t, 0.08);
@@ -1431,12 +1431,12 @@ export class Film extends Stage<FilmLabels> {
     /* the ground */
     this.box(cx - (P ? 172 : 340), groundY, P ? 344 : 680, 3, { r: 2, fill: th.ink });
     this.text(L.record, cx - (P ? 172 : 340), groundY - 9, { size: 10.5, weight: 700, mono: true, color: th.muted });
-    /* it stands, on real values */
+    /* The status agrees. The explanation was never compared. */
     this.pillar(cx - gapX, plateY + plateH / 2 + 7, groundY + 1, P ? 28 : 40, { ghost: 1 });
     this.pillar(cx + gapX, plateY + plateH / 2 + 7, groundY + 1, P ? 28 : 40, { ghost: 1 });
     this.plate(cx, plateY, plateW, plateH, { label: 'ANSWER', text: CASES.limit, size: P ? 13 : 16 });
-    this.chip(cx, (plateY + plateH / 2 + groundY) / 2 - (P ? 8 : 14), 'consistent', { size: P ? 10.5 : 12.5, fg: th.muted, mono: false });
-    this.para('This is not a verification.', cx - (P ? 80 : 92), (plateY + plateH / 2 + groundY) / 2 + (P ? 8 : 6), P ? 170 : 200, {
+    this.chip(cx, (plateY + plateH / 2 + groundY) / 2 - (P ? 8 : 14), 'not assessed', { size: P ? 10.5 : 12.5, fg: th.muted, mono: false });
+    this.para('The reason was unchecked.', cx - (P ? 80 : 92), (plateY + plateH / 2 + groundY) / 2 + (P ? 8 : 6), P ? 170 : 200, {
       size: P ? 10 : 11.5,
       weight: 600,
       mono: true,

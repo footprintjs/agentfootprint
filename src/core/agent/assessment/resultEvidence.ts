@@ -13,7 +13,7 @@ export function readCoverageRows(coverage: readonly CoverageRow[], g: Gathered):
   for (const row of coverage) {
     const at = statePointer('coverageDeclared', row.index, 'kind');
     if (row.kind === 'absence') fire(g, 'declared-absent', at);
-    if (row.gap) fire(g, 'coverage-gap', at);
+    if (row.gap && !row.search?.supported) fire(g, 'coverage-gap', at);
   }
 }
 

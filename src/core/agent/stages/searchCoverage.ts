@@ -21,6 +21,8 @@
 
 import { isDevMode, type TypedScope } from 'footprintjs';
 
+import { servedRun } from '../../../answer-validation/verification/fields/live.js';
+import type { Injection } from '../../../injection-engine/types.js';
 import { createVerificationState, reserveResultIdentity } from '../findings/verificationState.js';
 import { readDeclaredAbsence, readDeclaredLedger } from '../../../semantics/coverage/recognize.js';
 import { refusal } from '../../../semantics/coverage/refusal.js';
@@ -32,7 +34,7 @@ import type { CoverageReading } from '../../../semantics/coverage/read.js';
 import type { ToolResultStatus } from '../../../semantics/toolOutcome.js';
 import { hostFillsOf } from '../../../tools/hostFilled.js';
 import { searchOf } from '../../../tools/searchOf.js';
-import type { Tool } from '../../../tools/tools.js';
+import type { Tool, ToolRegistryEntry } from '../../../tools/tools.js';
 import type { ToolParty } from '../../slots/buildToolsSlot.js';
 import type { AgentState } from '../types.js';
 
@@ -119,6 +121,30 @@ function warnDeclined(toolName: string): void {
 const isRemote = (tool: Tool, party: ToolParty | undefined): boolean =>
   tool.source !== undefined || party?.channel === 'provider';
 
+// Re-read only a static local definition. Never open a provider, execute a
+// tool, or reuse a function taken from a checkpoint to verify a prior call.
+export function resumeSearchCatalog(
+  registry: readonly ToolRegistryEntry[],
+  injections: readonly Injection[],
+) {
+  return (name: string) => {
+    // Match the static dispatch registry. Skills can share one Tool object,
+    // but two different implementations cannot vouch for the same call.
+    const matches = new Set<Tool>();
+    for (const entry of registry) if (entry.name === name) matches.add(entry.tool);
+    for (const skill of injections) {
+      if (skill.flavor !== 'skill') continue;
+      for (const tool of skill.inject.tools ?? []) if (tool.schema.name === name) matches.add(tool);
+    }
+    if (matches.size !== 1) return;
+    const [tool] = matches;
+    if (tool.schema.name !== name || isRemote(tool, undefined)) return;
+    const { search, problem } = searchOf(tool);
+    if (problem) return;
+    return { search, hostFilled: hostFillsOf(tool), period: tool.period };
+  };
+}
+
 /** A run with no id of its own (a composition member with no link) still mints one. */
 const UNIDENTIFIED_RUN = 'unidentified-run';
 
@@ -151,6 +177,12 @@ export function buildSearchCoverage(runIdOf: RunIdOf): SearchCoverageFunnel {
     },
     compose(scope, boundary, value) {
       const { tool, call } = boundary;
+      servedRun(scope)?.search?.observeStatus(
+        call.toolName,
+        call.toolCallId,
+        boundary.status,
+        value,
+      );
       const { search, problem } = searchOf(tool);
       if (search === undefined) {
         if (readDeclaredAbsence(value) !== undefined || readDeclaredLedger(value) !== undefined) {
@@ -185,6 +217,11 @@ export function buildSearchCoverage(runIdOf: RunIdOf): SearchCoverageFunnel {
         ...(boundary.status !== undefined && { status: boundary.status }),
       };
       const out = composeSearchCoverage(searchCall, value);
+      servedRun(scope)?.search?.compose(
+        searchCall,
+        out?.outcome === 'composed',
+        out?.outcome === 'composed' && out.ambiguous,
+      );
       if (out === undefined) return undefined;
       if (out.outcome === 'declined') {
         warnDeclined(call.toolName);

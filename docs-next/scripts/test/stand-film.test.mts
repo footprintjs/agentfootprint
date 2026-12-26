@@ -31,12 +31,14 @@ import {
 } from '../../lib/features/adapters';
 import { FEATURES_ALSO, FEATURE_BEATS } from '../../lib/features/beats';
 
+// The host owns this ledger row. Neither the draft nor a model-selected pointer supplies it.
+const refund = { order: 'A-1042', status: 'pending' } as const;
 const refundRows = () =>
   defineTool({
     name: 'get_refund',
     description: 'Refund status for an order',
     inputSchema: { type: 'object', properties: {} },
-    execute: () => [{ order: 'A-1042', status: 'pending' }],
+    execute: () => [refund],
   });
 const refundMarked = () =>
   defineTool({
@@ -45,7 +47,7 @@ const refundMarked = () =>
     inputSchema: { type: 'object', properties: {} },
     execute: () =>
       describedResult({
-        facts: [{ entity: 'A-1042', status: 'pending' }],
+        facts: [{ entity: refund.order, status: refund.status }],
         provenance: { source: 'refund-ledger', measuredAt: '2026-01-15T12:00:00Z' },
       }),
   });
@@ -80,16 +82,26 @@ test('not sure: a tool declared a gap and nothing matched', async () => {
   assert.equal(lineOf(await agent.run({ message: REAL.question })), REAL.notSure);
 });
 
-test('consistent: both lines, and each says it is not a verification', async () => {
+test('matching prose and a readable result leave the whole answer unassessed', async () => {
   const two = Agent.create({
-    provider: mock({ replies: [callRefund, { content: CASES.consistent }] }),
+    provider: mock({ replies: [callRefund, { content: CASES.matchingProse }] }),
     model: 'mock',
   })
     .tool(refundRows())
     .namesAndNumbersFromEvidence()
     .answerLayer({ standingLine: true })
     .build();
-  assert.equal(lineOf(await two.run({ message: REAL.question })), REAL.consistent);
+  assert.equal(
+    await two.run({ message: REAL.question }),
+    CASES.matchingProse + '\n\n---\n\n' + REAL.incomplete,
+  );
+  const assessed = await two.assessment();
+  assert.ok(assessed);
+  assert.equal(assessed.standing, 'not-assessed');
+  assert.deepEqual(assessed.checked.filter((c) => c.ran).map((c) => c.check), [
+    'result-shape',
+    'names-and-numbers',
+  ]);
 
   const one = Agent.create({
     provider: mock({ replies: [callRefund, { content: CASES.limit }] }),
@@ -98,10 +110,14 @@ test('consistent: both lines, and each says it is not a verification', async () 
     .tool(refundRows())
     .answerLayer({ standingLine: true })
     .build();
-  assert.equal(lineOf(await one.run({ message: REAL.question })), REAL.consistentOneCheck);
+  assert.equal(lineOf(await one.run({ message: REAL.question })), REAL.incomplete);
+  const single = await one.assessment();
+  assert.ok(single);
+  assert.equal(single.standing, 'not-assessed');
+  assert.deepEqual(single.checked.filter((c) => c.ran).map((c) => c.check), ['result-shape']);
 });
 
-test('the limit: the status is real, the reason is invented, and the gate still passes it', async () => {
+test('the limit: the status is real and the invented reason goes out as not assessed', async () => {
   const agent = Agent.create({
     provider: mock({ replies: [callRefund, { content: CASES.limit }] }),
     model: 'mock',
@@ -110,7 +126,11 @@ test('the limit: the status is real, the reason is invented, and the gate still 
     .namesAndNumbersFromEvidence()
     .answerLayer({ standingLine: true })
     .build();
-  assert.equal(lineOf(await agent.run({ message: REAL.question })), REAL.consistentOneCheck);
+  assert.equal(
+    await agent.run({ message: REAL.question }),
+    CASES.limit + '\n\n---\n\n' + REAL.incomplete,
+  );
+  assert.equal((await agent.assessment())?.standing, 'not-assessed');
 });
 
 test('not assessed: an answer with no tool at all', async () => {
@@ -191,25 +211,71 @@ test('contradiction, on its own: the answer is delivered and the standing reads 
   );
 });
 
-test('known: an agreeing typed answer and a check you wrote that passed', async () => {
-  const agent = Agent.create({
-    provider: mock({ replies: [callRefund, { content: JSON.stringify(CASES.known) }] }),
+// The same two values can be evidence for the answer or merely agree with it.
+// Typed answers carry the standing as data. The account supplies the quoted line.
+function checkedRefund(
+  shows: 'support' | 'no-disagreement',
+  marked: boolean,
+  draft: { order: string; status: string } = CASES.known,
+) {
+  const builder = Agent.create({
+    provider: mock({ replies: [callRefund, { content: JSON.stringify(draft) }] }),
     model: 'mock',
-  })
-    .tool(refundMarked())
-    .outputSchema(parser)
-    .claims({ status: { entity: 'A-1042', field: 'status' } })
-    .answerLayer()
-    .answerValidation({
+  }).outputSchema(parser).answerLayer();
+  if (marked) {
+    builder.tool(refundMarked()).claims({ status: { entity: refund.order, field: 'status' } });
+  } else {
+    builder.tool(refundRows());
+  }
+  return builder
+    .answerValidation<typeof draft>({
       id: 'refund',
       version: '1',
       mode: 'enforce',
-      agentChecks: ['claims'],
-      validate: () => ({ checks: [{ id: 'asked-order', disposition: 'checked-pass' }] }),
+      ...(marked && { agentChecks: ['claims'] as const }),
+      validate: (answer) => ({
+        checks: (['order', 'status'] as const).map((key) => ({
+          id: 'refund-' + key,
+          path: '/' + key,
+          disposition: answer[key] === refund[key] ? 'checked-pass' : 'checked-fail',
+          comparedWith: { call: callRefund.toolCalls[0]!.id, shows },
+        })),
+      }),
     })
     .build();
-  await agent.run({ message: REAL.question });
-  assert.equal((await agent.assessment()).standing, 'known');
+}
+
+for (const [shows, marked, standing, line] of [
+  ['support', true, 'known', REAL.known],
+  ['no-disagreement', true, 'consistent', REAL.consistentOneCheck],
+  ['no-disagreement', false, 'consistent', REAL.consistent],
+] as const) {
+  test(`${standing}: both fields compared against ${marked ? 'marked facts' : 'the row'}`, async () => {
+    const agent = checkedRefund(shows, marked);
+    const rec = recordRun(agent);
+    try {
+      assert.equal(await agent.run({ message: REAL.question }), JSON.stringify(CASES.known));
+      const live = await agent.assessment();
+      assert.ok(live);
+      assert.equal(live.standing, standing);
+      assert.equal(live.compared, true);
+      const recording = JSON.parse(JSON.stringify(rec.toRecording()));
+      assert.equal(assessAnswer(recording).standing, standing);
+      const account = accountForAnswer(recording);
+      assert.equal(account.facts.standing.value, standing);
+      assert.equal(account.rows.find((row) => row.id === 'how-sure')?.lines[0]?.text, line);
+    } finally {
+      rec.stop();
+    }
+  });
+}
+
+test('changing either value fails the app comparison without relying on a claims check', async () => {
+  for (const draft of [{ ...CASES.known, order: 'A-1024' }, { ...CASES.known, status: 'completed' }]) {
+    await assert.rejects(checkedRefund('support', false, draft).run({ message: REAL.question }), {
+      message: REAL.withheld,
+    });
+  }
 });
 
 test('an action that never ran: your check reads the run and fails the answer', async () => {
@@ -360,7 +426,7 @@ test('the answer layer adds nothing to what the model is sent', async () => {
     const provider = mock({
       respond(request) {
         seen.push(JSON.parse(JSON.stringify(request)));
-        return seen.length === 1 ? callRefund : { content: CASES.consistent };
+        return seen.length === 1 ? callRefund : { content: CASES.matchingProse };
       },
     });
     const builder = Agent.create({ provider, model: 'mock' })

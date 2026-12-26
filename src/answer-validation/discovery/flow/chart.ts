@@ -61,12 +61,13 @@ export async function runFact(turn: FindingTurn, request: FindingRequest) {
   let selected: FinderSelection;
   let next: FindingRead | undefined;
   let stop: FindingStop | undefined;
+  let unconfirmedScope: string | undefined;
   let approved: FindingGrant | undefined;
   let assessment: FindingAssessment;
   let field: FindingField | undefined;
   let decision: RecoveryDecision | undefined;
   function verifyNow(): FindingField {
-    const result = verify(turn, request, selected, attempts, stop);
+    const result = verify(turn, request, selected, attempts, stop, unconfirmedScope);
     return decision && (turn.strategies.length || turn.plan.recoveryOverrides?.length)
       ? { ...result, recoveryDecision: decision }
       : result;
@@ -150,6 +151,7 @@ export async function runFact(turn: FindingTurn, request: FindingRequest) {
       const actual = await turn.execute(next, approved, attempts.at(-1));
       if ('stop' in actual) {
         stop = actual.stop;
+        if (actual.dispatchAttempted) unconfirmedScope = next.scope;
         s.dispatchStop = actual.stop;
         s.dispatchAttempted = actual.dispatchAttempted;
         s.didRead = false;

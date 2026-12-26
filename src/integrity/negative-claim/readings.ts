@@ -121,8 +121,9 @@ export const returnedReading = (call: TurnCall): boolean =>
     call.emptiness === 'non-empty');
 
 /** The composed executed scope: the row's, or the scope composed for a call with no row. */
-export const scopeOf = (call: TurnCall): readonly SearchCheckedItem[] | undefined =>
-  call.row?.checked ?? call.scope;
+export const scopeOf = (
+  call: Pick<TurnCall, 'row' | 'scope'>,
+): readonly SearchCheckedItem[] | undefined => call.row?.checked ?? call.scope;
 
 const SCOPE_FACETS = new Set<string>([
   'source',
@@ -150,15 +151,31 @@ function valueOf(item: SearchCheckedItem): string {
       : `invalid-span:${stableJson(item.span)}`;
   }
   if (item.any === true) return '*any';
+  // One end of an absolute window is an instant, in whatever zone or precision it is written.
+  const at = item.facet === 'period' ? instantOf(item.value, 'strict') : undefined;
+  if (at !== undefined) return `at:${stableJson([at.ms, at.nanos])}`;
   if (item.value !== undefined) return spellValue(item.value);
   return `what:${spellValue(item.what)}`;
 }
 
 /**
+ * One part of a search as a key: two items with one key are the same part, however each is
+ * written. The scope relation and the exclusions of `fields/search/relation.ts` both read it, so
+ * a part the relation calls the same can never be another part when a gap names it.
+ */
+export const partKey = (item: SearchCheckedItem): string =>
+  [item.facet ?? '', item.argument ?? '', valueOf(item), item.from === 'host' ? 'host' : ''].join(
+    '\u{1F}',
+  );
+
+/**
  * The page the call asked for: its `page` item, or — for a row that composed none — the value
  * of the tool's `page` argument.
  */
-function pageOf(call: TurnCall, tool: DeclaredTool | undefined): string | undefined {
+function pageOf(
+  call: Pick<TurnCall, 'row' | 'scope' | 'arguments'>,
+  tool: DeclaredTool | undefined,
+): string | undefined {
   if ((scopeOf(call) ?? []).some((item) => (item.facet as string) === 'page')) return undefined;
   const page = tool?.search?.arguments.find((a) => a.role === 'page');
   return page === undefined ? undefined : spellValue(call.arguments[page.name] ?? null);
@@ -176,16 +193,7 @@ export function readingKey(
 ): string | undefined {
   const items = scopeOf(call);
   if (items === undefined) return undefined;
-  const entries = items
-    .filter(inScope)
-    .map((item) => [
-      item.facet ?? '',
-      item.argument ?? '',
-      valueOf(item),
-      item.from === 'host' ? 'host' : '',
-    ])
-    .map((entry) => entry.join('\u{1F}'))
-    .sort();
+  const entries = items.filter(inScope).map(partKey).sort();
   const page = pageOf(call, tool);
   return `${call.toolName}\u{0}${stableJson({ entries, page: page ?? null })}`;
 }
@@ -241,9 +249,18 @@ function compareGroup(
 ): Step {
   const first = a[0] as SearchCheckedItem;
   const facet = first.facet;
-  const spell = (items: readonly SearchCheckedItem[]) =>
-    new Set(items.map((item) => `${valueOf(item)}\u{1F}${item.from === 'host' ? 'host' : ''}`));
+  const spell = (items: readonly SearchCheckedItem[]) => new Set(items.map(partKey));
   if (facet === 'population') {
+    // An omitted population with a declared wildcard names the entire
+    // set. It is not a literal extra member of a list of places.
+    const allA = a.length === 1 && first.any === true && first.from === 'default';
+    const allB = b.length === 1 && b[0]?.any === true && b[0].from === 'default';
+    if (allA && allB) return 'equal';
+    if (allA) {
+      narrowed.push({ argument: first.argument ?? '', values: b.map((item) => item.value) });
+      return 'wider';
+    }
+    if (allB) return 'narrower';
     const sa = spell(a);
     const sb = spell(b);
     const aExtra = [...sa].some((v) => !sb.has(v));
@@ -290,9 +307,7 @@ function compareGroup(
     // same search even when the arguments contain the same relative words.
     if (pa !== undefined || pb !== undefined) return 'other';
   }
-  return valueOf(ia) === valueOf(ib) && (ia.from === 'host') === (ib.from === 'host')
-    ? 'equal'
-    : 'other';
+  return partKey(ia) === partKey(ib) ? 'equal' : 'other';
 }
 
 /**
@@ -300,8 +315,8 @@ function compareGroup(
  * compares the spans the calls ran with before any unresolved spelling — no clock is needed.
  */
 export function scopeRelation(
-  a: TurnCall,
-  b: TurnCall,
+  a: Pick<TurnCall, 'toolName' | 'arguments' | 'row' | 'scope'>,
+  b: Pick<TurnCall, 'toolName' | 'arguments' | 'row' | 'scope'>,
   tool: DeclaredTool | undefined,
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   _clock?: string,

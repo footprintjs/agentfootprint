@@ -8,6 +8,8 @@ export interface CoverageRow {
   readonly historyIndex?: number;
   readonly occurrenceKey?: string;
   readonly gap: boolean;
+  /** A field-specific scope judgment, linked only to this exact row. */
+  readonly search?: { readonly supported: boolean; readonly missing: readonly string[] };
 }
 
 const listed = (value: unknown): boolean => Array.isArray(value) && value.length > 0;

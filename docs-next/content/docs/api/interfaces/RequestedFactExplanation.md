@@ -4,7 +4,7 @@ title: RequestedFactExplanation
 
 # Interface: RequestedFactExplanation
 
-Defined in: [src/answer-validation/explanation/facts.ts:30](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/explanation/facts.ts#L30)
+Defined in: [src/answer-validation/explanation/facts.ts:31](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/explanation/facts.ts#L31)
 
 One display decision. A field's support never grants the whole answer Known.
 
@@ -14,7 +14,7 @@ One display decision. A field's support never grants the whole answer Known.
 
 > `readonly` `optional` **checkIndex?**: `number`
 
-Defined in: [src/answer-validation/explanation/facts.ts:37](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/explanation/facts.ts#L37)
+Defined in: [src/answer-validation/explanation/facts.ts:38](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/explanation/facts.ts#L38)
 
 Zero-based comparison in this report, when available.
 
@@ -24,7 +24,7 @@ Zero-based comparison in this report, when available.
 
 > `readonly` `optional` **lookup?**: `"returned"` \| `"unavailable"` \| `"failed"` \| `"no-lookup"` \| `"not-run"` \| `"no-match"`
 
-Defined in: [src/answer-validation/explanation/facts.ts:34](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/explanation/facts.ts#L34)
+Defined in: [src/answer-validation/explanation/facts.ts:35](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/explanation/facts.ts#L35)
 
 ***
 
@@ -32,7 +32,7 @@ Defined in: [src/answer-validation/explanation/facts.ts:34](https://github.com/f
 
 > `readonly` **status**: `"unknown"` \| `"unverified"` \| `"supported"` \| `"omitted"` \| `"contradiction"`
 
-Defined in: [src/answer-validation/explanation/facts.ts:31](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/explanation/facts.ts#L31)
+Defined in: [src/answer-validation/explanation/facts.ts:32](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/explanation/facts.ts#L32)
 
 ***
 
@@ -40,7 +40,7 @@ Defined in: [src/answer-validation/explanation/facts.ts:31](https://github.com/f
 
 > `readonly` **text**: `string`
 
-Defined in: [src/answer-validation/explanation/facts.ts:39](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/explanation/facts.ts#L39)
+Defined in: [src/answer-validation/explanation/facts.ts:40](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/explanation/facts.ts#L40)
 
 Plain text composed without the model's explanation or any diagnostic message.
 
@@ -50,7 +50,7 @@ Plain text composed without the model's explanation or any diagnostic message.
 
 > `readonly` `optional` **time?**: `"unknown"` \| `"supported"` \| `"contradiction"`
 
-Defined in: [src/answer-validation/explanation/facts.ts:35](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/explanation/facts.ts#L35)
+Defined in: [src/answer-validation/explanation/facts.ts:36](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/explanation/facts.ts#L36)
 
 ***
 
@@ -58,6 +58,6 @@ Defined in: [src/answer-validation/explanation/facts.ts:35](https://github.com/f
 
 > `readonly` **valueShown**: `boolean`
 
-Defined in: [src/answer-validation/explanation/facts.ts:33](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/explanation/facts.ts#L33)
+Defined in: [src/answer-validation/explanation/facts.ts:34](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/explanation/facts.ts#L34)
 
 True only when the text includes the supported number or boolean.

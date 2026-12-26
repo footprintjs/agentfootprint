@@ -1,11 +1,10 @@
-import { copyJson, ownData } from '../../../lib/boundedJson.js';
+import { ownData } from '../../../lib/boundedJson.js';
 import type { VerificationSetup, Verifier } from '../types.js';
-import { noteHostReader } from './enrollment.js';
+import { noteHostReader, enrollProjection } from './enrollment.js';
 import { servedFields } from './served.js';
 import { fieldSource, type Authority } from './source.js';
 
-/** @inline */
-type Kind = 'boolean' | 'text' | 'count' | 'measurement';
+import { fieldRequirements, accepts, type Kind, type Field } from './search.js';
 
 /** Trusted field requirements for one structured response, fixed before the model answers.
  * Bind the reader to the current authorized run, tool occurrence and data revision.
@@ -30,22 +29,14 @@ export interface ToolFieldVerificationOptions extends Authority {
   /** Stable, non-sensitive task ID used to pin the plan. */
   readonly task: string;
   /** One to 32 distinct non-sensitive top-level keys in replay order.
-   * Name each requirement with a key and its kind, 'boolean', 'text', 'count' or 'measurement'.
+   * A boolean or count must say where it comes from. Use `from: 'reading'`
+   * for direct values, or `from: 'search'` with trusted `asked` arguments
+   * for a tool that declares its search, or an exact list of place names
+   * for a tool that lists coverage. Only supply approved display names.
+   * `nothingFound` defaults to false for booleans and zero for counts.
+   * Change revision whenever the confirmed question changes.
    */
-  readonly fields: readonly { readonly key: string; readonly kind: Kind }[];
-}
-
-function accepts(kind: Kind, value: unknown) {
-  switch (kind) {
-    case 'count':
-      return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-    case 'measurement':
-      return typeof value === 'number' && Number.isFinite(value);
-    case 'boolean':
-      return typeof value === 'boolean';
-    case 'text':
-      return typeof value === 'string' && value.trim().length > 0;
-  }
+  readonly fields: readonly Field[];
 }
 
 function check(kind: Kind): Verifier {
@@ -87,40 +78,37 @@ export function toolFieldVerification<T = unknown>(
     'target',
   ]) as unknown as ToolFieldVerificationOptions;
   const { task, revision, allowed } = plan;
-  const { source, selector, witness } = fieldSource(plan);
+  const { required, searches } = fieldRequirements(plan.fields);
+  const { source, selector, witness } = fieldSource(plan, searches);
+  if (searches && source.mode !== 'tool')
+    throw new Error('Search verification requires a native tool.');
   if (
     (plan.projection !== undefined && plan.projection !== 'served') ||
     (plan.target !== undefined && plan.projection !== 'served')
   )
     throw new Error('Invalid verification projection.');
-  const fields = copyJson(plan.fields, 16384, true) as ToolFieldVerificationOptions['fields'];
-  if (!Array.isArray(fields) || !fields.length || fields.length > 32)
-    throw new Error('Invalid tool field list.');
-  const required = new Map<string, Kind>();
-  const obligations = fields.map((field) => {
-    const { key, kind } = ownData(field, ['key', 'kind']);
-    if (
-      typeof key !== 'string' ||
-      !/^[A-Za-z][A-Za-z0-9_.-]{0,47}$/u.test(key) ||
-      required.has(key) ||
-      key === 'agent' ||
-      key === 'verification' ||
-      (kind !== 'boolean' && kind !== 'text' && kind !== 'count' && kind !== 'measurement')
-    )
-      throw new Error('Invalid or repeated tool field.');
-    required.set(key, kind);
-    return { ...selector, kind, id: key, path: '/' + key };
-  });
+  const obligations = [...required].map(([key, kind]) => ({
+    ...selector,
+    kind,
+    id: key,
+    path: '/' + key,
+  }));
   if (plan.projection === 'served') {
-    return servedFields<T>(plan, source, required, (key, value) => {
-      const kind = required.get(key);
-      return kind !== undefined && accepts(kind, value);
-    });
+    return servedFields<T>(
+      plan,
+      source,
+      required,
+      (key, value) => {
+        const kind = required.get(key);
+        return kind !== undefined && accepts(kind, value);
+      },
+      undefined,
+      searches,
+    );
   }
-  noteHostReader(witness, source.mode);
   const kinds = [...new Set(required.values())];
   const verifiers = kinds.map(check);
-  return {
+  const setup: VerificationSetup<T> = {
     task,
     revision,
     obligations,
@@ -150,4 +138,14 @@ export function toolFieldVerification<T = unknown>(
         : proposed.disposition === 'checked-fail' && proposed.reason === 'differs-from-read';
     },
   };
+  if (searches && source.mode === 'tool')
+    return enrollProjection(setup, {
+      name: source.name,
+      fields: [],
+      allowed,
+      searches,
+      hostRead: true,
+    });
+  noteHostReader(setup, source.mode);
+  return setup;
 }

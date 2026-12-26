@@ -14,7 +14,7 @@ async function inspect(observed: unknown, claim: unknown, served: boolean, grant
     revision: 'r1',
     source: { mode: 'tool', name: 'status' },
     ...(served && { projection: 'served' as const }),
-    fields: [{ key: 'active', kind: 'boolean' }],
+    fields: [{ key: 'active', kind: 'boolean', from: 'reading' }],
     allowed: (id) => grant && (id === undefined || id === 'sample'),
     read: (occurrence) => ({
       occurrence,

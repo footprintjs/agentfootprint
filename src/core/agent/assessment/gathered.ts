@@ -8,6 +8,8 @@ export interface Gathered {
   readonly admit: (reason: AssessmentReason, witness: AssessmentPointer) => boolean;
   readonly fired: Map<AssessmentReason, AssessmentPointer[]>;
   readonly checked: CheckRan[];
+  compared?: true;
+  comparisonsTruncated?: true;
   support?: AnswerAssessment['support'];
   citations?: AnswerAssessment['citations'];
   timeScope?: AnswerAssessment['timeScope'];

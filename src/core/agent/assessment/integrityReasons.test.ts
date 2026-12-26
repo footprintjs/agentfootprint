@@ -13,7 +13,12 @@
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+import {
+  executeAnswerValidation,
+  resolveAnswerValidation,
+} from '../../../answer-validation/validate.js';
 
 import type { ContextError } from '../../../integrity/finding/types.js';
 import { integrityFindingRowOf } from '../../../integrity/finding/row.js';
@@ -79,7 +84,40 @@ const row = (finding: unknown, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-/** A record on which one check ran and fired nothing: the "consistent" baseline. */
+// Use a real comparison in both positive baselines. An intact return alone
+// cannot settle whether any part of the answer agrees with it.
+async function comparedReport(mode: 'observe' | 'enforce') {
+  const inventory = { a: 1 };
+  const { report } = await executeAnswerValidation(
+    JSON.stringify({ a: 1 }),
+    { parse: (value: unknown) => value },
+    resolveAnswerValidation<{ a: number }>({
+      id: 'inventory',
+      version: '1',
+      mode,
+      validate: (candidate) => ({
+        checks: [
+          {
+            id: 'quantity',
+            path: '/a',
+            comparedWith: { record: 'inventory', shows: 'support' },
+            disposition: candidate.a === inventory.a ? 'checked-pass' : 'checked-fail',
+          },
+        ],
+      }),
+    }),
+    undefined,
+    { conversationId: 'findings' },
+  );
+  return report;
+}
+
+let observed: Awaited<ReturnType<typeof comparedReport>>;
+beforeAll(async () => {
+  observed = await comparedReport('observe');
+});
+
+/** A matched value under observation supplies the "consistent" baseline. */
 const consistent = (
   ledger: readonly unknown[],
   keys: readonly CallOccurrenceKey[] = [callOccurrenceKey],
@@ -91,6 +129,7 @@ const consistent = (
   },
   turnNumber: 1,
   findingsLedger: ledger,
+  answerValidation: observed,
 });
 
 const fold = (state: Record<string, unknown>): AnswerAssessment =>
@@ -132,6 +171,13 @@ describe('CONTRACT — the table', () => {
 });
 
 describe('UNIT — each kind through the fold', () => {
+  it('a successful lookup alone leaves the answer unassessed', () => {
+    const a = fold({ ...consistent([]), answerValidation: undefined });
+    expect(a.standing).toBe('not-assessed');
+    expect(a.checked).toContainEqual(expect.objectContaining({ check: 'result-shape', ran: 1 }));
+    expect(a.reasons).toEqual([]);
+  });
+
   it('the baseline with no findings reads consistent, with no notes key', () => {
     const a = fold(consistent([]));
     expect(a.standing).toBe('consistent');
@@ -254,8 +300,8 @@ describe('UNIT — each kind through the fold', () => {
     expect(REASONS.map((r) => r.reason)).toHaveLength(new Set(REASONS.map((r) => r.reason)).size);
   });
 
-  it('a reason outranks a passed enforcing report: "known" never stands over a finding', () => {
-    const report = { status: 'passed', mode: 'enforce', candidateDigest: 'd', checks: [] };
+  it('a reason outranks a passed enforcing report: "known" never stands over a finding', async () => {
+    const report = await comparedReport('enforce');
     expect(fold({ ...consistent([]), answerValidation: report }).standing).toBe('known');
     const a = fold({ ...consistent([row('unsupported-claim')]), answerValidation: report });
     expect(a.standing).toBe('not-sure');
@@ -333,8 +379,8 @@ const RANK: Readonly<Record<AnswerAssessment['standing'], number>> = {
 };
 
 describe('PROPERTY — malformed rows never throw and never raise the standing', () => {
-  it('300 seeded ledgers, over each baseline standing', () => {
-    const report = { status: 'passed', mode: 'enforce', candidateDigest: 'd', checks: [] };
+  it('300 seeded ledgers, over each baseline standing', async () => {
+    const report = await comparedReport('enforce');
     const baselines: Record<string, unknown>[] = [
       { turnNumber: 1 },
       consistent([]),

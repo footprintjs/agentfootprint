@@ -1,6 +1,7 @@
 import { openHostReport, takeHostReport } from '../../../scripts/hostReport.js';
 import { refuseResumedConstraint } from './initialArgumentAdmission.js';
-import { callOccurrenceField } from '../../../../../lib/callOccurrence.js';
+import { servedRun } from '../../../../../answer-validation/verification/fields/live.js';
+import { callOccurrenceField, readCallOccurrenceKey } from '../../../../../lib/callOccurrence.js';
 import { batchAddress } from '../../../arguments/batchAddress.js';
 import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../../../types.js';
@@ -60,13 +61,9 @@ export function buildResumedInvocation(
 ): ResumedInvocation {
   const resolveSkillAdmission = buildResumedSkillAdmission(deps);
   const argumentRefusal = buildResumedArgumentRefusal(deps, links);
-  // Resolve a tool's declared credential (declare-and-push) and execute it,
-  // emitting the same credential.* events as the main loop. Used by the
-  // check-in RESUME path when a human APPROVES — the tool never ran at pause
-  // time (that's the whole point: consent BEFORE credentials + execute), so it
-  // runs now. Fail-closed: a blocked/failed credential surfaces to the model
-  // and the tool does NOT run. A tool that pauses again during an approved
-  // resume can't re-pause (resume returns void), so that is surfaced as an error.
+  // After approval, resolve credentials and run the paused tool for the first time.
+  // Emit the same credential events as the main loop. A blocked or failed credential
+  // prevents execution. A second pause is an error because resume returns void.
   //
   // `heldTo` names the consent gate a person approved this call through (a
   // check-in, an ask, or credential consent). Its arguments are then held to the request once more
@@ -329,6 +326,9 @@ export function buildResumedInvocation(
         const dispatch = beginDeclaredToolDispatch(scope, toolName);
         const startedAt = Date.now();
         const startedMonotonic = performance.now();
+        const live = servedRun(scope);
+        if (live?.plan.hostRead)
+          live.enter(toolName, toolCallId, readCallOccurrenceKey(occurrence) ?? undefined, args);
         result = await tool.execute(args, executionContext);
         returned = true;
         const captured = captureToolReturn(result, startedAt, startedMonotonic, dispatch);
