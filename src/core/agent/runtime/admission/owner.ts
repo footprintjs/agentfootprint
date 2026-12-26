@@ -40,6 +40,7 @@ import { providerTargets } from '../../providerTargets.js';
 import { assertInjectionDelivery } from '../../run/injectionDelivery.js';
 import type { RequestContext } from '../../../../identity/requestContext.js';
 import type { AgentContext } from '../contracts.js';
+import { leavesSignInOpen } from '../../../signInStillOpen.js';
 
 export function assertDeliverableRoles(this: Pick<AgentContext, 'configuration'>): void {
   assertInjectionDelivery(
@@ -197,7 +198,11 @@ export function prepareAgentRun(
   // so a thrown run clears in-flight live state + flips monitor status.
   // Deferral-safe: the reject-boundary terminal flush delivers error.fatal
   // before the rejection reaches the caller.
-  const terminalFailure = errorBridge({ dispatcher, getRunContext: getRunCtx });
+  const terminalFailure = errorBridge({
+    dispatcher,
+    getRunContext: getRunCtx,
+    asksAgain: () => leavesSignInOpen(getRunCtx().runId),
+  });
   if (deferredOpts !== undefined) {
     attachments.push({ recorder: terminalFailure.preserveFailureForDeferredCapture() });
     // The native queue flushes before finalization. Release any projection whose

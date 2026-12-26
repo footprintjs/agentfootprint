@@ -14,6 +14,7 @@ import type { AgentConfiguration } from '../configuration/types.js';
 import type { StepPlanFor } from '../../../../injection-engine/skillSteps.js';
 import type { buildToolResolver } from '../../stages/toolResolver.js';
 import { canQualifyProvenWindow } from '../provenWindow.js';
+import { leaveSignInOpen } from '../../../signInStillOpen.js';
 import { evidenceExemptArm } from '../routing/exemptArm.js';
 import type { buildSlots } from '../slots/buildSlots.js';
 
@@ -331,6 +332,7 @@ export function toolCallsFactory(environment: ToolCallsEnvironment) {
       // never allocates it.
       currentRun: () => environment.toolRunFacts(run),
       isRunRetired: () => run.retired,
+      leaveSignInOpen: (question) => leaveSignInOpen(run.context.runId, question),
       isOwnRun: () => run.own,
       answeredAsk: () => run.value.answeredAsk,
       // The time layer: each dispatched call files its `call` row, and the

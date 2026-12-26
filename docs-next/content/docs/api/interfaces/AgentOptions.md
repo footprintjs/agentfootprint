@@ -977,12 +977,12 @@ What the run does when a tool's DECLARED credential (`needs: { credential }`)
 comes back `authorization-required` — a person has to click a consent link
 before the tool can run. Default **`'pause'`** (8.6.0).
 
-- `'pause'` — the run stops at the block. `agent.run()` returns a pause
-  outcome whose `pauseData.authorization` carries `{ service, sessionId,
-  authorizationUrl }`; a `standingAgent` answers **202** with
-  `{ awaiting }`; `agent.resume(checkpoint)` re-resolves the credential and
-  runs the tool that was waiting. The model is never told, so it cannot
-  adapt around work that has not happened.
+- `'pause'` — the run stops: `agent.run()` returns a pause outcome with
+  `pauseData.authorization` (`{ service, sessionId, authorizationUrl }`), a `standingAgent`
+  answers **202** with `{ awaiting }`, and the model is never told. `agent.resume(checkpoint)`
+  re-resolves the credential and runs the waiting tool; before the person has signed in it
+  runs nothing and returns the same question with a new URL. `{ approved: false }` as the
+  answer is a "no": the tool does not run, and the model reads that they declined.
 - `'tell-model'` — the model reads a refusal naming the service (never the
   URL) and may route around the block. The turn still cannot report a clean
   completion: `agent.run()` raises `CredentialConsentRequiredError`, which

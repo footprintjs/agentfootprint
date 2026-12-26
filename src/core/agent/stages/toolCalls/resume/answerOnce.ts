@@ -8,8 +8,10 @@
  * spends the id where the answered consent requests are spent, before the call. A second resume is refused,
  * `'already-answered'`.
  *
- * A sign-in pause can be resumed although its call cannot run yet: the sign-in is not done, the credential provider
- * fails, or a permission refuses the call. The run goes on then, and what it does next must happen once, too:
+ * A sign-in pause that is resumed before the person has signed in is not used, and nothing goes on: the question is
+ * asked again (`core/signInStillOpen.ts`). It is over when its call runs, or when the person says no
+ * ({@link declineSignIn}). One more thing ends the call: a permission, or a tool that changed meanwhile, refuses it.
+ * The run goes on then, and what it does next must happen once, too:
  *
  *  - An agent that runs by itself has nothing after it. Its pause stays open: the person signs in, and the app
  *    resumes it again. But when the model calls another tool first, the pause is used up before the first call of
@@ -26,9 +28,11 @@ import {
   spendDecision,
   type DecisionLedger,
 } from '../../../../consentRequest.js';
+import { declinedResult } from '../../../../checkin.js';
 import { ResumeDecisionError, type ResumeRefusalGate } from '../../../../pause.js';
 import { refuseKnownSpent } from '../../../resumeAnswer.js';
 import type { AgentState } from '../../../types.js';
+import type { ResumedCallResult } from '../contracts/operations/resumedInvocation.js';
 
 type OnceOnlyGate = Extract<ResumeRefusalGate, 'input' | 'credential'>;
 
@@ -54,9 +58,15 @@ function recordIdOf(scope: TypedScope<AgentState>, gate: OnceOnlyGate): string |
   return requestId;
 }
 
+/** What a person said instead of signing in. The model reads the note. */
+export interface SignInDeclined {
+  readonly note?: string;
+}
+
 /**
  * Use the pause up, before its call runs. Call it again and nothing happens: the first use cleared the record.
  *
+ * @param approved `false` when the person declined, so a host can tell that the call did not run.
  * @throws ResumeDecisionError `'already-answered'` when an earlier resume used it, `'request-not-recorded'` when its
  * record cannot be read.
  */
@@ -65,6 +75,7 @@ export async function useAnswerOnce(
   ledger: DecisionLedger,
   gate: OnceOnlyGate,
   answer: AnswerConsumption | undefined,
+  approved = true,
 ): Promise<void> {
   const requestId = recordIdOf(scope, gate);
   if (requestId === undefined) {
@@ -72,7 +83,7 @@ export async function useAnswerOnce(
     return;
   }
   const { signal } = scope.$getEnv();
-  await spendDecision(ledger, { requestId, approved: true }, gate, signal, answer);
+  await spendDecision(ledger, { requestId, approved }, gate, signal, answer);
   scope.pausedRequest = undefined;
 }
 
@@ -85,6 +96,38 @@ export async function useAnswerOnce(
 export function refuseUsedSignIn(scope: TypedScope<AgentState>, ledger: DecisionLedger): void {
   const requestId = recordIdOf(scope, 'credential');
   if (requestId !== undefined) refuseKnownSpent(ledger, requestId, 'credential');
+}
+
+/**
+ * Read the answer to a sign-in as a "no": an object whose own `approved` is `false`, as `checkInDeclined()` makes it.
+ * Anything else says "I signed in", which only the credential provider can confirm.
+ *
+ * @throws ResumeDecisionError `'other-request'` when the "no" names another question than this one. A click that was
+ * meant for an earlier question must not close this one.
+ */
+export function readSignInDeclined(
+  scope: TypedScope<AgentState>,
+  input: unknown,
+): SignInDeclined | undefined {
+  if (typeof input !== 'object' || input === null) return undefined;
+  const own = (key: string): unknown => Object.getOwnPropertyDescriptor(input, key)?.value;
+  if (own('approved') !== false) return undefined;
+  const named = own('requestId');
+  if (named !== undefined && named !== recordIdOf(scope, 'credential'))
+    throw new ResumeDecisionError('other-request', 'credential');
+  const note = own('note');
+  return typeof note === 'string' && note !== '' ? { note } : {};
+}
+
+/** The person will not sign in: the pause is used up, the call does not run, and the model reads why. */
+export async function declineSignIn(
+  scope: TypedScope<AgentState>,
+  ledger: DecisionLedger,
+  declined: SignInDeclined,
+  answer: AnswerConsumption | undefined,
+): Promise<ResumedCallResult> {
+  await useAnswerOnce(scope, ledger, 'credential', answer, false);
+  return { result: declinedResult(declined.note) };
 }
 
 /**
@@ -122,7 +165,7 @@ export async function goOnFromSignIn(
 }
 
 /**
- * Before a batch: use up the sign-in pause this leg resumed too early, if it is still open. Only a leg that took an
+ * Before a batch: use up the sign-in pause whose call was refused in this leg, if it is still open. Only a leg that took an
  * answer can have one, so any other batch reads nothing here and waits for nothing (`undefined`).
  */
 export function useOpenSignIn(

@@ -95,6 +95,7 @@ import {
 import type { EnableNamespace, Runner } from './runner.js';
 import type { TeardownReason, ToolSessionTier } from '../tools/toolSessions.js';
 import { DEFAULT_PAUSE_REASON, pauseSegments } from './pauseRecord.js';
+import { isAskedAgain } from './signInStillOpen.js';
 
 export abstract class RunnerBase<
   TIn = unknown,
@@ -234,11 +235,9 @@ export abstract class RunnerBase<
     readonly binding: { readonly bindScope: RunRedaction['bindScope'] };
   } {
     const redaction = this.prepareRunRedaction(invocation, resumeLeg);
-    const getRunContext = () => invocation.context();
-    const dispatcher = this.dispatcher;
     const recorders = compositionRecorders(
-      dispatcher,
-      getRunContext,
+      this.dispatcher,
+      () => invocation.context(),
       redaction,
       extra,
       this.attachedRecorders,
@@ -525,8 +524,7 @@ export abstract class RunnerBase<
   /**
    * Inspect an executor result. On pause, emits `pause.request` and returns
    * a `RunnerPauseOutcome`. Otherwise returns `undefined` and the subclass
-   * continues its normal result-shape handling (string vs BranchResults vs
-   * Error).
+   * continues its normal result-shape handling (string, BranchResults, Error).
    *
    * Subclasses call this BEFORE their own type checks, so pause is never
    * misinterpreted as "unexpected result shape".
@@ -535,7 +533,9 @@ export abstract class RunnerBase<
     invocation: RunnerInvocation<TValues>,
     result: unknown,
   ): RunnerPauseOutcome | undefined {
-    if (!invocation.view.isPaused() || !isPaused(result)) return undefined;
+    // The engine paused, or the leg asks its sign-in question again (`signInStillOpen.ts`).
+    if (!isPaused(result) || !(invocation.view.isPaused() || isAskedAgain(result)))
+      return undefined;
     const rawCheckpoint = result.checkpoint;
     if (rawCheckpoint === undefined)
       throw new TypeError('The native paused result has no checkpoint');

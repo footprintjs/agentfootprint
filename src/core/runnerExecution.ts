@@ -18,6 +18,7 @@ import { createTypedScopeFactory } from 'footprintjs/advanced';
 
 import type { RunContext } from '../bridge/eventMeta.js';
 import { nativeEntryFor } from './runEntry.js';
+import { followResume, type ResumeFollower } from './signInStillOpen.js';
 
 /** Domain metadata only. The execution engine is the sole run-id and clock authority. */
 export type RunnerMetadata = Omit<RunContext, 'runId' | 'runStartMs'>;
@@ -215,7 +216,10 @@ export class RunnerExecution<T> {
 
   withRun<R>(body: (invocation: RunnerInvocation<T>) => R | Promise<R>): Promise<R> {
     const prior: { previous: RunnerSelection<T> | undefined } = { previous: this.selected() };
-    return this.lifecycle.withRun(async (run) => {
+    let resumed: ResumeFollower | undefined;
+    /** What `body` made of this leg, once it returned. */
+    let made: { readonly value: R } | undefined;
+    const leased = this.lifecycle.withRun(async (run) => {
       const view = this.lifecycle.view();
       if (view === undefined) throw new TypeError('The admitted native execution has no view');
       // Initialization, including any callback it invokes, is under native admission.
@@ -236,6 +240,9 @@ export class RunnerExecution<T> {
         },
         execute: (entry, setup, binding) => {
           metadata = metadataOf(binding?.metadata ?? this.defaults);
+          // Every runner resumes from a checkpoint it is given (`mode: 'fresh'`).
+          if (entry.kind === 'resume' && entry.mode === 'fresh')
+            resumed = followResume(entry.checkpoint);
           const execution = run.execute(nativeEntryFor(entry), {
             ...setup,
             onOrigin: (cells, origin) => {
@@ -247,19 +254,27 @@ export class RunnerExecution<T> {
               });
               this.byOrigin.set(origin, values);
               this.metadataByOrigin.set(origin, metadata);
+              resumed?.begin(origin.runId);
               return setup?.onOrigin?.(cells, origin);
             },
           });
           // A reference only: no reaction is attached, so nothing is scheduled.
           executions.set(run, execution);
-          return execution;
+          return resumed === undefined ? execution : resumed.result(execution);
         },
       };
       try {
-        return await body(invocation);
+        made = { value: await body(invocation) };
+        return made.value;
       } finally {
         prior.previous = undefined;
       }
+    });
+    // To the engine a resume that came too early is a failed run, so its lease rejects although `body` returned
+    // the question again (`signInStillOpen.ts`).
+    return leased.catch((error: unknown) => {
+      if (made !== undefined && resumed?.cameTooEarly(error) === true) return made.value;
+      throw error;
     });
   }
 

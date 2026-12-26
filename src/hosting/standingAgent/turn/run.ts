@@ -34,6 +34,7 @@ import {
 } from '../../answeredPause.js';
 import { type VerifiedIdentity } from '../../identityVerification.js';
 import { applyInputResponse, readAwaitingInput } from '../../../tools/inputRequest.js';
+import { conversationStillAsking } from '../../askedPause.js';
 import { describePause } from '../../pendingAsk.js';
 import { hostedTurnOf } from './port.js';
 import { identityForRequest, sessionArtifactScope } from '../identity/request.js';
@@ -484,10 +485,7 @@ export function createTurnRunner({
         const conversation =
           sessionId === undefined
             ? undefined
-            : output.awaitingInput !== undefined &&
-              output.awaitingInput.requestId === priorPause?.pending.awaitingInput?.requestId
-            ? priorPause.conversation
-            : completed.conversation;
+            : conversationStillAsking(output, priorPause) ?? completed.conversation;
         if (sessionId !== undefined && conversation) {
           await store.persist(
             sessionId,

@@ -4,7 +4,7 @@ title: StaleDecisionError
 
 # Class: StaleDecisionError
 
-Defined in: [src/core/pause.ts:306](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L306)
+Defined in: [src/core/pause.ts:308](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L308)
 
 The person answered about something the ask was not about.
 
@@ -41,7 +41,7 @@ artifact are all byte-identical to every earlier release.
 
 > **new StaleDecisionError**(`asked`, `answered`): `StaleDecisionError`
 
-Defined in: [src/core/pause.ts:313](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L313)
+Defined in: [src/core/pause.ts:315](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L315)
 
 #### Parameters
 
@@ -67,7 +67,7 @@ Defined in: [src/core/pause.ts:313](https://github.com/footprintjs/agentfootprin
 
 > `readonly` **answered**: `string`
 
-Defined in: [src/core/pause.ts:311](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L311)
+Defined in: [src/core/pause.ts:313](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L313)
 
 The artifact the ANSWER was chosen against.
 
@@ -77,7 +77,7 @@ The artifact the ANSWER was chosen against.
 
 > `readonly` **asked**: `string`
 
-Defined in: [src/core/pause.ts:309](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L309)
+Defined in: [src/core/pause.ts:311](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L311)
 
 The artifact the QUESTION was asked against.
 
@@ -99,7 +99,7 @@ Defined in: node\_modules/typescript/lib/lib.es2022.error.d.ts:24
 
 > `readonly` **code**: `"ERR_STALE_DECISION"`
 
-Defined in: [src/core/pause.ts:307](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L307)
+Defined in: [src/core/pause.ts:309](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L309)
 
 ***
 

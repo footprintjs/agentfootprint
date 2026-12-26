@@ -54,6 +54,8 @@ function newWorld() {
   return {
     paid: [] as string[],
     signedIn: false,
+    /** The bank's sign-in service does not answer. */
+    vaultDown: false,
     /** Fails the model call that comes after a tool ran. */
     modelDown: false,
     sessions: memorySessions(),
@@ -85,14 +87,16 @@ function model(world: World, tool = 'pay', after = 'noted'): LLMProvider {
 const vaultOf = (world: World) =>
   ({
     name: 'vault',
-    getCredential: async () =>
-      world.signedIn
+    getCredential: async () => {
+      if (world.vaultDown) throw new Error('the vault is down');
+      return world.signedIn
         ? { status: 'issued', credential: { kind: 'bearer', token: 'T' } }
         : {
             status: 'authorization-required',
             authorizationUrl: 'https://bank.example/authorize',
             sessionId: 's1',
-          },
+          };
+    },
   } as never);
 
 /** An agent that pays once its question is answered. It remembers used answers for itself alone. */
@@ -215,9 +219,12 @@ async function asked(door: Door, question: Question, build = payer) {
   const codes: (string | undefined)[] = [];
   agent.subscribe({ onRunErrorEvent: ({ event }) => void codes.push(event.code) });
   let sent = 0;
+  /** Send a message. What the page shows last then: a flow has no `result` of its own. */
   const say = async (content: string) => {
     agent.addMessage({ id: `u${(sent += 1)}`, role: 'user', content });
-    return (await agent.runAgent()).result as unknown;
+    await agent.runAgent();
+    const last = agent.messages[agent.messages.length - 1];
+    return last?.role === 'assistant' ? last.content : undefined;
   };
   await say('Pay it');
   expect(agent.pendingInterrupts).toHaveLength(1);
@@ -249,6 +256,33 @@ const questions: readonly (readonly [string, Question])[] = [
   ['a missing detail', missingDetail],
   ['a sign-in', signIn],
 ];
+
+/** Two agents behind one door: the first looks the invoice up behind a sign-in, the second pays what it hands over. */
+const flow: typeof payer = ((world: World, question: object) =>
+  Sequence.create()
+    .step(
+      'look-up',
+      Agent.create({
+        // Never down: only the paying agent's model fails.
+        provider: model(newWorld(), 'look_up', 'Pay it'),
+        model: 'mock',
+        credentials: vaultOf(world),
+        decisionLedger: inMemoryDecisionLedger(),
+      })
+        .system('bot')
+        .tool(
+          defineTool({
+            name: 'look_up',
+            description: 'Look the invoice up at the bank.',
+            inputSchema: { type: 'object', properties: {} },
+            execute: async () => 'invoice 7',
+            ...question,
+          } as never),
+        )
+        .build(),
+    )
+    .step('pay', payer(world, {}))
+    .build()) as never;
 
 describe.each(doors)('the guide’s code at %s', (name, door) => {
   it.each(questions)(
@@ -301,67 +335,62 @@ describe.each(doors)('the guide’s code at %s', (name, door) => {
     expect(agent.pendingInterrupts).toEqual([]);
   });
 
-  const keepsTheEarlyOne = name === 'streamHandler' || name === 'standingAgent';
-  it(`a sign-in answered too early ${
-    keepsTheEarlyOne ? 'keeps its question, and pays once when it is done' : 'has to be asked again'
-  }`, async () => {
-    const { world, agent, say, answer } = await asked(door, signIn);
-    await answerAsTheGuideSays(agent, answer);
-    expect(world.paid).toEqual([]);
-    expect(agent.pendingInterrupts).toHaveLength(1);
+  /** Who asks for the sign-in: one agent, or the first of two agents in a flow. `standingAgent` serves an agent only. */
+  const signIns: readonly (readonly [string, typeof payer])[] = [
+    ['an agent', payer],
+    ...(name === 'streamHandler' ? [['a flow', flow] as const] : []),
+  ];
 
-    world.signedIn = true;
-    await answerAsTheGuideSays(agent, answer);
-    expect(world.paid).toEqual(keepsTheEarlyOne ? ['invoice'] : []);
-    expect(agent.pendingInterrupts).toEqual([]);
-    if (!keepsTheEarlyOne) expect(await say('Pay it')).toBe('noted');
-    expect(world.paid).toEqual(['invoice']);
-  });
-});
+  it.each(signIns)(
+    'a sign-in of %s answered too early is asked again: nothing runs, and it pays once when it is done',
+    async (_who, build) => {
+      const { world, agent, codes, say, answer } = await asked(door, signIn, build);
+      await answerAsTheGuideSays(agent, answer);
+      expect(codes).toEqual([]);
+      expect(world.paid).toEqual([]);
+      const [again, ...others] = agent.pendingInterrupts;
+      expect(others).toEqual([]);
+      expect(again!.id).not.toBe(answer.interruptId);
 
-/** Two agents behind one door: the first looks the invoice up behind a sign-in, the second pays what it hands over. */
-const flow: typeof payer = ((world: World, question: object) =>
-  Sequence.create()
-    .step(
-      'look-up',
-      Agent.create({
-        // Never down: only the paying agent's model fails.
-        provider: model(newWorld(), 'look_up', 'Pay it'),
-        model: 'mock',
-        credentials: vaultOf(world),
-        decisionLedger: inMemoryDecisionLedger(),
-      })
-        .system('bot')
-        .tool(
-          defineTool({
-            name: 'look_up',
-            description: 'Look the invoice up at the bank.',
-            inputSchema: { type: 'object', properties: {} },
-            execute: async () => 'invoice 7',
-            ...question,
-          } as never),
-        )
-        .build(),
-    )
-    .step('pay', payer(world, {}))
-    .build()) as never;
+      world.signedIn = true;
+      await answerAsTheGuideSays(agent, { ...answer, interruptId: again!.id });
+      expect(world.paid).toEqual(['invoice']);
+      expect(agent.pendingInterrupts).toEqual([]);
+      expect(await say('Is it done?')).toBe('noted');
+      expect(world.paid).toEqual(['invoice']);
+    },
+  );
 
-it('a flow that went on without the sign-in: the same answer again is refused, and the payment ran once', async () => {
-  const { world, agent, say, answer } = await asked(streamDoor, signIn, flow);
-  world.modelDown = true;
-  await answerAsTheGuideSays(agent, answer); // too early: the flow goes on, pays, and then fails
-  expect(world.paid).toEqual(['invoice']);
-  expect(agent.pendingInterrupts).toHaveLength(1);
+  it.each(signIns)(
+    'a sign-in of %s that cannot be checked keeps its question: the same answer pays once later',
+    async (_who, build) => {
+      const { world, agent, codes, answer } = await asked(door, signIn, build);
+      world.signedIn = true;
+      world.vaultDown = true;
+      await answerAsTheGuideSays(agent, answer);
+      expect(codes).toHaveLength(1);
+      expect(world.paid).toEqual([]);
+      expect(agent.pendingInterrupts.map(({ id }) => id)).toEqual([answer.interruptId]);
 
-  world.modelDown = false;
-  world.signedIn = true;
-  await answerAsTheGuideSays(agent, answer);
-  expect(world.paid).toEqual(['invoice']);
-  expect(agent.pendingInterrupts).toEqual([]);
-  await say('Is it done?');
-  expect(agent.messages[agent.messages.length - 1]).toMatchObject({
-    role: 'assistant',
-    content: 'noted',
-  });
-  expect(world.paid).toEqual(['invoice']);
+      world.vaultDown = false;
+      await answerAsTheGuideSays(agent, answer);
+      expect(world.paid).toEqual(['invoice']);
+      expect(agent.pendingInterrupts).toEqual([]);
+    },
+  );
+
+  it.each(signIns)(
+    'a sign-in of %s answered with a "no" lets the question go, and the person can go on',
+    async (who, build) => {
+      const { world, agent, codes, say, answer } = await asked(door, signIn, build);
+      await answerAsTheGuideSays(agent, { ...answer, payload: { approved: false } });
+      expect(codes).toEqual([]);
+      expect(agent.pendingInterrupts).toEqual([]);
+      // In a flow a person decided that the next step runs without the look-up.
+      const paid = who === 'a flow' ? ['invoice'] : [];
+      expect(world.paid).toEqual(paid);
+      expect(await say('Never mind')).toBe('noted');
+      expect(world.paid).toEqual(paid);
+    },
+  );
 });

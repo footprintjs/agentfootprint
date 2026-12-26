@@ -258,11 +258,16 @@ Keep the interrupt on every other error: the question may still be open.
 - **An approval that names another request** ends in a `RUN_ERROR`. The right answer still
   works. `standingAgent` sends the code `ERR_RESUME_DECISION` with it, so do not let go of
   an interrupt because a `RUN_ERROR` carries that code.
-- **A sign-in that was not done yet:** send the same answer again when the person has
-  signed in. If the pause was
-  [used up in between](doc:identity-and-credentials#axis-2--consent-pause-or-tell-the-model),
-  the code above lets the interrupt go, and the person asks again in a new message. In a
-  flow the next steps may have run by then, so check them first.
+- **A sign-in that could not be checked**, because the credential provider failed: send the same
+  answer again later.
+
+**A sign-in that is not done yet is no error.** Nothing ran, and the run ends with the question
+again, as a new interrupt. The official client takes it over (`agent.pendingInterrupts`), so
+answer that one next: the id of the first interrupt is refused then (`ERR_UNKNOWN_INTERRUPT`).
+An interrupt never carries the sign-in link. Your app reads it from the pause that the host
+keeps, and has to hand over the new one, because the old link may have expired. The person can
+also say no: send the payload `{ approved: false }`
+([what happens then](doc:identity-and-credentials#when-the-person-comes-back)).
 
 ## Frontend tools
 

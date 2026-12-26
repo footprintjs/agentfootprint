@@ -6,7 +6,7 @@ title: pauseDemandsDecision
 
 > **pauseDemandsDecision**(`pauseData`): [`ConsentGate`](/docs/api/interfaces/ConsentGate) \| `undefined`
 
-Defined in: [src/core/pause.ts:240](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L240)
+Defined in: [src/core/pause.ts:242](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L242)
 
 ## Parameters
 

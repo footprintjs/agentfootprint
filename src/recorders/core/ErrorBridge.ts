@@ -13,7 +13,8 @@
  *          thinking…" forever) and downstream STATUS showed "ok". This
  *          re-dispatches one terminal typed event so every consumer
  *          reacts uniformly.
- * Emits:   agentfootprint.error.fatal (once per failed top-level run).
+ * Emits:   agentfootprint.error.fatal (once per failed top-level run, unless the
+ *          run failed only to ask its question again: `asksAgain`).
  *
  * Fires at the TOP LEVEL only — footprintjs `onRunFailed` is a run
  * boundary, not a per-stage event. Subflow errors propagate up and
@@ -51,6 +52,12 @@ export interface ErrorBridgeOptions {
   readonly getRunContext: () => RunContext;
   /** Use run-level wording when no provider-specific wording matches. */
   readonly fallback?: 'run';
+  /**
+   * Whether this run ends with its question asked again (`core/signInStillOpen.ts`). To the engine that is a
+   * failed run. To everybody else it is a pause, which `pause.request` reports: a live stream that heard
+   * `error.fatal` first would close before the question.
+   */
+  readonly asksAgain?: () => boolean;
 }
 
 export class ErrorBridge implements CombinedRecorder {
@@ -58,6 +65,7 @@ export class ErrorBridge implements CombinedRecorder {
   private readonly dispatcher: EventDispatcher;
   private readonly getRunContext: () => RunContext;
   private readonly fallback: ErrorBridgeOptions['fallback'];
+  private readonly asksAgain: ErrorBridgeOptions['asksAgain'];
   private projectedFailure?: FailureProjection;
   private readonly admittedError: EmitBridge;
 
@@ -66,6 +74,7 @@ export class ErrorBridge implements CombinedRecorder {
     this.id = options.id ?? 'agentfootprint.error-bridge';
     this.getRunContext = options.getRunContext;
     this.fallback = options.fallback;
+    this.asksAgain = options.asksAgain;
     // An admitted response may end with a clean native break. It has no
     // onRunFailed event, so forward its served terminal notification here,
     // under the emitting stage's actual identity and native observer order.
@@ -102,7 +111,7 @@ export class ErrorBridge implements CombinedRecorder {
   onRunFailed(event: FlowRunFailedEvent | DeferredPayloadSummary): void {
     const failure = isDeferredPayloadSummary(event) ? this.projectedFailure : projectFailure(event);
     this.clear();
-    if (failure === undefined) return;
+    if (failure === undefined || this.asksAgain?.() === true) return;
     const meta = buildEventMeta(
       { runtimeStageId: failure.runtimeStageId, subflowPath: failure.subflowPath },
       this.getRunContext(),

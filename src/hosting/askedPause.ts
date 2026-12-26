@@ -8,7 +8,9 @@ import { assistantToolTurn } from '../core/agent/stages/toolCalls/batch/assistan
 import { hasUnreadableRequest } from '../core/answerRecord.js';
 import { pausedStateOf } from '../core/consentPauseState.js';
 import { pausedRequestIdOf } from '../core/consentRequest.js';
-import type { ResumeRefusalGate } from '../core/pause.js';
+import { isSamePause } from '../core/signInStillOpen.js';
+import type { ResumeRefusalGate, RunnerPauseOutcome } from '../core/pause.js';
+import type { AgentRunCheckpoint } from '../core/runCheckpoint.js';
 import type { LLMMessage } from '../provider-contract/types.js';
 import type { PausedRun } from './types.js';
 
@@ -36,6 +38,23 @@ export function askedRequestOf(paused: PausedRun): string | undefined {
 export function hasDamagedRecord(paused: PausedRun): boolean {
   const gate = gateOf(paused);
   return (gate === 'input' || gate === 'credential') && hasUnreadableRequest(paused.checkpoint);
+}
+
+/**
+ * The conversation to keep for the question a resume came back with, when that is the one it was asked to answer:
+ * a form that is still missing a value, or a sign-in that is not done yet. The resume ran nothing then, so the
+ * runner has no conversation of its own to offer. `undefined` when the question is another one.
+ */
+export function conversationStillAsking(
+  outcome: RunnerPauseOutcome,
+  answered: PausedRun | undefined,
+): AgentRunCheckpoint | undefined {
+  if (answered === undefined) return undefined;
+  const form = outcome.awaitingInput?.requestId;
+  const stillAsking =
+    (form !== undefined && form === answered.pending.awaitingInput?.requestId) ||
+    isSamePause(outcome.checkpoint, answered.checkpoint);
+  return stillAsking ? answered.conversation : undefined;
 }
 
 /**

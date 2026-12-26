@@ -23,8 +23,12 @@ import {
   toolResultExecutionField,
 } from '../execution/outcomeField.js';
 import { typedEmit } from '../../../../../recorders/core/typedEmit.js';
-import type { ResumeCallFrame } from '../contracts/resumeFrames.js';
-import type { ResumedInvocation } from '../contracts/operations/resumedInvocation.js';
+import type { ResumeSignInFrame } from '../contracts/resumeFrames.js';
+import type {
+  ResumedCallResult,
+  ResumedInvocation,
+} from '../contracts/operations/resumedInvocation.js';
+import type { SignInDeclined } from './answerOnce.js';
 import type { ToolMiddlewareOperations } from '../contracts/operations/middleware.js';
 import type { ToolArtifactsOperations } from '../contracts/operations/artifacts.js';
 import type { ToolLimitsOperations } from '../contracts/operations/limits.js';
@@ -43,6 +47,11 @@ interface ResumeCredentialLinks {
   readonly endCall: ToolResourcesOperations['endCall'];
   readonly resolveTool: ReturnType<typeof buildToolResolver>;
   readonly resolveCredentialAndExecute: ResumedInvocation['resolveCredentialAndExecute'];
+  /** The person will not sign in: use the pause up, and say what the model reads (`answerOnce.ts`). */
+  readonly decline: (
+    scope: TypedScope<AgentState>,
+    declined: SignInDeclined,
+  ) => Promise<ResumedCallResult>;
   /** The call is over, run or not: what becomes of the saved pause as the run goes on (`answerOnce.ts`). */
   readonly goOn: (scope: TypedScope<AgentState>) => Promise<void>;
   readonly afterMoment: ToolMiddlewareOperations['afterMoment'];
@@ -74,7 +83,7 @@ export function buildResumeCredential(
 ) {
   const resumeCredential = async (
     scope: TypedScope<AgentState>,
-    frame: ResumeCallFrame,
+    frame: ResumeSignInFrame,
   ): Promise<void> => {
     const { toolName, toolCallId, startMs } = frame;
     const occurrence = callOccurrenceField(frame.callOccurrenceKey);
@@ -89,8 +98,10 @@ export function buildResumeCredential(
     /** What the call's `execute` saw — its script row reads it. */
     const scriptSeen: ResumedCallFacts = { ...occurrence };
     try {
-      const dispatched =
-        taken?.kind === 'copied'
+      const dispatched: ResumedCallResult =
+        frame.declined !== undefined
+          ? await links.decline(scope, frame.declined)
+          : taken?.kind === 'copied'
           ? await links.resolveCredentialAndExecute(
               scope,
               resolved,

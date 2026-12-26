@@ -1,0 +1,20 @@
+---
+type: security
+bump: minor
+---
+**A flow now waits until the sign-in is done.** When a tool waited for a sign-in (`needs.credential`) and the pause was resumed before the person had signed in, a flow of several agents (`Sequence`, `workflow`, `graph` and the others) went on to its next step without the call that waited. If that step was a payment, it paid without the look-up before it. It was the same when the `credentials` provider was down. Now nothing runs: no tool, no model call, no next step, and the question stays open. The rule is the same for an agent that runs by itself.
+
+**This changes what `resume()` does with a sign-in pause:**
+
+- **Too early:** it returns the same question again, with the provider's new link in `pauseData.authorization`. Before, the model read that the sign-in was missing and could go on with something else, and `resume()` of an agent that runs by itself rejected with `CredentialConsentRequiredError` when its model gave up. The old and the new checkpoint are of one question: the first one that is used closes both.
+- **The `credentials` provider fails:** it rejects with the code `ERR_SIGN_IN_NOT_CHECKED` and the provider's error as the `cause`. The saved pause stays open. Before, the model read that error and the run went on.
+- **"No" is new:** resume with `{ approved: false }`, and a `note` if you like. The call does not run, the model reads that the person declined, and the pause is used up. A flow goes on to its next step then, as it does after a declined check-in. Before, the value was ignored.
+
+What to know when you upgrade:
+
+- Show the question whenever `resume()` returns one, and use its new link: the old one may have expired. `standingAgent` and `streamHandler` answer an early click with the question again and keep it, for every `durability`. Over AG-UI it is a new interrupt, so the page answers that one next. The interrupt does not carry the link: your app hands it over, as it did for the first one.
+- Code that caught `CredentialConsentRequiredError` around `resume()` to ask again gets the question as the result instead. `run()` with `onAuthorizationRequired: 'tell-model'` still raises that error.
+- Your own `pipeVia()` or `join` function between two steps runs again on every `resume()`, also on one that came too early.
+- A chart that you resume with your own `FlowChartExecutor` cannot return the question. Its `resume()` rejects with the code `ERR_SIGN_IN_STILL_OPEN`, nothing ran, and the pause you hold is still open.
+- Pauses saved by an earlier release follow the new rule. Update every server that can resume the same pause: one that still runs an earlier release goes on too early and does not know the "no", as before.
+- Not changed: a permission that refuses the call when the person comes back ends the call, and a flow goes on. When a check-in or an `ask` is approved and the call then needs a sign-in, the model reads that it is missing, as before.

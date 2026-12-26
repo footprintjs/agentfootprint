@@ -57,8 +57,10 @@ export function finalizeResult(
   // success rather than remove it. So the turn raises, carrying the URL to
   // the caller — the party that can actually act on it. Under the default
   // `'pause'` this is unreachable for the first block (the run pauses and
-  // `detectPause` returned above); it still fires if a RESUME found consent
-  // ungranted and the model then finished the turn on its own.
+  // `detectPause` returned above), and for a sign-in that is resumed too early
+  // (it is asked again). It still fires when the resume of ANOTHER question
+  // (a check-in, an `ask`) found consent ungranted, which cannot ask then, and
+  // the model finished the turn on its own.
   if (invocation.value.consentOutstanding.size > 0) {
     const [record] = [...invocation.value.consentOutstanding.values()];
     if (record) {

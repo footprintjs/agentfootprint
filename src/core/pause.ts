@@ -182,17 +182,19 @@ export function isAskPause(
  * Both are answered with `checkInApproved()` / `checkInDeclined()`, built from
  * the paused request so the decision names it (`ResumeDecisionError`).
  *
- * Everything else — `pauseHere()` / `askHuman()`, and the 3LO credential-consent
- * pause — is NOT a consent gate in this sense: there the human's answer either
- * IS the tool's result or is ignored entirely, and any value is accepted.
+ * Everything else is NOT a consent gate in this sense, and any value is accepted.
+ * After `pauseHere()` / `askHuman()` the human's answer IS the tool's result. On
+ * the 3LO credential-consent pause only a "no" is read (`approved: false`): any
+ * other value asks the credential provider whether the person signed in.
  */
 export type ConsentGateKind = 'checkIn' | 'ask';
 
 /**
  * What a refused resume was paused on: a consent gate, or one of the library's own two questions whose
  * answer is no decision — `'input'` (a missing detail the inputs layer asked for) and `'credential'` (a
- * sign-in the person finishes elsewhere). Those two are refused only as `'already-answered'`, or as
- * `'request-not-recorded'` when the record that counts their use cannot be read.
+ * sign-in the person finishes elsewhere). Those two are refused only as `'already-answered'`, as
+ * `'request-not-recorded'` when the record that counts their use cannot be read, and a sign-in as
+ * `'other-request'` when it is answered with a "no" that names another request.
  */
 export type ResumeRefusalGate = ConsentGateKind | 'input' | 'credential';
 
@@ -274,8 +276,8 @@ export function pauseDemandsDecision(pauseData: unknown): ConsentGate | undefine
  *
  * A plain `askHuman()` / `pauseHere()` pause never raises this: there the
  * human's answer IS the tool's result, so any value is accepted. The 3LO
- * credential-consent pause never raises it either — it re-asks the provider and
- * ignores the input by design.
+ * credential-consent pause never raises it either: it re-asks the provider,
+ * unless the input is a "no" (`approved: false`).
  */
 /**
  * The person answered about something the ask was not about.

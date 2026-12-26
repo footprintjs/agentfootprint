@@ -1,6 +1,8 @@
+import type { RunnerPauseOutcome } from '../../core/pause.js';
 import type { AgentRunCheckpoint } from '../../core/runCheckpoint.js';
 import { AGENT_CHECKPOINT_VERSION } from '../../core/runCheckpointTypes.js';
 import { closedConversation } from '../answeredPause.js';
+import { conversationStillAsking } from '../askedPause.js';
 import type { ThreadBinding } from '../protocolAdapter.js';
 import type { SessionLifecycle } from '../types.js';
 import type { Held, AcceptedStreamTurn, StreamRunner } from './types.js';
@@ -19,6 +21,19 @@ export async function settleClosed(
   return held.closed === undefined
     ? held
     : { ...held, prior: await closedConversation(held.closed.paused, { runner, store }) };
+}
+
+/** The conversation to store beside a pause: the earlier one when its question is still open, else the runner's. */
+export function conversationAtPause(
+  turn: AcceptedStreamTurn<unknown>,
+  outcome: RunnerPauseOutcome,
+  recordRunId: string | undefined,
+): AgentRunCheckpoint {
+  return (
+    conversationStillAsking(outcome, turn.held.paused) ??
+    turn.runner.checkpoint?.() ??
+    noConversation(turn, recordRunId, turn.thread?.identity)
+  );
 }
 
 /**

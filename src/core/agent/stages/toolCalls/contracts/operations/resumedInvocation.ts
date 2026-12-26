@@ -56,6 +56,7 @@ export type ResumedInvocationDeps = Pick<
   | 'toolMiddleware'
   | 'clearConsentOutstanding'
   | 'reportConsentOutstanding'
+  | 'leaveSignInOpen'
   | 'time'
   | 'negativeClaimsArmed'
   | 'sourceEvidenceConfig'

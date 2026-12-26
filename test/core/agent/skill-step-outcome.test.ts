@@ -725,20 +725,15 @@ describe('every resume door asks the same rule', () => {
     expect(toolMessage(agent, 't2')).toContain('declined');
   });
 
-  it('credential door, the resumed call did not run (the credential failed): the step holds silently', async () => {
-    let asked = 0;
+  it('credential door, the resumed call did not run (the person said no): the step holds silently', async () => {
     const vault: CredentialProvider = {
       id: 'test-3lo',
-      getCredential: () => {
-        asked += 1;
-        if (asked === 1)
-          return Promise.resolve({
-            status: 'authorization-required',
-            authorizationUrl: 'https://idp.example.test/authorize',
-            sessionId: 'sess',
-          });
-        return Promise.reject(new Error('token exchange failed'));
-      },
+      getCredential: () =>
+        Promise.resolve({
+          status: 'authorization-required',
+          authorizationUrl: 'https://idp.example.test/authorize',
+          sessionId: 'sess',
+        }),
     };
     const lookup = statusTool('lookup', envelope('success', 'order 42'), {
       needs: { credential: 'billing', mode: 'user', scopes: ['orders.read'] },
@@ -749,10 +744,9 @@ describe('every resume door asks the same rule', () => {
     );
     const paused = await agent.run({ message: 'refund' });
     expect(isPaused(paused)).toBe(true);
-    await agent.resume((paused as { checkpoint: never }).checkpoint, undefined as never);
-    expect(asked).toBe(2);
+    await agent.resume((paused as { checkpoint: never }).checkpoint, { approved: false } as never);
     stoppedAt(agent, advanced, held);
-    expect(toolMessage(agent, 't2')).toContain("credential error for 'billing'");
+    expect(toolMessage(agent, 't2')).toContain('declined');
   });
 
   it('check-in door: an approved call whose tool writes an unknown status word advances, naming it', async () => {

@@ -468,7 +468,8 @@ export async function resumeLeg(
     if (invocation.value.resources?.answer.consumed === true) {
       if (invocation.previous !== undefined) invocation.previous.value.pendingQuestion = undefined;
     } else {
-      invocation.value.pendingQuestion = questionBefore;
+      // A fresh runner knows of no question before this leg. When the leg asked it again, that one is open.
+      invocation.value.pendingQuestion = questionBefore ?? invocation.value.pendingQuestion;
       if (invocation.previous !== undefined)
         invocation.previous.value.pendingQuestion = questionBefore;
     }

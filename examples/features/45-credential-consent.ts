@@ -15,6 +15,9 @@
  * `ask` already ride. The caller gets the URL. The model gets nothing, because
  * there is nothing it can usefully do.
  *
+ * The question stays open until the call can run or the person says no. "Done"
+ * clicked too early runs nothing, and `resume()` returns the question again.
+ *
  * **The URL is a bearer capability.** It carries a session-correlating `state`
  * parameter: whoever holds it can complete the consent flow. So it goes to the
  * caller and to nobody else — this example proves it by grepping the whole
@@ -45,7 +48,7 @@ export const meta: ExampleMeta = {
   title: 'Credentials — 3LO consent pauses the run instead of asking the model',
   group: 'features',
   description:
-    'A declared credential comes back authorization-required. The run PAUSES and the caller receives the consent URL on the pause outcome; the model is never told, because it cannot click a link. After consent, resume() re-resolves the credential and runs the tool that was waiting — same run, work actually done. The URL is a bearer capability and appears in no snapshot, narrative, event or recording.',
+    'A declared credential comes back authorization-required. The run PAUSES and the caller receives the consent URL on the pause outcome; the model is never told, because it cannot click a link. Resumed too early, nothing runs and the question comes back. After consent, resume() re-resolves the credential and runs the tool that was waiting — same run, work actually done. A "no" ({ approved: false }) ends the question without the call. The URL is a bearer capability and appears in no snapshot, narrative, event or recording.',
   defaultInput: 'pay invoice INV-42',
   providerSlots: ['default'],
   tags: ['feature', 'identity', 'credentials', 'oauth', 'security', 'pause', 'human-in-the-loop'],
@@ -94,6 +97,14 @@ export async function run(input: string, provider?: LLMProvider): Promise<unknow
       ],
     });
 
+  const declining = (): LLMProvider =>
+    mock({
+      replies: [
+        { content: 'paying', toolCalls: [{ id: 'c1', name: 'pay_invoice', args: { id: 'INV-7' } }] },
+        { content: 'I did not pay INV-7: you chose not to sign in.', toolCalls: [] },
+      ],
+    });
+
   // ── Default mode: 'pause' ────────────────────────────────────────
   const agent = Agent.create({ provider: picked(), model: 'mock', maxIterations: 4, credentials: vault })
     .tools([payInvoice])
@@ -115,9 +126,15 @@ export async function run(input: string, provider?: LLMProvider): Promise<unknow
     ?.history;
   const toolMessagesAtPause = (historyAtPause ?? []).filter((m) => m.role === 'tool').length;
 
+  // ── "Done" is clicked too early: nothing runs, and the question comes back. ──
+  // In a flow no next step runs either. Show it again: its link is the new one.
+  const early = paused ? await agent.resume(first.checkpoint, undefined) : first;
+  const askedAgain = isPaused(early) && !toolRan;
+
   // ── The person consents, out of band. Resume the SAME run. ───────
+  // The first checkpoint and the new one are of one question: either works, once.
   consentGranted = true;
-  const answer = paused ? await agent.resume(first.checkpoint, undefined) : first;
+  const answer = isPaused(early) ? await agent.resume(early.checkpoint, undefined) : early;
 
   // ── The security guarantee, measured over everything a consumer sees ──
   const recording = JSON.stringify(recorder.toRecording());
@@ -128,6 +145,18 @@ export async function run(input: string, provider?: LLMProvider): Promise<unknow
     JSON.stringify(agent.getLastNarrativeEntries()),
   ].join('');
   const urlInAnyTrace = everything.includes('st_7c1a_SESSION');
+
+  // ── "No, I won't sign in" is an answer too: the call does not run ──
+  consentGranted = false;
+  let declinedAnswer: unknown = '(not run)';
+  {
+    const other = Agent.create({ provider: declining(), model: 'mock', maxIterations: 4, credentials: vault })
+      .tools([payInvoice])
+      .build();
+    const question = await other.run({ message: input });
+    if (isPaused(question))
+      declinedAnswer = await other.resume(question.checkpoint, { approved: false, note: 'not today' });
+  }
 
   // ── The other mode: the model adapts, the turn still cannot lie ──
   let tellModelOutcome = '(not run)';
@@ -178,12 +207,16 @@ export async function run(input: string, provider?: LLMProvider): Promise<unknow
     callerReceived: block,
     // 3. The model was told nothing: no tool result existed at pause time.
     toolMessagesShownToModelAtPause: toolMessagesAtPause,
-    // 4. After consent, the SAME run finished the work.
+    // 4. "Done" before the sign-in was done ran nothing and asked again.
+    askedAgain,
+    // After consent, the SAME run finished the work.
     toolRan,
     answer,
     // 5. And the URL is in none of the artifacts a viewer or log would get.
     urlInAnyTrace, // false
-    // 6. The compat mode is honest too.
+    // 6. A "no" ends the question: the call did not run, and the model says so.
+    declinedAnswer,
+    // 7. The compat mode is honest too.
     tellModelOutcome,
   };
 }

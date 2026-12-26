@@ -2,12 +2,8 @@ import type { buildCallStart } from './callStart.js';
 import type { buildDispatchContext } from '../batch/dispatchContext.js';
 import type { buildToolCredentialsOperations } from './credentialsOperations.js';
 import type { CallCredentialInput } from '../contracts/invocationInputs.js';
-import {
-  type AuthorizationRequiredMode,
-  consentQuestion,
-  CONSENT_PAUSE_KEY,
-  modelRefusal,
-} from '../../../../../identity/consent.js';
+import { type AuthorizationRequiredMode, modelRefusal } from '../../../../../identity/consent.js';
+import { signInQuestion } from '../../../../signInStillOpen.js';
 import type { CallArguments, CallResultCell } from '../contracts/callCells.js';
 import type { buildToolScriptsOperations } from '../evidence/scriptsOperations.js';
 import type { InputsDispatch } from '../contracts/inputsDispatch.js';
@@ -194,16 +190,14 @@ export async function admitToolCredential(
         // describePause hands it to the caller as `PendingAsk`.
         // `CONSENT_PAUSE_KEY` is what lets `pause.request` withhold
         // the URL from the event stream by name.
-        return {
-          toolCallId: frame.tc.id,
-          toolName: frame.tc.name,
-          question: consentQuestion(frame.need.credential, frame.tc.name),
-          [CONSENT_PAUSE_KEY]: {
+        return signInQuestion(
+          { toolCallId: frame.tc.id, toolName: frame.tc.name },
+          {
             service: frame.need.credential,
             authorizationUrl: cred.authorizationUrl,
             sessionId: cred.sessionId,
           },
-        };
+        );
       }
       // `'tell-model'`: the model reads a refusal naming the service
       // and never the URL, and may route around the block. The turn

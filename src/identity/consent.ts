@@ -29,7 +29,9 @@
  * - `'pause'` (default) — the run stops at the block. `agent.run()` returns a
  *   pause outcome, a host answers 202 with `{ awaiting }`, and
  *   `agent.resume(checkpoint)` re-resolves the credential and runs the tool
- *   that was waiting. The model is never told; nothing is fabricated.
+ *   that was waiting. Resumed before the person has signed in, it runs nothing
+ *   and returns the question again (`core/signInStillOpen.ts`). The model is
+ *   never told; nothing is fabricated.
  * - `'tell-model'` — the model reads {@link modelRefusal} and may route around
  *   the block. The turn still cannot report a clean completion: it raises
  *   `CredentialConsentRequiredError`.

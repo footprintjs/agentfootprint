@@ -423,17 +423,24 @@ describe('scenario — an AG-UI frontend runs an agentfootprint agent', () => {
     return { interruptId: interrupt!.id, status: 'resolved' as const, payload: 'done' };
   }
 
-  it('a sign-in answered before it is done: the same page answers again when it is, and talks on', async () => {
+  it('a sign-in answered before it is done: the page gets the question again, answers that one, and talks on', async () => {
     const world = { signedIn: false, modelDown: false };
     const { host, paid } = payingAfterSignIn(world);
     const client = frontend(host);
     const answer = await askedToSignIn(client);
+    const [asked] = client.pendingInterrupts;
     await client.runAgent({ resume: [answer] });
     expect(paid).toEqual([]);
-    expect(client.pendingInterrupts.map(({ id }) => id)).toEqual([answer.interruptId]);
+    const [again] = client.pendingInterrupts;
+    expect(client.pendingInterrupts).toHaveLength(1);
+    expect({ ...again, id: asked!.id }).toEqual(asked);
+    // The earlier question is no longer the one the thread waits on.
+    await expect(frontend(host).runAgent({ resume: [answer] })).rejects.toThrow(
+      'ERR_UNKNOWN_INTERRUPT',
+    );
 
     world.signedIn = true;
-    await client.runAgent({ resume: [answer] });
+    await client.runAgent({ resume: [{ ...answer, interruptId: again!.id }] });
     expect(paid).toEqual(['invoice']);
     expect(client.pendingInterrupts).toEqual([]);
     client.addMessage({ id: 'u2', role: 'user', content: 'is it done?' });
