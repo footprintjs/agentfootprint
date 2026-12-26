@@ -110,6 +110,8 @@ export interface ResumedInvocationLinks {
     scope: TypedScope<AgentState>,
     endWith: (error: Error) => void,
   ) => Promise<void>;
+  /** Refuse a sign-in pause that this process knows was used (`resume/answerOnce.ts`). */
+  readonly refuseUsedSignIn: (scope: TypedScope<AgentState>) => void;
   readonly searchFunnel: ReturnType<typeof buildSearchCoverage>;
   readonly runFactsOf: ToolResourcesOperations['runFactsOf'];
   readonly programOfCall: ToolScriptsOperations['programOfCall'];

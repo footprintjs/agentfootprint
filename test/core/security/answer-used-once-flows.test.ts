@@ -290,9 +290,9 @@ describe.each(FLOWS)('a saved sign-in pause in %s', (name, build) => {
     state.trouble = 'the vault is down';
     const refused = (await refusalOf(resume())) as Error;
     expect(refused).toMatchObject({ code: 'ERR_SIGN_IN_NOT_CHECKED' });
-    // The provider's own words are for the app's log, and stay out of the message.
+    // The provider's own error can hold a secret, so it is not handed on.
     expect(refused.message).not.toContain('the vault is down');
-    expect(refused.cause).toEqual(new Error('the vault is down'));
+    expect(refused).not.toHaveProperty('cause');
     expect(ran()).toEqual({ lookup: 0, log: 0, pay: 0 });
     expect(models()).toBe(before);
 

@@ -332,7 +332,7 @@ export function toolCallsFactory(environment: ToolCallsEnvironment) {
       // never allocates it.
       currentRun: () => environment.toolRunFacts(run),
       isRunRetired: () => run.retired,
-      leaveSignInOpen: (question) => leaveSignInOpen(run.context.runId, question),
+      leaveSignInOpen: (question, signal) => leaveSignInOpen(run.context.runId, question, signal),
       isOwnRun: () => run.own,
       answeredAsk: () => run.value.answeredAsk,
       // The time layer: each dispatched call files its `call` row, and the

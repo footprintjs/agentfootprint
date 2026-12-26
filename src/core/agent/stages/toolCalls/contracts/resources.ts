@@ -57,7 +57,7 @@ export interface ToolResourcesPort {
    * End this run with its sign-in question still open: the error to throw, and
    * the note that `resume()` asks the question again (`core/signInStillOpen.ts`).
    */
-  readonly leaveSignInOpen: (question: SignInQuestion) => Error;
+  readonly leaveSignInOpen: (question: SignInQuestion, signal: AbortSignal | undefined) => Error;
   readonly currentRun?: () => {
     readonly runContext?: import('../../../../../bridge/eventMeta.js').RunContext;
     readonly runId: string;

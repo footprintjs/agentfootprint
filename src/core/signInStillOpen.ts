@@ -16,7 +16,7 @@
  * and the pause it holds can be resumed again.
  *
  * THE LINK: whoever holds the authorization URL can finish the sign-in (`identity/consent.ts`), and an error that is
- * thrown inside a chart reaches the engine's record and, in development, the console. So the error never carries it.
+ * thrown inside a chart reaches the console and every recorder. So the error never carries it.
  * The question is kept here, for as long as that resume is in flight, and is read only where it goes back to the
  * caller.
  */
@@ -33,7 +33,13 @@ export interface SignInQuestion {
 
 /** A resume in flight. `left` is set when it ends because its sign-in is not done yet. */
 interface ResumedLeg {
-  left?: { readonly error: Error; readonly question: SignInQuestion };
+  left?: {
+    readonly error: Error;
+    readonly question: SignInQuestion;
+    readonly signal: AbortSignal | undefined;
+    /** Whether the question goes back to the caller, once {@link goesBack} has decided it. */
+    asks?: boolean;
+  };
 }
 
 /** The resumes in flight, by run id. A flow and all its members have one. An entry goes when its resume settles. */
@@ -59,7 +65,11 @@ export function signInQuestion(
  * The run `runId` ends with this question still open: note it for the runner that resumed it, and make the error
  * that ends the run. The error has no link.
  */
-export function leaveSignInOpen(runId: string, question: SignInQuestion): Error {
+export function leaveSignInOpen(
+  runId: string,
+  question: SignInQuestion,
+  signal: AbortSignal | undefined,
+): Error {
   const error = Object.assign(
     new Error(
       `[resume] the sign-in for '${question[CONSENT_PAUSE_KEY].service}' is not done yet, so ` +
@@ -70,13 +80,22 @@ export function leaveSignInOpen(runId: string, question: SignInQuestion): Error 
   );
   error.name = 'SignInStillOpenError';
   const leg = legs.get(runId);
-  if (leg !== undefined) leg.left = { error, question };
+  if (leg !== undefined) leg.left = { error, question, signal };
   return error;
 }
 
-/** Whether the run `runId` ends with its sign-in question still open. That is no failure to report. */
+/** Whether the run `runId` ends with its sign-in question asked again. That is no failure to report. */
 export function leavesSignInOpen(runId: string): boolean {
-  return legs.get(runId)?.left !== undefined;
+  return goesBack(legs.get(runId));
+}
+
+/**
+ * Whether this resume asks its question again. Not when the caller left, or the time was up, in that very moment: then
+ * it is a failed run. Decided once, so what is reported and what `resume()` does always agree.
+ */
+function goesBack(leg: ResumedLeg | undefined): boolean {
+  if (leg?.left === undefined) return false;
+  return (leg.left.asks ??= leg.left.signal?.aborted !== true);
 }
 
 /**
@@ -105,7 +124,7 @@ export function followResume(checkpoint: FlowchartCheckpoint): ResumeFollower {
         },
         (error: unknown) => {
           end();
-          if (leg.left === undefined || !cameTooEarly(error)) throw error;
+          if (leg.left === undefined || !cameTooEarly(error) || !goesBack(leg)) throw error;
           return askedAgain(checkpoint, leg.left.question);
         },
       ),

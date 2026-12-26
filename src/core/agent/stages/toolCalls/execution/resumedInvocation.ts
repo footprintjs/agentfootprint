@@ -60,10 +60,9 @@ export function buildResumedInvocation(
 ): ResumedInvocation {
   const resolveSkillAdmission = buildResumedSkillAdmission(deps);
   const argumentRefusal = buildResumedArgumentRefusal(deps, links);
-  // Resolve a tool's declared credential (declare-and-push) and execute it,
-  // emitting the same credential.* events as the main loop. The tool never ran
-  // at pause time (consent comes BEFORE credentials + execute), so it runs now.
-  // Fail-closed: without its credential the tool does NOT run (`resumedCredential.ts`).
+  // Resolve a tool's declared credential and execute it, emitting the same credential.* events as the
+  // main loop. The tool never ran at pause time (consent comes BEFORE credentials + execute), so it runs
+  // now. Fail-closed: without its credential the tool does NOT run (`resumedCredential.ts`).
   // A tool that pauses again during a resume can't re-pause: that is surfaced as an error.
   //
   // `heldTo` names the consent gate a person approved this call through (a
@@ -187,7 +186,9 @@ export function buildResumedInvocation(
           toolName,
           iteration,
           emitSecurity,
-          heldTo === 'credential' ? { toolCallId, endWith } : undefined,
+          heldTo === 'credential'
+            ? { toolCallId, refuseUsed: () => links.refuseUsedSignIn(scope), endWith }
+            : undefined,
         ),
       );
       if (!credentials.ok) return { result: credentials.result, error: true };

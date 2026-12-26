@@ -3,7 +3,8 @@
  *
  * To the engine a resume that came too early is a run that failed. Nobody outside may notice: a live viewer sees the
  * question again and no failure. The link is a bearer capability (whoever holds it can finish the sign-in), so it
- * goes to the caller and nowhere else: no event, snapshot, narrative, recording or console line.
+ * goes to the caller and nowhere else: no event, recorder, snapshot, narrative, recording or console line. A
+ * provider that fails can put the link, or a secret of its own, on its error. That error goes nowhere at all.
  */
 import { inspect } from 'node:util';
 
@@ -13,6 +14,7 @@ import { leavesSignInOpen } from '../../../src/core/signInStillOpen.js';
 import {
   Agent,
   defineTool,
+  inMemoryDecisionLedger,
   isPaused,
   Loop,
   Parallel,
@@ -40,7 +42,15 @@ const calls = (world: World, tool: string): LLMProvider => ({
   },
 });
 
-const newWorld = () => ({ signedIn: false, down: false, links: 0, models: 0, ran: [] as string[] });
+const newWorld = () => ({
+  signedIn: false,
+  down: false,
+  links: 0,
+  models: 0,
+  ran: [] as string[],
+  /** Runs while a resume waits for the credential provider. */
+  asked: undefined as (() => Promise<void>) | undefined,
+});
 type World = ReturnType<typeof newWorld>;
 
 const agentFor = (world: World, tool: string, { needs = true, options = {} } = {}) =>
@@ -50,7 +60,13 @@ const agentFor = (world: World, tool: string, { needs = true, options = {} } = {
     credentials: {
       name: 'vault',
       getCredential: async () => {
-        if (world.down) throw new Error('the vault is down');
+        await world.asked?.();
+        if (world.down)
+          throw Object.assign(new Error('the vault is down'), {
+            authorizationUrl: `https://bank.example/authorize?state=${SECRET}`,
+            config: { data: `client_secret=${SECRET}` },
+            cause: new Error(SECRET),
+          });
         return world.signedIn
           ? { status: 'issued', credential: { kind: 'bearer', token: 'T' } }
           : {
@@ -79,7 +95,8 @@ const agentFor = (world: World, tool: string, { needs = true, options = {} } = {
 
 interface Watched {
   run(input: { message: string }): Promise<unknown>;
-  resume(checkpoint: Checkpoint, input?: unknown): Promise<unknown>;
+  resume(checkpoint: Checkpoint, input?: unknown, options?: object): Promise<unknown>;
+  attach(recorder: object): unknown;
   on(type: '*', listener: (event: { type: string; payload: object; meta: Meta }) => void): unknown;
   getSnapshot(): unknown;
   /** An agent has one, a flow has none. */
@@ -147,30 +164,50 @@ async function pausedRun(build: (world: World) => unknown) {
   const asked = await runner.run({ message: 'go' });
   if (!isPaused(asked)) throw new Error('the run did not ask');
   const first = events.splice(0);
-  return { world, runner, printed, events, first, recording, asked: asked as RunnerPauseOutcome };
+  const raw: unknown[] = [];
+  runner.attach(rawRecorder(raw));
+  /** Everything that somebody else than the caller can see. */
+  const surfaces = () => ({
+    events: [first, events],
+    recorder: raw,
+    snapshot: runner.getSnapshot(),
+    narrative: runner.getLastNarrativeEntries?.(),
+    recording: recording.toRecording(),
+    console: printed,
+  });
+  return { world, runner, events, first, raw, surfaces, asked: asked as RunnerPauseOutcome };
+}
+
+/** Keeps every event of the engine as it comes. */
+const rawRecorder = (into: unknown[]) => ({
+  id: 'raw',
+  ...Object.fromEntries(
+    [
+      ...['onRunStart', 'onRunEnd', 'onRunFailed', 'onStageStart', 'onStageEnd', 'onStageExecuted'],
+      ...['onRead', 'onWrite', 'onCommit', 'onEmit', 'onError', 'onPause', 'onResume'],
+      ...['onNext', 'onDecision', 'onFork', 'onSelected', 'onSubflowEntry', 'onSubflowExit'],
+    ].map((hook) => [hook, (event: unknown) => void into.push([hook, event])]),
+  ),
+});
+
+function expectNoSecretIn(surfaces: object): void {
+  for (const [name, surface] of Object.entries(surfaces))
+    expect(everything(surface), `${name} has the secret`).not.toContain(SECRET);
 }
 
 afterEach(() => void vi.restoreAllMocks());
 
 describe.each(RUNNERS)('a sign-in that is not done yet, asked by %s', (_name, build) => {
   it('goes back to the caller with the new link, and the link is nowhere else', async () => {
-    const { runner, printed, events, first, recording, asked } = await pausedRun(build);
+    const { runner, raw, surfaces, asked } = await pausedRun(build);
     const again = (await runner.resume(stored(asked.checkpoint))) as RunnerPauseOutcome;
     expect(isPaused(again)).toBe(true);
     expect(linkOf(asked)).toContain(`${SECRET}_1`);
     for (const from of [again, again.checkpoint]) expect(linkOf(from)).toContain(`${SECRET}_2`);
     // One link, and it is the one that works now.
     expect(JSON.stringify(again.checkpoint).split(SECRET)).toHaveLength(2);
-
-    const surfaces = {
-      events: [first, events],
-      snapshot: runner.getSnapshot(),
-      narrative: runner.getLastNarrativeEntries?.(),
-      recording: recording.toRecording(),
-      console: printed,
-    };
-    for (const [name, surface] of Object.entries(surfaces))
-      expect(everything(surface), `${name} has the link`).not.toContain(SECRET);
+    expect(raw.length).toBeGreaterThan(0);
+    expectNoSecretIn(surfaces());
   });
 
   it('is a pause to a live viewer, and no failure', async () => {
@@ -188,11 +225,11 @@ describe.each(RUNNERS)('a sign-in that is not done yet, asked by %s', (_name, bu
   });
 
   it('that cannot be checked is a failure to a live viewer, and no question', async () => {
-    const { world, runner, events, asked } = await pausedRun(build);
+    const { world, runner, events, surfaces, asked } = await pausedRun(build);
     world.down = true;
-    await expect(runner.resume(stored(asked.checkpoint))).rejects.toMatchObject({
-      code: 'ERR_SIGN_IN_NOT_CHECKED',
-    });
+    const refused = await runner.resume(stored(asked.checkpoint)).catch((error: unknown) => error);
+    expect(refused).toMatchObject({ code: 'ERR_SIGN_IN_NOT_CHECKED' });
+    expectNoSecretIn({ ...surfaces(), refused });
     const seen = events.map(({ type }) => type);
     expect(seen.filter((type) => type === 'agentfootprint.error.fatal')).toHaveLength(1);
     expect(seen).not.toContain('agentfootprint.pause.request');
@@ -210,6 +247,92 @@ describe.each(RUNNERS)('a sign-in that is not done yet, asked by %s', (_name, bu
     expect(seen).not.toContain('agentfootprint.error.fatal');
     expect(seen).not.toContain('agentfootprint.pause.request');
   });
+});
+
+it.each(RUNNERS)(
+  'a caller who leaves gets the question or an error, and a live viewer the same, asked by %s',
+  async (_name, build) => {
+    const { runner, events, asked } = await pausedRun(build);
+    const ended = { asked: 0, failed: 0 };
+    // The caller leaves one step later each time: before the provider was asked, after it answered, and so on.
+    for (let steps = 0; steps < 40; steps += 1) {
+      events.length = 0;
+      const caller = new AbortController();
+      const resumed = runner
+        .resume(stored(asked.checkpoint), undefined, { signal: caller.signal })
+        .then(isPaused, () => false);
+      for (let step = 0; step < steps; step += 1) await Promise.resolve();
+      caller.abort(new Error('the caller left'));
+      const again = await resumed;
+      ended[again ? 'asked' : 'failed'] += 1;
+      const terminal = events
+        .map(({ type }) => type)
+        .filter((type) => /(pause\.request|error\.fatal)$/.test(type));
+      expect(terminal, `after ${steps} steps`).toEqual([
+        again ? 'agentfootprint.pause.request' : 'agentfootprint.error.fatal',
+      ]);
+    }
+    expect(ended.asked).toBeGreaterThan(0);
+    expect(ended.failed).toBeGreaterThan(0);
+  },
+);
+
+it.each([
+  ['the person signed in', undefined],
+  ['the person said no', { approved: false }],
+])('is not asked again when another resume used it meanwhile: %s', async (_what, answer) => {
+  for (const down of [false, true]) {
+    const world = newWorld();
+    // One agent has one run at a time, so the other resume is another agent's, with the same ledger.
+    const options = { decisionLedger: inMemoryDecisionLedger() };
+    const [agent, other] = [1, 2].map(
+      () => agentFor(world, 'look_up', { options }) as unknown as Watched,
+    ) as [Watched, Watched];
+    const asked = (await agent.run({ message: 'go' })) as RunnerPauseOutcome;
+    world.asked = async () => {
+      world.asked = undefined;
+      world.signedIn = answer === undefined;
+      await other.resume(stored(asked.checkpoint), answer);
+      world.signedIn = false;
+      world.down = down;
+    };
+    await expect(agent.resume(stored(asked.checkpoint))).rejects.toMatchObject({
+      reason: 'already-answered',
+      gate: 'credential',
+    });
+    expect(world.ran).toEqual(answer === undefined ? ['look_up'] : []);
+  }
+});
+
+it('a used question comes back once more with a ledger of your own, and is refused after the sign-in', async () => {
+  const world = newWorld();
+  const spent = new Set<string>();
+  const decisionLedger = {
+    spend: (id: string) => !spent.has(id) && spent.add(id).has(id),
+    isSpent: (id: string) => spent.has(id),
+  };
+  const flow = Sequence.create()
+    .step('first', agentFor(world, 'look_up', { options: { decisionLedger } }))
+    .step('next', pays(world))
+    .build() as unknown as Watched;
+  const asked = (await flow.run({ message: 'go' })) as RunnerPauseOutcome;
+  await flow.resume(stored(asked.checkpoint), { approved: false });
+  expect(world.ran).toEqual(['pay']);
+
+  expect(isPaused(await flow.resume(stored(asked.checkpoint)))).toBe(true);
+  world.signedIn = true;
+  await expect(flow.resume(stored(asked.checkpoint))).rejects.toMatchObject({
+    reason: 'already-answered',
+  });
+  expect(world.ran).toEqual(['pay']);
+});
+
+it('an agent that asked again says that a person must answer', async () => {
+  const world = newWorld();
+  const agent = agentFor(world, 'look_up');
+  const asked = (await agent.run({ message: 'go' })) as RunnerPauseOutcome;
+  await agent.resume(stored(asked.checkpoint), undefined as never);
+  expect(await agent.assessment()).toMatchObject({ standing: 'ask' });
 });
 
 it('an agent that asked again still knows its conversation', async () => {

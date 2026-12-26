@@ -30,7 +30,7 @@ describe('followResume', () => {
     const before = structuredClone(checkpoint);
     const resumed = followResume(checkpoint);
     resumed.begin('r2');
-    const error = leaveSignInOpen('r2', question);
+    const error = leaveSignInOpen('r2', question, undefined);
     expect(leavesSignInOpen('r2')).toBe(true);
     const result = (await resumed.result(Promise.reject(error))) as { checkpoint: object };
     expect(isAskedAgain(result)).toBe(true);
@@ -42,6 +42,25 @@ describe('followResume', () => {
     expect(resumed.cameTooEarly(error)).toBe(true);
     // The note goes with the leg.
     expect(leavesSignInOpen('r2')).toBe(false);
+  });
+
+  it('is a failed run when the caller left in that very moment, and says so every time', async () => {
+    const caller = new AbortController();
+    const resumed = followResume(asked('r1'));
+    resumed.begin('r6');
+    const error = leaveSignInOpen('r6', question, caller.signal);
+    caller.abort();
+    expect(leavesSignInOpen('r6')).toBe(false);
+    await expect(resumed.result(Promise.reject(error))).rejects.toBe(error);
+
+    // Decided already: the caller who leaves later changes nothing.
+    const late = new AbortController();
+    const second = followResume(asked('r1'));
+    second.begin('r7');
+    const open = leaveSignInOpen('r7', question, late.signal);
+    expect(leavesSignInOpen('r7')).toBe(true);
+    late.abort();
+    expect(isAskedAgain(await second.result(Promise.reject(open)))).toBe(true);
   });
 
   it('passes every result and every other error through, and keeps no note', async () => {
@@ -59,7 +78,7 @@ describe('followResume', () => {
     // Too early, and then something else broke: that is a failure.
     const third = followResume(asked('r1'));
     third.begin('r5');
-    leaveSignInOpen('r5', question);
+    leaveSignInOpen('r5', question, undefined);
     await expect(third.result(Promise.reject(other))).rejects.toBe(other);
     expect(['r3', 'r4', 'r5'].some(leavesSignInOpen)).toBe(false);
   });
@@ -67,7 +86,7 @@ describe('followResume', () => {
 
 describe('leaveSignInOpen', () => {
   it('makes an error that says what to do, and never has the link', () => {
-    const error = leaveSignInOpen('nobody follows this run', question);
+    const error = leaveSignInOpen('nobody follows this run', question, undefined);
     expect(error).toMatchObject({ name: 'SignInStillOpenError', code: 'ERR_SIGN_IN_STILL_OPEN' });
     expect(error.message).toContain("the sign-in for 'bank' is not done yet, so 'pay' did not run");
     expect(error.message).toContain('{ approved: false }');

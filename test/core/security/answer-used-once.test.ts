@@ -493,7 +493,8 @@ describe('a sign-in', () => {
     const asked = await askedBy(agent);
     state.down = new Error('the vault is down');
     const refused = await agent.resume(stored(asked), undefined as never).catch((e: unknown) => e);
-    expect(refused).toMatchObject({ code: 'ERR_SIGN_IN_NOT_CHECKED', cause: state.down });
+    expect(refused).toMatchObject({ code: 'ERR_SIGN_IN_NOT_CHECKED' });
+    expect(refused).not.toHaveProperty('cause');
     expect((refused as Error).message).not.toContain('the vault is down');
     expect(ran()).toEqual({ pay: 0, log: 0 });
     expect(read).toHaveLength(1);
