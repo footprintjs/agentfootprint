@@ -13,6 +13,7 @@ import { Agent, defineTool, inMemoryDecisionLedger, type DecisionLedger } from '
 import {
   memorySessions,
   standingAgent,
+  type DurabilityMode,
   type PendingAsk,
   type SessionLifecycle,
 } from '../../src/hosting/index.js';
@@ -49,13 +50,14 @@ interface World {
   readonly pay: ReturnType<typeof vi.fn>;
   readonly model: { down: boolean };
   readonly sent: (readonly LLMMessage[])[];
-  readonly bank: { signedIn: boolean };
+  /** `down`: the bank's sign-in service does not answer. */
+  readonly bank: { signedIn: boolean; down: boolean; link: string };
 }
 const newWorld = (): World => ({
   pay: vi.fn(() => 'paid'),
   model: { down: false },
   sent: [],
-  bank: { signedIn: false },
+  bank: { signedIn: false, down: false, link: 'https://bank.example/authorize' },
 });
 
 interface Kind {
@@ -109,14 +111,16 @@ const signIn: Kind = {
         decisionLedger,
         credentials: {
           name: 'vault',
-          getCredential: async () =>
-            world.bank.signedIn
+          getCredential: async () => {
+            if (world.bank.down) throw new Error('the vault is down');
+            return world.bank.signedIn
               ? { status: 'issued', credential: { kind: 'bearer', token: 'T' } }
               : {
                   status: 'authorization-required',
-                  authorizationUrl: 'https://bank.example/authorize',
+                  authorizationUrl: world.bank.link,
                   sessionId: 's1',
-                },
+                };
+          },
         },
       },
     ),
@@ -129,9 +133,11 @@ async function serve(
   world: World,
   sessions: SessionLifecycle,
   ledger?: DecisionLedger,
+  durability: DurabilityMode = 'exit',
 ) {
   const host = inProcessHost();
-  const handle = await standingAgent({ agent: kind.agent(world, ledger), sessions, host });
+  const agent = kind.agent(world, ledger);
+  const handle = await standingAgent({ agent, sessions, host, durability });
   const send = (input: string, decision?: unknown) =>
     host.deliver({ input, sessionId: 's', ...(decision !== undefined && { decision }) });
   return { send, close: () => handle.close() };
@@ -248,20 +254,89 @@ describe.each([
   });
 });
 
-it('a sign-in that is not done yet leaves the stored question open: done, the next answer pays once', async () => {
-  const world = newWorld();
-  const sessions = memorySessions();
-  const server = await serve(signIn, world, sessions);
-  const awaiting = await asked(server, world);
-  world.bank.signedIn = false;
-  expect(await server.send('', signIn.answer(awaiting))).toMatchObject({
-    code: 'ERR_CREDENTIAL_CONSENT_REQUIRED',
+describe.each<DurabilityMode>(['exit', 'async', 'sync'])('a sign-in, durability: %s', (mode) => {
+  /** A server whose person was asked to sign in, and did not. */
+  async function waiting() {
+    const world = newWorld();
+    const sessions = memorySessions();
+    const server = await serve(signIn, world, sessions, undefined, mode);
+    const { awaiting } = await server.send('pay it');
+    if (awaiting === undefined) throw new Error('the run did not ask');
+    const stored = async () => readStoredSession((await sessions.hydrate('s'))!).waiting;
+    return { world, server, awaiting, stored, before: (await stored())! };
+  }
+
+  it('that is not done yet is asked again and stored: done, the next answer pays once', async () => {
+    const { world, server, awaiting, stored, before } = await waiting();
+    world.bank.link = 'https://bank.example/authorize?again';
+    const again = await server.send('', signIn.answer(awaiting));
+    expect(again.error).toBeUndefined();
+    // The question as it was, with the link that works now.
+    expect(JSON.stringify(again.awaiting)).toContain('?again');
+    expect(JSON.stringify(again.awaiting).replace('?again', '')).toBe(JSON.stringify(awaiting));
+    expect(await stored()).toMatchObject({
+      pending: again.awaiting,
+      conversation: before.conversation,
+    });
+    expect(world.sent).toHaveLength(1);
+    expect(world.pay).not.toHaveBeenCalled();
+
+    world.bank.signedIn = true;
+    expect((await server.send('', signIn.answer(awaiting))).output).toBe('paid it');
+    expect(world.pay).toHaveBeenCalledTimes(1);
+    expect((await server.send('is it done?')).output).toBe('noted');
+    await server.close();
   });
+
+  it('that cannot be checked is an error, and the stored question stays as it was', async () => {
+    const { world, server, awaiting, stored, before } = await waiting();
+    world.bank.signedIn = true;
+    world.bank.down = true;
+    const refused = await server.send('', signIn.answer(awaiting));
+    expect(refused.error).toContain("the sign-in for 'bank' could not be checked");
+    expect(refused.error).not.toContain('the vault is down');
+    expect(await stored()).toEqual(before);
+    expect(world.sent).toHaveLength(1);
+
+    world.bank.down = false;
+    expect((await server.send('', signIn.answer(awaiting))).output).toBe('paid it');
+    expect(world.pay).toHaveBeenCalledTimes(1);
+    await server.close();
+  });
+
+  it('answered with a "no" is over: nothing is paid, and the conversation goes on', async () => {
+    const { world, server, stored } = await waiting();
+    const { output } = await server.send('', { approved: false, note: 'not today' });
+    expect(output).toContain('paid it'); // The words of this test's model. It read the "no":
+    const read = world.sent[1]!.filter(({ role }) => role === 'tool');
+    expect(read.map(({ content }) => content)).toEqual([expect.stringContaining('not today')]);
+    expect(await stored()).toBeUndefined();
+    world.bank.signedIn = true;
+    expect(await server.send('', signIn.answer({} as never))).toMatchObject({
+      code: 'ERR_NO_PENDING_ASK',
+    });
+    expect((await server.send('is it done?')).output).toBe('noted');
+    expect(world.pay).not.toHaveBeenCalled();
+    await server.close();
+  });
+});
+
+it('a "no" to a sign-in is kept as a "no" when the run fails after it', async () => {
+  const world = newWorld();
+  const server = await serve(signIn, world, memorySessions());
+  await server.send('pay it');
+  world.model.down = true;
+  const failed = await server.send('', { approved: false, note: 'not today' });
+  expect(failed.error).toContain('the model is down');
+
+  world.model.down = false;
+  expect((await server.send('is it done?')).output).toBe('noted');
+  // The model reads that the person declined, and not that the payment may have run.
+  const read = world.sent[world.sent.length - 1]!.filter(({ role }) => role === 'tool');
+  expect(read.map(({ content }) => content)).toEqual([
+    expect.stringContaining('declined by human'),
+  ]);
   expect(world.pay).not.toHaveBeenCalled();
-  expect(readStoredSession((await sessions.hydrate('s'))!).waiting).toBeDefined();
-  world.bank.signedIn = true;
-  expect((await server.send('', signIn.answer(awaiting))).output).toBe('paid it');
-  expect(world.pay).toHaveBeenCalledTimes(1);
   await server.close();
 });
 

@@ -24,10 +24,18 @@ An answered check-in or ask spends its request before the call. A missing detail
 
 - **A missing detail:** when an answer to its question is accepted, before the batch runs or the library asks again (`../batch/execute.ts`).
 - **A sign-in:** at the last moment before the waiting tool runs, after its credential was issued (`../execution/resumedInvocation.ts`).
-- **A sign-in whose call did not run, for an agent that runs by itself** (the sign-in is still missing, the credential provider failed, a permission refused the call): not yet. Nothing ran, so the pause stays open: the person signs in and the app resumes it again. When the model calls another tool first, the pause is used up before the first call of that batch (`useOpenSignIn`). Resuming the first pause after that would run the later calls twice.
-- **A sign-in whose call did not run, for a member of a flow:** when the waiting call is over, because the flow goes on to its next step (`goOnFromSignIn`). Resuming the first pause after that would run the next steps twice, whatever the model did. The sign-in is asked for again when the model calls the tool again, or in a new run, which runs the whole flow again.
+- **A sign-in answered with a "no"** (`approved: false`): at once, before the model reads that the person declined (`declineSignIn`).
+- **A sign-in that is not done yet, or cannot be checked** (the credential provider failed): not used. Nothing ran and nothing goes on, in a flow too. See the next section.
+- **A sign-in whose call a permission refused, for an agent that runs by itself** (or the tool changed meanwhile): not yet. Nothing ran, so the pause stays open. When the model calls another tool first, the pause is used up before the first call of that batch (`useOpenSignIn`). Resuming the first pause after that would run the later calls twice.
+- **A sign-in whose call a permission refused, for a member of a flow:** when the waiting call is over, because the flow goes on to its next step (`goOnFromSignIn`). Resuming the first pause after that would run the next steps twice, whatever the model did. The sign-in is asked for again when the model calls the tool again, or in a new run, which runs the whole flow again.
 
 A sign-in pause that this process knows was used is refused before its credential is asked for (`refuseUsedSignIn`), so nobody is sent to sign in for a pause that no sign-in can continue. A record that is there but cannot be read is refused at once, too (`'request-not-recorded'`). Only a pause without any record is an older one, answered as before and not counted.
+
+## A sign-in that is not done yet is asked again
+
+A sign-in question is over only when its call can go ahead, or when the person says no. Resumed before that, no tool runs, no model is called, and a flow does not reach its next step, which can be a payment. `../execution/resumedCredential.ts` ends the leg with an error, and `core/signInStillOpen.ts` turns that error into the same question with the provider's new link, at the runner whose `resume()` was called. An app that resumes a chart with its own `FlowChartExecutor` has no such runner: its `resume()` rejects with `ERR_SIGN_IN_STILL_OPEN`, and the pause it holds stays open. When the provider fails, `resume()` rejects with `ERR_SIGN_IN_NOT_CHECKED` (in a `graph()`, on the `cause` of its error), and the pause stays open.
+
+Two limits. An app's own `pipeVia()` of a `Sequence` or `join` of a `graph()` runs again on every resume, also on one that came too early. And only the sign-in's own question works like this: when a check-in or an `ask` is approved and the call then needs a sign-in, the approval is used already and this step cannot ask a second question, so the model reads the refusal as before, and a flow goes on to its next step. It is the same after a missing detail.
 
 ## The plain door marks a person's typed answer
 

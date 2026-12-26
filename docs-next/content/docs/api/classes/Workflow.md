@@ -234,7 +234,7 @@ minimal meta. Library events remain reserved under `agentfootprint.*`.
 
 > **getCommitCount**(): `number`
 
-Defined in: [src/core/RunnerBase.ts:334](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L334)
+Defined in: [src/core/RunnerBase.ts:333](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L333)
 
 Zero during preparation before native origin; never the preceding run's count.
 
@@ -252,7 +252,7 @@ Zero during preparation before native origin; never the preceding run's count.
 
 > **getLastSnapshot**(`options?`): `RuntimeSnapshot` & `object` \| `undefined`
 
-Defined in: [src/core/RunnerBase.ts:156](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L156)
+Defined in: [src/core/RunnerBase.ts:157](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L157)
 
 Returns the footprintjs snapshot from the most recent run. The snapshot is
 the CANONICAL STRUCTURE: nodes, edges, executionTree, runtimeStageId,
@@ -305,7 +305,7 @@ getter — what it computes on is the live run (`liveSnapshot`).
 
 > **getSnapshot**(`options?`): `RuntimeSnapshot` & `object` \| `undefined`
 
-Defined in: [src/core/RunnerBase.ts:311](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L311)
+Defined in: [src/core/RunnerBase.ts:310](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L310)
 
 Alias for `getLastSnapshot()` that mirrors `FlowChartExecutor.getSnapshot()`
 so consumers (lens, playground, ExplainableShell) can read the live or
@@ -339,7 +339,7 @@ redaction policy, the placeholder where a selected value was.
 
 > **getSpec**(): `FlowChart`
 
-Defined in: [src/core/RunnerBase.ts:357](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L357)
+Defined in: [src/core/RunnerBase.ts:356](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L356)
 
 Return the footprintjs FlowChart for this runner — the canonical
 design-time blueprint. STABLE REFERENCE across calls (`getSpec()
@@ -371,7 +371,7 @@ instead; this getter must remain a thin cache-read.
 
 > **getUIGroup**\<`T`\>(): `T` \| `undefined`
 
-Defined in: [src/core/RunnerBase.ts:393](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L393)
+Defined in: [src/core/RunnerBase.ts:392](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L392)
 
 Return the consumer-shaped UI group for this composition — produced
 by invoking the consumer's `groupTranslator` (if attached) with this
@@ -406,7 +406,7 @@ supply the `GroupMetadata` for their composition kind. This method
 
 > **getUIGroupWith**\<`T`\>(`override`): `T` \| `undefined`
 
-Defined in: [src/core/RunnerBase.ts:437](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L437)
+Defined in: [src/core/RunnerBase.ts:436](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L436)
 
 Translate this runner's group metadata with a CALLER-SUPPLIED
 translator that overrides the runner's own default. Used by

@@ -1393,7 +1393,9 @@ refuses a decision already used. That ledger lives in memory: it grows by one id
 per answered request for as long as the process runs, and a restart forgets it.
 
 The same holds for a pause that waited for a missing detail the inputs layer
-asked for, or for a sign-in: the call it waited for runs once.
+asked for, or for a sign-in: the call it waited for runs once. A sign-in that is
+answered too early used nothing: the reply is `{ awaiting }` again, with a new
+link, and the door keeps that question.
 
 When a resume of such a pause fails — the next model call after the approved
 tool, say, or storing the finished run's result — the door that keeps the pause

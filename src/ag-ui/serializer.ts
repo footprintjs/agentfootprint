@@ -87,6 +87,7 @@ import { withWireErrors } from '../lib/wireJson.js';
 import { newScope, type Scope } from './translationScope.js';
 import { agUiIdMinter } from './ids.js';
 import { checkInHiddenNamesOf } from './shownArgs.js';
+import { earlierInterrupts } from './suspension.js';
 import {
   AG_UI_PROTOCOL_VERSION,
   type AgUiEvent,
@@ -404,10 +405,12 @@ export function agUiSerializer(options: AgUiSerializerOptions): AgUiTranslation 
       })),
       ...(scope.callMessageId !== undefined && { messageId: scope.callMessageId }),
     }));
+    const earlier = earlierInterrupts(options.resume, call?.toolCallId);
     return {
       version: 1,
       runId,
       ...(interruptId !== undefined && { interruptId }),
+      ...(earlier.length > 0 && { earlierInterruptIds: earlier }),
       ...(call !== undefined && { call }),
       rootAgent: root.isAgent,
       scopes: kept,

@@ -857,7 +857,7 @@ their only door.
 
 > **getCommitCount**(): `number`
 
-Defined in: [src/core/RunnerBase.ts:334](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L334)
+Defined in: [src/core/RunnerBase.ts:333](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L333)
 
 Zero during preparation before native origin; never the preceding run's count.
 
@@ -934,7 +934,7 @@ its policy-filtered base. The agent's logic reads the live run for
 
 > **getSnapshot**(`options?`): `RuntimeSnapshot` & `object` \| `undefined`
 
-Defined in: [src/core/RunnerBase.ts:311](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L311)
+Defined in: [src/core/RunnerBase.ts:310](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L310)
 
 Alias for `getLastSnapshot()` that mirrors `FlowChartExecutor.getSnapshot()`
 so consumers (lens, playground, ExplainableShell) can read the live or
@@ -968,7 +968,7 @@ redaction policy, the placeholder where a selected value was.
 
 > **getSpec**(): `FlowChart`
 
-Defined in: [src/core/RunnerBase.ts:357](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L357)
+Defined in: [src/core/RunnerBase.ts:356](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L356)
 
 Return the footprintjs FlowChart for this runner — the canonical
 design-time blueprint. STABLE REFERENCE across calls (`getSpec()
@@ -1017,7 +1017,7 @@ the Agent's encapsulation boundary stays clean.
 
 > **getUIGroup**\<`T`\>(): `T` \| `undefined`
 
-Defined in: [src/core/RunnerBase.ts:393](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L393)
+Defined in: [src/core/RunnerBase.ts:392](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L392)
 
 Return the consumer-shaped UI group for this composition — produced
 by invoking the consumer's `groupTranslator` (if attached) with this
@@ -1052,7 +1052,7 @@ supply the `GroupMetadata` for their composition kind. This method
 
 > **getUIGroupWith**\<`T`\>(`override`): `T` \| `undefined`
 
-Defined in: [src/core/RunnerBase.ts:437](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L437)
+Defined in: [src/core/RunnerBase.ts:436](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L436)
 
 Translate this runner's group metadata with a CALLER-SUPPLIED
 translator that overrides the runner's own default. Used by

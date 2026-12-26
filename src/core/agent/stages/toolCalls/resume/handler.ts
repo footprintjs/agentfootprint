@@ -9,7 +9,7 @@ import type { ToolCallOperations } from '../compose.js';
 import { callOccurrenceField, readCallOccurrenceKey } from '../../../../../lib/callOccurrence.js';
 import { keyedPausedProposal } from './pausedOccurrence.js';
 import { throwFromAnsweredStep } from './openQuestion.js';
-import { noteAnswerTakenUp, refuseUsedSignIn } from './answerOnce.js';
+import { noteAnswerTakenUp, readSignInDeclined, refuseUsedSignIn } from './answerOnce.js';
 
 /** Existing native resume admission and four door-specific continuations. */
 export function buildToolResume(
@@ -44,6 +44,8 @@ export function buildToolResume(
     if (durable) await durable;
     const consentDecision =
       consentGate === undefined ? undefined : operations.heldAnswer(scope, input, consentGate);
+    const signInDeclined =
+      scope.pausedCredential === true ? readSignInDeclined(scope, input) : undefined;
     if (scope.pausedCredential === true) refuseUsedSignIn(scope, operations.decisionLedger);
     // Fresh components discover tools; saved party and current rules still govern dispatch.
     const catalog = deps.prepareProviderTools?.(scope);
@@ -161,26 +163,24 @@ export function buildToolResume(
     // ── Credential-consent decision path (8.6.0) ─────────────────────
     // Discriminated by `scope.pausedCredential`, restored from the checkpoint.
     //
-    // The resume input is IGNORED, and that is the design rather than an
-    // omission. The person's answer here is "I authorized it", not a result:
-    // they consented at the identity provider, out of band. So resume asks
-    // the provider again and, if it now issues, runs the tool that was
-    // waiting — the same reasoning that gave the middleware-ask outcome union
-    // no `result` arm. A human never writes a tool's answer.
+    // The input says "I authorized it" or "no" (`readSignInDeclined`), never
+    // a result: a human never writes a tool's answer. The person consented at
+    // the identity provider, out of band. So resume asks the provider again
+    // and, if it now issues, runs the tool that was waiting. On a "no" the
+    // tool does not run, and the model reads that the person declined.
     //
     // The saved pause is used once all the same (`answerOnce.ts`): the tool
     // runs here, and a second resume of the same pause would run it again.
     //
-    // Still not authorized? `resolveCredentialAndExecute` returns the
-    // URL-free refusal with `error: true` and reports the outstanding
-    // consent; the loop carries on and a further attempt can pause afresh.
-    // In a member of a flow the pause is used up then: the flow goes on, too.
+    // Still not authorized, or the provider failed? The question is not over:
+    // the resume ends here, and nothing goes on (`core/signInStillOpen.ts`).
     if (scope.pausedCredential === true) {
       return operations.resumeCredential(scope, {
         toolName,
         toolCallId,
         startMs,
         ...callOccurrence,
+        ...(signInDeclined !== undefined && { declined: signInDeclined }),
       });
     }
     return operations.resumePlain(scope, {

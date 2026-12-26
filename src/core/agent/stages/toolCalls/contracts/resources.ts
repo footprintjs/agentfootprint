@@ -1,5 +1,6 @@
 import type { MemoryIdentity } from '../../../../../memory/identity/types.js';
 import type { ComponentResources } from '../../../componentResources.js';
+import type { SignInQuestion } from '../../../../signInStillOpen.js';
 
 /** The resources dependencies of the existing tool-call stage. */
 export interface ToolResourcesPort {
@@ -52,6 +53,11 @@ export interface ToolResourcesPort {
   readonly isOwnRun?: (scope: object) => boolean;
   /** Captured native leg/component liveness, never the runner selected by a later call. */
   readonly isRunRetired: () => boolean;
+  /**
+   * End this run with its sign-in question still open: the error to throw, and
+   * the note that `resume()` asks the question again (`core/signInStillOpen.ts`).
+   */
+  readonly leaveSignInOpen: (question: SignInQuestion, signal: AbortSignal | undefined) => Error;
   readonly currentRun?: () => {
     readonly runContext?: import('../../../../../bridge/eventMeta.js').RunContext;
     readonly runId: string;

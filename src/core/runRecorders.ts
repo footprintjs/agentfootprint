@@ -1,5 +1,6 @@
 import type { CombinedRecorder } from 'footprintjs';
 import type { RunContext } from '../bridge/eventMeta.js';
+import { leavesSignInOpen } from './signInStillOpen.js';
 import type { EventDispatcher } from '../events/dispatcher.js';
 import type { RunRedaction } from '../redaction/runRedaction.js';
 import { ContextRecorder } from '../recorders/core/ContextRecorder.js';
@@ -17,6 +18,7 @@ export function compositionRecorders(
   extra: readonly CombinedRecorder[],
   attached: readonly CombinedRecorder[],
 ): readonly CombinedRecorder[] {
+  const asksAgain = (): boolean => leavesSignInOpen(getRunContext().runId);
   return [
     ...redaction.recorders,
     contextRecordedRecorder({ dispatcher, getRunContext }),
@@ -24,7 +26,7 @@ export function compositionRecorders(
     streamRecorder({ dispatcher, getRunContext }),
     agentRecorder({ dispatcher, getRunContext }),
     compositionRecorder({ dispatcher, getRunContext }),
-    errorBridge({ dispatcher, getRunContext, fallback: 'run' }),
+    errorBridge({ dispatcher, getRunContext, fallback: 'run', asksAgain }),
     ...extra,
     ...attached,
   ];

@@ -60,13 +60,10 @@ export function buildResumedInvocation(
 ): ResumedInvocation {
   const resolveSkillAdmission = buildResumedSkillAdmission(deps);
   const argumentRefusal = buildResumedArgumentRefusal(deps, links);
-  // Resolve a tool's declared credential (declare-and-push) and execute it,
-  // emitting the same credential.* events as the main loop. Used by the
-  // check-in RESUME path when a human APPROVES — the tool never ran at pause
-  // time (that's the whole point: consent BEFORE credentials + execute), so it
-  // runs now. Fail-closed: a blocked/failed credential surfaces to the model
-  // and the tool does NOT run. A tool that pauses again during an approved
-  // resume can't re-pause (resume returns void), so that is surfaced as an error.
+  // Resolve a tool's declared credential and execute it, emitting the same credential.* events as the
+  // main loop. The tool never ran at pause time (consent comes BEFORE credentials + execute), so it runs
+  // now. Fail-closed: without its credential the tool does NOT run (`resumedCredential.ts`).
+  // A tool that pauses again during a resume can't re-pause: that is surfaced as an error.
   //
   // `heldTo` names the consent gate a person approved this call through (a
   // check-in, an ask, or credential consent). Its arguments are then held to the request once more
@@ -175,6 +172,7 @@ export function buildResumedInvocation(
     let negativeDispatch: NegativeDispatch | undefined;
     /** What the run ended with, when it ended before the call could run. */
     let ended: Error | undefined;
+    const endWith = (error: Error): void => void (ended = error);
     try {
       const access = earlyAccess ?? (await checkAccess(prepared));
       if (!access.allowed) return access.refusal;
@@ -188,6 +186,9 @@ export function buildResumedInvocation(
           toolName,
           iteration,
           emitSecurity,
+          heldTo === 'credential'
+            ? { toolCallId, refuseUsed: () => links.refuseUsedSignIn(scope), endWith }
+            : undefined,
         ),
       );
       if (!credentials.ok) return { result: credentials.result, error: true };
@@ -250,7 +251,7 @@ export function buildResumedInvocation(
         ),
       };
       // One saved sign-in pause runs its call once. Refused, or its ledger not reachable: this resume ends here.
-      if (heldTo === 'credential') await links.useSignIn(scope, (error) => (ended = error));
+      if (heldTo === 'credential') await links.useSignIn(scope, endWith);
       if (permissionCurrent && !(await permissionCurrent()))
         return { result: 'This pointer could not be authorized for tool entry.', error: true };
 

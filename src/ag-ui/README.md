@@ -74,6 +74,10 @@ standalone defaults and redaction property tests remain unchanged.
   under their own ids and their steps, and the first result in the paused call's
   scope answers that call under its own id (a client-run tool's result is never
   written back). `RUN_STARTED` waits until the run names itself.
+- An answer names the interrupt of the pause that waits (`suspension.ts`). A sign-in that is not
+  done yet is asked again as a new interrupt, and the page may never receive that one. So the
+  record keeps the interrupts the same call waited on before (at most 16), and while the call
+  waits for a sign-in each of them answers it. An approval takes its own interrupt only.
 - `CUSTOM` is an ALLOW-LIST (`AG_UI_CUSTOM_EVENTS`): progress, spend, the route,
   the answer's standing, retries — each with only the fields its projection
   picks. The rest of the record (the assembled prompt, a raw retry error, memory,

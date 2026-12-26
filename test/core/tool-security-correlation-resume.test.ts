@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { Agent, checkInApproved, defineTool, isPaused } from '../../src/index.js';
 import { mock } from '../../src/providers.js';
-import { bearer, CredentialConsentRequiredError } from '../../src/identity.js';
+import { bearer } from '../../src/identity.js';
 import type { CredentialProvider, CredentialResult } from '../../src/identity.js';
 import type { PermissionChecker } from '../../src/provider-contract/types.js';
 import type { AgentfootprintEvent } from '../../src/events/registry.js';
@@ -150,13 +150,17 @@ describe.each(['same', 'fresh'] as const)('security correlation on %s-agent resu
       const resumed = kind === 'same' ? initial : makeAgent(vault(state));
       resumed.events.length = 0;
       if (mode === 'consent') {
-        await expect(resumed.agent.resume(paused.checkpoint, undefined)).rejects.toBeInstanceOf(
-          CredentialConsentRequiredError,
-        );
+        // The person has not signed in yet: the same call asks again.
+        const askedAgain = await resumed.agent.resume(paused.checkpoint, undefined);
+        if (!isPaused(askedAgain)) throw new Error('Expected the sign-in to be asked again');
+        expect(askedAgain.pauseData).toMatchObject({
+          toolCallId: FIRST,
+          authorization: { service: 'billing' },
+        });
       } else {
-        await expect(resumed.agent.resume(paused.checkpoint, undefined)).resolves.toBe(
-          'done\n\n---\n\nNot sure — a call was refused.',
-        );
+        await expect(resumed.agent.resume(paused.checkpoint, undefined)).rejects.toMatchObject({
+          code: 'ERR_SIGN_IN_NOT_CHECKED',
+        });
       }
       expect(resumed.executed).toEqual([]);
       expect(payloads(resumed.events, 'agentfootprint.credential.requested')).toEqual([

@@ -245,7 +245,9 @@ to.
   pause outcome carrying a `ConsentRequest` (`{ service, authorizationUrl, sessionId }`)
   under `pauseData.authorization`; a `standingAgent` answers **202 Accepted** with
   `{ awaiting }`; `agent.resume(checkpoint)` re-resolves the credential and runs the
-  tool that was waiting. Same run, same conversation, work actually done.
+  tool that was waiting. Same run, same conversation, work actually done. Resumed too
+  early, it runs nothing and
+  [asks again](doc:identity-and-credentials#when-the-person-comes-back).
 - **`'tell-model'`** — the model is told the service is blocked (never the URL) and may
   route around it. The turn still cannot report a completion it did not earn: it raises
   **`CredentialConsentRequiredError`** (`ERR_CREDENTIAL_CONSENT_REQUIRED`, built from a

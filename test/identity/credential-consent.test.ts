@@ -9,6 +9,9 @@
  * token, so the consent URL walked past it into thirteen sinks.
  */
 
+import { readFileSync } from 'node:fs';
+
+import { ModuleKind, ScriptTarget, transpileModule } from 'typescript';
 import { describe, it, expect } from 'vitest';
 import { normalizeCallOccurrences } from '../helpers/normalizeCallOccurrences.js';
 import { Agent, defineTool } from '../../src/index.js';
@@ -258,26 +261,35 @@ describe('3LO consent — the run behaves honestly', () => {
     // A completed run does not raise: the consent was given and the work done.
   });
 
-  it('resume while consent is STILL outstanding refuses without a URL and does not re-pause', async () => {
+  it('resume while consent is STILL outstanding asks again: nothing runs, and only the caller gets the URL', async () => {
     const state = { granted: false, calls: 0 };
     const h = buildAgent(consentVault(state), undefined, [
       { content: 'paying', toolCalls: [{ id: 'c1', name: 'pay_invoice', args: { id: 'INV-42' } }] },
-      { content: 'I could not complete that step.', toolCalls: [] },
+      { content: 'Invoice INV-42 is paid.', toolCalls: [] },
     ]);
     const out = await h.agent.run({ message: 'go' });
     expect(isPaused(out)).toBe(true);
 
-    // Resume WITHOUT consent having been granted. A ResumeFn returns void, so
-    // it cannot checkpoint again — the honest move is the URL-free refusal,
-    // and the turn must still not report a clean completion.
-    await expect(
-      h.agent.resume((out as { checkpoint: never }).checkpoint, undefined as never),
-    ).rejects.toBeInstanceOf(CredentialConsentRequiredError);
-
+    const again = await h.agent.resume(
+      (out as { checkpoint: never }).checkpoint,
+      undefined as never,
+    );
+    expect(isPaused(again)).toBe(true);
+    expect((again as { pauseData?: { authorization?: unknown } }).pauseData?.authorization).toEqual(
+      { service: 'billing', authorizationUrl: CONSENT_URL, sessionId: SESSION_ID },
+    );
+    expect(state.calls).toBe(2);
     expect(h.ran()).toBe(false);
-    for (const [name, blob] of Object.entries(surfaces(h))) {
+    for (const [name, blob] of Object.entries(surfaces(h)))
       expect(blob, `${name} leaked the consent URL on the resume path`).not.toContain(STATE);
-    }
+
+    state.granted = true;
+    const final = await h.agent.resume(
+      (again as { checkpoint: never }).checkpoint,
+      undefined as never,
+    );
+    expect(h.ran()).toBe(true);
+    expect(String(final)).toBe('Invoice INV-42 is paid.');
   });
 
   it("'tell-model' flags the blocked call as an error — it is not a successful tool call", async () => {
@@ -315,5 +327,51 @@ describe('3LO consent — the run behaves honestly', () => {
     );
     // The consent ledger is about work still owed. This work got done.
     expect(String(final)).toBe('all set');
+  });
+});
+
+describe('3LO consent — the guide’s loop, run word for word', () => {
+  /** The code block under "When the person comes back". */
+  function guideCode(): string {
+    const page = readFileSync(
+      new URL(
+        '../../docs-next/content/docs/infrastructure/identity-and-credentials.mdx',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    const [section] = page.slice(page.indexOf('### When the person comes back\n')).split('\n## ');
+    const [code] = /```ts\n([\s\S]*?)```/.exec(section!)!.slice(1);
+    return transpileModule(`${code!}\nreturn outcome;`, {
+      compilerOptions: { target: ScriptTarget.ES2022, module: ModuleKind.ESNext },
+    }).outputText;
+  }
+  const AsyncFunction = (async () => undefined).constructor as new (...source: string[]) => (
+    ...values: unknown[]
+  ) => Promise<unknown>;
+  const loop = new AsyncFunction('agent', 'isPaused', 'showLink', guideCode());
+  const replies = [
+    { content: 'paying', toolCalls: [{ id: 'c1', name: 'pay_invoice', args: { id: 'INV-42' } }] },
+    { content: 'over', toolCalls: [] },
+  ];
+
+  it('shows the link again until the person has signed in, and pays once', async () => {
+    const state = { granted: false, calls: 0 };
+    const h = buildAgent(consentVault(state), undefined, replies);
+    const shown: string[] = [];
+    const answer = await loop(h.agent, isPaused, async (link: string) => {
+      state.granted = shown.push(link) === 3;
+      return true;
+    });
+    expect(shown).toEqual([CONSENT_URL, CONSENT_URL, CONSENT_URL]);
+    expect(String(answer)).toBe('over');
+    expect(h.ran()).toBe(true);
+  });
+
+  it('ends on a "no", and pays nothing', async () => {
+    const h = buildAgent(consentVault({ granted: false, calls: 0 }), undefined, replies);
+    expect(String(await loop(h.agent, isPaused, async () => false))).toContain('over');
+    expect(h.ran()).toBe(false);
+    expect(surfaces(h).snapshot).toContain('not today');
   });
 });

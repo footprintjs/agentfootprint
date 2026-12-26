@@ -7,7 +7,7 @@ import {
   type Held,
   type AcceptedStreamTurn,
 } from './streamHandler/types.js';
-import { settleClosed, noConversation } from './streamHandler/conversation.js';
+import { conversationAtPause, noConversation, settleClosed } from './streamHandler/conversation.js';
 import { failedSettlement } from './failedSettlement.js';
 import {
   failure,
@@ -273,8 +273,7 @@ export function streamHandler<TRequest, TEvent>(
       const awaiting = adapter.awaitsCaller?.(out.pauseData) === true ? 'caller' : 'person';
       if (store !== undefined && thread !== undefined) {
         const record = translation.suspension?.(awaiting);
-        const conversation =
-          runner.checkpoint?.() ?? noConversation(turn, recordRunId, thread.identity);
+        const conversation = conversationAtPause(turn, out as RunnerPauseOutcome, recordRunId);
         await store.persist(
           thread.sessionId,
           toPausedEnvelope({

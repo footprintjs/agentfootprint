@@ -6,7 +6,7 @@ title: ConsentGateKind
 
 > **ConsentGateKind** = `"checkIn"` \| `"ask"`
 
-Defined in: [src/core/pause.ts:189](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L189)
+Defined in: [src/core/pause.ts:190](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L190)
 
 The two pause kinds whose answer is a DECISION rather than a value.
 
@@ -15,6 +15,7 @@ the evidence pack. A **`'ask'`** pause is a `toolMiddleware`'s own question.
 Both are answered with `checkInApproved()` / `checkInDeclined()`, built from
 the paused request so the decision names it (`ResumeDecisionError`).
 
-Everything else — `pauseHere()` / `askHuman()`, and the 3LO credential-consent
-pause — is NOT a consent gate in this sense: there the human's answer either
-IS the tool's result or is ignored entirely, and any value is accepted.
+Everything else is NOT a consent gate in this sense, and any value is accepted.
+After `pauseHere()` / `askHuman()` the human's answer IS the tool's result. On
+the 3LO credential-consent pause only a "no" is read (`approved: false`): any
+other value asks the credential provider whether the person signed in.

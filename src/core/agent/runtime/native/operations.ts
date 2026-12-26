@@ -92,7 +92,8 @@ export async function assessment(
   // this run RETURNED (`lastRunAnswer`, cleared at every run's start), or a pause — the fold
   // reads that one from the committed state itself. Read BEFORE the import resolves, so a
   // run started meanwhile cannot change which run is assessed.
-  const paused = selected?.view.isPaused() === true;
+  // A sign-in that was asked again is a pause too, although the engine did not pause (`core/signInStillOpen.ts`).
+  const paused = selected?.view.isPaused() === true || selected?.value.pauseOutcome !== undefined;
   if (!paused && selected?.value.answer === undefined) return undefined;
   // Loaded on first use, off the default graph (the findings/peel.ts precedent).
   // The live state, read as values — never as a served record (`src/core/agent/assessment/assess.ts` · `assessLive`).
