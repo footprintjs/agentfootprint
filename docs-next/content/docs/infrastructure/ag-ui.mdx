@@ -265,7 +265,7 @@ Keep the interrupt on every other error: the question may still be open.
 **A sign-in that is not done yet is no error.** Nothing ran, and the run ends with the question
 again, as a new interrupt. The official client takes it over (`agent.pendingInterrupts`), so
 answer that one next. If that reply was lost and the page still holds the earlier interrupt, send
-the same answer again: while the sign-in waits, the host takes its earlier interrupts too.
+the same answer again: while the sign-in waits, the host takes its last 16 interrupts too.
 An interrupt never carries the sign-in link. Your app reads it from the pause that the host
 keeps, and has to hand over the new one, because the old link may have expired. The person can
 also say no: send the payload `{ approved: false }`

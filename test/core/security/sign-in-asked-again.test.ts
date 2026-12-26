@@ -304,7 +304,7 @@ it.each([
   }
 });
 
-it('a used question comes back once more with a ledger of your own, and is refused after the sign-in', async () => {
+it('a used question comes back with a ledger of your own, and is refused after the sign-in', async () => {
   const world = newWorld();
   const spent = new Set<string>();
   const decisionLedger = {

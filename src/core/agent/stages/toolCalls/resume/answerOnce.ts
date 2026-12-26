@@ -88,9 +88,9 @@ export async function useAnswerOnce(
 }
 
 /**
- * Before a sign-in pause goes on, and before its question is asked again: refuse one that this process knows was used, or whose record cannot be read. The
- * credential is not asked for again, so nobody is sent to sign in for a pause that no sign-in can continue. A ledger
- * of the app's own cannot say so for certain (`DecisionLedger.isSpent`): only its `spend` refuses, before the call.
+ * Before a sign-in pause goes on, and before its question is asked again: refuse one that this process knows was used,
+ * or whose record cannot be read. So nobody is sent to sign in for a pause that no sign-in can continue. A ledger of
+ * the app's own cannot say so for certain (`DecisionLedger.isSpent`): only its `spend` refuses, before the call.
  *
  * @throws ResumeDecisionError as {@link useAnswerOnce}.
  */

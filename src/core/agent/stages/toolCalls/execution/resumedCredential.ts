@@ -117,14 +117,15 @@ function endedBy(waiting: WaitingSignIn, stillOpen: () => Error): Error {
 /**
  * The provider failed, so nobody knows whether the person signed in. The provider's own error is NOT attached: it can
  * hold a secret or the sign-in link, and an error that is thrown inside a chart reaches the console and every
- * recorder. Its message is in the event `agentfootprint.credential.failed`.
+ * recorder. Its message is in the event `agentfootprint.credential.failed`: a recorder sees that one on every runner,
+ * and `.on()` only on an agent that runs by itself.
  */
 function signInNotChecked(service: string, toolName: string): Error {
   const error = Object.assign(
     new Error(
       `[resume] the sign-in for '${service}' could not be checked, because the credential provider failed. ` +
         `'${toolName}' did not run, and nothing else did. The saved pause is still open: resume it again later. ` +
-        `The event agentfootprint.credential.failed has the reason.`,
+        `A recorder on this runner sees the reason, in the event agentfootprint.credential.failed.`,
     ),
     { code: 'ERR_SIGN_IN_NOT_CHECKED' as const },
   );

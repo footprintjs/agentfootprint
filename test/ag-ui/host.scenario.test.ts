@@ -448,83 +448,89 @@ describe('scenario — an AG-UI frontend runs an agentfootprint agent', () => {
     expect(paid).toEqual(['invoice']);
   });
 
-  it('the interrupt of a sign-in does not answer the next question of the run', async () => {
-    const usage = { input: 1, output: 1 };
-    const sent: string[] = [];
-    const tool = (name: string, more: object) =>
-      defineTool({
-        name,
-        description: name,
-        inputSchema: { type: 'object', properties: {} },
-        execute: async () => {
-          sent.push(name);
-          return `${name} done`;
-        },
-        ...more,
-      } as never);
-    const calls = ['look_up', 'pay'];
-    const world = { signedIn: false };
-    const host: Host = {
-      agent: () =>
-        Agent.create({
-          model: 'm',
-          provider: {
-            name: 'mock',
-            complete: async ({ messages }: LLMRequest) => {
-              const next = calls[messages.filter(({ role }) => role === 'tool').length];
-              return next === undefined
-                ? { content: 'done', toolCalls: [], usage, stopReason: 'stop' }
-                : {
-                    content: '',
-                    toolCalls: [{ id: next, name: next, args: {} }],
-                    usage,
-                    stopReason: 'tool_use',
-                  };
-            },
-          } as never,
-          credentials: {
-            name: 'vault',
-            getCredential: async () =>
-              world.signedIn
-                ? { status: 'issued', credential: { kind: 'bearer', token: 'T' } }
-                : {
-                    status: 'authorization-required',
-                    authorizationUrl: 'https://bank.example/authorize',
-                    sessionId: 's1',
-                  },
-          } as never,
-          decisionLedger: inMemoryDecisionLedger(),
-        })
-          .system('s')
-          .tool(tool('look_up', { needs: { credential: 'bank' } }))
-          .tool(tool('pay', { checkIn: 'always' }))
-          .build(),
-      threads: signedIn,
-      sessions: memorySessions(),
-    };
-    const client = frontend(host);
-    const answer = await askedToSignIn(client);
-    await client.runAgent({ resume: [answer] });
-    const [again] = client.pendingInterrupts;
-    world.signedIn = true;
-    await client.runAgent({ resume: [{ ...answer, interruptId: again!.id }] });
-    expect(sent).toEqual(['look_up']);
-    const [toApprove] = client.pendingInterrupts;
+  it.each([
+    ['an approval', { checkIn: 'always' }, { approved: true, by: 'sam', at: 1 }],
+    ['another sign-in', { needs: { credential: 'shop' } }, 'done'],
+  ])(
+    'the interrupt of a sign-in does not answer %s that comes after it',
+    async (_next, asks, payload) => {
+      const usage = { input: 1, output: 1 };
+      const sent: string[] = [];
+      const tool = (name: string, more: object) =>
+        defineTool({
+          name,
+          description: name,
+          inputSchema: { type: 'object', properties: {} },
+          execute: async () => {
+            sent.push(name);
+            return `${name} done`;
+          },
+          ...more,
+        } as never);
+      const calls = ['look_up', 'pay'];
+      const signedInTo = new Set<string>();
+      const host: Host = {
+        agent: () =>
+          Agent.create({
+            model: 'm',
+            provider: {
+              name: 'mock',
+              complete: async ({ messages }: LLMRequest) => {
+                const next = calls[messages.filter(({ role }) => role === 'tool').length];
+                return next === undefined
+                  ? { content: 'done', toolCalls: [], usage, stopReason: 'stop' }
+                  : {
+                      content: '',
+                      toolCalls: [{ id: next, name: next, args: {} }],
+                      usage,
+                      stopReason: 'tool_use',
+                    };
+              },
+            } as never,
+            credentials: {
+              name: 'vault',
+              getCredential: async ({ service }: { service: string }) =>
+                signedInTo.has(service)
+                  ? { status: 'issued', credential: { kind: 'bearer', token: 'T' } }
+                  : {
+                      status: 'authorization-required',
+                      authorizationUrl: `https://${service}.example/authorize`,
+                      sessionId: 's1',
+                    },
+            } as never,
+            decisionLedger: inMemoryDecisionLedger(),
+          })
+            .system('s')
+            .tool(tool('look_up', { needs: { credential: 'bank' } }))
+            .tool(tool('pay', asks))
+            .build(),
+        threads: signedIn,
+        sessions: memorySessions(),
+      };
+      const client = frontend(host);
+      const answer = await askedToSignIn(client);
+      await client.runAgent({ resume: [answer] });
+      const [again] = client.pendingInterrupts;
+      signedInTo.add('bank');
+      await client.runAgent({ resume: [{ ...answer, interruptId: again!.id }] });
+      expect(sent).toEqual(['look_up']);
+      const [next] = client.pendingInterrupts;
 
-    const approve = { approved: true, by: 'sam', at: 1 };
-    for (const { interruptId } of [answer, { interruptId: again!.id }])
-      await expect(
-        frontend(host).runAgent({
-          resume: [{ interruptId, status: 'resolved', payload: approve }],
-        }),
-      ).rejects.toThrow('ERR_UNKNOWN_INTERRUPT');
-    expect(sent).toEqual(['look_up']);
+      signedInTo.add('shop');
+      for (const { interruptId } of [answer, { interruptId: again!.id }])
+        await expect(
+          frontend(host).runAgent({
+            resume: [{ interruptId, status: 'resolved', payload }],
+          }),
+        ).rejects.toThrow('ERR_UNKNOWN_INTERRUPT');
+      expect(sent).toEqual(['look_up']);
 
-    await client.runAgent({
-      resume: [{ interruptId: toApprove!.id, status: 'resolved', payload: approve }],
-    });
-    expect(sent).toEqual(['look_up', 'pay']);
-  });
+      await client.runAgent({
+        resume: [{ interruptId: next!.id, status: 'resolved', payload }],
+      });
+      expect(sent).toEqual(['look_up', 'pay']);
+    },
+  );
 
   it('a sign-in whose resume failed after the payment ran: the same answer again is refused, and the payment ran once', async () => {
     const world = { signedIn: false, modelDown: true };
