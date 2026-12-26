@@ -94,7 +94,7 @@ must authorize both the parent and child when inspecting the recording.
 
 > `readonly` `optional` **artifacts?**: [`ArtifactStore`](/docs/api/interfaces/ArtifactStore) \| [`AgentArtifactsOptions`](/docs/api/interfaces/AgentArtifactsOptions)
 
-Defined in: [src/core/agent/types.ts:619](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L619)
+Defined in: [src/core/agent/types.ts:618](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L618)
 
 The artifact store (9.21.0) — the claim-check seam. When set, every tool's
 `ctx.artifacts` is this store bound to the RUN's scope (the same
@@ -124,7 +124,7 @@ naming this option (`ctx.hasArtifacts` is the fact to branch on).
 
 > `readonly` `optional` **cacheStrategy?**: `CacheStrategy`
 
-Defined in: [src/core/agent/types.ts:1045](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1045)
+Defined in: [src/core/agent/types.ts:1044](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1044)
 
 Optional explicit CacheStrategy override. Defaults to the strategy the
 provider's declared `promptCaching` selects (`cacheStrategyFor` from
@@ -137,7 +137,7 @@ provider's declared `promptCaching` selects (`cacheStrategyFor` from
 
 > `readonly` `optional` **caching?**: `"off"`
 
-Defined in: [src/core/agent/types.ts:1038](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1038)
+Defined in: [src/core/agent/types.ts:1037](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1037)
 
 Global cache kill switch (v2.6+). `'off'` disables the cache
 layer entirely — the CacheGate decider routes to `'no-markers'`
@@ -154,7 +154,7 @@ cache-write penalty isn't worth paying.
 
 > `readonly` `optional` **checkColumnTypes?**: `"warn"` \| `"off"` \| `"enforce"`
 
-Defined in: [src/core/agent/types.ts:947](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L947)
+Defined in: [src/core/agent/types.ts:946](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L946)
 
 Check a tool's rows against the columns it declared (9.78.0) — the write
 seam's COLUMN-TYPE CONTRACT. **Default `'off'`.**
@@ -351,14 +351,13 @@ From `agentfootprint/security` (`agentCoreIdentity({ region })`,
 
 > `readonly` `optional` **decisionLedger?**: [`DecisionLedger`](/docs/api/interfaces/DecisionLedger)
 
-Defined in: [src/core/agent/types.ts:595](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L595)
+Defined in: [src/core/agent/types.ts:594](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L594)
 
 Where this agent records the consent requests that have been answered, so
 one decision runs one call — a check-in's or a middleware ask's, approved
 or declined. A resume that presents a decision for a request already in
 the ledger is refused (`ResumeDecisionError`, `'already-answered'`) and the
-tool does not run. The same holds for a saved pause that waited for a
-missing detail (`askOrAssume`) or for a sign-in: it can be used once.
+tool does not run. A saved pause for a missing detail or a sign-in is used once, too.
 
 "Once" holds per ledger. Default: one in-memory ledger per process, shared
 by every agent that names none — a server that builds an agent per
@@ -376,7 +375,7 @@ alone.
 
 > `readonly` `optional` **externalGrounds?**: [`ExternalGroundsProvider`](/docs/api/type-aliases/ExternalGroundsProvider)
 
-Defined in: [src/core/agent/types.ts:769](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L769)
+Defined in: [src/core/agent/types.ts:768](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L768)
 
 App-verified ground for the choice-seam integrity check (9.72.0).
 
@@ -517,7 +516,7 @@ What the model is served from the ledger: the default keeps fact results
 
 > `readonly` `optional` **groupTranslator?**: [`GroupTranslator`](/docs/api/interfaces/GroupTranslator)\<`unknown`\>
 
-Defined in: [src/core/agent/types.ts:1072](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1072)
+Defined in: [src/core/agent/types.ts:1071](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1071)
 
 Optional per-COMPOSITION translator (UI-agnostic). See
 `core/translator.ts`. When attached, `agent.getUIGroup()` invokes
@@ -583,7 +582,7 @@ Prefer the builder's `.inputsLayer()`. Absent → the chart is byte-identical.
 
 > `readonly` `optional` **integrityPosture?**: `"observe"` \| `"dev"`
 
-Defined in: [src/core/agent/types.ts:736](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L736)
+Defined in: [src/core/agent/types.ts:735](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L735)
 
 How loud the Context Integrity checkers are about their OWN health
 (9.60.0). Default `'observe'`.
@@ -606,7 +605,7 @@ that way.
 
 > `readonly` `optional` **keepLastToolResults?**: `number` \| `false`
 
-Defined in: [src/core/agent/types.ts:688](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L688)
+Defined in: [src/core/agent/types.ts:687](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L687)
 
 How many tools' most recent results the window keeps beyond
 `keepRecentTurns` (9.57.0). **On by default, at 2.** Only meaningful
@@ -647,7 +646,7 @@ and the window behaves exactly as it did in 9.56.0.
 
 > `readonly` `optional` **keepLedgerFacts?**: `number` \| `false`
 
-Defined in: [src/core/agent/types.ts:719](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L719)
+Defined in: [src/core/agent/types.ts:718](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L718)
 
 The ceiling of fact turns the window HOLDS under the findings ledger
 (9.102.0) — `keepLastToolResults`'s content-aware sibling. Read only when
@@ -789,7 +788,7 @@ Human-friendly name shown in events/metrics. Default: 'Agent'.
 
 > `readonly` `optional` **noticeEmptyLookups?**: `boolean`
 
-Defined in: [src/core/agent/types.ts:818](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L818)
+Defined in: [src/core/agent/types.ts:817](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L817)
 
 Notice when a lookup for a value THIS RUN PRODUCED comes back empty
 (9.77.0) — the write seam's `empty-lookup` advisory. **Default off.**
@@ -844,7 +843,7 @@ result the tool returned.
 
 > `readonly` `optional` **noticePriorTurnEvidence?**: `boolean`
 
-Defined in: [src/core/agent/types.ts:884](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L884)
+Defined in: [src/core/agent/types.ts:883](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L883)
 
 Notice when the final answer's values were ALL read before this turn
 (9.83.0) — the claim seam's `prior-turn-evidence` advisory. **Default
@@ -972,7 +971,7 @@ Queue dials for `observerDelivery: 'deferred'` — see
 
 > `readonly` `optional` **onAuthorizationRequired?**: `AuthorizationRequiredMode`
 
-Defined in: [src/core/agent/types.ts:1027](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1027)
+Defined in: [src/core/agent/types.ts:1026](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1026)
 
 What the run does when a tool's DECLARED credential (`needs: { credential }`)
 comes back `authorization-required` — a person has to click a consent link
@@ -1083,7 +1082,7 @@ Defined in: [src/core/agent/types.ts:36](https://github.com/footprintjs/agentfoo
 
 > `readonly` `optional` **reactMode?**: `"dynamic-whole-pass"` \| `"classic"` \| `"dynamic"` \| `"dynamic-grouped"`
 
-Defined in: [src/core/agent/types.ts:1108](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1108)
+Defined in: [src/core/agent/types.ts:1107](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1107)
 
 How the ReAct loop behaves — a single setting with three honest choices.
 Default `'dynamic'`. (Merged in 6.0.0 from the old `reactMode` +
@@ -1317,7 +1316,7 @@ Agent.create({
 
 > `readonly` `optional` **repeatedCallNudge?**: `boolean`
 
-Defined in: [src/core/agent/types.ts:653](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L653)
+Defined in: [src/core/agent/types.ts:652](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L652)
 
 Tell the model when it has already made this exact call and already got
 this exact answer (9.26.0). **On by default.**
@@ -1410,7 +1409,7 @@ Agent.create({ provider, model: 'claude-haiku-5-5' }); // listed, by rule
 
 > `readonly` `optional` **sourceEvidence?**: [`SourceEvidenceOptions`](/docs/api/interfaces/SourceEvidenceOptions)
 
-Defined in: [src/core/agent/types.ts:621](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L621)
+Defined in: [src/core/agent/types.ts:620](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L620)
 
 Retain declared historical sources in the native store; every later read requires fresh admission.
 
@@ -1420,7 +1419,7 @@ Retain declared historical sources in the native store; every later read require
 
 > `readonly` `optional` **structureRecorders?**: readonly `StructureRecorder`[]
 
-Defined in: [src/core/agent/types.ts:1062](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1062)
+Defined in: [src/core/agent/types.ts:1061](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1061)
 
 Optional build-time recorders threaded into footprintjs's
 `flowChart()` factory. Each recorder fires `onStageAdded` once per
@@ -1591,7 +1590,7 @@ Supply an authorized, turn-start directory to qualified model calls.
 
 > `readonly` `optional` **wrapUpAtMaxIterations?**: `boolean`
 
-Defined in: [src/core/agent/types.ts:1005](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1005)
+Defined in: [src/core/agent/types.ts:1004](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1004)
 
 What a turn does when its ACTION BUDGET runs out mid-task (9.56.0).
 Default **on**.
