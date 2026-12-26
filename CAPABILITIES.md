@@ -22,6 +22,7 @@ not in this table, search `src/index.ts` for the nearest noun before writing cod
 
 | If you are about to build… | It is | Where | Since |
 |---|---|---|---|
+| a saved pause for a missing detail or a sign-in runs its waiting call ONCE — a second resume of the same checkpoint (a second click, a retry, another server) is refused, so one saved pause cannot pay twice; once per ledger; a sign-in that is not done yet does not run its call and leaves the pause open until the run goes on: to another tool call, or to the next step of a flow | `ResumeDecisionError` (`gate`) + `Agent.create({ decisionLedger })` | `src/core/consentRequest.ts` | 22.2.0 |
 | Explain a withheld finding and replay the original and replacement decisions | `FindingReviewRecord` | `src/answer-validation/discovery/investigation/types.ts` | 22.1.0 |
 | Show optional What was checked notes for an authorized reply without rerunning the agent | `answerDelivery` | `src/hosting/answerDelivery/index.ts` | 22.0.0 |
 | Deliver one settled turn to independently authorized chat, summary and handoff readers | `guardedTurn` | `src/hosting/answerDelivery/guarded.ts` | 22.0.0 |
