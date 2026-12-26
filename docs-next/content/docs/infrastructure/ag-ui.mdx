@@ -214,7 +214,7 @@ Everything else is refused with its own code:
 
 An answer to an approval, a missing detail or a sign-in is used once, before its tool
 runs. If the run fails after that, the page reads `RUN_ERROR`. The tool may have run,
-and the conversation can go on. But the official client does not know it: it keeps the
+and the question is over. But the official client does not know it: it keeps the
 interrupt after a `RUN_ERROR` and refuses the next message ("Thread has 1 pending
 interrupt(s) not addressed by resume"). When the page sends the same answer again,
 nothing runs, and the host says that nothing waits any more. Each host says it in its
@@ -242,11 +242,16 @@ try {
   if (!/ERR_RESUME_DECISION|ERR_NO_PENDING_ASK/.test(String(error))) throw error;
   nothingWaits = true;
 }
-if (nothingWaits) agent.pendingInterrupts = []; // the next message continues the conversation
+if (nothingWaits) agent.pendingInterrupts = []; // the next message goes through
 ```
 
-A 409 `ERR_NO_PENDING_ASK` from `streamHandler` is the same news: the run finished, and
-only its reply was lost.
+A 409 `ERR_NO_PENDING_ASK` from `streamHandler` also says that nothing waits any more.
+Most often the run finished, and only its reply was lost.
+
+**Check what already ran before the person asks again.** An agent continues the
+conversation, and its model reads that the call may have run. A flow of several agents
+(`Sequence`, `workflow`, `graph`) keeps no conversation: the next message starts it from
+the beginning, and its model is told nothing.
 
 Keep the interrupt on every other error: the question may still be open.
 
@@ -256,7 +261,8 @@ Keep the interrupt on every other error: the question may still be open.
 - **A sign-in that was not done yet:** send the same answer again when the person has
   signed in. If the pause was
   [used up in between](doc:identity-and-credentials#axis-2--consent-pause-or-tell-the-model),
-  the code above lets the interrupt go, and the person asks again in a new message.
+  the code above lets the interrupt go, and the person asks again in a new message. In a
+  flow the next steps may have run by then, so check them first.
 
 ## Frontend tools
 

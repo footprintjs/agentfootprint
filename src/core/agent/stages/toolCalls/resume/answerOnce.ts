@@ -8,14 +8,15 @@
  * spends the id where the answered consent requests are spent, before the call. A second resume is refused,
  * `'already-answered'`.
  *
- * A sign-in pause can be resumed before the sign-in is done. Its call does not run then, and the run goes on. What
- * the run does next must happen once, too:
+ * A sign-in pause can be resumed although its call cannot run yet: the sign-in is not done, the credential provider
+ * fails, or a permission refuses the call. The run goes on then, and what it does next must happen once, too:
  *
  *  - An agent that runs by itself has nothing after it. Its pause stays open: the person signs in, and the app
  *    resumes it again. But when the model calls another tool first, the pause is used up before the first call of
  *    that batch ({@link useOpenSignIn}).
  *  - A member of a flow has the flow's next step after it, which can be a payment. So its pause is used up as soon
- *    as the run goes on ({@link goOnFromSignIn}), and only a new run can ask for the sign-in again.
+ *    as the run goes on ({@link goOnFromSignIn}). The sign-in is asked for again when the model calls the tool
+ *    again, or in a new run.
  */
 import type { TypedScope } from 'footprintjs';
 import type { AnswerConsumption } from '../../../../answerConsumption.js';
