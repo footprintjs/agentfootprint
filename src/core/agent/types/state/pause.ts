@@ -58,7 +58,7 @@ export interface PauseState {
    * to the exact paused call (`core/consentRequest.ts`). Written at the pause,
    * read and cleared by the resume that uses the decision. A pause for a
    * missing detail or a sign-in carries one too, bound to nothing, only so
-   * that it can be used once (`mintAnswerRecord`). Absent for every other
+   * that it can be used once (`core/answerRecord.ts`). Absent for every other
    * pause. Named with the arguments in the conversation redaction
    * vocabulary: the nonce lets whoever holds it confirm a guess of them.
    */

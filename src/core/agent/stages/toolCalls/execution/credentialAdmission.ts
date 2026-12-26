@@ -26,7 +26,7 @@ import {
   type InitialArgumentAdmission,
 } from '../../../../../tools/initialArgumentConstraint.js';
 import { matchesInitialArgumentIdentity } from './initialArgumentAdmission.js';
-import { mintAnswerRecord } from '../../../../consentRequest.js';
+import { mintAnswerRecord } from '../../../../answerRecord.js';
 
 type CallStartFacts = ReturnType<ReturnType<typeof buildCallStart>['beginDispatchCall']>;
 type DispatchContext = ReturnType<

@@ -250,15 +250,7 @@ export function buildResumedInvocation(
         ),
       };
       // One saved sign-in pause runs its call once. Refused, or its ledger not reachable: this resume ends here.
-      if (heldTo === 'credential') {
-        try {
-          await links.useSignIn(scope);
-        } catch (error) {
-          // A ledger may fail with no reason at all. That is a failure too: nothing below may run.
-          ended = (error ?? new Error('The decision ledger failed and gave no reason.')) as Error;
-          throw ended;
-        }
-      }
+      if (heldTo === 'credential') await links.useSignIn(scope, (error) => (ended = error));
       if (permissionCurrent && !(await permissionCurrent()))
         return { result: 'This pointer could not be authorized for tool entry.', error: true };
 

@@ -1714,8 +1714,8 @@ function removeContingentAnswerWitness(
 }
 
 /**
- * The argument question carries a random once-only id since its archived captures (`core/consentRequest.ts` ·
- * `mintAnswerRecord`): written in the commit that asks, cleared in the commit that uses the answer.
+ * The argument question carries a random once-only id since its archived captures (`core/answerRecord.ts`):
+ * written in the commit that asks, cleared in the commit that uses the answer.
  */
 function removeAnswerRecord(
   snapshot: Snapshot,

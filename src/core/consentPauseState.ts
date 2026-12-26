@@ -11,6 +11,20 @@ export function pausedStateOf(
     : undefined;
 }
 
+/**
+ * The id of the call a checkpoint's paused stage records as paused
+ * (`pausedToolCallId`), or `undefined` — never a throw, whatever the
+ * checkpoint holds.
+ */
+export function pausedCallIdOf(checkpoint: FlowchartCheckpoint): string | undefined {
+  try {
+    const id = pausedStateOf(checkpoint)?.pausedToolCallId;
+    return typeof id === 'string' ? id : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function objectOrUndefined(value: unknown): Record<string, unknown> | undefined {
   return typeof value === 'object' && value !== null
     ? (value as Record<string, unknown>)

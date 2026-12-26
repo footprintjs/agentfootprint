@@ -38,9 +38,11 @@ function viewChangeWords(change: HiddenViewChange | undefined): string {
  * What a host that keeps the pause does with one no decision can answer
  * (`hosting/answeredPause.ts`): it closes it rather than hold the session.
  */
-const CLOSED_BY_A_HOST =
+const A_HOST_CLOSES_IT =
   'A host that keeps the pause (standingAgent, streamHandler) closes it: the next message ' +
-  'continues the conversation, the call recorded as not run only when proven, otherwise as ' +
+  'continues the conversation';
+const CLOSED_BY_A_HOST =
+  `${A_HOST_CLOSES_IT}, the call recorded as not run only when proven, otherwise as ` +
   'not known.';
 
 /** The sentence a {@link ResumeDecisionError} carries for `reason`; names, never values or ids. */
@@ -64,7 +66,8 @@ export function resumeDecisionMessage(
           `[resume] the record this saved pause carries, so that it is used once, cannot be read: ` +
           `something changed the checkpoint where it is kept. Nobody can tell whether the pause ` +
           `was used before. Nothing was executed; abandon this pause and ask again in a new run. ` +
-          CLOSED_BY_A_HOST
+          // A missing detail is asked before its call is written into the conversation.
+          (gate === 'input' ? `${A_HOST_CLOSES_IT}.` : CLOSED_BY_A_HOST)
         );
       }
       return (
@@ -100,11 +103,14 @@ export function resumeDecisionMessage(
     case 'already-answered':
       if (gate === 'input' || gate === 'credential') {
         return (
-          `[resume] this saved pause was already used by an earlier resume — ` +
-          `${gate === 'input' ? 'an answer' : 'a finished sign-in'} continues one saved pause ` +
-          `once, because the call it was waiting for runs then. This resume ran nothing. Whether ` +
-          `the earlier resume finished, and so whether the call ran, is not known here: check the ` +
-          `call's own record (its system, the conversation) before the person is asked again.`
+          `[resume] this saved pause was already used by an earlier resume. ` +
+          (gate === 'input'
+            ? `An answer continues one saved pause once, because the call it was waiting for runs then. `
+            : `A sign-in pause is used once: when the call it was waiting for runs, or when the run ` +
+              `goes on without that call. `) +
+          `This resume ran nothing. Whether the earlier resume finished, and so whether the call ` +
+          `ran, is not known here: check the call's own record (its system, the conversation) ` +
+          `before the person is asked again.`
         );
       }
       return (

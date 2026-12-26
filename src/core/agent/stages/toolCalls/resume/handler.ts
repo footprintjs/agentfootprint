@@ -9,7 +9,7 @@ import type { ToolCallOperations } from '../compose.js';
 import { callOccurrenceField, readCallOccurrenceKey } from '../../../../../lib/callOccurrence.js';
 import { keyedPausedProposal } from './pausedOccurrence.js';
 import { throwFromAnsweredStep } from './openQuestion.js';
-import { noteAnswerTakenUp } from './answerOnce.js';
+import { noteAnswerTakenUp, refuseUsedSignIn } from './answerOnce.js';
 
 /** Existing native resume admission and four door-specific continuations. */
 export function buildToolResume(
@@ -44,6 +44,7 @@ export function buildToolResume(
     if (durable) await durable;
     const consentDecision =
       consentGate === undefined ? undefined : operations.heldAnswer(scope, input, consentGate);
+    if (scope.pausedCredential === true) refuseUsedSignIn(scope, operations.decisionLedger);
     // Fresh components discover tools; saved party and current rules still govern dispatch.
     const catalog = deps.prepareProviderTools?.(scope);
     if (catalog) await catalog;
@@ -173,6 +174,7 @@ export function buildToolResume(
     // Still not authorized? `resolveCredentialAndExecute` returns the
     // URL-free refusal with `error: true` and reports the outstanding
     // consent; the loop carries on and a further attempt can pause afresh.
+    // In a member of a flow the pause is used up then: the flow goes on, too.
     if (scope.pausedCredential === true) {
       return operations.resumeCredential(scope, {
         toolName,

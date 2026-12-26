@@ -287,16 +287,16 @@ ownership, on every door (`../core/agent/aroundTurn/README.md`;
   `ERR_ANSWER_VALIDATION`: the request was fine, the answer did not pass; the
   tools that turn already ran are not undone); `pendingAsk.ts` — the one
   projection of what a paused run waits on.
-- `answeredPause.ts` — a stored pause whose decision a resume may have used and
-  did not finish; its own header states the laws. The ONE reading of a stored
-  session every door uses (`readStoredSession`), the watch a door opens before it
-  hands an answer over (`watchAnswer`), the one step after that answer's resume
-  failed (`afterFailedAnswer`), and the close of a pause no answer can reach
-  (`unanswerablePause`, `closedConversation`). `listedFormatOf` is the same reading for a session
-  listing — `'flowchart-v1'` only for a pause still waiting — and every store
-  that lists reports it (memory and Agent Engine at list time; SQLite and
-  Firestore in the column they persist, a row that still says `'flowchart-v1'`
-  read again from its envelope when they list — `listedFormatOfRow`).
+- `answeredPause.ts` — a stored pause whose answer a resume may have used and did
+  not finish; its own header states the laws, and `askedPause.ts` reads what the
+  pause asked. The ONE reading of a stored session every door uses (`readStoredSession`),
+  the watch a door opens before it hands an answer over (`watchAnswer`), the one step after
+  that answer's resume failed (`afterFailedAnswer`), and the close of a pause no answer can
+  reach (`unanswerablePause`, `closedConversation`). `listedFormatOf` is the same reading for a
+  session listing — `'flowchart-v1'` only for a pause still waiting — and every store that
+  lists reports it (memory and Agent Engine at list time; SQLite and Firestore in the column
+  they persist, a row that still says `'flowchart-v1'` read again from its envelope when they
+  list — `listedFormatOfRow`).
 
 ## A hosted agent under `redact` — the record served, the person answered
 

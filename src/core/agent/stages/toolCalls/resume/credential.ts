@@ -43,6 +43,8 @@ interface ResumeCredentialLinks {
   readonly endCall: ToolResourcesOperations['endCall'];
   readonly resolveTool: ReturnType<typeof buildToolResolver>;
   readonly resolveCredentialAndExecute: ResumedInvocation['resolveCredentialAndExecute'];
+  /** The call is over, run or not: what becomes of the saved pause as the run goes on (`answerOnce.ts`). */
+  readonly goOn: (scope: TypedScope<AgentState>) => Promise<void>;
   readonly afterMoment: ToolMiddlewareOperations['afterMoment'];
   readonly placeResults: ToolArtifactsOperations['placeResults'];
   readonly capResults: ToolLimitsOperations['capResults'];
@@ -63,7 +65,6 @@ export function buildResumeCredential(
     | 'inputsLayer'
     | 'answerLayer'
     | 'resultsLayer'
-    | 'resources'
     | 'negativeClaimsArmed'
     | 'stepPlanFor'
     | 'findings'
@@ -102,9 +103,7 @@ export function buildResumeCredential(
               scriptSeen,
             )
           : { result: `Tool '${toolName}' could not be authorized after the wait.`, error: true };
-      // Not run, for example when the sign-in is still missing: the run goes on, and the saved pause stays open
-      // until the next tool call (`answerOnce.ts`).
-      deps.resources?.answer.record();
+      await links.goOn(scope);
       let result = dispatched.result;
       const error = dispatched.error;
       let modelResult: unknown;

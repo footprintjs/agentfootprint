@@ -4,14 +4,18 @@
  * Two of the library's own questions run a call as soon as they are answered, without a decision: a missing detail
  * (`arguments/ask.ts`) and a sign-in (`execution/credentialAdmission.ts`). An app may hold a saved copy of such a
  * pause and resume it again: a second click, a retry, another server. Without a record the call ran again, and a
- * payment could go out twice. So the pause carries an id (`consentRequest.ts` · `mintAnswerRecord`), and the resume
- * that uses it spends the id where the answered consent requests are spent, before the call. A second resume is
- * refused, `'already-answered'`.
+ * payment could go out twice. So the pause carries an id (`core/answerRecord.ts`), and the resume that uses it
+ * spends the id where the answered consent requests are spent, before the call. A second resume is refused,
+ * `'already-answered'`.
  *
- * A resume that comes before the sign-in is done runs nothing, so the pause stays open: the person signs in and
- * resumes it again. But the run went on, and the model may call another tool or this one again. Resuming the pause
- * after that would start the same part of the run twice, so the next batch uses it up before its first call
- * ({@link useOpenSignIn}).
+ * A sign-in pause can be resumed before the sign-in is done. Its call does not run then, and the run goes on. What
+ * the run does next must happen once, too:
+ *
+ *  - An agent that runs by itself has nothing after it. Its pause stays open: the person signs in, and the app
+ *    resumes it again. But when the model calls another tool first, the pause is used up before the first call of
+ *    that batch ({@link useOpenSignIn}).
+ *  - A member of a flow has the flow's next step after it, which can be a payment. So its pause is used up as soon
+ *    as the run goes on ({@link goOnFromSignIn}), and only a new run can ask for the sign-in again.
  */
 import type { TypedScope } from 'footprintjs';
 import type { AnswerConsumption } from '../../../../answerConsumption.js';
@@ -22,7 +26,10 @@ import {
   type DecisionLedger,
 } from '../../../../consentRequest.js';
 import { ResumeDecisionError, type ResumeRefusalGate } from '../../../../pause.js';
+import { refuseKnownSpent } from '../../../resumeAnswer.js';
 import type { AgentState } from '../../../types.js';
+
+type OnceOnlyGate = Extract<ResumeRefusalGate, 'input' | 'credential'>;
 
 /**
  * This library has the answer: from here every use of the pause passes through {@link useAnswerOnce}, or for a
@@ -34,9 +41,20 @@ export function noteAnswerTakenUp(scope: TypedScope<AgentState>): void {
 }
 
 /**
+ * The id of the pause's record. `undefined` when there is none: this leg used it up already, or the pause was saved
+ * before this record existed. Such an older pause is answered as before, and nothing can count it. A record that is
+ * there and cannot be read is no older pause: nobody can tell whether it was used, so it is refused.
+ */
+function recordIdOf(scope: TypedScope<AgentState>, gate: OnceOnlyGate): string | undefined {
+  const recorded = scope.$getValue('pausedRequest');
+  const requestId = recordedRequestId(recorded);
+  if (requestId === undefined && recorded !== undefined)
+    throw new ResumeDecisionError('request-not-recorded', gate);
+  return requestId;
+}
+
+/**
  * Use the pause up, before its call runs. Call it again and nothing happens: the first use cleared the record.
- * A pause saved before this record existed has none: its answer is taken as before, and nothing can count it. A
- * record that is there and cannot be read is no older pause: nobody can tell whether it was used, so it is refused.
  *
  * @throws ResumeDecisionError `'already-answered'` when an earlier resume used it, `'request-not-recorded'` when its
  * record cannot be read.
@@ -44,19 +62,62 @@ export function noteAnswerTakenUp(scope: TypedScope<AgentState>): void {
 export async function useAnswerOnce(
   scope: TypedScope<AgentState>,
   ledger: DecisionLedger,
-  gate: Extract<ResumeRefusalGate, 'input' | 'credential'>,
+  gate: OnceOnlyGate,
   answer: AnswerConsumption | undefined,
 ): Promise<void> {
-  const recorded = scope.$getValue('pausedRequest');
-  const requestId = recordedRequestId(recorded);
+  const requestId = recordIdOf(scope, gate);
   if (requestId === undefined) {
-    if (recorded !== undefined) throw new ResumeDecisionError('request-not-recorded', gate);
     answer?.record();
     return;
   }
   const { signal } = scope.$getEnv();
   await spendDecision(ledger, { requestId, approved: true }, gate, signal, answer);
   scope.pausedRequest = undefined;
+}
+
+/**
+ * Before a sign-in pause goes on: refuse one that this process knows was used, or whose record cannot be read. The
+ * credential is not asked for again, so nobody is sent to sign in for a pause that no sign-in can continue.
+ *
+ * @throws ResumeDecisionError as {@link useAnswerOnce}.
+ */
+export function refuseUsedSignIn(scope: TypedScope<AgentState>, ledger: DecisionLedger): void {
+  const requestId = recordIdOf(scope, 'credential');
+  if (requestId !== undefined) refuseKnownSpent(ledger, requestId, 'credential');
+}
+
+/**
+ * The last moment before the waiting call runs: use its sign-in pause up. When it cannot be used, `endWith` gets the
+ * error first, and the resume ends with it. A throw alone would read there as a failed tool, and the run would go on.
+ */
+export async function useSignInBeforeCall(
+  scope: TypedScope<AgentState>,
+  ledger: DecisionLedger,
+  answer: AnswerConsumption | undefined,
+  endWith: (error: Error) => void,
+): Promise<void> {
+  try {
+    await useAnswerOnce(scope, ledger, 'credential', answer);
+  } catch (error) {
+    endWith(error as Error);
+    throw error;
+  }
+}
+
+/**
+ * The waiting call is over, and the run goes on. In a member of a flow the pause is used up here when the call did
+ * not run: resumed again, the same saved pause would run the flow's next steps twice.
+ *
+ * @param ownRun Whether the agent runs by itself, and is no member of a flow.
+ */
+export async function goOnFromSignIn(
+  scope: TypedScope<AgentState>,
+  ledger: DecisionLedger,
+  ownRun: boolean,
+  answer: AnswerConsumption | undefined,
+): Promise<void> {
+  if (!ownRun) await useAnswerOnce(scope, ledger, 'credential', answer);
+  answer?.record();
 }
 
 /**

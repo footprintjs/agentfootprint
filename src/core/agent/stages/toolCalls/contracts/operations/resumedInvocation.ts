@@ -101,8 +101,14 @@ export interface ResumedInvocationLinks {
   readonly sessionContext: ToolResourcesOperations['sessionContext'];
   readonly toolDispatchCtx: ToolContextOperations['toolDispatchCtx'];
   readonly endCall: ToolResourcesOperations['endCall'];
-  /** Use the saved sign-in pause up, just before its call runs (`resume/answerOnce.ts`). */
-  readonly useSignIn: (scope: TypedScope<AgentState>) => Promise<void>;
+  /**
+   * Use the saved sign-in pause up, just before its call runs (`resume/answerOnce.ts`). When it cannot be used,
+   * `endWith` gets the error before it is thrown: this resume ends with it, and it is no failed tool.
+   */
+  readonly useSignIn: (
+    scope: TypedScope<AgentState>,
+    endWith: (error: Error) => void,
+  ) => Promise<void>;
   readonly searchFunnel: ReturnType<typeof buildSearchCoverage>;
   readonly runFactsOf: ToolResourcesOperations['runFactsOf'];
   readonly programOfCall: ToolScriptsOperations['programOfCall'];

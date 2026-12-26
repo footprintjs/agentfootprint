@@ -45,7 +45,7 @@ export type { ArgumentAskDeps } from './argumentAskDeps.js';
 import { readToolOwner } from '../../../tools/toolResourceOwner.js';
 
 import { stampInputRequest, type AwaitingInput } from '../../../tools/inputRequest.js';
-import { mintAnswerRecord } from '../../consentRequest.js';
+import { mintAnswerRecord } from '../../answerRecord.js';
 import {
   argumentAskDeclaration,
   bindAnswer,

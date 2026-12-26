@@ -7,7 +7,9 @@
  * resume is refused, `'already-answered'`, as it is for a check-in and a rule's ask.
  *
  * What does not use the pause up leaves it open: a wrong answer, a stopped resume, a store that is down, a sign-in
- * that is not done yet. That last one lets the run go on, so the next tool call of any kind uses it up.
+ * that is not done yet. That last one lets the run go on, so the next tool call of any kind uses it up. In a flow of
+ * several agents the flow goes on without any such call, and that uses it up, too
+ * (`answer-used-once-flows.test.ts`).
  */
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -68,18 +70,21 @@ const payTool = (pay: () => string, more: object = {}) =>
 
 /** The bank's sign-in: not done until the person finished it on the bank's page. */
 function bank(signedIn = false) {
-  const state = { signedIn };
+  /** `asked` counts how often the bank was asked for a token. */
+  const state = { signedIn, asked: 0 };
   const credentials = {
     credentials: {
       name: 'vault',
-      getCredential: async () =>
-        state.signedIn
+      getCredential: async () => {
+        state.asked += 1;
+        return state.signedIn
           ? { status: 'issued' as const, credential: { kind: 'bearer', token: 'T' } }
           : {
               status: 'authorization-required' as const,
               authorizationUrl: 'https://bank.example/authorize',
               sessionId: 's1',
-            },
+            };
+      },
     },
   };
   return { state, credentials };
@@ -141,6 +146,9 @@ async function askedBy(runner: { run(input: { message: string }): Promise<unknow
   resumed = true;
   return out as Paused;
 }
+
+/** What a resume says when the ledger failed and did not say why. */
+const noReason = new Error('The decision ledger failed and gave no reason.');
 
 const refusedAsUsed = (gate: Kind['gate']) => ({
   code: 'ERR_RESUME_DECISION',
@@ -238,18 +246,18 @@ describe.each([
   });
 
   it.each([
-    ['nothing', undefined],
-    ['null', null],
-    ['a word', 'down'],
-    ['an error', new Error('down')],
-  ])('runs nothing when the ledger fails with %s', async (_what, reason) => {
+    ['nothing', undefined, noReason],
+    ['null', null, noReason],
+    ['a word', 'down', new Error('down')],
+    ['an error', new Error('down'), new Error('down')],
+  ])('runs nothing when the ledger fails with %s', async (_what, reason, told) => {
     const pay = vi.fn(() => 'paid');
     const ledger: DecisionLedger = { spend: () => Promise.reject(reason) };
     const asked = await askedBy(kind.agent({ pay, ledger }));
     const [tried] = await Promise.allSettled([
       kind.agent({ pay, ledger }).resume(stored(asked), kind.answer(asked) as never),
     ]);
-    expect(tried!.status).toBe('rejected');
+    expect(tried).toEqual({ status: 'rejected', reason: told });
     expect(pay).not.toHaveBeenCalled();
     // Nothing was used: with a ledger that answers, the same pause runs its call.
     expect(await kind.agent({ pay }).resume(stored(asked), kind.answer(asked) as never)).toContain(
@@ -292,9 +300,16 @@ describe.each([
     const damaged = stored(asked);
     const record = (damaged.sharedState as Record<string, { nonce: string }>).pausedRequest!;
     record.nonce = '[REDACTED]';
-    await expect(
-      kind.agent({ pay }).resume(damaged, kind.answer(asked) as never),
-    ).rejects.toMatchObject({ reason: 'request-not-recorded', gate: kind.gate });
+    const refused = await kind
+      .agent({ pay })
+      .resume(damaged, kind.answer(asked) as never)
+      .then(
+        () => undefined,
+        (error: unknown) => error as Error,
+      );
+    expect(refused).toMatchObject({ reason: 'request-not-recorded', gate: kind.gate });
+    // A missing detail is asked before its call is in the conversation, so a host records nothing about that call.
+    expect(refused!.message.includes('the call recorded')).toBe(kind.gate === 'credential');
     expect(pay).not.toHaveBeenCalled();
   });
 
@@ -458,9 +473,27 @@ describe('a sign-in', () => {
     const resume = () => agent.resume(stored(asked), undefined as never);
     await expect(resume()).rejects.toMatchObject(missing);
     expect(log).toHaveBeenCalledTimes(1);
+
+    // From here no sign-in can continue this pause, so the bank is not asked again and nobody is sent there.
+    const { asked: before } = state;
+    await expect(resume()).rejects.toMatchObject(refusedAsUsed('credential'));
     state.signedIn = true;
     await expect(resume()).rejects.toMatchObject(refusedAsUsed('credential'));
+    expect(state.asked).toBe(before);
     expect(log).toHaveBeenCalledTimes(1);
+    expect(pay).not.toHaveBeenCalled();
+  });
+
+  it('whose record the store damaged is refused before the bank is asked', async () => {
+    const { agent, pay, state } = signInAgent([[callPay]]);
+    const damaged = stored(await askedBy(agent));
+    (damaged.sharedState as Record<string, { nonce: string }>).pausedRequest!.nonce = '[REDACTED]';
+    const { asked: before } = state;
+    await expect(agent.resume(damaged, undefined as never)).rejects.toMatchObject({
+      reason: 'request-not-recorded',
+      gate: 'credential',
+    });
+    expect(state.asked).toBe(before);
     expect(pay).not.toHaveBeenCalled();
   });
 
@@ -503,27 +536,33 @@ describe('a sign-in', () => {
     expect(servers.reduce((sum, { log }) => sum + log.mock.calls.length, 0)).toBe(1);
   });
 
-  it('that is still not done, with a ledger that is down: no other tool runs, and the pause still waits', async () => {
-    let down = true;
-    const used = new Set<string>();
-    const ledger: DecisionLedger = {
-      spend: async (id) => {
-        if (down) throw new Error('store is down');
-        return !used.has(id) && used.add(id) !== undefined;
-      },
-    };
-    const { agent, pay, log, state } = signInAgent(
-      [[callPay], [{ id: 'l1', name: 'log', args: { account: 'main' } }]],
-      ledger,
-    );
-    const asked = await askedBy(agent);
-    await expect(agent.resume(stored(asked), undefined as never)).rejects.toThrow('store is down');
-    expect(log).not.toHaveBeenCalled();
-    down = false;
-    state.signedIn = true;
-    expect(await agent.resume(stored(asked), undefined as never)).toBe('done');
-    expect([pay.mock.calls.length, log.mock.calls.length]).toEqual([1, 0]);
-  });
+  it.each([
+    ['is down', new Error('store is down'), new Error('store is down')],
+    ['fails without a reason', undefined, noReason],
+  ])(
+    'that is still not done, with a ledger that %s: no other tool runs, and the pause still waits',
+    async (_what, reason, told) => {
+      let down = true;
+      const used = new Set<string>();
+      const ledger: DecisionLedger = {
+        spend: async (id) => {
+          if (down) throw reason;
+          return !used.has(id) && used.add(id) !== undefined;
+        },
+      };
+      const { agent, pay, log, state } = signInAgent(
+        [[callPay], [{ id: 'l1', name: 'log', args: { account: 'main' } }]],
+        ledger,
+      );
+      const asked = await askedBy(agent);
+      await expect(agent.resume(stored(asked), undefined as never)).rejects.toEqual(told);
+      expect(log).not.toHaveBeenCalled();
+      down = false;
+      state.signedIn = true;
+      expect(await agent.resume(stored(asked), undefined as never)).toBe('done');
+      expect([pay.mock.calls.length, log.mock.calls.length]).toEqual([1, 0]);
+    },
+  );
 
   it('after a missing detail of the same call is its own pause: each is used once', async () => {
     const pay = vi.fn(() => 'paid');

@@ -53,12 +53,11 @@
  */
 
 import { declinedResult } from '../core/checkin.js';
+import { pausedCallIdOf } from '../core/consentPauseState.js';
 import {
   closedByAHost,
   consentLedgerOf,
   consentRulesOf,
-  hasUnreadableRequest,
-  pausedCallIdOf,
   pausedRequestIdOf,
   pausedRequestLedgerOf,
   proveNeverRan,
@@ -68,16 +67,11 @@ import {
   type NeverRanQuestion,
   type UnanswerableReason,
 } from '../core/consentRequest.js';
-import {
-  pauseDemandsDecision,
-  ResumeDecisionError,
-  type ResumeRefusalGate,
-} from '../core/pause.js';
-import { pausedStateOf } from '../core/consentPauseState.js';
+import { pauseDemandsDecision, ResumeDecisionError } from '../core/pause.js';
 import { requireArgumentPartyCheckpoint } from '../core/agent/stages/argumentParties.js';
-import { assistantToolTurn } from '../core/agent/stages/toolCalls/batch/assistantTurn.js';
 import type { AgentRunCheckpoint } from '../core/runCheckpoint.js';
 import type { LLMMessage } from '../provider-contract/types.js';
+import { askedRequestOf, gateOf, hasDamagedRecord, historyWithBatch } from './askedPause.js';
 import { readEnvelope, readPausedRun, toEnvelope, toPausedEnvelope } from './envelope.js';
 import { isProcessLocalStore } from './processLocalStore.js';
 import type { CheckpointEnvelope, PausedRun, SessionLifecycle } from './types.js';
@@ -184,23 +178,6 @@ export function listedFormatOfRow(stored: string, envelopeJson: unknown): string
  */
 export function answeredRefusal(answered: PausedRun): ResumeDecisionError {
   return new ResumeDecisionError('already-answered', gateOf(answered));
-}
-
-/** What an answered pause was waiting for: from what was asked, and for a sign-in from the paused run's state. */
-function gateOf({ pending, checkpoint }: PausedRun): ResumeRefusalGate {
-  if (pending.ask !== undefined) return 'ask';
-  if (pending.awaitingInput !== undefined) return 'input';
-  return pausedStateOf(checkpoint)?.pausedCredential === true ? 'credential' : 'checkIn';
-}
-
-/**
- * The id a stored pause can be used under, once: the request of a consent pause, or the record of a pause for a
- * missing detail or a sign-in (`consentRequest.ts` · `mintAnswerRecord`). `undefined` for any other pause.
- */
-function askedRequestOf(paused: PausedRun): string | undefined {
-  return (
-    paused.pending.checkIn?.id ?? paused.pending.ask?.id ?? pausedRequestIdOf(paused.checkpoint)
-  );
 }
 
 /**
@@ -447,12 +424,7 @@ export function unanswerablePause(
   } catch {
     return undefined;
   }
-  if (gate === undefined) {
-    const kind = gateOf(paused);
-    return (kind === 'input' || kind === 'credential') && hasUnreadableRequest(paused.checkpoint)
-      ? 'request-not-recorded'
-      : undefined;
-  }
+  if (gate === undefined) return hasDamagedRecord(paused) ? 'request-not-recorded' : undefined;
   return unanswerableReason(
     paused.checkpoint,
     gate.kind,
@@ -583,25 +555,6 @@ export function markAnswered(
     conversation: { ...conversation, history: settleOpenCalls(history, declined) },
     answered: { at: now },
   };
-}
-
-/**
- * The conversation as of the pause, with the calls that waited in it. A missing detail is asked before its
- * batch is written into the conversation, so that turn is added here, as the batch itself writes it. Without it
- * the model would not read that those calls may have run, and could make them again.
- */
-function historyWithBatch(paused: PausedRun): readonly LLMMessage[] {
-  const { history } = paused.conversation;
-  if (paused.pending.awaitingInput === undefined || askedRequestOf(paused) === undefined)
-    return history;
-  const state = pausedStateOf(paused.checkpoint);
-  const calls = state?.llmLatestToolCalls;
-  if (!Array.isArray(calls) || calls.length === 0) return history;
-  const turn = assistantToolTurn(
-    state as unknown as Parameters<typeof assistantToolTurn>[0],
-    calls,
-  );
-  return turn === undefined ? history : [...history, turn];
 }
 
 /**

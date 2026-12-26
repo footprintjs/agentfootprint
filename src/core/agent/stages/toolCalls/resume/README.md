@@ -20,13 +20,14 @@ One limit on FootPrintJS 17: the engine runs the mappers on the way to the step 
 
 ## A saved pause that takes no decision runs its call once
 
-An answered check-in or ask spends its request before the call. A missing detail and a sign-in take no decision, but the call they wait for runs as soon as they are answered, so `answerOnce.ts` spends the record each of them carries (`core/consentRequest.ts` · `mintAnswerRecord`) in the same ledger. When, exactly:
+An answered check-in or ask spends its request before the call. A missing detail and a sign-in take no decision, but the call they wait for runs as soon as they are answered, so `answerOnce.ts` spends the record each of them carries (`core/answerRecord.ts`) in the same ledger. When, exactly:
 
-- **A missing detail:** when the answer fits its question, before the batch runs (`../batch/execute.ts`).
-- **A sign-in:** at the last moment before the waiting tool runs, after its credential was issued (`../execution/resumedInvocation.ts`). If the sign-in is still missing, nothing ran and the pause stays open: the person signs in and the app resumes it again.
-- **A sign-in that was still missing, once the run goes on to another tool call:** before the first call of that batch (`useOpenSignIn`). Resuming the first pause after that would run the later calls twice.
+- **A missing detail:** when an answer to its question is accepted, before the batch runs or the library asks again (`../batch/execute.ts`).
+- **A sign-in:** at the last moment before the waiting tool runs, after its credential was issued (`../execution/resumedInvocation.ts`).
+- **A sign-in that is still missing, for an agent that runs by itself:** not yet. Nothing ran, so the pause stays open: the person signs in and the app resumes it again. When the model calls another tool first, the pause is used up before the first call of that batch (`useOpenSignIn`). Resuming the first pause after that would run the later calls twice.
+- **A sign-in that is still missing, for a member of a flow:** when the waiting call is over, because the flow goes on to its next step (`goOnFromSignIn`). Resuming the first pause after that would run the next steps twice, whatever the model did. Only a new run asks for that sign-in again.
 
-A record that is there but cannot be read is refused (`'request-not-recorded'`). Only a pause without any record is an older one, answered as before and not counted.
+A sign-in pause that this process knows was used is refused before its credential is asked for (`refuseUsedSignIn`), so nobody is sent to sign in for a pause that no sign-in can continue. A record that is there but cannot be read is refused at once, too (`'request-not-recorded'`). Only a pause without any record is an older one, answered as before and not counted.
 
 ## The plain door marks a person's typed answer
 
