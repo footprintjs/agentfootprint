@@ -53,11 +53,11 @@
  */
 
 import { declinedResult } from '../core/checkin.js';
+import { pausedCallIdOf } from '../core/consentPauseState.js';
 import {
   closedByAHost,
   consentLedgerOf,
   consentRulesOf,
-  pausedCallIdOf,
   pausedRequestIdOf,
   pausedRequestLedgerOf,
   proveNeverRan,
@@ -71,6 +71,7 @@ import { pauseDemandsDecision, ResumeDecisionError } from '../core/pause.js';
 import { requireArgumentPartyCheckpoint } from '../core/agent/stages/argumentParties.js';
 import type { AgentRunCheckpoint } from '../core/runCheckpoint.js';
 import type { LLMMessage } from '../provider-contract/types.js';
+import { askedRequestOf, gateOf, hasDamagedRecord, historyWithBatch } from './askedPause.js';
 import { readEnvelope, readPausedRun, toEnvelope, toPausedEnvelope } from './envelope.js';
 import { isProcessLocalStore } from './processLocalStore.js';
 import type { CheckpointEnvelope, PausedRun, SessionLifecycle } from './types.js';
@@ -176,21 +177,14 @@ export function listedFormatOfRow(stored: string, envelopeJson: unknown): string
  * whose message says the earlier resume's outcome is not known here.
  */
 export function answeredRefusal(answered: PausedRun): ResumeDecisionError {
-  return new ResumeDecisionError(
-    'already-answered',
-    answered.pending.ask !== undefined ? 'ask' : 'checkIn',
-  );
-}
-
-/** The request a stored consent pause asked, by id — `undefined` for any other pause. */
-function askedRequestOf(paused: PausedRun): string | undefined {
-  return paused.pending.checkIn?.id ?? paused.pending.ask?.id;
+  return new ResumeDecisionError('already-answered', gateOf(answered));
 }
 
 /**
  * The watch a door opens BEFORE it hands an answer to its runner, and releases
- * once {@link afterFailedAnswer} has decided — `undefined` for a pause no
- * decision answers. Keyed by the pause's request, never by the answer object.
+ * once {@link afterFailedAnswer} has decided — `undefined` for a pause that
+ * is not used once ({@link askedRequestOf}). Keyed by the pause's request,
+ * never by the answer object.
  */
 export function watchAnswer(paused: PausedRun): DecisionUseWatch | undefined {
   const asked = askedRequestOf(paused);
@@ -204,8 +198,9 @@ export function watchAnswer(paused: PausedRun): DecisionUseWatch | undefined {
 export type FailedAnswerOutcome = 'marked' | 'closed' | 'kept';
 
 /**
- * After a resume of a consent gate — or what followed it, storing its result
- * included — FAILED, at any door that keeps the pause: when the watch says
+ * After a resume of a pause that is used once ({@link askedRequestOf}) — or
+ * what followed it, storing its result included — FAILED, at any door that
+ * keeps the pause: when the watch says
  * its decision may have been used (`DecisionUseWatch.mayHaveBeenUsed`),
  * persist the pause marked answered; otherwise nothing of it was used and the
  * pause stays answerable.
@@ -265,7 +260,7 @@ export async function afterFailedAnswer(input: {
 }): Promise<FailedAnswerOutcome> {
   const { store, sessionId, paused, watch } = input;
   const asked = askedRequestOf(paused);
-  // Only a consent gate's pause is answered by a decision.
+  // Any other pause records no use.
   if (asked === undefined || watch === undefined) return 'kept';
   // No optional marker read precedes the distinction between refusal and use.
   if (!(await watch.mayHaveBeenUsed(input.signal))) {
@@ -429,7 +424,7 @@ export function unanswerablePause(
   } catch {
     return undefined;
   }
-  if (gate === undefined) return undefined;
+  if (gate === undefined) return hasDamagedRecord(paused) ? 'request-not-recorded' : undefined;
   return unanswerableReason(
     paused.checkpoint,
     gate.kind,
@@ -554,12 +549,10 @@ export function markAnswered(
   declined?: DeclinedCall,
 ): PausedRun {
   const conversation = progressed ?? paused.conversation;
+  const history = progressed?.history ?? historyWithBatch(paused);
   return {
     ...paused,
-    conversation: {
-      ...conversation,
-      history: settleOpenCalls(conversation.history, declined),
-    },
+    conversation: { ...conversation, history: settleOpenCalls(history, declined) },
     answered: { at: now },
   };
 }

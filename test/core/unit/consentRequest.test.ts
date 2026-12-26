@@ -625,6 +625,11 @@ describe('spendDecision and the ledger', () => {
       },
     };
     await expect(spendDecision(broken, decision, 'checkIn')).rejects.toThrow('store down');
+    // A store that rejects without a reason still gives the caller an error, never nothing.
+    for (const reason of [undefined, null]) {
+      const silent: DecisionLedger = { spend: () => Promise.reject(reason) };
+      await expect(spendDecision(silent, decision, 'checkIn')).rejects.toThrow('gave no reason');
+    }
   });
 });
 

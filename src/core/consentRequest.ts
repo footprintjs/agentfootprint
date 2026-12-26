@@ -97,6 +97,7 @@ import {
   DecisionRequiredError,
   ResumeDecisionError,
   type ConsentGate,
+  type ResumeRefusalGate,
   type ConsentGateKind,
 } from './pause.js';
 
@@ -127,7 +128,7 @@ export interface GatedCall {
   readonly policy?: unknown;
 }
 
-/** A consent gate's request as the paused run's state carries it (`AgentState.pausedRequest`). */
+/** A paused request as the paused run's state carries it (`AgentState.pausedRequest`). */
 export interface PendingRequest {
   /** The id a decision quotes — 64 hex characters. */
   readonly id: string;
@@ -167,6 +168,8 @@ export interface BoundRequest {
  * process's memory: "once" holds across this process's agents — a pool that
  * rebuilds an evicted instance, a server that builds an agent per request —
  * and only there. A restart forgets it, and another process never saw it.
+ * A saved pause for a missing detail or a sign-in is recorded here too, by the
+ * resume that uses it up: it takes no decision, and is used once all the same.
  * When more than one process can resume the same paused run, or a restart
  * must not forget, give every agent that can resume it one ledger backed by a
  * store they all reach (`Agent.create({ decisionLedger })`).
@@ -767,8 +770,8 @@ export function checkDecisionAgainst(
  */
 export async function spendDecision(
   ledger: DecisionLedger,
-  decision: CheckInDecision,
-  gate: ConsentGateKind,
+  decision: Pick<CheckInDecision, 'requestId' | 'approved'>,
+  gate: ResumeRefusalGate,
   signal?: AbortSignal,
   consumption?: AnswerConsumption,
 ): Promise<void> {
@@ -779,7 +782,8 @@ export async function spendDecision(
     fresh = await ledger.spend(decision.requestId);
   } catch (err) {
     for (const attempt of attempts) attempt.outcome = 'failed';
-    throw err;
+    // A ledger may fail with no reason. A resume never rejects with nothing: no caller could tell it failed.
+    throw err ?? new Error('The decision ledger failed and gave no reason.');
   }
   for (const attempt of attempts) attempt.outcome = fresh === true ? 'spent' : 'refused';
   if (fresh !== true) {
@@ -910,20 +914,6 @@ export function recordedRequestId(recorded: unknown): string | undefined {
 }
 
 /**
- * The id of the call a checkpoint's paused stage records as paused
- * (`pausedToolCallId`), or `undefined` — never a throw, whatever the
- * checkpoint holds.
- */
-export function pausedCallIdOf(checkpoint: FlowchartCheckpoint): string | undefined {
-  try {
-    const id = pausedStateOf(checkpoint)?.pausedToolCallId;
-    return typeof id === 'string' ? id : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
  * The identity of the ledger the request a checkpoint's paused stage records
  * was minted under ({@link PendingRequest.ledger}), or `undefined` — never a
  * throw, whatever the checkpoint holds.
@@ -1010,7 +1000,7 @@ function decisionCopyOf(input: unknown): Partial<CheckInDecision> | undefined {
   };
 }
 
-function randomHex(bytes: number): string {
+export function randomHex(bytes: number): string {
   const buffer = globalThis.crypto.getRandomValues(new Uint8Array(bytes));
   let out = '';
   for (const byte of buffer) out += byte.toString(16).padStart(2, '0');

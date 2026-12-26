@@ -249,6 +249,8 @@ export function buildResumedInvocation(
           role,
         ),
       };
+      // One saved sign-in pause runs its call once. Refused, or its ledger not reachable: this resume ends here.
+      if (heldTo === 'credential') await links.useSignIn(scope, (error) => (ended = error));
       if (permissionCurrent && !(await permissionCurrent()))
         return { result: 'This pointer could not be authorized for tool entry.', error: true };
 

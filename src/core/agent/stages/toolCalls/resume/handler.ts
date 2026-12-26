@@ -3,13 +3,13 @@ import type { ToolCallsHandlerDeps } from '../contracts/handlerDeps.js';
 import type { PausableHandler, TypedScope } from 'footprintjs';
 import type { AgentState } from '../../../types.js';
 import type { ConsentGateKind } from '../../../../pause.js';
-import { noteDecisionTakenUp, recordedRequestId } from '../../../../consentRequest.js';
 import type { LLMMessage } from '../../../../../provider-contract/types.js';
 import { findingsReferenceRefusal } from '../../../findings/admission.js';
 import type { ToolCallOperations } from '../compose.js';
 import { callOccurrenceField, readCallOccurrenceKey } from '../../../../../lib/callOccurrence.js';
 import { keyedPausedProposal } from './pausedOccurrence.js';
 import { throwFromAnsweredStep } from './openQuestion.js';
+import { noteAnswerTakenUp, refuseUsedSignIn } from './answerOnce.js';
 
 /** Existing native resume admission and four door-specific continuations. */
 export function buildToolResume(
@@ -29,9 +29,7 @@ export function buildToolResume(
     // agent's own `resume()`, and a door watching the paused request must
     // still know that every use of its decision passes through the spend
     // below (`consentRequest.ts` · `watchDecisionUse`).
-    if (consentGate !== undefined) {
-      noteDecisionTakenUp(recordedRequestId(scope.$getValue('pausedRequest')));
-    }
+    if (consentGate !== undefined || scope.pausedCredential === true) noteAnswerTakenUp(scope);
     // Checkpoint resource preflight may refuse without spending the decision.
     deps.resources?.restore(scope, operations.resourceFactsOf(scope));
     // The run's signal, read while the stage is live: the engine stops
@@ -46,6 +44,7 @@ export function buildToolResume(
     if (durable) await durable;
     const consentDecision =
       consentGate === undefined ? undefined : operations.heldAnswer(scope, input, consentGate);
+    if (scope.pausedCredential === true) refuseUsedSignIn(scope, operations.decisionLedger);
     // Fresh components discover tools; saved party and current rules still govern dispatch.
     const catalog = deps.prepareProviderTools?.(scope);
     if (catalog) await catalog;
@@ -169,9 +168,13 @@ export function buildToolResume(
     // waiting — the same reasoning that gave the middleware-ask outcome union
     // no `result` arm. A human never writes a tool's answer.
     //
+    // The saved pause is used once all the same (`answerOnce.ts`): the tool
+    // runs here, and a second resume of the same pause would run it again.
+    //
     // Still not authorized? `resolveCredentialAndExecute` returns the
     // URL-free refusal with `error: true` and reports the outstanding
     // consent; the loop carries on and a further attempt can pause afresh.
+    // In a member of a flow the pause is used up then: the flow goes on, too.
     if (scope.pausedCredential === true) {
       return operations.resumeCredential(scope, {
         toolName,

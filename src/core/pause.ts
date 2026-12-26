@@ -188,6 +188,14 @@ export function isAskPause(
  */
 export type ConsentGateKind = 'checkIn' | 'ask';
 
+/**
+ * What a refused resume was paused on: a consent gate, or one of the library's own two questions whose
+ * answer is no decision — `'input'` (a missing detail the inputs layer asked for) and `'credential'` (a
+ * sign-in the person finishes elsewhere). Those two are refused only as `'already-answered'`, or as
+ * `'request-not-recorded'` when the record that counts their use cannot be read.
+ */
+export type ResumeRefusalGate = ConsentGateKind | 'input' | 'credential';
+
 /** What {@link pauseDemandsDecision} reports about a pause that is a consent gate. */
 export interface ConsentGate {
   readonly kind: ConsentGateKind;
@@ -380,7 +388,10 @@ export class DecisionRequiredError extends Error {
  *     given under, so a rule it was given under is never skipped.
  *   - `'already-answered'` — a resume already used a decision for this
  *     request, approved or declined. Whether that resume finished — and so
- *     whether the call ran — is not known to the one refused.
+ *     whether the call ran — is not known to the one refused. Also a pause
+ *     that asks for no decision but still runs a call once answered: a
+ *     missing detail (`gate: 'input'`) or a sign-in (`gate: 'credential'`)
+ *     that an earlier resume of the same saved pause already used.
  *   - `'ledger-changed'` — the decision names this request and the call is
  *     intact, but the agent resuming it spends decisions in another ledger
  *     than the one the request was asked under, while that one can prove
@@ -443,12 +454,16 @@ export class ResumeDecisionError extends Error {
   readonly code = 'ERR_RESUME_DECISION' as const;
   /** Which rule refused the decision. */
   readonly reason: ResumeDecisionRefusal;
-  /** Which kind of consent gate the run is paused on. */
-  readonly gate: ConsentGateKind;
+  /** What the run is paused on. */
+  readonly gate: ResumeRefusalGate;
 
   /** @param viewChange `'view-changed'` only — the names its message states. */
-  constructor(reason: ResumeDecisionRefusal, gate: ConsentGateKind, viewChange?: HiddenViewChange) {
-    super(resumeDecisionMessage(reason, viewChange));
+  constructor(
+    reason: ResumeDecisionRefusal,
+    gate: ResumeRefusalGate,
+    viewChange?: HiddenViewChange,
+  ) {
+    super(resumeDecisionMessage(reason, viewChange, gate));
     this.name = 'ResumeDecisionError';
     this.reason = reason;
     this.gate = gate;

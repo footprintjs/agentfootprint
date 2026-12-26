@@ -357,7 +357,7 @@ Where this agent records the consent requests that have been answered, so
 one decision runs one call — a check-in's or a middleware ask's, approved
 or declined. A resume that presents a decision for a request already in
 the ledger is refused (`ResumeDecisionError`, `'already-answered'`) and the
-tool does not run.
+tool does not run. A saved pause for a missing detail or a sign-in is used once, too.
 
 "Once" holds per ledger. Default: one in-memory ledger per process, shared
 by every agent that names none — a server that builds an agent per

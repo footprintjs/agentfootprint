@@ -45,6 +45,7 @@ export type { ArgumentAskDeps } from './argumentAskDeps.js';
 import { readToolOwner } from '../../../tools/toolResourceOwner.js';
 
 import { stampInputRequest, type AwaitingInput } from '../../../tools/inputRequest.js';
+import { mintAnswerRecord } from '../../answerRecord.js';
 import {
   argumentAskDeclaration,
   bindAnswer,
@@ -272,13 +273,14 @@ function stampRound(
  * answer out of the same `interrupt()`, bind it (the answered rows), and ask
  * again only for a field whose answer did not fit (bounded). Throws footprintjs's
  * interrupt signal to pause; throws `InputRequestError` on an answer to
- * another request or a malformed one. Returns the entries ToolCalls applies.
+ * another request or a malformed one, and `ResumeDecisionError` on a question
+ * an earlier resume already used. Returns the entries ToolCalls applies.
  */
-export function askBeforeDispatch(
+export async function askBeforeDispatch(
   scope: TypedScope<AgentState>,
   resolutions: ReadonlyMap<BatchAddress, ArgumentResolution>,
   configured: ArgumentAskDeps,
-): AskedBatch {
+): Promise<AskedBatch> {
   const iteration = scope.iteration as number;
   const turn = scope.turnNumber as number;
   const calls = batchOf(scope).filter(
@@ -425,7 +427,7 @@ export function askBeforeDispatch(
       entries,
     );
     markPrivateAsk(scope, bound.state, calls, deps.toolOf, settledCalls(bound.state), entries);
-    deps.admitAnswer?.();
+    await deps.admitAnswer?.();
     recordFindings(scope, bound.rows, { turn });
     state = bound.state;
     answered = true;
@@ -472,6 +474,8 @@ export function askBeforeDispatch(
     if (selected.length > 0) markPrivateFields(scope, selected);
     markPrivateAsk(scope, next, calls, deps.toolOf, settledCalls(next), entries);
     scope.argumentAsk = next;
+    // The answer runs the batch, so each question can be used once (`toolCalls/resume/answerOnce.ts`).
+    scope.pausedRequest = mintAnswerRecord();
     deps.saveParties?.();
     if (deps.beforePause !== undefined) {
       const byAddress = callsByAddress(calls);

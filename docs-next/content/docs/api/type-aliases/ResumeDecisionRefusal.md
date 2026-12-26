@@ -6,7 +6,7 @@ title: ResumeDecisionRefusal
 
 > **ResumeDecisionRefusal** = `"no-request"` \| `"request-not-recorded"` \| `"other-request"` \| `"call-changed"` \| `"chain-changed"` \| `"already-answered"` \| `"ledger-changed"` \| `"closed-by-host"` \| `"view-changed"`
 
-Defined in: [src/core/pause.ts:404](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L404)
+Defined in: [src/core/pause.ts:415](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L415)
 
 Why a decision could not answer the request a run is paused on — the
 [ResumeDecisionError](/docs/api/classes/ResumeDecisionError) `reason`:
@@ -30,7 +30,10 @@ Why a decision could not answer the request a run is paused on — the
     given under, so a rule it was given under is never skipped.
   - `'already-answered'` — a resume already used a decision for this
     request, approved or declined. Whether that resume finished — and so
-    whether the call ran — is not known to the one refused.
+    whether the call ran — is not known to the one refused. Also a pause
+    that asks for no decision but still runs a call once answered: a
+    missing detail (`gate: 'input'`) or a sign-in (`gate: 'credential'`)
+    that an earlier resume of the same saved pause already used.
   - `'ledger-changed'` — the decision names this request and the call is
     intact, but the agent resuming it spends decisions in another ledger
     than the one the request was asked under, while that one can prove

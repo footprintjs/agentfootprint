@@ -816,7 +816,7 @@ describe('LOAD — a batch that needs 40 fields', () => {
 // ─── EDGE — the stage glue reads only THIS batch's state ───────────────
 
 describe('askBeforeDispatch — a state another batch left is never this batch’s', () => {
-  it('a waiting state stamped with another iteration is ignored: THIS batch is planned and asked', () => {
+  it('a waiting state stamped with another iteration is ignored: THIS batch is planned and asked', async () => {
     const tool = lookbackTool('search_logs', ['1h', '24h'], 'lookback');
     const toolOf = toolOfList(tool);
     // A question left out by batch 1 (iteration 1) — never this batch's to answer.
@@ -854,7 +854,7 @@ describe('askBeforeDispatch — a state another batch left is never this batch�
     ]);
     let thrown: unknown;
     try {
-      askBeforeDispatch(scope as never, resolutions, {
+      await askBeforeDispatch(scope as never, resolutions, {
         toolOf,
         runId: () => 'run-x',
       });

@@ -1392,7 +1392,10 @@ evicted and rebuilt, or the runner `streamHandler` builds per request, still
 refuses a decision already used. That ledger lives in memory: it grows by one id
 per answered request for as long as the process runs, and a restart forgets it.
 
-When a resume of a consent gate fails — the next model call after the approved
+The same holds for a pause that waited for a missing detail the inputs layer
+asked for, or for a sign-in: the call it waited for runs once.
+
+When a resume of such a pause fails — the next model call after the approved
 tool, say, or storing the finished run's result — the door that keeps the pause
 (`standingAgent`, `streamHandler`) asks whether the decision may have been used.
 The call can have run only if the decision reached a ledger, and the library
@@ -1421,7 +1424,9 @@ open settled as unknown, and a call the person declined settled as declined: a
 decline never runs its call (`PausedRun.answered`). Only a decline the ledger
 spent counts: a decline refused because the request was already spent — an
 approval, here or in another process, may have run the call — is settled as
-unknown. Both doors read a stored
+unknown. A flow of several agents (`Sequence`, `workflow`, `graph`) keeps no
+conversation: its next message starts it from the beginning, and its model reads
+nothing of the call that may have run. Both doors read a stored
 session one way, so an answered pause is never offered for an answer at either.
 Code that reads stored pauses itself with `readPausedRun` — a dashboard, a
 custom door — must do the same: a pause with `answered` is a conversation to

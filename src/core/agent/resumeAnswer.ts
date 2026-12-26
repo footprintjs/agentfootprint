@@ -10,11 +10,33 @@ import {
   notePreviouslySpentDecision,
   type DecisionLedger,
 } from '../consentRequest.js';
-import { PauseAnswerRequiredError, ResumeDecisionError, type ConsentGate } from '../pause.js';
+import {
+  PauseAnswerRequiredError,
+  ResumeDecisionError,
+  type ConsentGate,
+  type ResumeRefusalGate,
+} from '../pause.js';
 import { ownField } from './checkpointDomain.js';
 import { isArgumentAskPause } from './arguments/askMarker.js';
 
-/** A synchronous issued-ledger read may refuse a replay; only atomic spend authorizes execution. */
+/**
+ * Refuse a request this process KNOWS was used, before anything runs: a ledger this library made says so, or this
+ * process closed it. For a ledger of the app's own nobody knows until `spendDecision` asks it, so nothing is
+ * refused here. Never an approval: only that spend lets a call run.
+ */
+export function refuseKnownSpent(
+  ledger: DecisionLedger,
+  requestId: string,
+  gate: ResumeRefusalGate,
+): void {
+  const localClose = hasLocalClose(ledgerIdentityOf(ledger), requestId);
+  if (knownDecisionState(ledger, requestId) !== true && !localClose) return;
+  notePreviouslySpentDecision(requestId);
+  const closed = localClose || knownDecisionState(ledger, closedProvenKey(requestId)) === true;
+  throw new ResumeDecisionError(closed ? 'closed-by-host' : 'already-answered', gate);
+}
+
+/** The same for a decision, by the request it names, before `Agent.resume` starts a run. */
 export async function refuseKnownSpentAnswer(
   ledger: DecisionLedger,
   input: unknown,
@@ -26,11 +48,7 @@ export async function refuseKnownSpentAnswer(
   throwIfAborted(envSignal);
   const requestId = ownField(input, 'requestId');
   if (typeof requestId !== 'string') return;
-  const localClose = hasLocalClose(ledgerIdentityOf(ledger), requestId);
-  if (knownDecisionState(ledger, requestId) !== true && !localClose) return;
-  notePreviouslySpentDecision(requestId);
-  const closed = localClose || knownDecisionState(ledger, closedProvenKey(requestId)) === true;
-  throw new ResumeDecisionError(closed ? 'closed-by-host' : 'already-answered', gate.kind);
+  refuseKnownSpent(ledger, requestId, gate.kind);
 }
 
 /** The selected CODE-owned tool leaf, without starting or selecting a native execution. */

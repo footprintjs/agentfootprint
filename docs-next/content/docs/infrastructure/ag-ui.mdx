@@ -204,10 +204,65 @@ Everything else is refused with its own code:
 | `state` / `context` with no validator (or one that refused) | `ERR_STATE_NOT_CARRIED` · `ERR_CONTEXT_NOT_CARRIED` (`…_REFUSED`) |
 | a tool result for a call the thread is not waiting on | `ERR_UNKNOWN_TOOL_CALL` |
 | an answer when nothing waits (409), or to another interrupt | `ERR_NO_PENDING_ASK` · `ERR_UNKNOWN_INTERRUPT` |
+| an answer again, after a run that failed once it was used (409) | `ERR_RESUME_DECISION` ([below](#when-the-run-fails-after-an-answer-was-used)) |
 | a new message while a run waits on an answer (409) | `ERR_AWAITING_DECISION` |
 | cancelling an interrupt — a decline is an answer | `ERR_CANCEL_NOT_CARRIED` |
 | a continued conversation on a host that keeps none | `ERR_CONVERSATION_NOT_KEPT` |
 | a newest message that is not the person's, or empty; a media part | `ERR_NO_USER_TURN` · `ERR_MEDIA_NOT_CARRIED` |
+
+### When the run fails after an answer was used
+
+An answer to an approval, a missing detail or a sign-in is used once, before its tool
+runs. If the run fails after that, the page reads `RUN_ERROR`. The tool may have run,
+and the question is over. But the official client does not know it: it keeps the
+interrupt after a `RUN_ERROR` and refuses the next message ("Thread has 1 pending
+interrupt(s) not addressed by resume"). When the page sends the same answer again,
+nothing runs, and the host says that nothing waits any more. Each host says it in its
+own way:
+
+| Host | The same answer again | In the official client |
+|---|---|---|
+| `streamHandler` | HTTP 409, `ERR_RESUME_DECISION` | `runAgent` throws |
+| `standingAgent` with `protocolRoute` | a stream with one `RUN_ERROR`, code `ERR_NO_PENDING_ASK` | `runAgent` does not throw |
+
+So send an answer like this. It lets the interrupt go at both hosts:
+
+```ts
+let nothingWaits = false;
+try {
+  await agent.runAgent(
+    { resume: [answer] },
+    {
+      onRunErrorEvent: ({ event }) => {
+        nothingWaits = event.code === 'ERR_NO_PENDING_ASK';
+      },
+    },
+  );
+} catch (error) {
+  if (!/ERR_RESUME_DECISION|ERR_NO_PENDING_ASK/.test(String(error))) throw error;
+  nothingWaits = true;
+}
+if (nothingWaits) agent.pendingInterrupts = []; // the next message goes through
+```
+
+A 409 `ERR_NO_PENDING_ASK` from `streamHandler` also says that nothing waits any more.
+Most often the run finished, and only its reply was lost.
+
+**Check what already ran before the person asks again.** An agent continues the
+conversation, and its model reads that the call may have run. A flow of several agents
+(`Sequence`, `workflow`, `graph`) keeps no conversation: the next message starts it from
+the beginning, and its model is told nothing.
+
+Keep the interrupt on every other error: the question may still be open.
+
+- **An approval that names another request** ends in a `RUN_ERROR`. The right answer still
+  works. `standingAgent` sends the code `ERR_RESUME_DECISION` with it, so do not let go of
+  an interrupt because a `RUN_ERROR` carries that code.
+- **A sign-in that was not done yet:** send the same answer again when the person has
+  signed in. If the pause was
+  [used up in between](doc:identity-and-credentials#axis-2--consent-pause-or-tell-the-model),
+  the code above lets the interrupt go, and the person asks again in a new message. In a
+  flow the next steps may have run by then, so check them first.
 
 ## Frontend tools
 

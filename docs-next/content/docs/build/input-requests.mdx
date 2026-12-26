@@ -190,6 +190,14 @@ renders, answers and cancels it like any other:
   (an integer answered `2.5`, a string that breaks its `pattern`). An answer
   that does not fit is asked again with a second fixed question — at most three
   times; then the calls that needed it are refused, and the model reads why.
+- **One saved question, one resume.** The answer runs the batch, so the same
+  checkpoint can be used once: a second `resume()` with it is refused
+  (`ResumeDecisionError`, `'already-answered'`, `gate: 'input'`) and runs
+  nothing. An answer that does not name the question, or a resume stopped before
+  its answer was used, leaves the question open. When the library asks again,
+  for example because the value does not fit, that is a new question with its own
+  checkpoint: keep the new one, the first is refused from then on. "Once" holds per
+  [`decisionLedger`](doc:checkin#a-decision-answers-one-request-once).
 - **The resume adds no model call.** Each call runs on its ordinary path —
   permission, middleware, validation — with the answer filled in, and its
   result tells the model the value was the person's answer. `agent.findings()`

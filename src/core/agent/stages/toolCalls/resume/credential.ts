@@ -43,6 +43,8 @@ interface ResumeCredentialLinks {
   readonly endCall: ToolResourcesOperations['endCall'];
   readonly resolveTool: ReturnType<typeof buildToolResolver>;
   readonly resolveCredentialAndExecute: ResumedInvocation['resolveCredentialAndExecute'];
+  /** The call is over, run or not: what becomes of the saved pause as the run goes on (`answerOnce.ts`). */
+  readonly goOn: (scope: TypedScope<AgentState>) => Promise<void>;
   readonly afterMoment: ToolMiddlewareOperations['afterMoment'];
   readonly placeResults: ToolArtifactsOperations['placeResults'];
   readonly capResults: ToolLimitsOperations['capResults'];
@@ -63,7 +65,6 @@ export function buildResumeCredential(
     | 'inputsLayer'
     | 'answerLayer'
     | 'resultsLayer'
-    | 'resources'
     | 'negativeClaimsArmed'
     | 'stepPlanFor'
     | 'findings'
@@ -77,8 +78,6 @@ export function buildResumeCredential(
   ): Promise<void> => {
     const { toolName, toolCallId, startMs } = frame;
     const occurrence = callOccurrenceField(frame.callOccurrenceKey);
-    deps.resources?.answer.record();
-
     const iteration = scope.iteration as number;
     const storedArgs = scope.$getValue('pausedCredentialArgs');
     const taken = storedArgs === undefined ? undefined : takeArguments(storedArgs);
@@ -104,6 +103,7 @@ export function buildResumeCredential(
               scriptSeen,
             )
           : { result: `Tool '${toolName}' could not be authorized after the wait.`, error: true };
+      await links.goOn(scope);
       let result = dispatched.result;
       const error = dispatched.error;
       let modelResult: unknown;

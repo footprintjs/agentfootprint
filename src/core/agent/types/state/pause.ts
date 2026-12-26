@@ -56,8 +56,10 @@ export interface PauseState {
    * The request a consent-gate pause (a check-in or a middleware ask) put to
    * a person: the id its decision must quote and the nonce that binds that id
    * to the exact paused call (`core/consentRequest.ts`). Written at the pause,
-   * read and cleared by the resume that uses the decision. Absent for every
-   * other pause. Named with the arguments in the conversation redaction
+   * read and cleared by the resume that uses the decision. A pause for a
+   * missing detail or a sign-in carries one too, bound to nothing, only so
+   * that it can be used once (`core/answerRecord.ts`). Absent for every other
+   * pause. Named with the arguments in the conversation redaction
    * vocabulary: the nonce lets whoever holds it confirm a guess of them.
    */
   pausedRequest?: import('../../../consentRequest.js').PendingRequest;

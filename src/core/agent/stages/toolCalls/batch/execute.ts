@@ -26,6 +26,7 @@ import {
   resumeNestedTool,
 } from '../execution/nestedTool.js';
 import { throwFromAnsweredStep } from '../resume/openQuestion.js';
+import { noteAnswerTakenUp, useAnswerOnce, useOpenSignIn } from '../resume/answerOnce.js';
 
 /** The existing native batch handler: original waits, one serial call loop, and defined pause propagation. */
 export function buildToolBatchExecution(
@@ -56,6 +57,7 @@ export function buildToolBatchExecution(
       restoreServedParties(scope, deps.servedTools);
       if (deps.servedTools?.argumentAskPending === true) deps.resources?.expectAnswer();
       answering = deps.servedTools?.argumentAskPending === true;
+      if (answering) noteAnswerTakenUp(scope);
       // Replay and pausable resume both admit the saved native owner and current executable catalog.
       deps.resources?.restore(scope, operations.resourceFactsOf(scope));
       const catalog = deps.prepareProviderTools?.(scope);
@@ -68,6 +70,11 @@ export function buildToolBatchExecution(
       // microtask, no behaviour change whatsoever.
       const durable = deps.awaitDurable?.();
       if (durable) await durable;
+      // This leg came back before the sign-in was done and went on: the saved pause must not start this again.
+      const signIn = answering
+        ? undefined
+        : useOpenSignIn(scope, operations.decisionLedger, deps.resources?.answer);
+      if (signIn) await signIn;
       // The time layer: a resume whose pause was the inputs layer's argument
       // ask re-runs THIS function from its top — the kept clock is recorded
       // against the resume's `time` here, first, exactly as the resume door
@@ -149,6 +156,9 @@ export function buildToolBatchExecution(
       // later pause in the SAME batch is refused by name (`askedLayer`, the
       // layer's dispatch half, set only then).
       let askedLayer: InputsDispatch | undefined;
+      /** One answer runs this batch once: a second resume of the same saved question is refused here. */
+      const takeAnswer = () =>
+        useAnswerOnce(scope, operations.decisionLedger, 'input', deps.resources?.answer);
       if (
         inputs !== undefined &&
         resolutions !== undefined &&
@@ -158,7 +168,7 @@ export function buildToolBatchExecution(
         // Loaded on first use — the optional-family law: a plain agent's
         // graph never carries the ask (`test/trace-toolpack/browserGraph`).
         const { askBeforeDispatch } = await import('../../argumentAsk.js');
-        const asked = askBeforeDispatch(scope, resolutions, {
+        const asked = await askBeforeDispatch(scope, resolutions, {
           pendingAsk: deps.servedTools?.argumentAskPending === true,
           settledAsk: () => {
             if (deps.servedTools !== undefined) deps.servedTools.argumentAskPending = false;
@@ -215,7 +225,7 @@ export function buildToolBatchExecution(
           excludedCallAddresses,
           ...(deps.argumentSources === true && { argumentSources: true as const }),
           toolOf: (toolName) => operations.resolveTool(toolName).tool,
-          admitAnswer: () => deps.resources?.answer.record(),
+          admitAnswer: takeAnswer,
           saveParties: () =>
             saveServedParties(scope, deps.servedTools, {
               calls: toolCalls,
@@ -255,6 +265,8 @@ export function buildToolBatchExecution(
         resolutions = asked.resolutions;
         if (asked.answered) askedLayer = inputs;
       }
+      // An agent rebuilt without the rule that asked binds no answer, and still runs the batch.
+      if (answering) await takeAnswer();
       if (
         deps.declarationCorrection !== undefined &&
         inputs !== undefined &&

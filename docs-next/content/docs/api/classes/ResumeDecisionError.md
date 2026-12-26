@@ -4,7 +4,7 @@ title: ResumeDecisionError
 
 # Class: ResumeDecisionError
 
-Defined in: [src/core/pause.ts:442](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L442)
+Defined in: [src/core/pause.ts:453](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L453)
 
 Raised by a resume when the decision cannot answer the request the run is
 paused on. **The tool never runs**: the refusal comes before it, and a
@@ -42,7 +42,7 @@ pause (`PendingAsk.checkIn` / `.ask`), never in an error.
 
 > **new ResumeDecisionError**(`reason`, `gate`, `viewChange?`): `ResumeDecisionError`
 
-Defined in: [src/core/pause.ts:450](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L450)
+Defined in: [src/core/pause.ts:461](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L461)
 
 #### Parameters
 
@@ -52,7 +52,7 @@ Defined in: [src/core/pause.ts:450](https://github.com/footprintjs/agentfootprin
 
 ##### gate
 
-[`ConsentGateKind`](/docs/api/type-aliases/ConsentGateKind)
+`ResumeRefusalGate`
 
 ##### viewChange?
 
@@ -86,17 +86,17 @@ Defined in: node\_modules/typescript/lib/lib.es2022.error.d.ts:24
 
 > `readonly` **code**: `"ERR_RESUME_DECISION"`
 
-Defined in: [src/core/pause.ts:443](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L443)
+Defined in: [src/core/pause.ts:454](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L454)
 
 ***
 
 ### gate
 
-> `readonly` **gate**: [`ConsentGateKind`](/docs/api/type-aliases/ConsentGateKind)
+> `readonly` **gate**: `ResumeRefusalGate`
 
-Defined in: [src/core/pause.ts:447](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L447)
+Defined in: [src/core/pause.ts:458](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L458)
 
-Which kind of consent gate the run is paused on.
+What the run is paused on.
 
 ***
 
@@ -128,7 +128,7 @@ Defined in: node\_modules/typescript/lib/lib.es5.d.ts:1076
 
 > `readonly` **reason**: [`ResumeDecisionRefusal`](/docs/api/type-aliases/ResumeDecisionRefusal)
 
-Defined in: [src/core/pause.ts:445](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L445)
+Defined in: [src/core/pause.ts:456](https://github.com/footprintjs/agentfootprint/blob/main/src/core/pause.ts#L456)
 
 Which rule refused the decision.
 
