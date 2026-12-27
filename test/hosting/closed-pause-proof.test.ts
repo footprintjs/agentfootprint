@@ -27,9 +27,9 @@ import { checkInApproved } from '../../src/core/checkin.js';
 import { ResumeDecisionError } from '../../src/core/pause.js';
 import {
   NOT_RUN_UNANSWERABLE,
-  OUTCOME_NOT_RECORDED,
   OUTCOME_UNKNOWN_UNANSWERABLE,
 } from '../../src/hosting/answeredPause.js';
+import { OUTCOME_NOT_RECORDED } from '../../src/hosting/openCalls.js';
 import {
   memorySessions,
   readPausedRun,

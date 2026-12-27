@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+
+import { CredentialConsentRequiredError } from '../identity/CredentialConsentRequiredError.js';
+import type { TerminalVerdict } from '../core/terminalVerdict.js';
+import { landVerdict, recallSignIns } from './childOutcome.js';
+
+const missing = { id: 'one', service: 'bank', tool: 'look_up', iteration: 1 };
+const signIn: TerminalVerdict = { kind: 'sign-in-missing', missing, run: 'gone' };
+const denied = {
+  kind: 'message-denied',
+  denial: { reason: 'HIDDEN' },
+} as never as TerminalVerdict;
+
+const scopeOf = (state: Readonly<Record<string, unknown>>) => {
+  const reads: string[] = [];
+  return { reads, $getValue: (key: string) => (reads.push(key), state[key]) };
+};
+const recall = (scope: ReturnType<typeof scopeOf>, ids: readonly string[], errors = new Map()) => {
+  recallSignIns(scope, ids, errors, (into, id, error) => void into.set(id, error));
+  return errors;
+};
+
+describe('what a refused child leaves on the state of a Parallel or a graph()', () => {
+  it('a missing sign-in, which the error names again after a pause', () => {
+    const errors = recall(scopeOf(structuredClone(landVerdict('a', signIn))), ['a', 'b']);
+    expect([...errors.keys()]).toEqual(['a']);
+    expect(errors.get('a')).toBeInstanceOf(CredentialConsentRequiredError);
+    expect(errors.get('a')).toMatchObject({
+      service: 'bank',
+      tool: 'look_up',
+      authorizationUrl: '',
+    });
+  });
+
+  it('nothing of any other verdict, whose text the app can hide in its record', () => {
+    expect(landVerdict('a', denied)).toEqual({});
+  });
+
+  it('is read only for a failed child whose error is unknown', () => {
+    const scope = scopeOf(landVerdict('a', signIn));
+    const known = new Map([['a', new Error('the first one')]]);
+    expect(recall(scope, ['a'], known).get('a')?.message).toBe('the first one');
+    expect(recall(scope, []).size).toBe(0);
+    expect(scope.reads).toEqual([]);
+  });
+
+  it('finds nothing in a state without it, also for a child named like a built-in', () => {
+    expect(recall(scopeOf({}), ['a']).size).toBe(0);
+    expect(recall(scopeOf(landVerdict('a', signIn)), ['constructor']).size).toBe(0);
+  });
+});

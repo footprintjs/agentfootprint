@@ -132,7 +132,7 @@ describe('terminal execution claim observation', () => {
   });
 
   it('does not treat a turn awaiting consent as completed', () => {
-    const missing = { service: 'bank', sessionId: 's1', tool: 'pay', iteration: 1 };
+    const missing = { id: 'one', service: 'bank', tool: 'pay', iteration: 1 };
     const turn = scope({ missingSignIns: [missing] });
     const route = withExecutionClaimAssessment(() => 'final', { structured: false });
     expect(route(turn)).toBe('final');

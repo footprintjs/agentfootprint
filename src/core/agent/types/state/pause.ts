@@ -107,8 +107,8 @@ export interface PauseState {
   /**
    * The sign-ins a call of this turn needed and did not get, when the model was told instead of the run pausing. The
    * turn ends with `CredentialConsentRequiredError` while one is left (`missingSignIn.ts`). Absent on a run that never
-   * missed one. There is deliberately NO link in it: a tracked write is a commit-log entry, which is the snapshot, the
-   * narrative and every recording.
+   * missed one. There is deliberately NO link in it, and no id of the provider: a tracked write is a commit-log entry,
+   * which is the snapshot, the narrative and every recording.
    */
   missingSignIns?: readonly import('../../missingSignIn.js').MissingSignIn[];
   /**

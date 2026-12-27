@@ -10,6 +10,7 @@ import type { AuthorizationRequiredMode } from '../../../../../identity/consent.
 import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../../../types.js';
 import type { MissingSignIn } from '../../../missingSignIn.js';
+import type { SignInLink } from '../../../../memberRun.js';
 
 /** The access dependencies of the existing tool-call stage. */
 export interface ToolAccessPort {
@@ -84,15 +85,8 @@ export interface ToolAccessPort {
    */
   readonly noteMissingSignIn?: (
     scope: TypedScope<AgentState>,
-    record: MissingSignIn & { readonly authorizationUrl: string },
+    record: Omit<MissingSignIn, 'id'> & SignInLink,
   ) => void;
-  /**
-   * The provider ISSUED a credential for `service`. Without this, a run that was blocked, tried again and succeeded
-   * would still raise at the end.
-   *
-   * @internal
-   */
-  readonly signInIsDone?: (scope: TypedScope<AgentState>, service: string) => void;
   /**
    * The host's own context for the inputs layer's batch ask
    * (`AgentOptions.argumentAskContext`) — called when an ask is built, its

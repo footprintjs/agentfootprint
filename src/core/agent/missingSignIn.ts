@@ -13,22 +13,23 @@
  * TWO CARRIERS:
  *
  *  - The FACT is state (`AgentState.missingSignIns`), so it is still there after a pause for another question.
- *  - The LINK is not. State is the record, and whoever holds the authorization URL can finish the sign-in
- *    (`identity/consent.ts`). It stays in memory, beside the run: the composition's when there is one
- *    (`core/memberRun.ts` · `signInLinksOf`), else the agent's own. It leaves only on the error. So after a pause it is
- *    not known any more, and the error says so.
+ *  - The LINK is not, and neither is the provider's id of that sign-in. State is the record, and whoever holds the
+ *    authorization URL can finish the sign-in (`identity/consent.ts`). They stay in memory, beside the run: the
+ *    composition's when there is one (`core/memberRun.ts` · `signInLinksOf`), else the agent's own. They leave only on
+ *    the error. A saved pause does not keep them, and the error says so when it has none.
  */
 import type { TypedScope } from 'footprintjs';
 import { CredentialConsentRequiredError } from '../../identity/CredentialConsentRequiredError.js';
-import { signInLinksOf, type SignInLinks } from '../memberRun.js';
+import { signInLinksOf, type SignInLink, type SignInLinks } from '../memberRun.js';
 import type { RunnerScopeValues } from '../runnerExecution.js';
 import type { AgentRunValues } from './runValues.js';
 import type { AgentState } from './types.js';
 
 /** A sign-in that a call of this turn needed and did not get. It has no link: this is state. */
 export interface MissingSignIn {
+  /** Made here. The link is kept in memory under it, and it says nothing about the link. */
+  readonly id: string;
   readonly service: string;
-  readonly sessionId: string;
   /** The tool that did not run. */
   readonly tool: string;
   /** The pass of the loop it was called in. */
@@ -47,7 +48,7 @@ type Scope = TypedScope<AgentState>;
 type State = Readonly<Record<string, unknown>>;
 type AgentRun = RunnerScopeValues<AgentRunValues>;
 
-/** Whether a sign-in is missing. A turn that never missed one does not read the key. */
+/** Whether a sign-in is missing. A turn that never missed one has no such key. */
 export function signInIsMissing(scope: Scope): boolean {
   return 'missingSignIns' in scope && (scope.missingSignIns?.length ?? 0) > 0;
 }
@@ -56,18 +57,22 @@ export function signInIsMissing(scope: Scope): boolean {
 export function noteMissingSignIn(
   scope: Scope,
   run: AgentRun,
-  { authorizationUrl, ...missing }: MissingSignIn & { readonly authorizationUrl: string },
+  { service, tool, iteration, authorizationUrl, sessionId }: Omit<MissingSignIn, 'id'> & SignInLink,
 ): void {
+  const missing: MissingSignIn = { id: globalThis.crypto.randomUUID(), service, tool, iteration };
   const links = signInLinksOf(memberLinkIn(scope)) ?? run.value.signInLinks;
-  links.set(linkKey(missing), authorizationUrl);
+  links.set(missing.id, { authorizationUrl, sessionId });
   const noted = signInIsMissing(scope) ? [...(scope.missingSignIns ?? [])] : [];
   const at = noted.findIndex((one) => one.service === missing.service);
   noted.splice(at < 0 ? noted.length : at, 1, missing);
   scope.missingSignIns = noted;
 }
 
-/** The provider issued a credential for `service`, so its sign-in is not missing any more. */
-export function signInIsDone(scope: Scope, service: string): void {
+/**
+ * The sign-in for `service` is not missing any more: the provider issued a credential, or the person was asked for that
+ * sign-in and said no. A "no" to another question, such as a check-in, is no answer to it.
+ */
+export function signInIsOver(scope: Scope, service: string): void {
   if (!signInIsMissing(scope)) return;
   const noted = scope.missingSignIns ?? [];
   const left = noted.filter((one) => one.service !== service);
@@ -83,23 +88,37 @@ export function firstMissingSignIn(state: State): MissingSignIn | undefined {
 export function missingSignInVerdict(state: State): MissingSignInVerdict | undefined {
   const missing = firstMissingSignIn(state);
   if (missing === undefined) return undefined;
-  const { service, sessionId, tool, iteration } = missing;
+  const { id, service, tool, iteration } = missing;
   return {
     kind: 'sign-in-missing',
-    missing: { service, sessionId, tool, iteration },
+    missing: { id, service, tool, iteration },
     run: memberLinkIn(state) ?? '',
   };
 }
 
 /** The error a turn with a missing sign-in ends with. */
 export function missingSignInError(
-  missing: MissingSignIn,
+  { id, service, tool, iteration }: MissingSignIn,
   links: SignInLinks | undefined,
 ): CredentialConsentRequiredError {
+  const { authorizationUrl, sessionId } = links?.get(id) ?? { authorizationUrl: '', sessionId: '' };
   return new CredentialConsentRequiredError({
-    ...missing,
-    authorizationUrl: links?.get(linkKey(missing)) ?? '',
+    service,
+    tool,
+    iteration,
+    authorizationUrl,
+    sessionId,
   });
+}
+
+/** The error of a missing sign-in that `error` is, or that a composition reports with it (`cause`). */
+export function signInErrorIn(error: unknown): CredentialConsentRequiredError | undefined {
+  const seen = new Set<unknown>();
+  for (let at = error; at instanceof Error && !seen.has(at); at = at.cause) {
+    if (at instanceof CredentialConsentRequiredError) return at;
+    seen.add(at);
+  }
+  return undefined;
 }
 
 /**
@@ -109,18 +128,14 @@ export function missingSignInError(
  * @throws CredentialConsentRequiredError in a chart that no composition mounted.
  */
 export function endsWithoutAnswer(scope: Scope, run: AgentRun): boolean {
-  if (run.own || !signInIsMissing(scope)) return false;
+  const missing = run.own || !signInIsMissing(scope) ? undefined : scope.missingSignIns?.[0];
+  if (missing === undefined) return false;
   if (memberLinkIn(scope) !== undefined) return true;
-  throw missingSignInError((scope.missingSignIns ?? [])[0]!, run.value.signInLinks);
+  throw missingSignInError(missing, run.value.signInLinks);
 }
 
 /** The link to the composition's run (`core/memberRun.ts`), or `undefined` for an agent that is no member of one. */
 function memberLinkIn(state: object): string | undefined {
   const link = (state as Partial<AgentState>).memberRun?.link;
   return link === '' ? undefined : link;
-}
-
-/** Two members can miss the sign-in of one service, each with its own link. */
-function linkKey({ service, sessionId }: MissingSignIn): string {
-  return JSON.stringify([service, sessionId]);
 }

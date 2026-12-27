@@ -35,8 +35,14 @@ import { assertIdentityShape } from './agent/callerIdentity.js';
 /** The state key a runner keeps the run it serves under. */
 export const MEMBER_RUN_KEY = 'memberRun';
 
-/** The links of sign-ins that are missing, in memory only (`agent/missingSignIn.ts`). */
-export type SignInLinks = Map<string, string>;
+/** What finishes a sign-in that is missing: the link for the person, and the provider's id of that sign-in. */
+export interface SignInLink {
+  readonly authorizationUrl: string;
+  readonly sessionId: string;
+}
+
+/** The links of the sign-ins a run misses, in memory only (`agent/missingSignIn.ts`). */
+export type SignInLinks = Map<string, SignInLink>;
 
 /** The run a member is mounted in. */
 export interface ParentRun {

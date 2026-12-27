@@ -42,8 +42,8 @@ import {
   NOT_RUN_UNANSWERABLE,
   OUTCOME_UNKNOWN_UNANSWERABLE,
   closedConversation,
-  openToolCalls,
 } from '../../src/hosting/answeredPause.js';
+import { openToolCalls } from '../../src/hosting/openCalls.js';
 import {
   memorySessions,
   readPausedRun,

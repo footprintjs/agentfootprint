@@ -4,7 +4,7 @@ title: MemberIdentityError
 
 # Class: MemberIdentityError
 
-Defined in: [src/core/memberRun.ts:341](https://github.com/footprintjs/agentfootprint/blob/main/src/core/memberRun.ts#L341)
+Defined in: [src/core/memberRun.ts:347](https://github.com/footprintjs/agentfootprint/blob/main/src/core/memberRun.ts#L347)
 
 A member mounted where no run reaches it — another runner's executor is
 running this agent's chart, and neither a `parentRun` nor an `identity`
@@ -20,7 +20,7 @@ arrived in its input. Refused rather than run under its instance's last run.
 
 > **new MemberIdentityError**(): `MemberIdentityError`
 
-Defined in: [src/core/memberRun.ts:344](https://github.com/footprintjs/agentfootprint/blob/main/src/core/memberRun.ts#L344)
+Defined in: [src/core/memberRun.ts:350](https://github.com/footprintjs/agentfootprint/blob/main/src/core/memberRun.ts#L350)
 
 #### Returns
 
@@ -48,7 +48,7 @@ Defined in: node\_modules/typescript/lib/lib.es2022.error.d.ts:24
 
 > `readonly` **code**: `"ERR_MEMBER_NO_IDENTITY"`
 
-Defined in: [src/core/memberRun.ts:342](https://github.com/footprintjs/agentfootprint/blob/main/src/core/memberRun.ts#L342)
+Defined in: [src/core/memberRun.ts:348](https://github.com/footprintjs/agentfootprint/blob/main/src/core/memberRun.ts#L348)
 
 ***
 

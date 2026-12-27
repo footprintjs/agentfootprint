@@ -26,10 +26,11 @@
  * recording. Treat it like the token it stands in for: hand it to the person
  * who must click it, and do not log it.
  *
- * In a flow the error is thrown inside a chart, so it reaches recorders, and in
- * development the console. So the URL is no field of the error. It is kept
- * beside it, and only code that reads `error.authorizationUrl` gets it:
- * printing the error, or turning it into JSON, does not show it.
+ * In a flow the error is thrown inside a chart, so it reaches recorders and the
+ * console. So the URL is no field of the error, and neither is the provider's
+ * session id. They are kept beside it, and only code that reads
+ * `error.authorizationUrl` or `error.sessionId` gets them: printing the error,
+ * or turning it into JSON, does not show them.
  *
  * Under the default `onAuthorizationRequired: 'pause'` the run pauses at the
  * block instead, and the same three fields ride `PendingAsk`. This error is
@@ -54,7 +55,7 @@ export interface CredentialConsentRequiredContext {
   readonly service: string;
   /** The 3LO consent URL. A BEARER CAPABILITY — see the class note. Empty when it is not known any more. */
   readonly authorizationUrl: string;
-  /** Correlates the authorization session with the provider. */
+  /** Correlates the authorization session with the provider. Empty when it is not known any more. */
   readonly sessionId: string;
   /** The tool whose declared credential was refused. */
   readonly tool: string;
@@ -62,13 +63,12 @@ export interface CredentialConsentRequiredContext {
   readonly iteration: number;
 }
 
-/** The URL of each error, beside it and never on it. */
-const urls = new WeakMap<CredentialConsentRequiredError, string>();
+/** What finishes the sign-in of each error, beside it and never on it. */
+const signIns = new WeakMap<CredentialConsentRequiredError, CredentialConsentRequiredContext>();
 
 export class CredentialConsentRequiredError extends Error {
   readonly code = 'ERR_CREDENTIAL_CONSENT_REQUIRED' as const;
   readonly service: string;
-  readonly sessionId: string;
   readonly tool: string;
   readonly iteration: number;
 
@@ -81,23 +81,27 @@ export class CredentialConsentRequiredError extends Error {
         `iteration=${ctx.iteration}). The tool did not run. ` +
         (ctx.authorizationUrl !== ''
           ? `Read \`error.authorizationUrl\` to send the person to consent.`
-          : `The consent URL is not known any more, because the run paused for another question ` +
-            `in between, and a saved pause does not keep it. A new request gets a new one.`),
+          : `The consent URL is not known here: a saved pause does not keep it. A new run gets a new one.`),
     );
     this.name = 'CredentialConsentRequiredError';
     this.service = ctx.service;
-    this.sessionId = ctx.sessionId;
     this.tool = ctx.tool;
     this.iteration = ctx.iteration;
-    urls.set(this, ctx.authorizationUrl);
+    signIns.set(this, ctx);
   }
 
   /**
    * The 3LO consent URL. A BEARER CAPABILITY — see the class note. Empty when
-   * the run paused for another question after the block: a saved pause does not
-   * keep the URL, so a new request has to get a new one.
+   * it is not known any more: a saved pause does not keep it, so a run that
+   * paused for another question after the block ends without it. A new run gets
+   * a new one.
    */
   get authorizationUrl(): string {
-    return urls.get(this) ?? '';
+    return signIns.get(this)?.authorizationUrl ?? '';
+  }
+
+  /** Correlates the authorization session with the provider. Empty when the URL is. */
+  get sessionId(): string {
+    return signIns.get(this)?.sessionId ?? '';
   }
 }

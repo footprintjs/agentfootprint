@@ -16,6 +16,7 @@ import { errorClassOf } from '../decorators/reportingCredentials.js';
 import type { DispatchCall } from '../contracts/batchCall.js';
 import { pauseGatePolicy } from '../access/resumePolicyRecord.js';
 import { takeArguments } from '../../../innerCallArguments.js';
+import { signInIsOver } from '../../../missingSignIn.js';
 import type { ToolResourcesOperations } from '../contracts/operations/resources.js';
 import {
   ARGUMENT_ADMISSION_UNAVAILABLE,
@@ -93,10 +94,7 @@ function refuseStaleIdentity(scope: TypedScope<AgentState>, frame: AdmitToolCred
  */
 export async function admitToolCredential(
   scope: TypedScope<AgentState>,
-  deps: Pick<
-    ToolCallsHandlerDeps,
-    'signInIsDone' | 'noteMissingSignIn' | 'permissionChecker' | 'toolMiddleware'
-  >,
+  deps: Pick<ToolCallsHandlerDeps, 'noteMissingSignIn' | 'permissionChecker' | 'toolMiddleware'>,
   frame: AdmitToolCredentialFrame,
 ) {
   if (refuseStaleIdentity(scope, frame)) return undefined;
@@ -131,7 +129,7 @@ export async function admitToolCredential(
         kind: cred.credential.kind,
         ...(cred.expiresAt !== undefined && { expiresAt: cred.expiresAt }),
       });
-      deps.signInIsDone?.(scope, frame.need.credential);
+      signInIsOver(scope, frame.need.credential);
     } else {
       frame.authorization.credentialBlocked = true;
       // The event has ALWAYS carried `{ service, sessionId }` and

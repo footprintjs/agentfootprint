@@ -261,6 +261,8 @@ to the CALLER only — on the pause outcome or on the error object — and never
 model, the conversation, the trace or any recording. The error's `message` deliberately
 omits it, because a message is the one string that reliably reaches a log line. Printing the
 error, or turning it into JSON, does not show it either; read `error.authorizationUrl` instead.
+The same goes for `error.sessionId`, the provider's id of that sign-in. One event carries that id,
+`agentfootprint.credential.authorization_required`, so that you can follow a sign-in.
 
 ## AgentCore Policy is enforced at the Gateway
 

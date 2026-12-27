@@ -17,6 +17,7 @@ import {
   Agent,
   askHuman,
   checkInApproved,
+  checkInDeclined,
   Conditional,
   defineTool,
   graph,
@@ -30,6 +31,7 @@ import {
 
 /** The part of the link that makes it a capability. */
 const SECRET = 'SECRET_STATE';
+const SESSION = 'SESSION-';
 const link = (n: number) => `https://bank.example/authorize?state=${SECRET}_${n}`;
 
 /** `signsInAfter`: the person signs in after this many links. */
@@ -77,7 +79,7 @@ function agentFor(world: World, script: readonly Step[], options: object = {}, b
         return {
           status: 'authorization-required',
           authorizationUrl: link(world.links),
-          sessionId: `s${world.links}`,
+          sessionId: `${SESSION}${world.links}`,
         };
       },
     },
@@ -160,10 +162,8 @@ const failureOf = (run: Promise<unknown>) =>
     (error: unknown) => error as Error,
   );
 /** The sign-in error itself, or the one a Parallel or a graph names as its cause. */
-const signInOf = (error: Error) =>
-  (error instanceof CredentialConsentRequiredError
-    ? error
-    : error.cause) as CredentialConsentRequiredError;
+const signInOf = (error: Error): CredentialConsentRequiredError =>
+  error instanceof CredentialConsentRequiredError ? error : signInOf(error.cause as Error);
 
 interface Flow {
   run(input: { message: string }, options?: object): Promise<unknown>;
@@ -267,6 +267,22 @@ describe('the flow goes on when it may', () => {
     expect(outcomes.x.error).not.toContain(SECRET);
   });
 
+  it('a Parallel in which another branch failed first still has the sign-in error on its cause', async () => {
+    for (const inner of [false, true]) {
+      const world = newWorld();
+      const down = { name: 'mock', complete: () => Promise.reject(new Error('the model is down')) };
+      const member = blocked(world);
+      const flow = Parallel.create()
+        .branch('first', Agent.create({ provider: down, model: 'mock' }).system('bot').build())
+        .branch('second', inner ? parallelOf(world, member) : member)
+        .mergeWithFn(json)
+        .build();
+      const error = await failureOf(flow.run(go));
+      expect(String(error)).toContain('the model is down');
+      expect(signInOf(error).authorizationUrl).toBe(link(world.links));
+    }
+  });
+
   it('a pass of a Loop is not blamed for the pass before it', async () => {
     const world = newWorld();
     const forgiving = Parallel.create()
@@ -294,7 +310,7 @@ describe('a question in between', () => {
       const error = await failureOf(flow.resume(structuredClone(paused.checkpoint), 'this one'));
       expect(error).toBeInstanceOf(CredentialConsentRequiredError);
       expect(error).toMatchObject({ service: 'bank', tool: 'look_up', authorizationUrl: '' });
-      expect(error.message).toContain('The consent URL is not known any more');
+      expect(error.message).toContain('The consent URL is not known here');
       expect(world.ran).toEqual([]);
     });
 
@@ -309,8 +325,93 @@ describe('a question in between', () => {
       expect(error).toMatchObject({ service: 'bank', authorizationUrl: link(world.links) });
       expect(world.ran).toEqual([]);
     });
+
+    it(`${place}: a "no" to that sign-in, asked again, is an answer: the run goes on`, async () => {
+      const world = newWorld();
+      const signIn = await approveFirst(world, compose, ['look_up']);
+      expect(signIn.paused.pauseData).toMatchObject({ authorization: { service: 'bank' } });
+      const answer = await signIn.flow.resume(signIn.paused.checkpoint, { approved: false });
+      expect(answer).toMatch(/^all done/);
+      expect(world.ran).toEqual(place === 'in a flow' ? ['pay'] : []);
+    });
+
+    it(`${place}: a "no" to another check-in is no answer to it: the approved call never ran`, async () => {
+      const world = newWorld();
+      const { flow, paused } = await approveFirst(world, compose, ['approved']);
+      const refusal = checkInDeclined({ request: { id: paused.checkIn!.id }, by: 'boss' });
+      const error = await failureOf(flow.resume(paused.checkpoint, refusal));
+      expect(error).toMatchObject({ service: 'bank', tool: 'approved' });
+      expect(world.ran).toEqual([]);
+    });
   }
 });
+
+describe('a question beside it', () => {
+  const besideIt: Readonly<Record<string, (a: Runner, b: Runner) => unknown>> = {
+    Parallel: (a, b) => Parallel.create().branch('a', a).branch('b', b).mergeWithFn(json).build(),
+    graph: (a, b) =>
+      graph({
+        nodes: [
+          { id: 'a', runner: a },
+          { id: 'b', runner: b },
+        ],
+        edges: [],
+      }),
+  };
+  for (const [name, both] of Object.entries(besideIt))
+    it.each([false, true])(
+      `${name}: still names the sign-in after the answer (inside a Sequence: %s)`,
+      async (inside) => {
+        const world = newWorld();
+        const asks = agentFor(world, [['ask'], 'answer']);
+        const inner = both(blocked(world), asks);
+        const flow = (inside ? then(inner, pays(world)) : inner) as Flow;
+        const paused = (await flow.run(go)) as RunnerPauseOutcome;
+        expect(isPaused(paused)).toBe(true);
+        for (const kept of [SECRET, SESSION]) expect(safeJson(paused)).not.toContain(kept);
+        const error = await failureOf(flow.resume(structuredClone(paused.checkpoint), 'this one'));
+        expect(error.message).toContain("Authorization required for 'bank' (tool='look_up'");
+        expect(signInOf(error)).toMatchObject({ service: 'bank', authorizationUrl: '' });
+        expect(world.ran).toEqual([]);
+      },
+    );
+
+  it('a Parallel that forgives the branch hands its merge the reason after the answer too', async () => {
+    const world = newWorld();
+    const flow = Parallel.create()
+      .branch('a', blocked(world))
+      .branch('b', agentFor(world, [['ask'], 'answer']))
+      .mergeOutcomesWithFn(json)
+      .build();
+    const { checkpoint } = (await flow.run(go)) as RunnerPauseOutcome;
+    const outcomes = JSON.parse(String(await flow.resume(checkpoint, 'this one')));
+    expect(outcomes).toMatchObject({ a: { ok: false }, b: { ok: true } });
+    expect(outcomes.a.error).toContain("Authorization required for 'bank'");
+  });
+});
+
+interface Asked {
+  readonly flow: Flow;
+  readonly paused: RunnerPauseOutcome;
+}
+
+/** In the default mode: a call is approved and its sign-in is missing, so the model calls `next`, which asks again. */
+async function approveFirst(
+  world: World,
+  compose: (world: World, member: Runner) => unknown,
+  next: Step,
+): Promise<Asked> {
+  const script: Step[] = [['approved'], next, 'answer'];
+  const flow = compose(
+    world,
+    agentFor(world, script, { onAuthorizationRequired: 'pause' }),
+  ) as Flow;
+  const first = (await flow.run(go)) as RunnerPauseOutcome;
+  const approval = checkInApproved({ request: { id: first.checkIn!.id }, by: 'boss' });
+  const paused = (await flow.resume(first.checkpoint, approval)) as RunnerPauseOutcome;
+  expect(isPaused(paused)).toBe(true);
+  return { flow, paused };
+}
 
 describe('whose sign-in it is', () => {
   it('two runs of one flow at once each get their own link', async () => {
@@ -322,7 +423,7 @@ describe('whose sign-in it is', () => {
     }[];
     expect(new Set(errors.map(({ sessionId }) => sessionId)).size).toBe(2);
     for (const { sessionId, authorizationUrl } of errors)
-      expect(authorizationUrl).toBe(link(Number(sessionId.slice(1))));
+      expect(authorizationUrl).toBe(link(Number(sessionId.slice(SESSION.length))));
   });
 
   it('two members that miss one service at once are told apart', async () => {
@@ -335,7 +436,7 @@ describe('whose sign-in it is', () => {
       .build();
     for (const run of [flow, both]) {
       const { sessionId, authorizationUrl } = signInOf(await failureOf(run.run(go)));
-      expect(authorizationUrl).toBe(link(Number(sessionId.slice(1))));
+      expect(authorizationUrl).toBe(link(Number(sessionId.slice(SESSION.length))));
     }
   });
 });
@@ -387,6 +488,10 @@ describe('the link reaches the caller and nobody else', () => {
       });
       const error = await failureOf(flow.run(go));
       expect(signInOf(error).authorizationUrl).toContain(SECRET);
+      expect(signInOf(error).sessionId).toContain(SESSION);
+      // The provider's id of the sign-in is in one event, for whoever follows the sign-in, and nowhere else.
+      for (const one of [error, flow.getSnapshot(), lines])
+        expect(inspect(one, { depth: 40, maxArrayLength: null })).not.toContain(SESSION);
       const everything = [error, seen, flow.getSnapshot(), lines];
       expect(seen.length).toBeGreaterThan(0);
       for (const one of everything) {

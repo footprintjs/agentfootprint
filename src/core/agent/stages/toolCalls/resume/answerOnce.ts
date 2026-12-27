@@ -30,6 +30,7 @@ import {
 } from '../../../../consentRequest.js';
 import { declinedResult } from '../../../../checkin.js';
 import { ResumeDecisionError, type ResumeRefusalGate } from '../../../../pause.js';
+import { signInIsOver } from '../../../missingSignIn.js';
 import { refuseKnownSpent } from '../../../resumeAnswer.js';
 import type { AgentState } from '../../../types.js';
 import type { ResumedCallResult } from '../contracts/operations/resumedInvocation.js';
@@ -120,7 +121,10 @@ export function readSignInDeclined(
   return typeof note === 'string' && note !== '' ? { note } : {};
 }
 
-/** The person will not sign in: the pause is used up, the call does not run, and the model reads why. */
+/**
+ * The person will not sign in: the pause is used up, the call does not run, and the model reads why. Nobody waits for
+ * that sign-in any more, so the turn may end with an answer.
+ */
 export async function declineSignIn(
   scope: TypedScope<AgentState>,
   ledger: DecisionLedger,
@@ -128,6 +132,8 @@ export async function declineSignIn(
   answer: AnswerConsumption | undefined,
 ): Promise<ResumedCallResult> {
   await useAnswerOnce(scope, ledger, 'credential', answer, false);
+  if (scope.pausedCredentialService !== undefined)
+    signInIsOver(scope, scope.pausedCredentialService);
   return { result: declinedResult(declined.note) };
 }
 

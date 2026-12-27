@@ -1,3 +1,5 @@
+import { inspect } from 'node:util';
+
 import type { TypedScope } from 'footprintjs';
 import { describe, expect, it } from 'vitest';
 
@@ -10,15 +12,20 @@ import {
   missingSignInError,
   missingSignInVerdict,
   noteMissingSignIn,
-  signInIsDone,
+  signInErrorIn,
+  signInIsOver,
   signInIsMissing,
 } from './missingSignIn.js';
 import { createAgentRunValues } from './runValues.js';
 import type { AgentState } from './types.js';
 
 const LINK = 'https://bank.example/authorize?state=SECRET';
-const bank = { service: 'bank', sessionId: 's1', tool: 'look_up', iteration: 1 };
-const shop = { service: 'shop', sessionId: 's2', tool: 'pay', iteration: 2 };
+const bankCall = { service: 'bank', tool: 'look_up', iteration: 1 };
+const shopCall = { service: 'shop', tool: 'pay', iteration: 2 };
+const bank = { id: 'one', ...bankCall };
+const shop = { id: 'two', ...shopCall };
+/** What the provider said for sign-in number `n`. */
+const signIn = (n = 1) => ({ authorizationUrl: `${LINK}_${n}`, sessionId: `SECRET-s${n}` });
 
 const scopeOf = (state: Partial<AgentState> = {}) => ({ ...state } as TypedScope<AgentState>);
 const runOf = (own = false) => ({
@@ -31,41 +38,44 @@ describe('the fact is state, the link is not', () => {
   it('notes who misses a sign-in for what, and keeps the link beside the run', () => {
     const [scope, run] = [scopeOf(), runOf(true)];
     expect(signInIsMissing(scope)).toBe(false);
-    noteMissingSignIn(scope, run, { ...bank, authorizationUrl: LINK });
+    noteMissingSignIn(scope, run, { ...bankCall, ...signIn() });
     expect(signInIsMissing(scope)).toBe(true);
-    expect(scope).toEqual({ missingSignIns: [bank] });
+    expect(scope).toEqual({ missingSignIns: [{ id: expect.any(String), ...bankCall }] });
+    expect(JSON.stringify(scope)).not.toContain('SECRET');
     expect(missingSignInError(firstMissingSignIn(scope)!, run.value.signInLinks)).toMatchObject({
-      ...bank,
-      authorizationUrl: LINK,
+      ...bankCall,
+      ...signIn(),
     });
   });
 
   it('a member keeps the link beside the run of its composition, and it ends with that run', () => {
     const memberRun = openParentRun('run-1', undefined, 'test');
     const [scope, run] = [scopeOf({ memberRun }), runOf()];
-    noteMissingSignIn(scope, run, { ...bank, authorizationUrl: LINK });
+    noteMissingSignIn(scope, run, { ...bankCall, ...signIn() });
     expect(run.value.signInLinks.size).toBe(0);
     expect(JSON.stringify(scope)).not.toContain('SECRET');
     const verdict = missingSignInVerdict(scope)!;
-    expect(verdict).toEqual({ kind: 'sign-in-missing', missing: bank, run: memberRun.link });
+    expect(verdict).toEqual({
+      kind: 'sign-in-missing',
+      missing: firstMissingSignIn(scope),
+      run: memberRun.link,
+    });
     // A verdict crosses a mount as a copy.
-    expect(terminalErrorOf(structuredClone(verdict))).toMatchObject({ authorizationUrl: LINK });
+    expect(terminalErrorOf(structuredClone(verdict))).toMatchObject(signIn());
     closeParentRun(memberRun);
     expect(signInLinksOf(memberRun.link)).toBeUndefined();
-    expect(terminalErrorOf(verdict)).toMatchObject({ ...bank, authorizationUrl: '' });
+    const unknown = { authorizationUrl: '', sessionId: '' };
+    expect(terminalErrorOf(verdict)).toMatchObject({ ...bankCall, ...unknown });
   });
 
-  it('two members that miss one service each keep their own link', () => {
+  it('two members that miss one service each keep their own link, also when the provider names no session', () => {
     const memberRun = openParentRun('run-1', undefined, 'test');
     const [one, two] = [scopeOf({ memberRun }), scopeOf({ memberRun })];
-    noteMissingSignIn(one, runOf(), { ...bank, authorizationUrl: `${LINK}_1` });
-    noteMissingSignIn(two, runOf(), { ...bank, sessionId: 's9', authorizationUrl: `${LINK}_2` });
-    expect(terminalErrorOf(missingSignInVerdict(one)!)).toMatchObject({
-      authorizationUrl: `${LINK}_1`,
-    });
-    expect(terminalErrorOf(missingSignInVerdict(two)!)).toMatchObject({
-      authorizationUrl: `${LINK}_2`,
-    });
+    const unnamed = (n: number) => ({ ...signIn(n), sessionId: '' });
+    noteMissingSignIn(one, runOf(), { ...bankCall, ...unnamed(1) });
+    noteMissingSignIn(two, runOf(), { ...bankCall, ...unnamed(2) });
+    expect(terminalErrorOf(missingSignInVerdict(one)!)).toMatchObject(unnamed(1));
+    expect(terminalErrorOf(missingSignInVerdict(two)!)).toMatchObject(unnamed(2));
     closeParentRun(memberRun);
   });
 });
@@ -73,26 +83,27 @@ describe('the fact is state, the link is not', () => {
 describe('which sign-ins are missing', () => {
   it('the latest call of a service stands for it, in its first place', () => {
     const [scope, run] = [scopeOf(), runOf(true)];
-    noteMissingSignIn(scope, run, { ...bank, authorizationUrl: `${LINK}_1` });
-    noteMissingSignIn(scope, run, { ...shop, authorizationUrl: `${LINK}_2` });
-    const again = { ...bank, sessionId: 's3', iteration: 3 };
-    noteMissingSignIn(scope, run, { ...again, authorizationUrl: `${LINK}_3` });
-    expect(scope.missingSignIns).toEqual([again, shop]);
-    expect(missingSignInError(again, run.value.signInLinks).authorizationUrl).toBe(`${LINK}_3`);
+    noteMissingSignIn(scope, run, { ...bankCall, ...signIn(1) });
+    noteMissingSignIn(scope, run, { ...shopCall, ...signIn(2) });
+    noteMissingSignIn(scope, run, { ...bankCall, iteration: 3, ...signIn(3) });
+    expect(scope.missingSignIns).toMatchObject([{ ...bankCall, iteration: 3 }, shopCall]);
+    expect(missingSignInError(firstMissingSignIn(scope)!, run.value.signInLinks)).toMatchObject(
+      signIn(3),
+    );
   });
 
-  it('an issued credential takes only its own service off', () => {
+  it('a sign-in that is over takes only its own service off', () => {
     const scope = scopeOf({ missingSignIns: [bank, shop] });
-    signInIsDone(scope, 'bank');
+    signInIsOver(scope, 'bank');
     expect(scope.missingSignIns).toEqual([shop]);
-    signInIsDone(scope, 'shop');
+    signInIsOver(scope, 'shop');
     expect(signInIsMissing(scope)).toBe(false);
     expect(missingSignInVerdict(scope)).toBeUndefined();
   });
 
   it('writes nothing in a turn that never missed one', () => {
     const scope = scopeOf();
-    signInIsDone(scope, 'bank');
+    signInIsOver(scope, 'bank');
     expect(scope).toEqual({});
     expect(missingSignInVerdict(scope)).toBeUndefined();
   });
@@ -119,5 +130,25 @@ describe('how the last stage ends', () => {
     const memberRun = { link: '', runId: 'run-1' };
     for (const scope of [scopeOf({ missingSignIns }), scopeOf({ missingSignIns, memberRun })])
       expect(() => endsWithoutAnswer(scope, runOf())).toThrow(CredentialConsentRequiredError);
+  });
+});
+
+describe('the error', () => {
+  const error = missingSignInError(bank, new Map([[bank.id, signIn()]]));
+
+  it('shows neither the link nor the session id when it is printed, copied or turned into JSON', () => {
+    expect(error).toMatchObject(signIn());
+    const shown = [inspect(error, { depth: 9 }), String(error), error.stack, JSON.stringify(error)];
+    expect([...shown, JSON.stringify({ ...error })].join()).not.toContain('SECRET');
+  });
+
+  it('is found in the error of a composition that reports it, however deep, and in no other', () => {
+    const report = new Error('a flow failed', { cause: new Error('a branch', { cause: error }) });
+    expect(signInErrorIn(error)).toBe(error);
+    expect(signInErrorIn(report)).toBe(error);
+    const circle = new Error('a circle');
+    circle.cause = circle;
+    for (const other of [undefined, null, 'text', new Error('down'), circle, { cause: error }])
+      expect(signInErrorIn(other)).toBeUndefined();
   });
 });
