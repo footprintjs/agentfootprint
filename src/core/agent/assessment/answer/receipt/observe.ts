@@ -12,6 +12,7 @@ import { MAX_EXECUTION_CLAIM_PROSE_CHARS } from './check/bounds.js';
 import { assessExecutionClaims, type ExecutionClaimAssessment } from './check/check.js';
 
 import { operationalGaps, type OperationalGaps } from './check/operations.js';
+import { signInIsMissing } from '../../../missingSignIn.js';
 
 type Scope = TypedScope<AgentState>;
 type RouteDecider = (scope: Scope) => RouteBranch | Promise<RouteBranch>;
@@ -32,7 +33,6 @@ export function withExecutionClaimAssessment(
   options: {
     readonly observeOperations?: boolean;
     readonly structured: boolean;
-    readonly hasOutstandingConsent: () => boolean;
     readonly isHumanTurn?: () => boolean;
     readonly captureSpans?: () => boolean;
   },
@@ -54,7 +54,7 @@ export function withExecutionClaimAssessment(
       scope.unsupportedValues?.refused === true ||
       scope.answerValidationBlocked === true ||
       scope.llmLatestStopReason === 'refusal' ||
-      options.hasOutstandingConsent()
+      signInIsMissing(scope)
     )
       return branch;
 

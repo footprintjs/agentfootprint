@@ -57,9 +57,9 @@ import { REFUSAL_STATUS } from '../../src/hosting/refusalStatus.js';
 import { pausedRequest } from '../helpers/pausedRequest.js';
 import {
   NOT_RUN_UNANSWERABLE,
-  OUTCOME_NOT_RECORDED,
   OUTCOME_UNKNOWN_UNANSWERABLE,
 } from '../../src/hosting/answeredPause.js';
+import { OUTCOME_NOT_RECORDED } from '../../src/hosting/openCalls.js';
 
 // ─── Helpers ─────────────────────────────────────────────────────────
 

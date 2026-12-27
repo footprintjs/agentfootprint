@@ -7,6 +7,7 @@ import { citationRecordForWarning } from '../assessment/answer/citations/record.
 import { acceptedAnswerDigest, type RetainedCitationReport } from './accepted.js';
 import { visibleColumnsForCitedResult } from './columns.js';
 import type { ResolvedProseCitations } from './config.js';
+import { signInIsMissing } from '../missingSignIn.js';
 
 function requestedColumn(scope: TypedScope<AgentState>, options: ResolvedProseCitations) {
   if (scope.userMessageFrom !== undefined || options.requestedColumn === undefined)
@@ -25,7 +26,6 @@ function requestedColumn(scope: TypedScope<AgentState>, options: ResolvedProseCi
 export function withCitationAssessment(
   decide: (scope: TypedScope<AgentState>) => RouteBranch | Promise<RouteBranch>,
   options: ResolvedProseCitations,
-  hasOutstandingConsent: () => boolean,
   retainForFinal?: (report: RetainedCitationReport) => void,
 ) {
   return async (scope: TypedScope<AgentState>): Promise<RouteBranch> => {
@@ -35,7 +35,7 @@ export function withCitationAssessment(
       scope.messageDeniedReason !== undefined ||
       scope.unsupportedValues?.refused === true ||
       scope.answerValidationBlocked === true ||
-      hasOutstandingConsent()
+      signInIsMissing(scope)
     )
       return branch;
     const answer = scope.llmLatestContent;

@@ -985,8 +985,8 @@ before the tool can run. Default **`'pause'`** (8.6.0).
   answer is a "no": the tool does not run, and the model reads that they declined.
 - `'tell-model'` — the model reads a refusal naming the service (never the
   URL) and may route around the block. The turn still cannot report a clean
-  completion: `agent.run()` raises `CredentialConsentRequiredError`, which
-  carries the URL to the caller.
+  completion: `run()`, of the agent or of a flow it is a step of, raises
+  `CredentialConsentRequiredError`, which carries the URL to the caller.
 
 In BOTH modes the authorization URL stays out of the conversation, the
 snapshot, the narrative, the typed event stream and any recording. It is a

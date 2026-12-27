@@ -249,7 +249,8 @@ to.
   early, it runs nothing and
   [asks again](doc:identity-and-credentials#when-the-person-comes-back).
 - **`'tell-model'`** — the model is told the service is blocked (never the URL) and may
-  route around it. The turn still cannot report a completion it did not earn: it raises
+  route around it. The turn still cannot report a completion it did not earn: the run, and
+  every flow the agent is a step of, ends with
   **`CredentialConsentRequiredError`** (`ERR_CREDENTIAL_CONSENT_REQUIRED`, built from a
   `CredentialConsentRequiredContext` and carrying `service`, `sessionId`,
   `authorizationUrl`, `tool` and `iteration`).
@@ -258,8 +259,10 @@ to.
 authorization session, so anyone holding the URL can complete the flow. It is delivered
 to the CALLER only — on the pause outcome or on the error object — and never to the
 model, the conversation, the trace or any recording. The error's `message` deliberately
-omits it, because a message is the one string that reliably reaches a log line; read
-`error.authorizationUrl` instead.
+omits it, because a message is the one string that reliably reaches a log line. Printing the
+error, or turning it into JSON, does not show it either; read `error.authorizationUrl` instead.
+The same goes for `error.sessionId`, the provider's id of that sign-in. One event carries that id,
+`agentfootprint.credential.authorization_required`, so that you can follow a sign-in.
 
 ## AgentCore Policy is enforced at the Gateway
 

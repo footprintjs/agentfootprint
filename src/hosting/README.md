@@ -271,32 +271,32 @@ ownership, on every door (`../core/agent/aroundTurn/README.md`;
   `artifactWire.ts`, `wireOps.ts`, `envelope.ts`, `headers.ts`, `errors.ts`, `requireCapability.ts`.
 - `memorySessions.ts`, `sqliteSessions.ts` — reference session stores.
 - `browserSession.ts`, `webSocketConversation.ts`, `webSocketFrames.ts`, `identityVerification.ts`.
-- `streamHandler.ts` — the Fetch-API host for a protocol whose response is a
-  stream of EVENTS (AG-UI is one). The request is UNTRUSTED: a FRESH runner per
-  request, the thread bound by the app's `ThreadBinder`, one turn per thread at a
-  time, a pause stored BEFORE the caller is told.
-- `protocolAdapter.ts` — the port a protocol implements: `RunTranslation` and
-  `RunSettlement` (the run's served events out), and `ProtocolAdapter` (read an
-  untrusted request, plan the turn against `HeldConversation`, open a
-  translation, name a framing) with `ThreadBinder` / `StreamRunContext`.
+- `streamHandler.ts` — the Fetch-API host for a protocol whose response is a stream of EVENTS (AG-UI
+  is one). The request is UNTRUSTED: a FRESH runner per request, the thread bound by the app's
+  `ThreadBinder`, one turn per thread at a time, a pause stored BEFORE the caller is told.
+- `protocolAdapter.ts` — the port a protocol implements: `RunTranslation` and `RunSettlement` (the
+  run's served events out), and `ProtocolAdapter` (read an untrusted request, plan the turn against
+  `HeldConversation`, open a translation, name a framing) with `ThreadBinder` / `StreamRunContext`.
 - `verifiedThreads.ts` — the ready-made `ThreadBinder`: the caller verified
   with the door's identity options (never a header read as a name), the thread
   keyed by the verified person, an unverified caller refused.
-- `refusalStatus.ts` — the ONE status table every HTTP door answers refusals
-  with (an answer an enforcing `.answerValidation()` withheld is 422
-  `ERR_ANSWER_VALIDATION`: the request was fine, the answer did not pass; the
-  tools that turn already ran are not undone); `pendingAsk.ts` — the one
+- `refusalStatus.ts` — the ONE status table every HTTP door answers refusals with (an answer an
+  enforcing `.answerValidation()` withheld is 422 `ERR_ANSWER_VALIDATION`: the request was fine, the
+  answer did not pass; the tools that turn already ran are not undone); `pendingAsk.ts` — the one
   projection of what a paused run waits on.
-- `answeredPause.ts` — a stored pause whose answer a resume may have used and did
-  not finish; its own header states the laws, and `askedPause.ts` reads what the
-  pause asked. The ONE reading of a stored session every door uses (`readStoredSession`),
-  the watch a door opens before it hands an answer over (`watchAnswer`), the one step after
-  that answer's resume failed (`afterFailedAnswer`), and the close of a pause no answer can
-  reach (`unanswerablePause`, `closedConversation`). `listedFormatOf` is the same reading for a
-  session listing — `'flowchart-v1'` only for a pause still waiting — and every store that
-  lists reports it (memory and Agent Engine at list time; SQLite and Firestore in the column
-  they persist, a row that still says `'flowchart-v1'` read again from its envelope when they
-  list — `listedFormatOfRow`).
+- `answeredPause.ts` — a stored pause whose answer a resume may have used and did not finish; its
+  own header states the laws, and `askedPause.ts` reads what the pause asked. The ONE reading of a
+  stored session every door uses (`readStoredSession`), the watch a door opens before it hands an
+  answer over (`watchAnswer`), the one step after that answer's resume failed (`afterFailedAnswer`),
+  and the close of a pause no answer can reach (`unanswerablePause`, `closedConversation`).
+  `listedFormatOf` is the same reading for a session listing — `'flowchart-v1'` only for a pause
+  still waiting — and every store that lists reports it (memory and Agent Engine at list time;
+  SQLite and Firestore in the column they persist, a row that still says `'flowchart-v1'` read again
+  from its envelope when they list — `listedFormatOfRow`).
+- `finishedQuestion.ts` — closes a plain question (`askHuman`) when the turn that its answer resumed
+  ended on a missing sign-in, or on an `unknown error` with a sign-in missing before it: no new
+  answer can end that turn well. After any other failure a plain question still waits.
+- `openCalls.ts` — the tool calls a paused run left open, and the notices that settle them.
 
 ## A hosted agent under `redact` — the record served, the person answered
 

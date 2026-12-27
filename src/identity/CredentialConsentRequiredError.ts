@@ -1,7 +1,10 @@
 /**
- * CredentialConsentRequiredError — typed error thrown by `Agent.run()` under
- * `onAuthorizationRequired: 'tell-model'` when a turn finished while a tool's
- * DECLARED credential was never obtained.
+ * CredentialConsentRequiredError — typed error thrown by `run()` and `resume()`
+ * when a turn finished while a tool's DECLARED credential was never obtained,
+ * because the model was told instead of the run pausing
+ * (`onAuthorizationRequired: 'tell-model'`). An agent that runs by itself
+ * throws it, and so does every flow the agent is a step of, before the flow's
+ * next step runs (`core/agent/missingSignIn.ts`).
  *
  * Pattern: Typed Error (parallel to `PolicyHaltError` / `MessageDeniedError`).
  * Role:    The honesty terminal for the non-pausing mode. `'tell-model'` lets
@@ -23,9 +26,16 @@
  * recording. Treat it like the token it stands in for: hand it to the person
  * who must click it, and do not log it.
  *
- * Under the default `onAuthorizationRequired: 'pause'` this error never fires —
- * the run pauses at the block instead and the same three fields ride
- * `PendingAsk`.
+ * In a flow the error is thrown inside a chart, so it reaches recorders and the
+ * console. So the URL is no field of the error, and neither is the provider's
+ * session id. They are kept beside it, and only code that reads
+ * `error.authorizationUrl` or `error.sessionId` gets them: printing the error,
+ * or turning it into JSON, does not show them.
+ *
+ * Under the default `onAuthorizationRequired: 'pause'` the run pauses at the
+ * block instead, and the same three fields ride `PendingAsk`. This error is
+ * left for the case that cannot pause: another question was answered first (a
+ * check-in, an `ask`, a missing detail), and then the sign-in was missing.
  *
  * @example
  *   try {
@@ -43,9 +53,9 @@
 export interface CredentialConsentRequiredContext {
   /** Downstream service id the tool declared, e.g. 'github', 'billing'. */
   readonly service: string;
-  /** The 3LO consent URL. A BEARER CAPABILITY — see the class note. */
+  /** The 3LO consent URL. A BEARER CAPABILITY — see the class note. Empty when it is not known any more. */
   readonly authorizationUrl: string;
-  /** Correlates the authorization session with the provider. */
+  /** Correlates the authorization session with the provider. Empty when it is not known any more. */
   readonly sessionId: string;
   /** The tool whose declared credential was refused. */
   readonly tool: string;
@@ -53,12 +63,12 @@ export interface CredentialConsentRequiredContext {
   readonly iteration: number;
 }
 
+/** What finishes the sign-in of each error, beside it and never on it. */
+const signIns = new WeakMap<CredentialConsentRequiredError, CredentialConsentRequiredContext>();
+
 export class CredentialConsentRequiredError extends Error {
   readonly code = 'ERR_CREDENTIAL_CONSENT_REQUIRED' as const;
   readonly service: string;
-  /** The 3LO consent URL. A BEARER CAPABILITY — see the class note. */
-  readonly authorizationUrl: string;
-  readonly sessionId: string;
   readonly tool: string;
   readonly iteration: number;
 
@@ -68,14 +78,30 @@ export class CredentialConsentRequiredError extends Error {
     // a capability out of logs.
     super(
       `Authorization required for '${ctx.service}' (tool='${ctx.tool}', ` +
-        `iteration=${ctx.iteration}). The tool did not run. Read ` +
-        `\`error.authorizationUrl\` to send the person to consent.`,
+        `iteration=${ctx.iteration}). The tool did not run. ` +
+        (ctx.authorizationUrl !== ''
+          ? `Read \`error.authorizationUrl\` to send the person to consent.`
+          : `The consent URL is not known here: a saved pause does not keep it. A new run gets a new one.`),
     );
     this.name = 'CredentialConsentRequiredError';
     this.service = ctx.service;
-    this.authorizationUrl = ctx.authorizationUrl;
-    this.sessionId = ctx.sessionId;
     this.tool = ctx.tool;
     this.iteration = ctx.iteration;
+    signIns.set(this, ctx);
+  }
+
+  /**
+   * The 3LO consent URL. A BEARER CAPABILITY — see the class note. Empty when
+   * it is not known any more: a saved pause does not keep it, so a run that
+   * paused for another question after the block ends without it. A new run gets
+   * a new one.
+   */
+  get authorizationUrl(): string {
+    return signIns.get(this)?.authorizationUrl ?? '';
+  }
+
+  /** Correlates the authorization session with the provider. Empty when the URL is. */
+  get sessionId(): string {
+    return signIns.get(this)?.sessionId ?? '';
   }
 }

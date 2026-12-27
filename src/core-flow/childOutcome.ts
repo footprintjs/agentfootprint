@@ -3,8 +3,9 @@
  * chart ended on — and a child that ended on a verdict is a FAILED child.
  *
  * An agent ends some runs on a record in its state instead of a throw — a
- * reliability fail-fast, a policy halt, a denied message, a refused answer —
- * and only its own run boundary (`core/agent/runtime/terminal/owner.ts · finalizeResult`) turns the record
+ * reliability fail-fast, a policy halt, a denied message, a refused answer, a
+ * missing sign-in — and only its own run boundary
+ * (`core/agent/runtime/terminal/owner.ts · finalizeResult`) turns the record
  * into the typed error. A composition mounts the agent's CHART, so that
  * boundary never runs: the record stayed behind the mount and the composition
  * carried on as if the child had answered.
@@ -26,7 +27,10 @@
  *   error (`childError`). They remember it and land nothing, so the merge or the
  *   level join names the branch or node on every engine. Only a Parallel whose
  *   branches are all required throws it as well, so its fork can stop at once.
+ *   What they remember is gone after a pause, so a missing sign-in is also kept
+ *   on their state (`landVerdict`, `recallSignIns`).
  */
+import { causesOf, signInErrorIn } from '../core/agent/missingSignIn.js';
 import {
   readsItsOwnOutcome,
   terminalErrorOf,
@@ -62,7 +66,67 @@ export function raiseChildVerdict(read: (key: string) => unknown): void {
   if (verdict !== undefined) throw terminalErrorOf(verdict);
 }
 
+/** The key a Parallel or a graph() keeps the children under that miss a sign-in, on its own state. */
+const CHILD_SIGN_INS_KEY = 'childSignIns';
+
+/**
+ * What a refused child lands on the state of a Parallel or a graph(): nothing, except for a missing sign-in. The
+ * caller can act on that one, so it must outlive a pause. It is the fact without the link (`missingSignIn.ts`). Any
+ * other verdict can hold text that the app hides in its record.
+ */
+export function landVerdict(id: string, verdict: TerminalVerdict): Record<string, unknown> {
+  return verdict.kind === 'sign-in-missing' ? { [CHILD_SIGN_INS_KEY]: { [id]: [verdict] } } : {};
+}
+
+/**
+ * After a pause: `remember` again the failed children that missed a sign-in, as their state says. Without a failed
+ * child whose error is unknown it reads nothing.
+ */
+export function recallSignIns<Errors extends ReadonlyMap<string, unknown>>(
+  scope: { $getValue(key: string): unknown },
+  failedIds: readonly string[],
+  errors: Errors,
+  remember: (errors: Errors, id: string, error: Error) => void,
+): void {
+  const unknown = failedIds.filter((id) => !errors.has(id));
+  if (unknown.length === 0) return;
+  const kept = scope.$getValue(CHILD_SIGN_INS_KEY) as
+    | Readonly<Record<string, readonly TerminalVerdict[]>>
+    | undefined;
+  for (const id of unknown) {
+    const verdict = kept !== undefined && Object.hasOwn(kept, id) ? kept[id]?.[0] : undefined;
+    if (verdict !== undefined) remember(errors, id, childError(verdict));
+  }
+}
+
 /** The error a child's verdict raises — the one its own run raises. */
 export function childError(verdict: TerminalVerdict): Error {
   return terminalErrorOf(verdict);
+}
+
+/** The reports of a failed child whose own error is not known. */
+const withoutReason = new WeakSet<Error>();
+
+/**
+ * The error that reports failed children. Its `cause` is the first failed child's own error, when it is known. A
+ * missing sign-in goes before the others, because the caller can act on it and only that error has the link.
+ */
+export function failedChildren(
+  message: string,
+  failedIds: readonly string[],
+  errors: ReadonlyMap<string, { readonly raw: unknown }>,
+): Error {
+  const raised = failedIds.map((id) => errors.get(id)?.raw).filter((raw) => raw !== undefined);
+  const cause = raised.find((raw) => signInErrorIn(raw) !== undefined) ?? raised[0];
+  const report = new Error(message, cause === undefined ? undefined : { cause });
+  if (failedIds.some((id) => !errors.has(id))) withoutReason.add(report);
+  return report;
+}
+
+/**
+ * Whether `error` reports a failed child, however deep, and nobody knows why that one failed (it says `unknown
+ * error`). Asked by a host, which must not take such a failure for one it knows (`hosting/finishedQuestion.ts`).
+ */
+export function lostAReason(error: unknown): boolean {
+  return causesOf(error).some((one) => withoutReason.has(one));
 }

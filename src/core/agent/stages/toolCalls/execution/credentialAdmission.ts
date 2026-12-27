@@ -16,6 +16,7 @@ import { errorClassOf } from '../decorators/reportingCredentials.js';
 import type { DispatchCall } from '../contracts/batchCall.js';
 import { pauseGatePolicy } from '../access/resumePolicyRecord.js';
 import { takeArguments } from '../../../innerCallArguments.js';
+import { signInIsOver } from '../../../missingSignIn.js';
 import type { ToolResourcesOperations } from '../contracts/operations/resources.js';
 import {
   ARGUMENT_ADMISSION_UNAVAILABLE,
@@ -93,10 +94,7 @@ function refuseStaleIdentity(scope: TypedScope<AgentState>, frame: AdmitToolCred
  */
 export async function admitToolCredential(
   scope: TypedScope<AgentState>,
-  deps: Pick<
-    ToolCallsHandlerDeps,
-    'clearConsentOutstanding' | 'reportConsentOutstanding' | 'permissionChecker' | 'toolMiddleware'
-  >,
+  deps: Pick<ToolCallsHandlerDeps, 'noteMissingSignIn' | 'permissionChecker' | 'toolMiddleware'>,
   frame: AdmitToolCredentialFrame,
 ) {
   if (refuseStaleIdentity(scope, frame)) return undefined;
@@ -131,7 +129,7 @@ export async function admitToolCredential(
         kind: cred.credential.kind,
         ...(cred.expiresAt !== undefined && { expiresAt: cred.expiresAt }),
       });
-      deps.clearConsentOutstanding?.(frame.need.credential);
+      signInIsOver(scope, frame.need.credential);
     } else {
       frame.authorization.credentialBlocked = true;
       // The event has ALWAYS carried `{ service, sessionId }` and
@@ -201,8 +199,8 @@ export async function admitToolCredential(
       }
       // `'tell-model'`: the model reads a refusal naming the service
       // and never the URL, and may route around the block. The turn
-      // cannot report a clean completion — the record goes out on the
-      // side channel and `Agent.finalizeResult` raises.
+      // cannot report a clean completion: the missing sign-in is noted, and
+      // the turn ends with an error (`missingSignIn.ts`).
       frame.outcome.error = true;
       frame.outcome.result = modelRefusal(frame.need.credential);
       // Under `'pause'`, reached only in the batch that asked: the
@@ -219,7 +217,7 @@ export async function admitToolCredential(
           frame.callArguments.callArgs,
         );
       }
-      deps.reportConsentOutstanding?.({
+      deps.noteMissingSignIn?.(scope, {
         service: frame.need.credential,
         authorizationUrl: cred.authorizationUrl,
         sessionId: cred.sessionId,

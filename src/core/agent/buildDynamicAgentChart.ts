@@ -1,6 +1,6 @@
 import { startPass, continuePass, passRoute } from './buildDynamicAgentChart/wholePass.js';
 import { PASS_ID, PASS_MODE } from './passMode.js';
-import { groupedFinalBranch } from './buildDynamicAgentChart/finalBranch.js';
+import { buildFinalBranch } from './stages/finalBranch.js';
 import { groupedTurnBoundary } from './buildDynamicAgentChart/boundary.js';
 import { groupedEngineBoundary } from './buildDynamicAgentChart/engineBoundary.js';
 /**
@@ -88,7 +88,7 @@ export function buildDynamicAgentChart(deps: AgentChartDeps, wholePass = false):
     id: m.id,
     ...(m.flavor !== undefined && { flavor: m.flavor }),
   }));
-  const finalBranchChart = groupedFinalBranch(deps);
+  const finalBranchChart = buildFinalBranch(deps);
 
   // ── Inner sf-llm-call subflow ────────────────────────────────
   // The full context-engineering + call region. Every mount below is

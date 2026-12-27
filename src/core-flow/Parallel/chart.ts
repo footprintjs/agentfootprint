@@ -2,7 +2,13 @@ import { flowChart, type FlowChart, type StructureRecorder, type TypedScope } fr
 import { parentRunIn, withParentRun } from '../../core/memberRun.js';
 import { composedInput } from '../../core/messageFrom.js';
 import { typedEmit } from '../../recorders/core/typedEmit.js';
-import { childError, childOutcome } from '../childOutcome.js';
+import {
+  childError,
+  childOutcome,
+  failedChildren,
+  landVerdict,
+  recallSignIns,
+} from '../childOutcome.js';
 import { rememberBranchFailure, wrapBranchOutputMapper } from './mapper.js';
 import { mergeWithLLM, truncate } from './merge.js';
 import type {
@@ -113,7 +119,7 @@ export function buildParallelChart(context: ParallelChartContext): FlowChart {
             const refusal = childError(outcome.verdict);
             if (context.failFastEngaged) throw refusal;
             rememberBranchFailure(branchErrors, branch.id, refusal, true);
-            return {};
+            return landVerdict(branch.id, outcome.verdict);
           }
           return {
             branchResults: {
@@ -138,6 +144,9 @@ export function buildParallelChart(context: ParallelChartContext): FlowChart {
     //
     // The recorder and mapper share the first error for each branch.
     const failedIds = branches.map((b) => b.id).filter((id) => !Object.hasOwn(results, id));
+    recallSignIns(scope, failedIds, branchErrors, (errors, id, error) =>
+      rememberBranchFailure(errors, id, error, true),
+    );
     const isTolerant = merge.kind === 'outcomes-fn';
     const failedRequired = failedIds.filter((id) => requiredIds.has(id));
     if (failedIds.length > 0 && (!isTolerant || failedRequired.length > 0)) {
@@ -157,16 +166,20 @@ export function buildParallelChart(context: ParallelChartContext): FlowChart {
         const details = failedRequired
           .map((id) => `  ${id}: ${branchErrors.get(id)?.message ?? 'unknown error'}`)
           .join('\n');
-        throw new Error(
+        throw failedChildren(
           `Parallel '${compositionId}': ${failedRequired.length} required branch(es) failed:\n${details}`,
+          failedRequired,
+          branchErrors,
         );
       }
       const details = failedIds
         .map((id) => `  ${id}: ${branchErrors.get(id)?.message ?? 'unknown error'}`)
         .join('\n');
-      throw new Error(
+      throw failedChildren(
         `Parallel '${compositionId}': ${failedIds.length} branch(es) failed:\n${details}\n` +
           `(use .mergeOutcomesWithFn() for tolerant-mode partial-failure handling)`,
+        failedIds,
+        branchErrors,
       );
     }
 

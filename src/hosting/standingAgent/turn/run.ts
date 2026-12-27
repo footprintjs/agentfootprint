@@ -27,11 +27,11 @@ import {
   afterFailedAnswer,
   answeredRefusal,
   closedConversation,
-  openToolCalls,
   readStoredSession,
   unanswerablePause,
   watchAnswer,
 } from '../../answeredPause.js';
+import { openToolCalls } from '../../openCalls.js';
 import { type VerifiedIdentity } from '../../identityVerification.js';
 import { applyInputResponse, readAwaitingInput } from '../../../tools/inputRequest.js';
 import { conversationStillAsking } from '../../askedPause.js';

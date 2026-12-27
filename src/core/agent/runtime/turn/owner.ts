@@ -229,8 +229,6 @@ export async function runLeg(
   // previous run's answer.
   invocation.value.answer = undefined;
   invocation.value.executionClaimComposed = messageFrom === 'composed';
-  // One run can never raise on another run's consent block.
-  invocation.value.consentOutstanding.clear();
   // Set here, beside the `try` whose `finally` clears it, so no exit path
   // can leave it behind for a turn this `run()` did not start.
   invocation.value.clockDraft = clockDraft;

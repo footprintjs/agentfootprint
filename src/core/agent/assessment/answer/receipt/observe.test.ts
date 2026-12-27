@@ -45,7 +45,7 @@ describe('terminal execution claim observation', () => {
         state.llmLatestContent = 'I ran code for my previous answer.';
         return 'final';
       },
-      { structured: false, hasOutstandingConsent: () => false },
+      { structured: false },
     );
     expect(await route(turn)).toBe('final');
     expect(assessExecutionClaims).toHaveBeenCalledOnce();
@@ -73,7 +73,6 @@ describe('terminal execution claim observation', () => {
     const turn = scope();
     const route = withExecutionClaimAssessment(() => 'final', {
       structured: false,
-      hasOutstandingConsent: () => false,
     });
     expect(route(turn)).toBe('final');
     expect(turn.answerExecutionClaims?.findings).toEqual([
@@ -89,7 +88,6 @@ describe('terminal execution claim observation', () => {
       const turn = scope();
       const route = withExecutionClaimAssessment(() => branch, {
         structured: false,
-        hasOutstandingConsent: () => false,
       });
       expect(route(turn)).toBe(branch);
       expect(executionClaimContext).not.toHaveBeenCalled();
@@ -115,7 +113,6 @@ describe('terminal execution claim observation', () => {
     const turn = scope(refusal);
     const route = withExecutionClaimAssessment(() => 'final', {
       structured: false,
-      hasOutstandingConsent: () => false,
     });
     expect(route(turn)).toBe('final');
     expect(assessExecutionClaims).not.toHaveBeenCalled();
@@ -128,7 +125,6 @@ describe('terminal execution claim observation', () => {
     const failure = new Error('Route failed');
     const route = withExecutionClaimAssessment(() => Promise.reject(failure), {
       structured: false,
-      hasOutstandingConsent: () => false,
     });
     await expect(route(turn)).rejects.toBe(failure);
     expect(assessExecutionClaims).not.toHaveBeenCalled();
@@ -136,11 +132,9 @@ describe('terminal execution claim observation', () => {
   });
 
   it('does not treat a turn awaiting consent as completed', () => {
-    const turn = scope();
-    const route = withExecutionClaimAssessment(() => 'final', {
-      structured: false,
-      hasOutstandingConsent: () => true,
-    });
+    const missing = { id: 'one', service: 'bank', tool: 'pay', iteration: 1 };
+    const turn = scope({ missingSignIns: [missing] });
+    const route = withExecutionClaimAssessment(() => 'final', { structured: false });
     expect(route(turn)).toBe('final');
     expect(assessExecutionClaims).not.toHaveBeenCalled();
     expect(sealExecutionClaimTurn).not.toHaveBeenCalled();
@@ -153,7 +147,6 @@ describe('terminal execution claim observation', () => {
     });
     const route = withExecutionClaimAssessment(() => 'final', {
       structured: true,
-      hasOutstandingConsent: () => false,
     });
     expect(route(turn)).toBe('final');
     expect(assessExecutionClaims).not.toHaveBeenCalled();
@@ -165,7 +158,6 @@ describe('terminal execution claim observation', () => {
     const turn = scope();
     const route = withExecutionClaimAssessment(() => 'final', {
       structured: false,
-      hasOutstandingConsent: () => false,
     });
     expect(route(turn)).toBe('final');
     expect(assessExecutionClaims).not.toHaveBeenCalled();
@@ -177,7 +169,6 @@ describe('terminal execution claim observation', () => {
     const turn = scope({ llmLatestContent: 'Here is the table.' });
     const route = withExecutionClaimAssessment(() => 'final', {
       structured: false,
-      hasOutstandingConsent: () => false,
     });
     expect(route(turn)).toBe('final');
     expect(turn).not.toHaveProperty('answerExecutionClaims');

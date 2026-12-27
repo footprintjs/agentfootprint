@@ -26,12 +26,13 @@
  *
  * The other mode, `onAuthorizationRequired: 'tell-model'`, is shown at the end:
  * the model may route around the block, but the turn still cannot claim it
- * finished — it raises `CredentialConsentRequiredError`, carrying the URL.
+ * finished — it raises `CredentialConsentRequiredError`, carrying the URL. A
+ * flow ends with the same error, before its next step runs.
  *
  * Run:  npm run example examples/features/45-credential-consent.ts
  */
 
-import { Agent, defineTool, isPaused, type LLMProvider } from '../../src/index.js';
+import { Agent, defineTool, isPaused, LLMCall, Sequence, type LLMProvider } from '../../src/index.js';
 import { mock } from '../../src/doors/providers.js';
 import {
   CredentialConsentRequiredError,
@@ -160,9 +161,10 @@ export async function run(input: string, provider?: LLMProvider): Promise<unknow
 
   // ── The other mode: the model adapts, the turn still cannot lie ──
   let tellModelOutcome = '(not run)';
+  let flowOutcome = '(not run)';
   {
     const denied = true;
-    const stubborn = Agent.create({
+    const stubborn = () => Agent.create({
       provider: mock({
         replies: [
           { content: 'paying', toolCalls: [{ id: 'c1', name: 'pay_invoice', args: { id: 'INV-9' } }] },
@@ -190,13 +192,33 @@ export async function run(input: string, provider?: LLMProvider): Promise<unknow
       .build();
     void denied;
     try {
-      await stubborn.run({ message: input });
+      await stubborn().run({ message: input });
       tellModelOutcome = 'returned an answer (WRONG — this should not happen)';
     } catch (e) {
       tellModelOutcome =
         e instanceof CredentialConsentRequiredError
           ? `raised ${e.code} for '${e.service}' — URL delivered to the caller, not the log`
           : `raised ${String(e)}`;
+    }
+
+    // In a flow the next step would act on work that was not done. It never runs.
+    let nextStepRan = false;
+    const thanks: LLMProvider = {
+      name: 'thanks',
+      complete: async () => {
+        nextStepRan = true;
+        return { content: 'Thank you.', toolCalls: [], usage: { input: 1, output: 1 }, stopReason: 'stop' };
+      },
+    };
+    const flow = Sequence.create()
+      .step('pay', stubborn())
+      .step('thank', LLMCall.create({ provider: thanks, model: 'mock' }).system('Thank the customer.').build())
+      .build();
+    try {
+      await flow.run({ message: input });
+    } catch (e) {
+      if (!(e instanceof CredentialConsentRequiredError)) throw e;
+      flowOutcome = `raised ${e.code} for '${e.service}' — next step ran: ${nextStepRan}`;
     }
   }
 
@@ -218,6 +240,8 @@ export async function run(input: string, provider?: LLMProvider): Promise<unknow
     declinedAnswer,
     // 7. The compat mode is honest too.
     tellModelOutcome,
+    // 8. In a flow the next step does not run either.
+    flowOutcome,
   };
 }
 

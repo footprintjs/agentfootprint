@@ -7,6 +7,10 @@ import type { ToolMiddleware } from '../../../middleware/types.js';
 import type { AnsweredAsk } from '../../../../../tools/inputRequest.js';
 import type { DecisionLedger } from '../../../../consentRequest.js';
 import type { AuthorizationRequiredMode } from '../../../../../identity/consent.js';
+import type { TypedScope } from 'footprintjs';
+import type { AgentState } from '../../../types.js';
+import type { MissingSignIn } from '../../../missingSignIn.js';
+import type { SignInLink } from '../../../../memberRun.js';
 
 /** The access dependencies of the existing tool-call stage. */
 export interface ToolAccessPort {
@@ -74,34 +78,15 @@ export interface ToolAccessPort {
    */
   readonly onAuthorizationRequired?: AuthorizationRequiredMode;
   /**
-   * Side channel for the `'tell-model'` consent record — the ONLY route the
-   * authorization URL takes out of this handler in that mode.
-   *
-   * It is a callback rather than a scope key on purpose. A tracked write lands
-   * in the commit log, which is the snapshot, the narrative and every
-   * recording; writing the URL there would rebuild the exact leak 8.6.0
-   * removes. This hands it to a private field on the Agent instead, where it
-   * lives for the length of the run and leaves only as
-   * `CredentialConsentRequiredError`.
+   * A call did not run, because its sign-in is missing, and the model is told. The turn cannot end quietly then
+   * (`missingSignIn.ts`). The link stays off the scope: a tracked write lands in the commit log.
    *
    * @internal
    */
-  readonly reportConsentOutstanding?: (record: {
-    readonly service: string;
-    readonly authorizationUrl: string;
-    readonly sessionId: string;
-    readonly tool: string;
-    readonly iteration: number;
-  }) => void;
-  /**
-   * Clears an outstanding consent record for `service` — called whenever a
-   * credential for it is successfully ISSUED. Without this, a run that was
-   * blocked, resumed, and then succeeded would still raise at the end: the
-   * record is about work that has since been done.
-   *
-   * @internal
-   */
-  readonly clearConsentOutstanding?: (service: string) => void;
+  readonly noteMissingSignIn?: (
+    scope: TypedScope<AgentState>,
+    record: Omit<MissingSignIn, 'id'> & SignInLink,
+  ) => void;
   /**
    * The host's own context for the inputs layer's batch ask
    * (`AgentOptions.argumentAskContext`) — called when an ask is built, its

@@ -4,7 +4,7 @@ title: Graph
 
 # Class: Graph
 
-Defined in: [src/core-flow/Graph.ts:389](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Graph.ts#L389)
+Defined in: [src/core-flow/Graph.ts:390](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Graph.ts#L390)
 
 A fixed DAG of runners. Build one with [graph](/docs/api/functions/graph).
 
@@ -18,7 +18,7 @@ A fixed DAG of runners. Build one with [graph](/docs/api/functions/graph).
 
 > **new Graph**(`opts`): `Graph`
 
-Defined in: [src/core-flow/Graph.ts:397](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Graph.ts#L397)
+Defined in: [src/core-flow/Graph.ts:398](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Graph.ts#L398)
 
 #### Parameters
 
@@ -57,7 +57,7 @@ instead of N `.on()` subscriptions.
 
 > `readonly` **id**: `string`
 
-Defined in: [src/core-flow/Graph.ts:391](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Graph.ts#L391)
+Defined in: [src/core-flow/Graph.ts:392](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Graph.ts#L392)
 
 ***
 
@@ -65,7 +65,7 @@ Defined in: [src/core-flow/Graph.ts:391](https://github.com/footprintjs/agentfoo
 
 > `readonly` **name**: `string`
 
-Defined in: [src/core-flow/Graph.ts:390](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Graph.ts#L390)
+Defined in: [src/core-flow/Graph.ts:391](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Graph.ts#L391)
 
 ## Methods
 
@@ -290,7 +290,7 @@ getter — what it computes on is the live run (`liveSnapshot`).
 
 > **getLevels**(): readonly readonly `string`[][]
 
-Defined in: [src/core-flow/Graph.ts:433](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Graph.ts#L433)
+Defined in: [src/core-flow/Graph.ts:434](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Graph.ts#L434)
 
 How the graph was levelized — level 0 first. Stable post-construction.
 
@@ -696,7 +696,7 @@ calling if you still want them. Does NOT touch attached recorders
 
 > **resume**(`checkpoint`, `input?`, `options?`): `Promise`\<[`RunnerPauseOutcome`](/docs/api/interfaces/RunnerPauseOutcome) \| [`GraphOutput`](/docs/api/type-aliases/GraphOutput)\>
 
-Defined in: [src/core-flow/Graph.ts:463](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Graph.ts#L463)
+Defined in: [src/core-flow/Graph.ts:464](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Graph.ts#L464)
 
 Resume a paused run from its checkpoint. Default behavior: rebuild the
 chart, wire the same core recorders + consumer recorders, call
@@ -731,7 +731,7 @@ returning. Subclass overrides only if it needs specialized behavior.
 
 > **run**(`input`, `options?`): `Promise`\<[`RunnerPauseOutcome`](/docs/api/interfaces/RunnerPauseOutcome) \| [`GraphOutput`](/docs/api/type-aliases/GraphOutput)\>
 
-Defined in: [src/core-flow/Graph.ts:437](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Graph.ts#L437)
+Defined in: [src/core-flow/Graph.ts:438](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Graph.ts#L438)
 
 Execute the runner. Subclass may override for specialized input
 mapping, but default invokes getSpec() + FlowChartExecutor.

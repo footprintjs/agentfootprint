@@ -72,16 +72,8 @@ export interface AgentRunValues extends RunnerCoreValues {
   pendingResumeFolded?: readonly FoldedSpan[];
   pendingResumeFindingsLedger?: FindingsLedger;
   pendingResumeSkillCursor?: string;
-  readonly consentOutstanding: Map<
-    string,
-    {
-      readonly service: string;
-      readonly authorizationUrl: string;
-      readonly sessionId: string;
-      readonly tool: string;
-      readonly iteration: number;
-    }
-  >;
+  /** The links of the sign-ins this run misses, when no composition's run holds them (`missingSignIn.ts`). */
+  readonly signInLinks: import('../memberRun.js').SignInLinks;
   seed?: ReturnType<typeof buildSeedStage>;
   readonly providerToolCache: ProviderToolCache;
   readonly servedTools: ServedToolParties;
@@ -107,7 +99,7 @@ export function createAgentRunValues(options: {
     hadAdmitted: false,
     modelResponseCommitted: false,
     integrityLedger: { current: undefined, ...(options.answerLayer && { answerLayer: true }) },
-    consentOutstanding: new Map(),
+    signInLinks: new Map(),
     providerToolCache: { current: [] },
     servedTools: {
       current: new Map(),

@@ -54,26 +54,15 @@ import {
 } from '../../injection-engine/buildInjectionEngineSubflow.js';
 import type { ActiveInjection } from '../../injection-engine/types.js';
 
-import { mountAgentMemoryWrites } from './memoryWrites.js';
 import { mountHostTurn } from './hostEnd/chart.js';
 import { mountAgentMemoryReads } from './memoryReads.js';
 import { integrityRail, integrityRailInto } from './integrityFindings.js';
 import { withMemoryRecall } from './memoryRecallInjections.js';
 import { resumeGuidanceChanged, systemPromptInput } from './runtime/slots/systemPromptInput.js';
-import {
-  breakFinalStage,
-  breakFinalWithValidationStage,
-  finalBranchInput,
-  finalBranchOutput,
-} from './stages/breakFinal.js';
-import { prepareFinalFor } from './stages/prepareFinal.js';
+import { finalBranchInput, finalBranchOutput } from './stages/breakFinal.js';
+import { buildFinalBranch } from './stages/finalBranch.js';
 import { buildCacheSubflow, cacheMountInput } from './buildCacheSubflow.js';
-import {
-  mountInputsLayer,
-  mountResultsLayer,
-  RESULTS_LOOP_TARGET,
-  startFinalBranch,
-} from './honesty/mounts.js';
+import { mountInputsLayer, mountResultsLayer, RESULTS_LOOP_TARGET } from './honesty/mounts.js';
 
 import { timeClockArg, timeLimitsArg, timeWindowsArg } from './chartTimeInputs.js';
 import type { AgentState } from './types.js';
@@ -100,30 +89,7 @@ export function buildAgentChart(deps: AgentChartDeps): FlowChart {
     ...(m.flavor !== undefined && { flavor: m.flavor }),
   }));
 
-  // ── Final-branch subflow ─────────────────────────────────────
-  // Split so memory-write subflows can mount BETWEEN setting
-  // finalContent and breaking the ReAct loop. PrepareFinal captures
-  // the turn payload; BreakFinal terminates the loop.
-  // Same stage id, same position for PrepareFinal — only the body differs, and
-  // only for an agent that asked for its limits (or its standing) to travel.
-  // See `stages/prepareFinal.ts` · `prepareFinalFor`, the ONE choice both
-  // builders make, and `honesty/mounts.ts` · `startFinalBranch`, which puts
-  // the answer layer's stage first when it is armed and builds the branch
-  // exactly as it always was when it is not.
-  let finalBranchBuilder = startFinalBranch(
-    deps.answerLayer,
-    prepareFinalFor(deps),
-    deps.structureRecorders,
-  );
-  finalBranchBuilder = mountAgentMemoryWrites(finalBranchBuilder, deps);
-  const finalBranchChart = finalBranchBuilder
-    .addFunction(
-      'BreakFinal',
-      deps.hasAnswerValidation === true ? breakFinalWithValidationStage : breakFinalStage,
-      'break-final',
-      'Terminate the ReAct loop',
-    )
-    .build();
+  const finalBranchChart = buildFinalBranch(deps);
 
   // ── Main chart ──────────────────────────────────────────────
   // Description prefix `Agent:` is a taxonomy marker — consumers

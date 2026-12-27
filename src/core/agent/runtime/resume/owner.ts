@@ -395,8 +395,6 @@ export async function resumeLeg(
           lastCompletedIteration: 0,
         }
       : undefined;
-  // One run can never raise on another run's consent block.
-  invocation.value.consentOutstanding.clear();
   // Beside the `try` whose `finally` clears it (the fresh-run path's terms).
   invocation.value.resumePassedTime = passedTime;
   const coverCatalog =

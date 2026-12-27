@@ -17,7 +17,8 @@ import {
   type PendingAsk,
   type SessionLifecycle,
 } from '../../src/hosting/index.js';
-import { OUTCOME_NOT_RECORDED, readStoredSession } from '../../src/hosting/answeredPause.js';
+import { readStoredSession } from '../../src/hosting/answeredPause.js';
+import { OUTCOME_NOT_RECORDED } from '../../src/hosting/openCalls.js';
 import type { LLMMessage, LLMProvider } from '../../src/provider-contract/types.js';
 import { inProcessHost } from './testHost.js';
 

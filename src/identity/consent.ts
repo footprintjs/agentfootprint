@@ -33,8 +33,8 @@
  *   and returns the question again (`core/signInStillOpen.ts`). The model is
  *   never told; nothing is fabricated.
  * - `'tell-model'` — the model reads {@link modelRefusal} and may route around
- *   the block. The turn still cannot report a clean completion: it raises
- *   `CredentialConsentRequiredError`.
+ *   the block. The turn still cannot report a clean completion: the run, and
+ *   every flow the agent is a step of, ends with `CredentialConsentRequiredError`.
  */
 export type AuthorizationRequiredMode = 'pause' | 'tell-model';
 

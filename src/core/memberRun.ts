@@ -35,6 +35,15 @@ import { assertIdentityShape } from './agent/callerIdentity.js';
 /** The state key a runner keeps the run it serves under. */
 export const MEMBER_RUN_KEY = 'memberRun';
 
+/** What finishes a sign-in that is missing: the link for the person, and the provider's id of that sign-in. */
+export interface SignInLink {
+  readonly authorizationUrl: string;
+  readonly sessionId: string;
+}
+
+/** The links of the sign-ins a run misses, in memory only (`agent/missingSignIn.ts`). */
+export type SignInLinks = Map<string, SignInLink>;
+
 /** The run a member is mounted in. */
 export interface ParentRun {
   /** The outermost run's id — the member's `ctx.runId`, and its conversation when no identity was named. */
@@ -62,10 +71,14 @@ export interface ParentRunRecord extends ParentRun {
 // an object brand, because a member's input is copied on its way in, and a
 // copy keeps a string but not an object's identity.
 
-const live = new Map<
-  string,
-  { readonly run: ParentRun; holders: number; readonly request?: RequestContext }
->();
+interface LiveRun {
+  readonly run: ParentRun;
+  holders: number;
+  readonly request?: RequestContext;
+  readonly signInLinks: SignInLinks;
+}
+
+const live = new Map<string, LiveRun>();
 
 /**
  * A `parentRun` that is not a live link this module issued — forged, copied
@@ -104,7 +117,7 @@ export function openParentRun(
   const link = globalThis.crypto.randomUUID();
   // The request stays HERE, beside the run, and never on the record: the
   // record is written to the runner's state, and state is the record.
-  live.set(link, { run, holders: 1, ...(request !== undefined && { request }) });
+  live.set(link, openRun(run, request));
   return { link, ...run };
 }
 
@@ -141,8 +154,12 @@ export function reopenParentRun(
     // a resume naming another would hand them a second — refused, not merged.
     if (held.request !== request) throw new ResumeRequestConflictError(door);
     held.holders++;
-  } else live.set(link, { run, holders: 1, ...(request !== undefined && { request }) });
+  } else live.set(link, openRun(run, request));
   return { link, ...(held?.run ?? run) };
+}
+
+function openRun(run: ParentRun, request: RequestContext | undefined): LiveRun {
+  return { run, holders: 1, ...(request !== undefined && { request }), signInLinks: new Map() };
 }
 
 /** Release a run this module opened (`openParentRun` / `reopenParentRun`). */
@@ -189,6 +206,14 @@ export class ResumeRequestConflictError extends Error {
     );
     this.name = 'ResumeRequestConflictError';
   }
+}
+
+/**
+ * Where a live link's run keeps the links of the sign-ins its members miss, or `undefined`. A sign-in link is a key to
+ * the person's sign-in, so it stays HERE beside the run, like the request, and never on a record.
+ */
+export function signInLinksOf(link: unknown): SignInLinks | undefined {
+  return typeof link === 'string' ? live.get(link)?.signInLinks : undefined;
 }
 
 /** The run a live link names, or `undefined`. */

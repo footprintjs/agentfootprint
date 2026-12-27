@@ -17,6 +17,7 @@ import { canQualifyProvenWindow } from '../provenWindow.js';
 import { leaveSignInOpen } from '../../../signInStillOpen.js';
 import { evidenceExemptArm } from '../routing/exemptArm.js';
 import type { buildSlots } from '../slots/buildSlots.js';
+import { noteMissingSignIn } from '../../missingSignIn.js';
 
 /** Build-time declarations and live native ports for this one stage factory. */
 export interface ToolCallsEnvironment {
@@ -367,15 +368,7 @@ export function toolCallsFactory(environment: ToolCallsEnvironment) {
       resources: run.value.resources,
       // 8.6.0 — what a run does when a declared credential needs 3LO consent.
       onAuthorizationRequired: environment.configuration.onAuthorizationRequired,
-      // The `'tell-model'` consent record travels OFF tracked state (a tracked
-      // write is a commit-log entry, and the URL is a bearer capability), so
-      // these two callbacks are its whole route to the caller. Cleared at the
-      // top of every run; read in `finalizeResult`.
-      reportConsentOutstanding: (record) => {
-        run.value.consentOutstanding.set(record.service, record);
-      },
-      clearConsentOutstanding: (service) => {
-        run.value.consentOutstanding.delete(service);
-      },
+      // The link travels OFF tracked state (`missingSignIn.ts`).
+      noteMissingSignIn: (scope, record) => noteMissingSignIn(scope, run, record),
     });
 }

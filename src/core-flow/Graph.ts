@@ -128,8 +128,9 @@ import type { Runner } from '../core/runner.js';
 import { RunnerBase, type RunnerCoreValues } from '../core/RunnerBase.js';
 import type { RunnerInvocation } from '../core/runnerExecution.js';
 import { typedEmit } from '../recorders/core/typedEmit.js';
-import { childError, childOutcome } from './childOutcome.js';
+import { childError, childOutcome, landVerdict, recallSignIns } from './childOutcome.js';
 import {
+  levelFailure,
   nodeFailureMessage,
   rememberNodeFailure,
   type NodeErrorRecord,
@@ -630,7 +631,7 @@ export class Graph extends RunnerBase<GraphInput, GraphOutput, GraphRunValues> {
               const outcome = childOutcome(node.runner, sfOutput);
               if ('verdict' in outcome) {
                 rememberNodeFailure(nodeErrors, node.id, childError(outcome.verdict));
-                return {};
+                return landVerdict(node.id, outcome.verdict);
               }
               return { results: { [node.id]: outcome.answer } };
             } catch (err) {
@@ -656,6 +657,7 @@ export class Graph extends RunnerBase<GraphInput, GraphOutput, GraphRunValues> {
           const results = (scope.$getValue('results') as Record<string, unknown>) ?? {};
           const missing = level.map((n) => n.id).filter((id) => !Object.hasOwn(results, id));
           if (missing.length > 0) {
+            recallSignIns(scope, missing, nodeErrors, rememberNodeFailure);
             typedEmit(scope, 'agentfootprint.composition.exit', {
               kind: 'Sequence',
               id: compositionId,
@@ -663,18 +665,7 @@ export class Graph extends RunnerBase<GraphInput, GraphOutput, GraphRunValues> {
               status: 'err',
               durationMs: Date.now() - this.runExecution().forScope(scope).context.runStartMs,
             });
-            const reasonFor = (id: string): string =>
-              nodeErrors.get(id)?.message ?? 'unknown error';
-            const firstMissing = missing[0] ?? '';
-            if (missing.length === 1) {
-              throw new Error(
-                nodeFailureMessage(compositionId, firstMissing, reasonFor(firstMissing)),
-              );
-            }
-            const details = missing.map((id) => `  ${id}: ${reasonFor(id)}`).join('\n');
-            throw new Error(
-              `graph '${compositionId}': ${missing.length} nodes failed in level ${levelIndex}:\n${details}`,
-            );
+            throw levelFailure(compositionId, levelIndex, missing, nodeErrors);
           }
           return undefined;
         },

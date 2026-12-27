@@ -56,6 +56,7 @@ import {
   isInputPause,
   isPaused,
   requestInput,
+  Sequence,
   type Tool,
 } from '../../../../src/index.js';
 import {
@@ -417,50 +418,62 @@ describe('a kept answer — used once, kept again only by the same law', () => {
 // ─── A credential consent in the batch that asked (the model does not retry) ─
 
 describe('a credential consent in the batch that asked — the model reads the credential’s sentence', () => {
-  it('under the default `pause`, a turn finished without the call raises CredentialConsentRequiredError', async () => {
-    const ran: Record<string, unknown>[] = [];
-    const credentials: CredentialProvider = {
-      id: 'test-3lo',
-      getCredential: (): Promise<CredentialResult> =>
-        Promise.resolve({
-          status: 'authorization-required',
-          authorizationUrl: 'https://idp.example.test/authorize?state=s1',
-          sessionId: 'sess-1',
-        }),
-    };
-    const pay = defineTool({
-      name: 'pay_invoice',
-      description: 'Pay an outstanding invoice.',
-      inputSchema: { type: 'object', properties: { id: { type: 'string' } } },
-      needs: { credential: 'billing', mode: 'user', scopes: ['invoice.write'] },
-      execute: async (args) => {
-        ran.push({ paid: args.id });
-        return 'PAID';
-      },
-    });
-    const m = scripted([
-      batch(
-        { id: 'c1', name: 'search_logs', args: { service: 'checkout' } },
-        { id: 'c2', name: 'pay_invoice', args: { id: 'INV-42' } },
-      ),
-      answer('Searched; the payment needs your authorization.'),
-    ]);
-    const agent = Agent.create({
-      provider: m.provider as never,
-      model: 'm',
-      credentials,
-    } as never)
-      .tools([searchLogs(ran), pay])
-      .build();
-    const asked = await agent.run({ message: 'search, then pay INV-42' });
-    await expect(agent.resume(stored(asked), replyTo(asked, { f1: '1h' }))).rejects.toBeInstanceOf(
-      CredentialConsentRequiredError,
-    );
-    // The search ran on the answer; the payment did not run, and the model read
-    // the credential's own sentence for it — a result for every call it made.
-    expect(ran).toEqual([{ service: 'checkout', window: '1h' }]);
-    const told = toolMessage(m.requests[1], 'c2')?.content ?? '';
-    expect(told).toContain("authorization required: 'billing'");
-    expect(told).not.toContain('idp.example.test');
-  });
+  const next = Agent.create({
+    provider: { name: 'never', complete: () => expect.fail('the next step ran') } as never,
+    model: 'm',
+  }).build();
+
+  it.each([
+    ['by itself', (agent: Agent) => agent],
+    [
+      'in a flow',
+      (agent: Agent) => Sequence.create().step('pay', agent).step('next', next).build(),
+    ],
+  ])(
+    'under the default `pause`, a turn finished without the call raises CredentialConsentRequiredError, %s',
+    async (_place, placed) => {
+      const ran: Record<string, unknown>[] = [];
+      const credentials: CredentialProvider = {
+        id: 'test-3lo',
+        getCredential: (): Promise<CredentialResult> =>
+          Promise.resolve({
+            status: 'authorization-required',
+            authorizationUrl: 'https://idp.example.test/authorize?state=s1',
+            sessionId: 'sess-1',
+          }),
+      };
+      const pay = defineTool({
+        name: 'pay_invoice',
+        description: 'Pay an outstanding invoice.',
+        inputSchema: { type: 'object', properties: { id: { type: 'string' } } },
+        needs: { credential: 'billing', mode: 'user', scopes: ['invoice.write'] },
+        execute: async (args) => {
+          ran.push({ paid: args.id });
+          return 'PAID';
+        },
+      });
+      const m = scripted([
+        batch(
+          { id: 'c1', name: 'search_logs', args: { service: 'checkout' } },
+          { id: 'c2', name: 'pay_invoice', args: { id: 'INV-42' } },
+        ),
+        answer('Searched; the payment needs your authorization.'),
+      ]);
+      const agent = placed(
+        Agent.create({ provider: m.provider as never, model: 'm', credentials } as never)
+          .tools([searchLogs(ran), pay])
+          .build(),
+      );
+      const asked = await agent.run({ message: 'search, then pay INV-42' });
+      await expect(
+        agent.resume(stored(asked), replyTo(asked, { f1: '1h' })),
+      ).rejects.toBeInstanceOf(CredentialConsentRequiredError);
+      // The search ran on the answer; the payment did not run, and the model read
+      // the credential's own sentence for it — a result for every call it made.
+      expect(ran).toEqual([{ service: 'checkout', window: '1h' }]);
+      const told = toolMessage(m.requests[1], 'c2')?.content ?? '';
+      expect(told).toContain("authorization required: 'billing'");
+      expect(told).not.toContain('idp.example.test');
+    },
+  );
 });

@@ -225,6 +225,11 @@ own way:
 | `streamHandler` | HTTP 409, `ERR_RESUME_DECISION` | `runAgent` throws |
 | `standingAgent` with `protocolRoute` | a stream with one `RUN_ERROR`, code `ERR_NO_PENDING_ASK` | `runAgent` does not throw |
 
+The answer to a plain question is not used up: after a failed run the page can send it again. There
+is one exception. When the run ended because
+[a sign-in is missing](doc:identity-and-credentials#when-the-model-was-told-instead), that question
+is over too.
+
 So send an answer like this. It lets the interrupt go at both hosts:
 
 ```ts

@@ -925,8 +925,7 @@ export class Agent extends RunnerBase<AgentInput, AgentOutput, AgentRunValues> {
    * string, or the validated answer's `{ finalContent, answerValidationCommitted }`,
    * is the answer; a verdict is read ONLY from the chart's state — handed over
    * when the chart returned no result — with the one translation this agent's
-   * own run boundary (`finalizeResult`) uses. The `'tell-model'` consent record
-   * travels off tracked state, so it is raised by the run boundary only.
+   * own run boundary (`finalizeResult`) uses.
    */
   outcomeOf(sfOutput: unknown): ChildOutcome {
     return classifyOutcome(sfOutput, () => getAgentRuntime(this).configuration);

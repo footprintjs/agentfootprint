@@ -10,7 +10,6 @@ import type { FlowchartCheckpoint } from 'footprintjs';
 
 import {
   NOT_RUN_UNANSWERABLE,
-  OUTCOME_NOT_RECORDED,
   OUTCOME_UNKNOWN_UNANSWERABLE,
   afterFailedAnswer,
   answeredRefusal,
@@ -18,12 +17,15 @@ import {
   listedFormatOf,
   listedFormatOfRow,
   markAnswered,
-  openToolCalls,
   readStoredSession,
-  settleOpenCalls,
   unanswerablePause,
   watchAnswer,
 } from '../../src/hosting/answeredPause.js';
+import {
+  OUTCOME_NOT_RECORDED,
+  openToolCalls,
+  settleOpenCalls,
+} from '../../src/hosting/openCalls.js';
 import {
   readEnvelope,
   readPausedRun,

@@ -24,6 +24,8 @@
  * ledger. The watch distinguishes an unused refusal from a consumed decision.
  * A pause whose carrier or consent binding no answer can reach is closed,
  * rather than holding the session forever. Closure does not prove non-execution.
+ * A plain question is never used up, so it stays open — unless its turn is over
+ * (`finishedQuestion.ts`).
  *
  * ── "DID NOT RUN" ONLY ON PROOF ─────────────────────────────────────────────
  * A pause that still says it is waiting is no proof its call never ran: a
@@ -46,13 +48,12 @@
  * ── WHY THE OPEN CALLS ARE SETTLED ─────────────────────────────────────────
  * A conversation whose last assistant turn holds a tool call with no result
  * cannot be continued: a provider refuses the next request. So every call left
- * open gets the host's notice ({@link OUTCOME_NOT_RECORDED}) — never a result,
+ * open gets the host's notice (`openCalls.ts` · `OUTCOME_NOT_RECORDED`) — never a result,
  * because the host kept none and whether the call ran is not known. When the
  * run kept this session's conversation while it ran (a durable writer), that
  * is what goes on, its recorded results included.
  */
 
-import { declinedResult } from '../core/checkin.js';
 import { pausedCallIdOf } from '../core/consentPauseState.js';
 import {
   closedByAHost,
@@ -70,9 +71,16 @@ import {
 import { pauseDemandsDecision, ResumeDecisionError } from '../core/pause.js';
 import { requireArgumentPartyCheckpoint } from '../core/agent/stages/argumentParties.js';
 import type { AgentRunCheckpoint } from '../core/runCheckpoint.js';
-import type { LLMMessage } from '../provider-contract/types.js';
 import { askedRequestOf, gateOf, hasDamagedRecord, historyWithBatch } from './askedPause.js';
 import { readEnvelope, readPausedRun, toEnvelope, toPausedEnvelope } from './envelope.js';
+import { closeFinishedQuestion } from './finishedQuestion.js';
+import {
+  ASK_THE_PERSON,
+  noticeFor,
+  openToolCalls,
+  settleOpenCalls,
+  type DeclinedCall,
+} from './openCalls.js';
 import { isProcessLocalStore } from './processLocalStore.js';
 import type { CheckpointEnvelope, PausedRun, SessionLifecycle } from './types.js';
 
@@ -193,9 +201,10 @@ export function watchAnswer(paused: PausedRun): DecisionUseWatch | undefined {
 
 /**
  * What {@link afterFailedAnswer} did to the stored pause: marked it answered,
- * closed it (no answer could ever reach it), or kept it as it was.
+ * closed it (no answer could ever reach it), found its turn over
+ * (`finishedQuestion.ts`), or kept it as it was.
  */
-export type FailedAnswerOutcome = 'marked' | 'closed' | 'kept';
+export type FailedAnswerOutcome = 'marked' | 'closed' | 'over' | 'kept';
 
 /**
  * After a resume of a pause that is used once ({@link askedRequestOf}) — or
@@ -260,8 +269,8 @@ export async function afterFailedAnswer(input: {
 }): Promise<FailedAnswerOutcome> {
   const { store, sessionId, paused, watch } = input;
   const asked = askedRequestOf(paused);
-  // Any other pause records no use.
-  if (asked === undefined || watch === undefined) return 'kept';
+  // Any other pause records no use, but its turn can be over all the same.
+  if (asked === undefined || watch === undefined) return closeFinishedQuestion(input);
   // No optional marker read precedes the distinction between refusal and use.
   if (!(await watch.mayHaveBeenUsed(input.signal))) {
     const reason = unanswerableRefusalOf(input.error);
@@ -383,9 +392,6 @@ async function closeUnanswerable(
 export const NOT_RUN_UNANSWERABLE =
   'That call did not run: the question it waited on could no longer be answered.';
 
-/** What every notice whose call may have run ends with: what to do about it. */
-const ASK_THE_PERSON = 'Tell the person it may already have happened and ask them to check.';
-
 /**
  * What the model reads for each call a pause no answer can reach left open,
  * when it cannot be proven that the call never ran: a decision for the pause
@@ -495,13 +501,6 @@ function requestIdsOf(paused: PausedRun): string[] {
   return [...new Set(ids.filter((id): id is string => typeof id === 'string' && id.length > 0))];
 }
 
-/** The paused call a person declined — that call never ran. */
-export interface DeclinedCall {
-  readonly toolCallId: string;
-  /** The person's note, when the decline carried one. */
-  readonly note?: string;
-}
-
 /**
  * The paused call, when the answer that failed declined it: `approved` is
  * `false`, read from the answer's own data — a getter is never invoked. Asked
@@ -526,14 +525,6 @@ function ownData(record: object, key: string): unknown {
 }
 
 /**
- * What the model reads for a call the run left open: a past fact about that
- * call, and a notice rather than its result.
- */
-export const OUTCOME_NOT_RECORDED =
-  'No result was kept for that call: the run that took it up stopped before it finished, so ' +
-  `whether it ran is not known. ${ASK_THE_PERSON}`;
-
-/**
  * The stored pause, marked answered: a decision for it is refused from here
  * on, and the conversation it goes on from has every call left open settled
  * as unknown — the call a person declined, as declined: it did not run.
@@ -554,67 +545,5 @@ export function markAnswered(
     ...paused,
     conversation: { ...conversation, history: settleOpenCalls(history, declined) },
     answered: { at: now },
-  };
-}
-
-/**
- * The tool calls in `history` that no tool message answered, in the order the
- * model made them.
- */
-export function openToolCalls(
-  history: readonly LLMMessage[],
-): readonly { readonly id: string; readonly name: string }[] {
-  const open = new Map<string, { readonly id: string; readonly name: string }>();
-  for (const message of history) {
-    if (message.role === 'tool' && message.toolCallId !== undefined)
-      open.delete(message.toolCallId);
-    if (message.role === 'assistant') {
-      for (const call of message.toolCalls ?? [])
-        open.set(call.id, { id: call.id, name: call.name });
-    }
-  }
-  return [...open.values()];
-}
-
-/**
- * `history` with every open tool call settled by the host's notice — the same
- * history when none is open. Each notice is marked as the library's
- * (`toolResultOrigin`: `'outcome-unknown'`, or `'not-entered'` for a declined
- * call), whether or not the run served findings.
- *
- * @param declined the call a person declined, settled as declined — the
- *   result the dispatch loop records for a decline — instead of as unknown.
- */
-export function settleOpenCalls(
-  history: readonly LLMMessage[],
-  declined?: DeclinedCall,
-): LLMMessage[] {
-  return [
-    ...history,
-    ...openToolCalls(history).map((call) =>
-      call.id === declined?.toolCallId
-        ? noticeFor(call, declinedResult(declined.note), 'not-entered')
-        : noticeFor(call, OUTCOME_NOT_RECORDED, 'outcome-unknown'),
-    ),
-  ];
-}
-
-/**
- * The host's notice for an open call — never its result — always marked as
- * the library's (`toolResultOrigin`): a reader tells it from a result by the
- * marker, never by its words. The marker never reaches a provider
- * (`stripFrameworkFields`).
- */
-function noticeFor(
-  call: { readonly id: string; readonly name: string },
-  content: string,
-  origin: 'not-entered' | 'outcome-unknown',
-): LLMMessage {
-  return {
-    role: 'tool',
-    toolName: call.name,
-    toolCallId: call.id,
-    toolResultOrigin: origin,
-    content,
   };
 }

@@ -2,7 +2,7 @@ import { refusalVerdictOf, validationVerdictOf } from './verdicts.js';
 import { type AgentRunValues } from '../../runValues.js';
 import { type RunnerInvocation } from '../../../runnerExecution.js';
 import { type RunnerPauseOutcome } from '../../../pause.js';
-import { CredentialConsentRequiredError } from '../../../../identity/CredentialConsentRequiredError.js';
+import { firstMissingSignIn, missingSignInError } from '../../missingSignIn.js';
 import { buildEventMeta } from '../../../../bridge/eventMeta.js';
 import { terminalErrorOf } from '../../../terminalVerdict.js';
 import type { AgentOutput } from '../../types.js';
@@ -46,28 +46,20 @@ export function finalizeResult(
     // this" (`ReliabilityFailFastError.snapshot`) — so it is the SERVED one.
     throw terminalErrorOf(refusal, this.runner.getLastSnapshot());
   }
-  // Credential-consent translation (8.6.0, `'tell-model'` only) — a tool
-  // DECLARED a credential, the provider answered `authorization-required`,
-  // and the model was told to route around it. The run reached the end
-  // anyway, which means it is about to hand back an answer string for work a
-  // tool never did.
+  // A tool DECLARED a credential, its sign-in is missing, and the model was
+  // told. The run reached the end anyway, so it is about to hand back an answer
+  // string for work a tool never did.
   //
   // `AgentOutput` is a bare string, so there is nowhere to annotate "…and a
-  // consent is still outstanding". An event alone would relocate the silent
-  // success rather than remove it. So the turn raises, carrying the URL to
-  // the caller — the party that can actually act on it. Under the default
-  // `'pause'` this is unreachable for the first block (the run pauses and
-  // `detectPause` returned above), and for a sign-in that is resumed too early
-  // (it is asked again). It still fires when the resume of ANOTHER question
-  // (a check-in, an `ask`) found consent ungranted, which cannot ask then, and
-  // the model finished the turn on its own.
-  if (invocation.value.consentOutstanding.size > 0) {
-    const [record] = [...invocation.value.consentOutstanding.values()];
-    if (record) {
-      invocation.value.consentOutstanding.clear();
-      throw new CredentialConsentRequiredError(record);
-    }
-  }
+  // sign-in is missing". An event alone would relocate the silent success
+  // rather than remove it. So the turn raises, carrying the URL to the caller —
+  // the party that can actually act on it. A composition raises the same error
+  // for its member (`missingSignIn.ts` · `missingSignInVerdict`). Under the
+  // default `'pause'` a missing sign-in pauses the run instead. This still
+  // fires when the resume of ANOTHER question (a check-in, an `ask`) found it
+  // missing, which cannot ask then, and the model finished the turn on its own.
+  const unsigned = firstMissingSignIn(state);
+  if (unsigned !== undefined) throw missingSignInError(unsigned, invocation.value.signInLinks);
   if (result instanceof Error) throw result;
   const invalid = validationVerdictOf(state, this.configuration.answerValidationConfig);
   if (invalid !== undefined) throw terminalErrorOf(invalid);

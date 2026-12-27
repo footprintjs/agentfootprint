@@ -1,12 +1,13 @@
 /** One-job type contract owner; canonical exports remain with its facade. */
 
-import type { FlowChart, StructureRecorder, NativeMappingBinding } from 'footprintjs';
+import type { FlowChart, NativeMappingBinding, StructureRecorder, TypedScope } from 'footprintjs';
 import type { CachePolicy } from '../../cache/types.js';
 
 import type { MemoryDefinition } from '../../memory/define.types.js';
 
 import type { AnswerMountDeps, InputsMountDeps, ResultsMountDeps } from './honesty/mounts.js';
 import type { RouteBranch } from './stages/route.js';
+import type { AgentState } from './types.js';
 /**
  * Stage handlers + slot subflows the chart composer needs. Mostly
  * passed through verbatim from Agent.buildChart() — the chart shape
@@ -253,6 +254,9 @@ export interface AgentChartDeps {
 
   /** Opt-in terminal guard and one committed token; absent preserves the original final stage. */
   readonly hasAnswerValidation?: boolean;
+
+  /** Whether a mounted agent hands over no answer, because its turn misses a sign-in (`missingSignIn.ts`). */
+  readonly endsWithoutAnswer: (scope: TypedScope<AgentState>) => boolean;
   /** Output middleware owns delivery: publish only the final captured answer. */
   readonly releaseOutputTokens?: true;
   /** `hostEndedTurns: true`: the final stage records a settled reply's origin (`assistantReplay.ts`). */
