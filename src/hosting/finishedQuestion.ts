@@ -9,8 +9,8 @@
  *    call that tool again, while every message is refused because the question still waits. The error alone does not
  *    show this case: a flow of flows can lose it (`core-flow/README.md`, "Known gaps").
  *
- * So the question is closed, and the next message continues the conversation. The person is told of the failure as
- * for any other.
+ * So the question is closed, and the next message continues the conversation as of the question
+ * ({@link ANSWER_NOT_KEPT}). The person is told of the failure as for any other.
  */
 import { firstMissingSignIn, signInErrorIn } from '../core/agent/missingSignIn.js';
 import { pausedCallIdOf, pausedStateOf } from '../core/consentPauseState.js';
@@ -20,10 +20,16 @@ import { readPausedRun, toEnvelope } from './envelope.js';
 import { noticeFor, openToolCalls, settleOpenCalls } from './openCalls.js';
 import type { PausedRun, SessionLifecycle } from './types.js';
 
-/** What the model reads for the question. Its answer went with the failed run. */
+/**
+ * What the model reads for the question. Its answer went with the failed run, and so did whatever that run did after
+ * it: a tool that needed no sign-in may have run, and this conversation does not show it. So the notice says so. A
+ * model that only hears "ask again" may pay twice.
+ */
 export const ANSWER_NOT_KEPT =
-  'The person answered this question, but the turn ended because a sign-in was missing, and the answer was not ' +
-  'kept. Ask again if you still need it.';
+  'The person answered this question, but the turn ended because a sign-in was missing. The answer was not kept, ' +
+  'and neither was anything the turn did after it, so other tools may have run. Do not run one again that must not ' +
+  'happen twice: tell the person it may already have happened and ask them to check. If you still need the answer, ' +
+  'ask the question again.';
 
 /**
  * Close the stored question when its turn is over: `error` is what its resume failed with. Only over that same

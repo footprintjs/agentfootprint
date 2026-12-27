@@ -87,6 +87,7 @@ function agentOf(world: World, order = world.later ? ['ask', 'look_up'] : ['look
       }),
     )
     .tool(tool('ask', { execute: async () => askHuman({ question: 'Which one?' }) }))
+    .tool(tool('pay', { execute: async () => (world.ran.push('pay'), 'paid') }))
     .build();
 }
 
@@ -103,10 +104,10 @@ interface Door {
 }
 
 const standing =
-  (durability: DurabilityMode) =>
+  (durability: DurabilityMode, order?: string[]) =>
   async (world: World): Promise<Door> => {
     const host = inProcessHost();
-    const agentFactory = () => agentOf(world);
+    const agentFactory = () => agentOf(world, order);
     const handle = await standingAgent({
       agentFactory,
       sessions: world.sessions,
@@ -278,14 +279,18 @@ describe.each(doors)('at %s', (name, open) => {
 });
 
 describe('the closed question', () => {
-  it('tells the model that the person answered, and that the answer was not kept', async () => {
+  it('tells the model that the answer was not kept, and that a tool may have run after it', async () => {
     const world = newWorld();
-    const door = await standing('exit')(world);
+    const door = await standing('exit', ['look_up', 'ask', 'pay'])(world);
     await door.say('go');
     await door.answer('the first');
+    expect(world.ran).toEqual(['pay']);
     await door.say('hello there');
     const heard = world.sent[world.sent.length - 1]!;
+    // The conversation goes on from the question, so nothing in it shows the payment.
+    expect(JSON.stringify(heard)).not.toContain('pay-1');
     expect(heard.find(({ toolCallId }) => toolCallId === 'ask-1')?.content).toBe(ANSWER_NOT_KEPT);
+    expect(ANSWER_NOT_KEPT).toMatch(/other tools may have run.*ask them to check/);
     await door.close();
   });
 

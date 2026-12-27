@@ -299,7 +299,7 @@ ownership, on every door (`../core/agent/aroundTurn/README.md`;
   list — `listedFormatOfRow`).
 - `finishedQuestion.ts` — a plain question (`askHuman`) whose resume failed in a turn that misses
   a sign-in: no new answer can end that turn well, so the question is closed and the
-  conversation goes on. After any other failure a plain question still waits.
+  conversation goes on. The model reads that other tools may have run after the answer. After any other failure a plain question still waits.
 - `openCalls.ts` — the tool calls a paused run left open, and the notices that settle them.
 
 ## A hosted agent under `redact` — the record served, the person answered
