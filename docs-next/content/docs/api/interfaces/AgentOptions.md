@@ -124,7 +124,7 @@ naming this option (`ctx.hasArtifacts` is the fact to branch on).
 
 > `readonly` `optional` **cacheStrategy?**: `CacheStrategy`
 
-Defined in: [src/core/agent/types.ts:1044](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1044)
+Defined in: [src/core/agent/types.ts:1045](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1045)
 
 Optional explicit CacheStrategy override. Defaults to the strategy the
 provider's declared `promptCaching` selects (`cacheStrategyFor` from
@@ -137,7 +137,7 @@ provider's declared `promptCaching` selects (`cacheStrategyFor` from
 
 > `readonly` `optional` **caching?**: `"off"`
 
-Defined in: [src/core/agent/types.ts:1037](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1037)
+Defined in: [src/core/agent/types.ts:1038](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1038)
 
 Global cache kill switch (v2.6+). `'off'` disables the cache
 layer entirely — the CacheGate decider routes to `'no-markers'`
@@ -516,7 +516,7 @@ What the model is served from the ledger: the default keeps fact results
 
 > `readonly` `optional` **groupTranslator?**: [`GroupTranslator`](/docs/api/interfaces/GroupTranslator)\<`unknown`\>
 
-Defined in: [src/core/agent/types.ts:1071](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1071)
+Defined in: [src/core/agent/types.ts:1072](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1072)
 
 Optional per-COMPOSITION translator (UI-agnostic). See
 `core/translator.ts`. When attached, `agent.getUIGroup()` invokes
@@ -971,7 +971,7 @@ Queue dials for `observerDelivery: 'deferred'` — see
 
 > `readonly` `optional` **onAuthorizationRequired?**: `AuthorizationRequiredMode`
 
-Defined in: [src/core/agent/types.ts:1026](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1026)
+Defined in: [src/core/agent/types.ts:1027](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1027)
 
 What the run does when a tool's DECLARED credential (`needs: { credential }`)
 comes back `authorization-required` — a person has to click a consent link
@@ -986,7 +986,8 @@ before the tool can run. Default **`'pause'`** (8.6.0).
 - `'tell-model'` — the model reads a refusal naming the service (never the
   URL) and may route around the block. The turn still cannot report a clean
   completion: `agent.run()` raises `CredentialConsentRequiredError`, which
-  carries the URL to the caller.
+  carries the URL to the caller. So does a flow the agent is a step of,
+  before its next step runs.
 
 In BOTH modes the authorization URL stays out of the conversation, the
 snapshot, the narrative, the typed event stream and any recording. It is a
@@ -1082,7 +1083,7 @@ Defined in: [src/core/agent/types.ts:36](https://github.com/footprintjs/agentfoo
 
 > `readonly` `optional` **reactMode?**: `"dynamic-whole-pass"` \| `"classic"` \| `"dynamic"` \| `"dynamic-grouped"`
 
-Defined in: [src/core/agent/types.ts:1107](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1107)
+Defined in: [src/core/agent/types.ts:1108](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1108)
 
 How the ReAct loop behaves — a single setting with three honest choices.
 Default `'dynamic'`. (Merged in 6.0.0 from the old `reactMode` +
@@ -1419,7 +1420,7 @@ Retain declared historical sources in the native store; every later read require
 
 > `readonly` `optional` **structureRecorders?**: readonly `StructureRecorder`[]
 
-Defined in: [src/core/agent/types.ts:1061](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1061)
+Defined in: [src/core/agent/types.ts:1062](https://github.com/footprintjs/agentfootprint/blob/main/src/core/agent/types.ts#L1062)
 
 Optional build-time recorders threaded into footprintjs's
 `flowChart()` factory. Each recorder fires `onStageAdded` once per

@@ -217,7 +217,8 @@ renders, answers and cancels it like any other:
   `onAuthorizationRequired: 'pause'`): the model reads the credential's own
   refusal, and if the turn ends without a later call obtaining the credential,
   the turn raises `CredentialConsentRequiredError` — carrying the authorization
-  URL to your app — instead of returning the model's answer.
+  URL to your app — instead of returning the model's answer. A flow ends with it
+  too, before its next step.
 - **The resume event keeps the answer out.** The `agentfootprint.pause.resume`
   event of this ask carries the reply's shape — its request id and field ids —
   with every value read as `'REDACTED'`, because an answer may fill an argument

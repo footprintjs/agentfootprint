@@ -3,7 +3,7 @@ import { canQualifyProvenWindow } from '../provenWindow.js';
 import { preAnswerReads } from '../../answerReview/reads.js';
 import { hostWriters } from '../../hostEnd/projection.js';
 import { chooseHostTurn } from '../../hostEnd/settle.js';
-import type { NativeMappingBinding } from 'footprintjs';
+import type { NativeMappingBinding, TypedScope } from 'footprintjs';
 import { componentEvidence } from '../../componentObservers.js';
 import { updateSkillHistory as updateSkillHistoryStage } from '../../../../cache/CacheGateDecider.js';
 import type { LLMToolSchema } from '../../../../provider-contract/types.js';
@@ -25,6 +25,8 @@ import { carriesArgumentView } from '../../../toolShownArgs.js';
 import { buildAgentChart } from '../../buildAgentChart.js';
 import { buildToolRegistry } from '../../buildToolRegistry.js';
 import type { AgentContext } from '../contracts.js';
+import type { AgentState } from '../../types.js';
+import { endsWithoutAnswer } from '../../missingSignIn.js';
 
 import type { StepPlanFor } from '../../../../injection-engine/skillSteps.js';
 
@@ -336,6 +338,8 @@ export function chartDependencies(
     ...(environment.inputsArmed &&
       this.configuration.timeOptions !== undefined && { timeLimits: true as const }),
     ...(this.configuration.answerValidationConfig !== undefined && { hasAnswerValidation: true }),
+    endsWithoutAnswer: (scope: TypedScope<AgentState>) =>
+      endsWithoutAnswer(scope, this.native.runExecution().forScope(scope)),
     ...(this.configuration.typedNegativeClaimsConfig !== undefined && {
       negativeRecheckStage: negativeRecheckStage as (scope: never) => void,
     }),

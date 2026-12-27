@@ -1,7 +1,10 @@
 /**
- * CredentialConsentRequiredError — typed error thrown by `Agent.run()` under
- * `onAuthorizationRequired: 'tell-model'` when a turn finished while a tool's
- * DECLARED credential was never obtained.
+ * CredentialConsentRequiredError — typed error thrown by `run()` and `resume()`
+ * when a turn finished while a tool's DECLARED credential was never obtained,
+ * because the model was told instead of the run pausing
+ * (`onAuthorizationRequired: 'tell-model'`). An agent that runs by itself
+ * throws it, and so does every flow the agent is a step of, before the flow's
+ * next step runs (`core/agent/missingSignIn.ts`).
  *
  * Pattern: Typed Error (parallel to `PolicyHaltError` / `MessageDeniedError`).
  * Role:    The honesty terminal for the non-pausing mode. `'tell-model'` lets
@@ -23,9 +26,15 @@
  * recording. Treat it like the token it stands in for: hand it to the person
  * who must click it, and do not log it.
  *
- * Under the default `onAuthorizationRequired: 'pause'` this error never fires —
- * the run pauses at the block instead and the same three fields ride
- * `PendingAsk`.
+ * In a flow the error is thrown inside a chart, so it reaches recorders, and in
+ * development the console. So the URL is no field of the error. It is kept
+ * beside it, and only code that reads `error.authorizationUrl` gets it:
+ * printing the error, or turning it into JSON, does not show it.
+ *
+ * Under the default `onAuthorizationRequired: 'pause'` the run pauses at the
+ * block instead, and the same three fields ride `PendingAsk`. This error is
+ * left for the case that cannot pause: another question was answered first (a
+ * check-in, an `ask`, a missing detail), and then the sign-in was missing.
  *
  * @example
  *   try {
@@ -43,7 +52,7 @@
 export interface CredentialConsentRequiredContext {
   /** Downstream service id the tool declared, e.g. 'github', 'billing'. */
   readonly service: string;
-  /** The 3LO consent URL. A BEARER CAPABILITY — see the class note. */
+  /** The 3LO consent URL. A BEARER CAPABILITY — see the class note. Empty when it is not known any more. */
   readonly authorizationUrl: string;
   /** Correlates the authorization session with the provider. */
   readonly sessionId: string;
@@ -53,11 +62,12 @@ export interface CredentialConsentRequiredContext {
   readonly iteration: number;
 }
 
+/** The URL of each error, beside it and never on it. */
+const urls = new WeakMap<CredentialConsentRequiredError, string>();
+
 export class CredentialConsentRequiredError extends Error {
   readonly code = 'ERR_CREDENTIAL_CONSENT_REQUIRED' as const;
   readonly service: string;
-  /** The 3LO consent URL. A BEARER CAPABILITY — see the class note. */
-  readonly authorizationUrl: string;
   readonly sessionId: string;
   readonly tool: string;
   readonly iteration: number;
@@ -68,14 +78,26 @@ export class CredentialConsentRequiredError extends Error {
     // a capability out of logs.
     super(
       `Authorization required for '${ctx.service}' (tool='${ctx.tool}', ` +
-        `iteration=${ctx.iteration}). The tool did not run. Read ` +
-        `\`error.authorizationUrl\` to send the person to consent.`,
+        `iteration=${ctx.iteration}). The tool did not run. ` +
+        (ctx.authorizationUrl !== ''
+          ? `Read \`error.authorizationUrl\` to send the person to consent.`
+          : `The consent URL is not known any more, because the run paused for another question ` +
+            `in between, and a saved pause does not keep it. A new request gets a new one.`),
     );
     this.name = 'CredentialConsentRequiredError';
     this.service = ctx.service;
-    this.authorizationUrl = ctx.authorizationUrl;
     this.sessionId = ctx.sessionId;
     this.tool = ctx.tool;
     this.iteration = ctx.iteration;
+    urls.set(this, ctx.authorizationUrl);
+  }
+
+  /**
+   * The 3LO consent URL. A BEARER CAPABILITY — see the class note. Empty when
+   * the run paused for another question after the block: a saved pause does not
+   * keep the URL, so a new request has to get a new one.
+   */
+  get authorizationUrl(): string {
+    return urls.get(this) ?? '';
   }
 }

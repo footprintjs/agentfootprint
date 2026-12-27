@@ -128,7 +128,7 @@ import type { Runner } from '../core/runner.js';
 import { RunnerBase, type RunnerCoreValues } from '../core/RunnerBase.js';
 import type { RunnerInvocation } from '../core/runnerExecution.js';
 import { typedEmit } from '../recorders/core/typedEmit.js';
-import { childError, childOutcome } from './childOutcome.js';
+import { causeOf, childError, childOutcome } from './childOutcome.js';
 import {
   nodeFailureMessage,
   rememberNodeFailure,
@@ -669,11 +669,13 @@ export class Graph extends RunnerBase<GraphInput, GraphOutput, GraphRunValues> {
             if (missing.length === 1) {
               throw new Error(
                 nodeFailureMessage(compositionId, firstMissing, reasonFor(firstMissing)),
+                causeOf(missing, nodeErrors),
               );
             }
             const details = missing.map((id) => `  ${id}: ${reasonFor(id)}`).join('\n');
             throw new Error(
               `graph '${compositionId}': ${missing.length} nodes failed in level ${levelIndex}:\n${details}`,
+              causeOf(missing, nodeErrors),
             );
           }
           return undefined;

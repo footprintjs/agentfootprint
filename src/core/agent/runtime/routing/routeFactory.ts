@@ -14,6 +14,7 @@ import type { AgentContext } from '../contracts.js';
 import type { StepPlanFor } from '../../../../injection-engine/skillSteps.js';
 import type { AgentConfiguration } from '../configuration/types.js';
 import type { AnswerFoldKey } from '../../honesty/answerFoldReads.js';
+import { signInIsMissing } from '../../missingSignIn.js';
 
 export interface RoutingEnvironment {
   readonly stepPlanFor: StepPlanFor | undefined;
@@ -36,7 +37,6 @@ export function routeFactory(
 ) {
   return (run: RunnerScopeValues<AgentRunValues>) => {
     const resolve = environment.resolverForValues(run.value);
-    const hasOutstandingConsent = () => run.value.consentOutstanding.size > 0;
     const baseRouteDecider = buildRouteDeciderStage(
       this.configuration.messageMiddleware,
       this.configuration.outputEnforcement,
@@ -91,7 +91,6 @@ export function routeFactory(
             this.configuration.answerValidationConfig,
             this.configuration.outputSchemaParser,
             environment.artifactStore,
-            hasOutstandingConsent,
             this.configuration.outputEnforcement?.outputFormat !== undefined,
             // Read only when `agentChecks` lists 'claims' (the agent's own rows).
             this.configuration.claimContract,
@@ -109,7 +108,6 @@ export function routeFactory(
       this.configuration.negativeClaimsConfig?.mode === 'prose'
         ? withNegativeProse(validatedRouteDecider, {
             runId: () => run.context.runId,
-            hasOutstandingConsent,
             structured: this.configuration.outputSchemaParser !== undefined,
             phrases: this.configuration.negativeClaimsConfig.phrases,
           })
@@ -141,7 +139,6 @@ export function routeFactory(
         ? withCitationAssessment(
             terminalRouteDecider,
             this.configuration.citationOptions,
-            hasOutstandingConsent,
             environment.answerArmed
               ? (report) => {
                   run.value.retainedCitations = report;
@@ -152,7 +149,6 @@ export function routeFactory(
     const assessedRouteDecider = withExecutionClaimAssessment(citationRouteDecider, {
       observeOperations: environment.answerArmed,
       structured: this.configuration.outputSchemaParser !== undefined,
-      hasOutstandingConsent,
       captureSpans: () => run.value.captureExecutionClaimSpans === true,
       isHumanTurn: () =>
         run.own && run.value.hostTurn === undefined && run.value.executionClaimComposed !== true,
@@ -162,7 +158,7 @@ export function routeFactory(
       let deliverable = false;
       try {
         const branch = await assessedRouteDecider(scope);
-        deliverable = branch === 'final' && !hasOutstandingConsent();
+        deliverable = branch === 'final' && !signInIsMissing(scope);
         return branch;
       } finally {
         finishAnswerEvidence(scope, run.context.runId, deliverable);

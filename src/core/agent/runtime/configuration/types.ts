@@ -270,18 +270,6 @@ export interface AgentConfiguration extends ModelConfiguration {
    *  Default `'pause'`. See AgentOptions.onAuthorizationRequired. */
   readonly onAuthorizationRequired: AuthorizationRequiredMode;
 
-  /**
-   * Consent blocks outstanding in THIS run, keyed by service — the
-   * `'tell-model'` honesty ledger, and the only place the authorization URL
-   * lives between the block and the caller.
-   *
-   * It is a plain instance field rather than a scope key on purpose: tracked
-   * state is the commit log, which is the snapshot, the narrative and every
-   * recording, and this value is a bearer capability. Cleared at the top of
-   * every `run()` / `resume()` so one run can never raise on another's block,
-   * and cleared per service the moment that credential is issued.
-   */
-
   /** Observer delivery tier (RFC-001 Block 10). `'inline'` (default) is
    *  byte-identical to pre-10 releases; `'deferred'` routes the bridge
    *  recorders + consumer attachments through footprintjs's bounded

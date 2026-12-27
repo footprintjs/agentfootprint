@@ -3,8 +3,9 @@
  * chart ended on — and a child that ended on a verdict is a FAILED child.
  *
  * An agent ends some runs on a record in its state instead of a throw — a
- * reliability fail-fast, a policy halt, a denied message, a refused answer —
- * and only its own run boundary (`core/agent/runtime/terminal/owner.ts · finalizeResult`) turns the record
+ * reliability fail-fast, a policy halt, a denied message, a refused answer, a
+ * missing sign-in — and only its own run boundary
+ * (`core/agent/runtime/terminal/owner.ts · finalizeResult`) turns the record
  * into the typed error. A composition mounts the agent's CHART, so that
  * boundary never runs: the record stayed behind the mount and the composition
  * carried on as if the child had answered.
@@ -65,4 +66,16 @@ export function raiseChildVerdict(read: (key: string) => unknown): void {
 /** The error a child's verdict raises — the one its own run raises. */
 export function childError(verdict: TerminalVerdict): Error {
   return terminalErrorOf(verdict);
+}
+
+/**
+ * The `cause` of the error that reports failed children: the first failed child's own error, when it is known. It
+ * carries what the report's text cannot, such as the link of a missing sign-in.
+ */
+export function causeOf(
+  failedIds: readonly string[],
+  errors: ReadonlyMap<string, { readonly raw: unknown }>,
+): ErrorOptions | undefined {
+  const first = failedIds.map((id) => errors.get(id)).find((error) => error !== undefined);
+  return first?.raw === undefined ? undefined : { cause: first.raw };
 }

@@ -2,7 +2,7 @@ import { flowChart, type FlowChart, type StructureRecorder, type TypedScope } fr
 import { parentRunIn, withParentRun } from '../../core/memberRun.js';
 import { composedInput } from '../../core/messageFrom.js';
 import { typedEmit } from '../../recorders/core/typedEmit.js';
-import { childError, childOutcome } from '../childOutcome.js';
+import { causeOf, childError, childOutcome } from '../childOutcome.js';
 import { rememberBranchFailure, wrapBranchOutputMapper } from './mapper.js';
 import { mergeWithLLM, truncate } from './merge.js';
 import type {
@@ -159,6 +159,7 @@ export function buildParallelChart(context: ParallelChartContext): FlowChart {
           .join('\n');
         throw new Error(
           `Parallel '${compositionId}': ${failedRequired.length} required branch(es) failed:\n${details}`,
+          causeOf(failedRequired, branchErrors),
         );
       }
       const details = failedIds
@@ -167,6 +168,7 @@ export function buildParallelChart(context: ParallelChartContext): FlowChart {
       throw new Error(
         `Parallel '${compositionId}': ${failedIds.length} branch(es) failed:\n${details}\n` +
           `(use .mergeOutcomesWithFn() for tolerant-mode partial-failure handling)`,
+        causeOf(failedIds, branchErrors),
       );
     }
 

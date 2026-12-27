@@ -1016,7 +1016,8 @@ export interface AgentOptions
    * - `'tell-model'` — the model reads a refusal naming the service (never the
    *   URL) and may route around the block. The turn still cannot report a clean
    *   completion: `agent.run()` raises `CredentialConsentRequiredError`, which
-   *   carries the URL to the caller.
+   *   carries the URL to the caller. So does a flow the agent is a step of,
+   *   before its next step runs.
    *
    * In BOTH modes the authorization URL stays out of the conversation, the
    * snapshot, the narrative, the typed event stream and any recording. It is a

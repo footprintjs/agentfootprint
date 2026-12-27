@@ -1,4 +1,5 @@
 import * as nativeOperations from '../native/operations.js';
+import { missingSignInVerdict } from '../../missingSignIn.js';
 import { refusalVerdictOf, validationVerdictOf } from '../terminal/verdicts.js';
 import { type ObserverDrainResult } from 'footprintjs';
 import type { AnswerAssessment, AssessmentDeclarations } from '../../assessment/types.js';
@@ -80,7 +81,9 @@ export function classifyOutcome(
         messageMiddleware: configuration.messageMiddleware,
         findingsOptions: configuration.findingsOptions,
         evidenceGate: configuration.evidenceGate,
-      }) ?? validationVerdictOf(state, configuration.answerValidationConfig);
+      }) ??
+      missingSignInVerdict(state) ??
+      validationVerdictOf(state, configuration.answerValidationConfig);
     if (verdict !== undefined) return { verdict };
   }
   return { answer: sfOutput };

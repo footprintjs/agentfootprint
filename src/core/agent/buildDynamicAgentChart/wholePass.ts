@@ -97,6 +97,7 @@ const writable = [
   'wrapUpAsked',
   'unsupportedValues',
   'timeScope',
+  'missingSignIns',
   'messageDeniedReason',
   'messageDeniedPhase',
   'messageDeniedBy',

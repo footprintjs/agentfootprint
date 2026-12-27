@@ -30,6 +30,7 @@ import type { ResolvedNegativeClaimPhrases } from '../../../integrity/negative-c
 import { selectDeliveredAnswerEvidence, takeAnswerEvidence } from './answerEvidence.js';
 import type { RouteBranch } from './route.js';
 import { announceHeld, holdRouteAnnouncement } from './routeAnnouncement.js';
+import { signInIsMissing } from '../missingSignIn.js';
 
 /** Wrap only the configured agent's terminal decision, in the outer scope.
  * The final branch can consume the verdict, while snapshots retain its owner.
@@ -48,7 +49,6 @@ export function withAnswerValidation(
   config: ResolvedAnswerValidation,
   parser: OutputSchemaParser<unknown> | undefined,
   store: ArtifactStore | undefined,
-  hasOutstandingConsent: () => boolean,
   nativeOutput = false,
   claims?: readonly DeclaredClaim[],
   negatives?: {
@@ -91,7 +91,7 @@ export function withAnswerValidation(
     const priorRefusal =
       scope.messageDeniedReason !== undefined ||
       scope.unsupportedValues?.refused === true ||
-      hasOutstandingConsent() ||
+      signInIsMissing(scope) ||
       nativeStop !== undefined;
     if (priorRefusal) {
       const report: AnswerValidationReport = {

@@ -4,7 +4,7 @@ title: ResumeRequestConflictError
 
 # Class: ResumeRequestConflictError
 
-Defined in: [src/core/memberRun.ts:182](https://github.com/footprintjs/agentfootprint/blob/main/src/core/memberRun.ts#L182)
+Defined in: [src/core/memberRun.ts:193](https://github.com/footprintjs/agentfootprint/blob/main/src/core/memberRun.ts#L193)
 
 A resume names a request while the run it resumes is still open under
 another — its members would serve two requests. Refused before anything runs.
@@ -19,7 +19,7 @@ another — its members would serve two requests. Refused before anything runs.
 
 > **new ResumeRequestConflictError**(`door`): `ResumeRequestConflictError`
 
-Defined in: [src/core/memberRun.ts:185](https://github.com/footprintjs/agentfootprint/blob/main/src/core/memberRun.ts#L185)
+Defined in: [src/core/memberRun.ts:196](https://github.com/footprintjs/agentfootprint/blob/main/src/core/memberRun.ts#L196)
 
 #### Parameters
 
@@ -53,7 +53,7 @@ Defined in: node\_modules/typescript/lib/lib.es2022.error.d.ts:24
 
 > `readonly` **code**: `"ERR_RESUME_REQUEST_CONFLICT"`
 
-Defined in: [src/core/memberRun.ts:183](https://github.com/footprintjs/agentfootprint/blob/main/src/core/memberRun.ts#L183)
+Defined in: [src/core/memberRun.ts:194](https://github.com/footprintjs/agentfootprint/blob/main/src/core/memberRun.ts#L194)
 
 ***
 

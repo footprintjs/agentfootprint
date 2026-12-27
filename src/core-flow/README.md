@@ -167,7 +167,7 @@ A step after the first of a `Sequence` or a `workflow()`, every `Loop` iteration
 
 ### Decision 11: a child reads its own outcome, and a child that ended on a terminal verdict is a FAILED child
 
-An `Agent` ends some runs on a record in its state instead of a throw — a reliability fail-fast, a policy halt, a denied message (input or output), an answer-validation refusal, an evidence-rails refusal — and only its own run boundary (`Agent · finalizeResult`) raises the typed error. A composition mounts the agent's CHART, so that boundary never runs: until this was fixed the composition carried on as if the child had answered — `Sequence.step('a', agent).step('b', next)` ran `next` on an empty input and returned ITS answer.
+An `Agent` ends some runs on a record in its state instead of a throw — a reliability fail-fast, a policy halt, a denied message (input or output), an answer-validation refusal, an evidence-rails refusal, a missing sign-in — and only its own run boundary (`Agent · finalizeResult`) raises the typed error. A composition mounts the agent's CHART, so that boundary never runs: until this was fixed the composition carried on as if the child had answered — `Sequence.step('a', agent).step('b', next)` ran `next` on an empty input and returned ITS answer.
 
 A mount hands its outputMapper the chart's RESULT, or — when the chart returned none — the child's whole state, and only the child knows which is which (a validated agent answers with an OBJECT, which read as state looked like a refusal). So the child's own runner reads it (`../core/terminalVerdict.ts` · `ReadsItsOwnOutcome`; `Agent · outcomeOf`): its ANSWER from a result, a verdict ONLY from state, with the one translation its own boundary uses. `childOutcome.ts` asks it; a runner that does not read its own outcome hands back its result as the answer, as it always did. Each composition then fails the way it fails for any child:
 
@@ -183,7 +183,9 @@ await pipeline.run({ message: 'hi' }); // agent halts on a policy → rejects: P
 
 Every runner hands a `{ signal }` to its stages too (`../core/runEntry.ts` · `nativeEntryFor`), so an agent inside a composition sees the run's abort and never retries a cancelled call.
 
-Pinned by `test/core-flow/composed-terminal-verdicts.test.ts`: every verdict × every composition × all three `reactMode`s against the standalone agent, the delivered answers (validated pass, observe, rails grounded) against the standalone answer, and an abort inside Sequence / Parallel / Loop. **Known gaps:** the error carries no `snapshot` (the composition's executor is still running when it is raised; the standalone fail-fast error carries the agent's); and a `'tell-model'` credential-consent record travels OFF tracked state by design (the URL is a bearer capability), so a composition cannot see it — a composed agent that finished with a consent outstanding still hands back its answer.
+Pinned by `test/core-flow/composed-terminal-verdicts.test.ts`: every verdict × every composition × all three `reactMode`s against the standalone agent, the delivered answers (validated pass, observe, rails grounded) against the standalone answer, and an abort inside Sequence / Parallel / Loop. **Known gaps:** the error carries no `snapshot` (the composition's executor is still running when it is raised; the standalone fail-fast error carries the agent's); and a `Parallel` mounted in another composition says `unknown error` for a branch that is itself a composition, because that branch throws, and only the Parallel's own run hears why.
+
+A missing sign-in (`'tell-model'`) is a verdict without its link. The link is a bearer capability, so it never enters state: it waits beside the composition's run (`../core/memberRun.ts` · `signInLinksOf`), and the raised error picks it up there. `Parallel` and `graph()` hand it on as the `cause` of their own error (`causeOf`).
 
 ### Decision 12: a composition's records are covered by its members' redaction
 

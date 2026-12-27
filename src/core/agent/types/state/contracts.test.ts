@@ -287,7 +287,7 @@ describe('AgentState declaration contract', () => {
     const current = readState();
     const file = current.locations.get('pausedCredentialService')!.file;
     const text = current.sources.get(file)!;
-    const changed = text.replace('NO scope key', 'NO  scope key');
+    const changed = text.replace('Same wire', 'Same  wire');
     expect(changed).not.toBe(text);
     expect(
       readState((path) => (path === file ? changed : readFileSync(path, 'utf8'))).contract,

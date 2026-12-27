@@ -47,6 +47,13 @@ const lookup = defineTool({
   inputSchema: { type: 'object', properties: {} },
   execute: () => 'value 42',
 });
+const lookupWithSignIn = defineTool({
+  name: 'lookup',
+  description: 'look it up',
+  inputSchema: { type: 'object', properties: {} },
+  needs: { credential: 'bank' },
+  execute: () => 'value 42',
+});
 
 /** Every way an agent's run can end on a record its boundary raises. */
 const VERDICTS: Readonly<Record<string, (mode: Mode) => Agent>> = {
@@ -95,6 +102,25 @@ const VERDICTS: Readonly<Record<string, (mode: Mode) => Agent>> = {
       permissionChecker: { name: 'halter', check: () => ({ result: 'halt', reason: 'test-stop' }) },
     })
       .tool(lookup)
+      .build(),
+  'missing sign-in': (mode) =>
+    Agent.create({
+      provider: mock({
+        replies: [{ toolCalls: [{ id: 't1', name: 'lookup', args: {} }] }, { content: 'done' }],
+      }),
+      model: 'mock',
+      reactMode: mode,
+      onAuthorizationRequired: 'tell-model',
+      credentials: {
+        name: 'vault',
+        getCredential: async () => ({
+          status: 'authorization-required',
+          authorizationUrl: 'https://bank.example/authorize',
+          sessionId: 's1',
+        }),
+      },
+    })
+      .tool(lookupWithSignIn)
       .build(),
   'message denied at input': (mode) =>
     Agent.create({ provider: mock({ reply: 'hi' }), model: 'mock', reactMode: mode })

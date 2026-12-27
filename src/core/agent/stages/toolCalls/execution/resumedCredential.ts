@@ -28,14 +28,11 @@ export interface WaitingSignIn {
  *    rejects. The saved pause stays open both times. When another resume used it up meanwhile, this one is refused.
  *  - A check-in or an `ask`: the person's decision is used already, so that question is over. A step that resumes
  *    cannot ask a new one, so the model reads the link-free refusal and the run goes on. When the model calls the
- *    tool again, that call can ask. The consent goes out on the side channel, so the turn cannot end quietly.
+ *    tool again, that call can ask. The missing sign-in is noted, so the turn cannot end quietly.
  */
 export async function resumedCredential(
   scope: TypedScope<AgentState>,
-  deps: Pick<
-    ToolCallsHandlerDeps,
-    'clearConsentOutstanding' | 'reportConsentOutstanding' | 'leaveSignInOpen'
-  >,
+  deps: Pick<ToolCallsHandlerDeps, 'signInIsDone' | 'noteMissingSignIn' | 'leaveSignInOpen'>,
   credentialsIn: ToolCredentialsOperations['credentialsIn'],
   tool: Tool,
   toolName: string,
@@ -72,8 +69,7 @@ export async function resumedCredential(
         kind: cred.credential.kind,
         ...(cred.expiresAt !== undefined && { expiresAt: cred.expiresAt }),
       });
-      // The consent that was outstanding for this service has been given.
-      deps.clearConsentOutstanding?.(service);
+      deps.signInIsDone?.(scope, service);
       return { ok: true, credential: cred.credential };
     }
     emitSecurity('agentfootprint.credential.authorization_required', {
@@ -97,7 +93,7 @@ export async function resumedCredential(
     const question = signInQuestion({ toolCallId: waiting.toolCallId, toolName }, consent);
     throw endedBy(waiting, () => deps.leaveSignInOpen(question, scope.$getEnv().signal));
   }
-  deps.reportConsentOutstanding?.({ ...consent, tool: toolName, iteration });
+  deps.noteMissingSignIn?.(scope, { ...consent, tool: toolName, iteration });
   return { ok: false, result: modelRefusal(service) };
 }
 

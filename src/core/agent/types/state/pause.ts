@@ -104,13 +104,13 @@ export interface PauseState {
   pausedCredential?: boolean;
   pausedCredentialArgs?: Readonly<Record<string, unknown>>;
   pausedCredentialService?: string;
-  // NOTE (8.6.0) — there is deliberately NO scope key for the `'tell-model'`
-  // consent record. A tracked write is a commit-log entry, which is the
-  // snapshot, the narrative and every recording; putting the consent URL there
-  // would rebuild the exact leak this release removes. It travels instead on a
-  // side channel (`ToolCallsHandlerDeps.reportConsentOutstanding`) to a private
-  // field on the Agent, lives for the length of the run, and reaches the caller
-  // only as `CredentialConsentRequiredError`.
+  /**
+   * The sign-ins a call of this turn needed and did not get, when the model was told instead of the run pausing. The
+   * turn ends with `CredentialConsentRequiredError` while one is left (`missingSignIn.ts`). Absent on a run that never
+   * missed one. There is deliberately NO link in it: a tracked write is a commit-log entry, which is the snapshot, the
+   * narrative and every recording.
+   */
+  missingSignIns?: readonly import('../../missingSignIn.js').MissingSignIn[];
   /**
    * The dispatch a PAUSED call of a declared code-running tool was filed under
    * (`scripts/rows.ts` · `recordScriptRow`), carried across the checkpoint so

@@ -3,8 +3,9 @@
  * receive as a typed error, held as a plain value a chart's state can carry.
  *
  * An agent ends some runs on a record in its state instead of a throw — a
- * reliability fail-fast, a policy halt, a denied message, a refused answer —
- * and only its run boundary (`agent/runtime/terminal/owner.ts · finalizeResult`) turns that record into
+ * reliability fail-fast, a policy halt, a denied message, a refused answer, a
+ * missing sign-in — and only its run boundary
+ * (`agent/runtime/terminal/owner.ts · finalizeResult`) turns that record into
  * the error. A composition mounts the agent's CHART, so that boundary never
  * runs: the composition asks the agent what the mount handed back
  * (`outcomeOf`, duck-typed — `core-flow/` imports no runner): its answer, or
@@ -19,6 +20,8 @@ import { failFastErrorOf, type ReliabilityFailRecord } from '../reliability/fail
 import { PolicyHaltError, type PolicyHaltContext } from '../security/PolicyHaltError.js';
 import { UnsupportedValuesError, type UnsupportedValuesContext } from './agent/evidence/errors.js';
 import { MessageDeniedError, type MessageDeniedContext } from './agent/middleware/errors.js';
+import { missingSignInError, type MissingSignInVerdict } from './agent/missingSignIn.js';
+import { signInLinksOf } from './memberRun.js';
 import {
   interventionErrorOf,
   type ProviderIntervention,
@@ -31,6 +34,7 @@ export type TerminalVerdict =
   | { readonly kind: 'policy-halt'; readonly halt: PolicyHaltContext }
   | { readonly kind: 'message-denied'; readonly denial: MessageDeniedContext }
   | { readonly kind: 'unsupported-values'; readonly refusal: UnsupportedValuesContext }
+  | MissingSignInVerdict
   | { readonly kind: 'answer-validation'; readonly report: AnswerValidationReport };
 
 /** The typed error a verdict is raised as — the same one the agent's own run raises. */
@@ -46,6 +50,8 @@ export function terminalErrorOf(verdict: TerminalVerdict, snapshot?: unknown): E
       return new MessageDeniedError(verdict.denial);
     case 'unsupported-values':
       return new UnsupportedValuesError(verdict.refusal);
+    case 'sign-in-missing':
+      return missingSignInError(verdict.missing, signInLinksOf(verdict.run));
     case 'answer-validation':
       return new AnswerValidationError(verdict.report);
   }

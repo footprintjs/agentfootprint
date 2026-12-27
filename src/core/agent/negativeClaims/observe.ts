@@ -8,6 +8,7 @@ import type { RouteBranch } from '../stages/route.js';
 import { recordFindings } from '../findings/ledger.js';
 import { negativeRecordOf } from './capture.js';
 import { observeNegativeProse } from './prose.js';
+import { signInIsMissing } from '../missingSignIn.js';
 
 /** After all terminal routing/transforms, before assessment and conversation
  * capture. No correction, schema parser invocation, answer rewrite or verdict. */
@@ -15,7 +16,6 @@ export function withNegativeProse(
   decide: (scope: TypedScope<AgentState>) => RouteBranch | Promise<RouteBranch>,
   options: {
     readonly runId: () => string;
-    readonly hasOutstandingConsent: () => boolean;
     readonly structured: boolean;
     readonly phrases?: ResolvedNegativeClaimPhrases;
   },
@@ -27,7 +27,7 @@ export function withNegativeProse(
       scope.messageDeniedReason !== undefined ||
       scope.unsupportedValues?.refused === true ||
       scope.answerValidationBlocked === true ||
-      options.hasOutstandingConsent()
+      signInIsMissing(scope)
     )
       return branch;
     const raw = scope.llmLatestContent;

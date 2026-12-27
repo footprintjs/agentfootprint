@@ -75,8 +75,8 @@ function stage, so the layer is that first stage — `assess-answer`, then Prepa
 layer is not armed.
 
 ```ts
-// Both builders, for the final branch:
-let finalBranch = startFinalBranch(deps.answerLayer, prepareFinalFor(deps), deps.structureRecorders);
+// stages/finalBranch.ts, for both builders:
+const branch = startFinalBranch(deps.answerLayer, prepareFinalFor(deps), deps.structureRecorders);
 ```
 
 - **Handed**: nothing new — the final branch already receives the run's state. The stage reads
