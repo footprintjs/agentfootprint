@@ -48,7 +48,7 @@
  * ── WHY THE OPEN CALLS ARE SETTLED ─────────────────────────────────────────
  * A conversation whose last assistant turn holds a tool call with no result
  * cannot be continued: a provider refuses the next request. So every call left
- * open gets the host's notice ({@link OUTCOME_NOT_RECORDED}) — never a result,
+ * open gets the host's notice (`openCalls.ts` · `OUTCOME_NOT_RECORDED`) — never a result,
  * because the host kept none and whether the call ran is not known. When the
  * run kept this session's conversation while it ran (a durable writer), that
  * is what goes on, its recorded results included.

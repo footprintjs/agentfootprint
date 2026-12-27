@@ -2,7 +2,13 @@ import { flowChart, type FlowChart, type StructureRecorder, type TypedScope } fr
 import { parentRunIn, withParentRun } from '../../core/memberRun.js';
 import { composedInput } from '../../core/messageFrom.js';
 import { typedEmit } from '../../recorders/core/typedEmit.js';
-import { causeOf, childError, childOutcome, landVerdict, recallSignIns } from '../childOutcome.js';
+import {
+  childError,
+  childOutcome,
+  failedChildren,
+  landVerdict,
+  recallSignIns,
+} from '../childOutcome.js';
 import { rememberBranchFailure, wrapBranchOutputMapper } from './mapper.js';
 import { mergeWithLLM, truncate } from './merge.js';
 import type {
@@ -160,18 +166,20 @@ export function buildParallelChart(context: ParallelChartContext): FlowChart {
         const details = failedRequired
           .map((id) => `  ${id}: ${branchErrors.get(id)?.message ?? 'unknown error'}`)
           .join('\n');
-        throw new Error(
+        throw failedChildren(
           `Parallel '${compositionId}': ${failedRequired.length} required branch(es) failed:\n${details}`,
-          causeOf(failedRequired, branchErrors),
+          failedRequired,
+          branchErrors,
         );
       }
       const details = failedIds
         .map((id) => `  ${id}: ${branchErrors.get(id)?.message ?? 'unknown error'}`)
         .join('\n');
-      throw new Error(
+      throw failedChildren(
         `Parallel '${compositionId}': ${failedIds.length} branch(es) failed:\n${details}\n` +
           `(use .mergeOutcomesWithFn() for tolerant-mode partial-failure handling)`,
-        causeOf(failedIds, branchErrors),
+        failedIds,
+        branchErrors,
       );
     }
 

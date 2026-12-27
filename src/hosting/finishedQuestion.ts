@@ -5,19 +5,23 @@
  * again. That is wrong when a sign-in is missing (`core/agent/missingSignIn.ts`), in two cases:
  *
  *  - The resume ended with that error. The model read the answer and finished.
- *  - The saved question holds that fact already. Then every new answer ends the same way, unless the model happens to
- *    call that tool again, while every message is refused because the question still waits. The error alone does not
- *    show this case: a flow of flows can lose it (`core-flow/README.md`, "Known gaps").
+ *  - The saved question holds that fact already, and nobody can say why the resume failed: a flow of flows can lose
+ *    the reason (`core-flow/README.md`, "Known gaps"). The missing sign-in is the likely one, and a question kept for
+ *    it would stay for good, because every new answer ends the same way.
+ *
+ * Any other failure keeps the question, also when a sign-in was missing before it: a model that was down, a person who
+ * left the page or a value the question does not take say nothing about the turn, and the same answer can still do.
  *
  * So the question is closed, and the next message continues the conversation as of the question
  * ({@link ANSWER_NOT_KEPT}). The person is told of the failure as for any other.
  */
 import { firstMissingSignIn, signInErrorIn } from '../core/agent/missingSignIn.js';
+import { lostAReason } from '../core-flow/childOutcome.js';
 import { pausedCallIdOf, pausedStateOf } from '../core/consentPauseState.js';
 import { isSamePause } from '../core/signInStillOpen.js';
 import type { LLMMessage } from '../provider-contract/types.js';
 import { readPausedRun, toEnvelope } from './envelope.js';
-import { noticeFor, openToolCalls, settleOpenCalls } from './openCalls.js';
+import { ASK_THE_PERSON, noticeFor, openToolCalls, settleOpenCalls } from './openCalls.js';
 import type { PausedRun, SessionLifecycle } from './types.js';
 
 /**
@@ -26,10 +30,9 @@ import type { PausedRun, SessionLifecycle } from './types.js';
  * model that only hears "ask again" may pay twice.
  */
 export const ANSWER_NOT_KEPT =
-  'The person answered this question, but the turn ended because a sign-in was missing. The answer was not kept, ' +
-  'and neither was anything the turn did after it, so other tools may have run. Do not run one again that must not ' +
-  'happen twice: tell the person it may already have happened and ask them to check. If you still need the answer, ' +
-  'ask the question again.';
+  'The person answered that question, but the turn did not finish, and a sign-in was missing. The answer was not ' +
+  'kept, and neither was anything the turn did after it: other tools may have run, and that is not recorded here. ' +
+  `Before you repeat such a call: ${ASK_THE_PERSON} If the answer is still needed, ask the question again.`;
 
 /**
  * Close the stored question when its turn is over: `error` is what its resume failed with. Only over that same
@@ -43,8 +46,8 @@ export async function closeFinishedQuestion(input: {
   readonly settle?: () => Promise<void> | undefined;
 }): Promise<'over' | 'kept'> {
   const { store, sessionId, paused } = input;
-  const held = firstMissingSignIn(pausedStateOf(paused.checkpoint) ?? {});
-  if (held === undefined && signInErrorIn(input.error) === undefined) return 'kept';
+  if (signInErrorIn(input.error) === undefined && !likelyMissedASignIn(paused, input.error))
+    return 'kept';
   try {
     await input.settle?.();
   } catch {
@@ -68,6 +71,11 @@ export async function closeFinishedQuestion(input: {
     );
     return 'kept';
   }
+}
+
+/** The failure does not say why, and the saved question holds a sign-in that was missing before it. */
+function likelyMissedASignIn({ checkpoint }: PausedRun, error: unknown): boolean {
+  return lostAReason(error) && firstMissingSignIn(pausedStateOf(checkpoint) ?? {}) !== undefined;
 }
 
 /** The conversation as of the question, with the question and every other open call settled. */

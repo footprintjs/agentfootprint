@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { CredentialConsentRequiredError } from '../identity/CredentialConsentRequiredError.js';
 import type { TerminalVerdict } from '../core/terminalVerdict.js';
-import { landVerdict, recallSignIns } from './childOutcome.js';
+import { failedChildren, landVerdict, lostAReason, recallSignIns } from './childOutcome.js';
 
 const missing = { id: 'one', service: 'bank', tool: 'look_up', iteration: 1 };
 const signIn: TerminalVerdict = { kind: 'sign-in-missing', missing, run: 'gone' };
@@ -47,5 +47,17 @@ describe('what a refused child leaves on the state of a Parallel or a graph()', 
   it('finds nothing in a state without it, also for a child named like a built-in', () => {
     expect(recall(scopeOf({}), ['a']).size).toBe(0);
     expect(recall(scopeOf(landVerdict('a', signIn)), ['constructor']).size).toBe(0);
+  });
+});
+
+describe('the report of failed children', () => {
+  const known = new Map([['a', { raw: new Error('down') }]]);
+
+  it('says when nobody knows why a child failed, also deep in another report', () => {
+    const lost = failedChildren('b failed', ['a', 'b'], known);
+    const outer = failedChildren('the flow failed', ['inner'], new Map([['inner', { raw: lost }]]));
+    for (const report of [lost, outer]) expect(lostAReason(report)).toBe(true);
+    for (const other of [failedChildren('a failed', ['a'], known), new Error('x'), undefined])
+      expect(lostAReason(other)).toBe(false);
   });
 });

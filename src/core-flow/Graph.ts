@@ -128,8 +128,9 @@ import type { Runner } from '../core/runner.js';
 import { RunnerBase, type RunnerCoreValues } from '../core/RunnerBase.js';
 import type { RunnerInvocation } from '../core/runnerExecution.js';
 import { typedEmit } from '../recorders/core/typedEmit.js';
-import { causeOf, childError, childOutcome, landVerdict, recallSignIns } from './childOutcome.js';
+import { childError, childOutcome, landVerdict, recallSignIns } from './childOutcome.js';
 import {
+  levelFailure,
   nodeFailureMessage,
   rememberNodeFailure,
   type NodeErrorRecord,
@@ -664,16 +665,7 @@ export class Graph extends RunnerBase<GraphInput, GraphOutput, GraphRunValues> {
               status: 'err',
               durationMs: Date.now() - this.runExecution().forScope(scope).context.runStartMs,
             });
-            const reasonFor = (id: string): string =>
-              nodeErrors.get(id)?.message ?? 'unknown error';
-            const [firstMissing = ''] = missing;
-            const details = missing.map((id) => `  ${id}: ${reasonFor(id)}`).join('\n');
-            throw new Error(
-              missing.length === 1
-                ? nodeFailureMessage(compositionId, firstMissing, reasonFor(firstMissing))
-                : `graph '${compositionId}': ${missing.length} nodes failed in level ${levelIndex}:\n${details}`,
-              causeOf(missing, nodeErrors),
-            );
+            throw levelFailure(compositionId, levelIndex, missing, nodeErrors);
           }
           return undefined;
         },

@@ -9,15 +9,25 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { agUi } from '../../src/ag-ui/adapter.js';
 import { readStoredSession } from '../../src/hosting/answeredPause.js';
+import { readPausedRun } from '../../src/hosting/envelope.js';
 import { ANSWER_NOT_KEPT } from '../../src/hosting/finishedQuestion.js';
 import {
   memorySessions,
   standingAgent,
   streamHandler,
   type DurabilityMode,
+  type PendingAsk,
   type SessionLifecycle,
 } from '../../src/hosting/index.js';
-import { Agent, askHuman, defineTool, graph, Parallel, Sequence } from '../../src/index.js';
+import {
+  Agent,
+  askHuman,
+  defineTool,
+  graph,
+  Parallel,
+  requestInput,
+  Sequence,
+} from '../../src/index.js';
 import type { LLMMessage } from '../../src/provider-contract/types.js';
 import { inProcessHost } from './testHost.js';
 
@@ -28,9 +38,11 @@ const SECRET = 'https://bank.example/authorize?state=SECRET';
 
 /** `later`: the tool that needs the sign-in is called after the question, not before it. */
 const newWorld = (later = false) => ({
+  form: false,
   later,
   signedIn: false,
   modelDown: false,
+  onLastCall: undefined as (() => void) | undefined,
   sent: [] as (readonly LLMMessage[])[],
   ran: [] as string[],
   sessions: memorySessions() as SessionLifecycle,
@@ -62,6 +74,7 @@ function agentOf(world: World, order = world.later ? ['ask', 'look_up'] : ['look
           return last.content.includes('go') ? said('', order[0]) : said('noted');
         const next = order[order.indexOf(last.toolName!) + 1];
         if (next !== undefined) return said('', next);
+        world.onLastCall?.();
         if (world.modelDown) throw new Error('the model is down');
         return said('all done');
       },
@@ -86,7 +99,14 @@ function agentOf(world: World, order = world.later ? ['ask', 'look_up'] : ['look
         },
       }),
     )
-    .tool(tool('ask', { execute: async () => askHuman({ question: 'Which one?' }) }))
+    .tool(
+      tool('ask', {
+        execute: async () =>
+          world.form
+            ? requestInput({ id: 'f', question: 'Year?', fields: [{ id: 'year', type: 'number' }] })
+            : askHuman({ question: 'Which one?' }),
+      }),
+    )
     .tool(tool('pay', { execute: async () => (world.ran.push('pay'), 'paid') }))
     .build();
 }
@@ -99,7 +119,7 @@ interface Told {
 }
 interface Door {
   say(message: string): Promise<Told>;
-  answer(value: string): Promise<Told>;
+  answer(value: unknown, signal?: AbortSignal): Promise<Told>;
   close(): Promise<void>;
 }
 
@@ -114,8 +134,8 @@ const standing =
       host,
       durability,
     });
-    const send = async (input: string, decision?: string): Promise<Told> => {
-      const reply = await host.deliver({ input, sessionId: 's', decision });
+    const send = async (input: string, decision?: unknown, signal?: AbortSignal): Promise<Told> => {
+      const reply = await host.deliver({ input, sessionId: 's', decision, signal });
       return {
         asked: reply.awaiting !== undefined,
         failed: reply.error !== undefined,
@@ -124,7 +144,7 @@ const standing =
     };
     return {
       say: (message) => send(message),
-      answer: (value) => send('', value),
+      answer: (value, signal) => send('', value, signal),
       close: () => handle.close(),
     };
   };
@@ -141,7 +161,7 @@ const streaming =
     });
     let interruptId = '';
     let runs = 0;
-    const send = async (more: object): Promise<Told> => {
+    const send = async (more: object, signal?: AbortSignal): Promise<Told> => {
       runs += 1;
       const body = { threadId: 's', runId: `r${runs}`, tools: [], context: [], state: {}, ...more };
       const response = await post(
@@ -149,9 +169,10 @@ const streaming =
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(body),
+          signal: signal ?? null,
         }),
       );
-      const text = await response.text();
+      const text = await response.text().catch(() => 'RUN_ERROR');
       const asked = /"interrupts":\[\{"id":"([^"]+)"/.exec(text)?.[1];
       if (asked !== undefined) interruptId = asked;
       return {
@@ -162,8 +183,8 @@ const streaming =
     };
     return {
       say: (content) => send({ messages: [{ id: `m${runs}`, role: 'user', content }] }),
-      answer: (payload) =>
-        send({ messages: [], resume: [{ interruptId, status: 'resolved', payload }] }),
+      answer: (payload, signal) =>
+        send({ messages: [], resume: [{ interruptId, status: 'resolved', payload }] }, signal),
       close: async () => undefined,
     };
   };
@@ -278,6 +299,52 @@ describe.each(doors)('at %s', (name, open) => {
   });
 });
 
+// The sign-in was missing before the question, and the resume fails for another reason. A member that misses it itself
+// can still do better with the same answer.
+const retries = doors.filter(([name]) => !/durability|a flow of flows|beside it/.test(name));
+describe.each(retries)(
+  'at %s, with a sign-in that was missing before the question',
+  (name, open) => {
+    it.each([
+      ['the model is down', (world: World) => void (world.modelDown = true)],
+      ['the person leaves', (world: World, leave: () => void) => void (world.onLastCall = leave)],
+    ] as const)('%s: the question waits, and the same answer goes through', async (_why, fail) => {
+      const world = newWorld();
+      const door = await open(world);
+      expect((await door.say('go')).asked).toBe(true);
+      const page = new AbortController();
+      fail(world, () => page.abort());
+      await door.answer('the first', page.signal);
+      await vi.waitFor(() => expect(world.sent.length).toBeGreaterThan(2));
+      Object.assign(world, { modelDown: false, onLastCall: undefined, signedIn: true });
+      expect(readStoredSession((await world.sessions.hydrate('s'))!).waiting).toBeDefined();
+      const again = await door.answer('the first');
+      expect(again.text).not.toMatch(NOTHING_WAITS);
+      await door.close();
+    });
+
+    // A flow hands the answer to its member unchecked, so there the turn goes on to its end.
+    it.skipIf(name.includes(' with '))(
+      'a value that the question does not take: it waits',
+      async () => {
+        const world = newWorld();
+        world.form = true;
+        const door = await open(world);
+        expect((await door.say('go')).asked).toBe(true);
+        const { checkpoint } = readPausedRun((await world.sessions.hydrate('s'))!);
+        const { requestId } = (checkpoint.pauseData as PendingAsk).awaitingInput!;
+        const refused = await door.answer({ requestId, values: { year: 'not a number' } });
+        expect(refused.failed).toBe(true);
+        expect(readStoredSession((await world.sessions.hydrate('s'))!).waiting).toBeDefined();
+        const taken = await door.answer({ requestId, values: { year: 2026 } });
+        expect(taken.text).toMatch(/Authorization required|RUN_ERROR/);
+        expect(taken.text).not.toMatch(NOTHING_WAITS);
+        await door.close();
+      },
+    );
+  },
+);
+
 describe('the closed question', () => {
   it('tells the model that the answer was not kept, and that a tool may have run after it', async () => {
     const world = newWorld();
@@ -290,7 +357,9 @@ describe('the closed question', () => {
     // The conversation goes on from the question, so nothing in it shows the payment.
     expect(JSON.stringify(heard)).not.toContain('pay-1');
     expect(heard.find(({ toolCallId }) => toolCallId === 'ask-1')?.content).toBe(ANSWER_NOT_KEPT);
-    expect(ANSWER_NOT_KEPT).toMatch(/other tools may have run.*ask them to check/);
+    expect(ANSWER_NOT_KEPT).toMatch(
+      /other tools may have run.*it may already have happened and ask them to check/,
+    );
     await door.close();
   });
 

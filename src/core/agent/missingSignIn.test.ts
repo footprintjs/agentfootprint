@@ -148,7 +148,12 @@ describe('the error', () => {
     expect(signInErrorIn(report)).toBe(error);
     const circle = new Error('a circle');
     circle.cause = circle;
-    for (const other of [undefined, null, 'text', new Error('down'), circle, { cause: error }])
+    const refuses = Object.defineProperty(new Error('refuses'), 'cause', {
+      get: () => {
+        throw new Error('no');
+      },
+    });
+    for (const other of [undefined, 'text', new Error('down'), circle, refuses, { cause: error }])
       expect(signInErrorIn(other)).toBeUndefined();
   });
 });

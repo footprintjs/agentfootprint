@@ -30,7 +30,7 @@
  *   What they remember is gone after a pause, so a missing sign-in is also kept
  *   on their state (`landVerdict`, `recallSignIns`).
  */
-import { signInErrorIn } from '../core/agent/missingSignIn.js';
+import { causesOf, signInErrorIn } from '../core/agent/missingSignIn.js';
 import {
   readsItsOwnOutcome,
   terminalErrorOf,
@@ -104,15 +104,29 @@ export function childError(verdict: TerminalVerdict): Error {
   return terminalErrorOf(verdict);
 }
 
+/** The reports of a failed child whose own error is not known. */
+const withoutReason = new WeakSet<Error>();
+
 /**
- * The `cause` of the error that reports failed children: the first failed child's own error, when it is known. A
+ * The error that reports failed children. Its `cause` is the first failed child's own error, when it is known. A
  * missing sign-in goes before the others, because the caller can act on it and only that error has the link.
  */
-export function causeOf(
+export function failedChildren(
+  message: string,
   failedIds: readonly string[],
   errors: ReadonlyMap<string, { readonly raw: unknown }>,
-): ErrorOptions | undefined {
+): Error {
   const raised = failedIds.map((id) => errors.get(id)?.raw).filter((raw) => raw !== undefined);
   const cause = raised.find((raw) => signInErrorIn(raw) !== undefined) ?? raised[0];
-  return cause === undefined ? undefined : { cause };
+  const report = new Error(message, cause === undefined ? undefined : { cause });
+  if (failedIds.some((id) => !errors.has(id))) withoutReason.add(report);
+  return report;
+}
+
+/**
+ * Whether `error` reports a failed child, however deep, and nobody knows why that one failed (it says `unknown
+ * error`). Asked by a host, which must not take such a failure for one it knows (`hosting/finishedQuestion.ts`).
+ */
+export function lostAReason(error: unknown): boolean {
+  return causesOf(error).some((one) => withoutReason.has(one));
 }
