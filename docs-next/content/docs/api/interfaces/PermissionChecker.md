@@ -67,7 +67,7 @@ May this happen now? Asked before a tool runs, and once more right before it sta
 between (for a rule that answers with a promise, stored data, a credential, a person): a permission can be
 taken back meanwhile. The second question is about the arguments as they are then, after any change by a
 before-tool rule or a person. The tool can get them in another form: the question shows the reference where the
-tool `wants` stored data. Where the time layer turns a relative time into dates, the question can show either.
+tool `wants` stored data. Where the time layer changes a relative time, into dates or a longer one, the question can show either form.
 So one call can be asked about twice. A checker that counts calls must not count its own questions. `sequence`
 lists the earlier calls, and is no proof that each of them ran.
 

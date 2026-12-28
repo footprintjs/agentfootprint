@@ -34,8 +34,9 @@ The permission is asked again because it can be taken back while a call waits fo
 person, a credential, stored data or a rule that answers with a promise. The second
 question is about the arguments as they are then, after any change by a before-tool rule
 or a person. It shows a reference where the tool gets stored data. Where the
-[time layer](doc:time) turns a relative time into dates, it can show either, so a rule
-about time should accept both forms. A call that waited for nothing is asked about once.
+[time layer](doc:time) changes a relative time, into dates or into a longer one, it can show
+either form, so a rule about time must read and check both. A call that waited for nothing is
+asked about once.
 
 Both 9.11.0 steps sit where they do for a reason. Capability checks are part of
 the **gate**, so an existing `PermissionChecker` still decides before any
