@@ -147,6 +147,7 @@ import {
   watchRunRule,
 } from './servableSnapshot.js';
 import { argsRedactedBy, SHOWN_ARGS } from './toolShownArgs.js';
+import { errorForCaller } from './signInErrorLink.js';
 import {
   chartToolExecutorOptions,
   resolveChartToolObservability,
@@ -447,7 +448,7 @@ export function flowchartAsTool(opts: FlowchartAsToolOptions): Tool {
       const watch = policy !== opts.redact ? watchRunRule(opts.flowchart) : undefined;
       const executor = new FlowChartExecutor(
         opts.flowchart,
-        chartToolExecutorOptions(observability, watch?.scopeFactory),
+        chartToolExecutorOptions(opts.flowchart, observability, watch?.scopeFactory),
       );
       if (policy) {
         executor.setRedactionPolicy(policy);
@@ -517,7 +518,7 @@ export function flowchartAsTool(opts: FlowchartAsToolOptions): Tool {
         else await runNestedToolLeg(approval, ctx, executor, { input: args, env });
       } catch (e) {
         if (approval === undefined) keepRecordOf('error');
-        throw e;
+        throw errorForCaller(e);
       }
       if (executor.isPaused()) {
         keepRecordOf('paused');

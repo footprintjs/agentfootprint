@@ -1,5 +1,7 @@
 /** Native observation retention for chart-backed tools; never executor or privacy authority. */
-import type { FlowChartExecutorOptions, RunDials } from 'footprintjs';
+import type { FlowChart, FlowChartExecutorOptions, RunDials, ScopeFactory } from 'footprintjs';
+import { createTypedScopeFactory } from 'footprintjs/advanced';
+import { givesLinksToCaller } from './signInErrorLink.js';
 
 /**
  * Native inner-run observation dials shared by both chart-tool adapters.
@@ -57,11 +59,21 @@ export function resolveChartToolObservability(
   }
 }
 
-/** Merge admitted dials with the adapter's internal scope factory, preserving the absent path. */
+/**
+ * Merge admitted dials with a scope factory: the adapter's own, the chart's, or the builder's default. An error with a
+ * sign-in link reaches whoever called the tool, and not the recorders of its run (`signInErrorLink.ts`).
+ */
 export function chartToolExecutorOptions(
+  chart: FlowChart,
   resolved: ChartToolObservability | undefined,
-  scopeFactory?: FlowChartExecutorOptions['scopeFactory'],
-): FlowChartExecutorOptions | undefined {
-  if (scopeFactory === undefined) return resolved;
-  return { ...resolved, scopeFactory };
+  scopeFactory: ScopeFactory = chart.scopeFactory ?? createTypedScopeFactory(),
+): FlowChartExecutorOptions {
+  return {
+    ...resolved,
+    scopeFactory: (...stage) => {
+      const scope: unknown = scopeFactory(...stage);
+      givesLinksToCaller(scope);
+      return scope;
+    },
+  };
 }

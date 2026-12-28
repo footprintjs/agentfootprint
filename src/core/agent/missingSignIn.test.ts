@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { CredentialConsentRequiredError } from '../../identity/CredentialConsentRequiredError.js';
 import { closeParentRun, openParentRun, signInLinksOf } from '../memberRun.js';
+import { errorForCaller } from '../signInErrorLink.js';
 import { terminalErrorOf } from '../terminalVerdict.js';
 import {
   endsWithoutAnswer,
@@ -60,11 +61,14 @@ describe('the fact is state, the link is not', () => {
       missing: firstMissingSignIn(scope),
       run: memberRun.link,
     });
-    // A verdict crosses a mount as a copy.
-    expect(terminalErrorOf(structuredClone(verdict))).toMatchObject(signIn());
+    // A verdict crosses a mount as a copy. The composition raises its error in its chart, so that one shows no link.
+    const unknown = { authorizationUrl: '', sessionId: '' };
+    const raised = terminalErrorOf(structuredClone(verdict));
+    expect(raised).toMatchObject({ ...bankCall, ...unknown });
     closeParentRun(memberRun);
     expect(signInLinksOf(memberRun.link)).toBeUndefined();
-    const unknown = { authorizationUrl: '', sessionId: '' };
+    expect(errorForCaller(raised)).toMatchObject({ ...bankCall, ...signIn() });
+    expect(raised).toMatchObject(unknown);
     expect(terminalErrorOf(verdict)).toMatchObject({ ...bankCall, ...unknown });
   });
 
@@ -74,8 +78,10 @@ describe('the fact is state, the link is not', () => {
     const unnamed = (n: number) => ({ ...signIn(n), sessionId: '' });
     noteMissingSignIn(one, runOf(), { ...bankCall, ...unnamed(1) });
     noteMissingSignIn(two, runOf(), { ...bankCall, ...unnamed(2) });
-    expect(terminalErrorOf(missingSignInVerdict(one)!)).toMatchObject(unnamed(1));
-    expect(terminalErrorOf(missingSignInVerdict(two)!)).toMatchObject(unnamed(2));
+    const errorOf = (scope: TypedScope<AgentState>) =>
+      errorForCaller(terminalErrorOf(missingSignInVerdict(scope)!));
+    expect(errorOf(one)).toMatchObject(unnamed(1));
+    expect(errorOf(two)).toMatchObject(unnamed(2));
     closeParentRun(memberRun);
   });
 });

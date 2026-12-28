@@ -12,8 +12,10 @@
  *  3. Members that asked together wait in one checkpoint, and each has its link there. A resume answers one of them and
  *     the engine reports the next one, so the links are taken off again on the way in ({@link KeptLinks.takeOff}).
  *
- * An app can run an agent's chart with an executor of its own. No runner returns that pause, so nobody could put the
- * link back: there the question keeps it. Who watches that executor is up to the app.
+ * An app can run an agent's chart with an executor of its own, or as a tool (`flowchartAsTool`). No runner returns that
+ * pause, so nobody could put the link back: there the question keeps it. Who watches that executor is up to the app.
+ *
+ * `signInErrorLink.ts` does the same for the error of a missing sign-in.
  */
 import type { FlowchartCheckpoint, RunEntry } from 'footprintjs';
 import { CONSENT_PAUSE_KEY, CONSENT_URL_WITHHELD } from '../identity/consent.js';

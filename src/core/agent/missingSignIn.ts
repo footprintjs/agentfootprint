@@ -16,12 +16,16 @@
  *  - The LINK is not, and neither is the provider's id of that sign-in. State is the record, and whoever holds the
  *    authorization URL can finish the sign-in (`identity/consent.ts`). They stay in memory, beside the run: the
  *    composition's when there is one (`core/memberRun.ts` · `signInLinksOf`), else the agent's own. They leave only on
- *    the error. A saved pause does not keep them, and the error says so when it has none.
+ *    the error that the caller gets. An error that is raised inside a chart reaches every recorder, so that one does
+ *    not show them, and the runner gives its caller another (`core/signInErrorLink.ts`). A saved pause does not keep
+ *    them, and the error says so when it has none.
  */
 import type { TypedScope } from 'footprintjs';
 import { CredentialConsentRequiredError } from '../../identity/CredentialConsentRequiredError.js';
+import { causesOf } from '../../lib/errorCauses.js';
 import { signInLinksOf, type SignInLink, type SignInLinks } from '../memberRun.js';
 import type { RunnerScopeValues } from '../runnerExecution.js';
+import { errorInChart } from '../signInErrorLink.js';
 import { trackMissingSignIns } from './missingSignInCheckpoint.js';
 import type { AgentRunValues } from './runValues.js';
 import type { AgentState } from './types.js';
@@ -103,7 +107,7 @@ export function missingSignInVerdict(state: State): MissingSignInVerdict | undef
   };
 }
 
-/** The error a turn with a missing sign-in ends with. */
+/** The error a turn with a missing sign-in ends with. Its link is for the caller (`core/signInErrorLink.ts`). */
 export function missingSignInError(
   { id, service, tool, iteration }: MissingSignIn,
   links: SignInLinks | undefined,
@@ -125,22 +129,6 @@ export function signInErrorIn(error: unknown): CredentialConsentRequiredError | 
   );
 }
 
-/** `error` and the errors it names as its cause, one after the other. */
-export function causesOf(error: unknown): readonly Error[] {
-  const chain = new Set<Error>();
-  for (let at = error; at instanceof Error && !chain.has(at); at = causeIn(at)) chain.add(at);
-  return [...chain];
-}
-
-/** An error of the app can refuse the read. That must not replace the failure that is being reported. */
-function causeIn(error: Error): unknown {
-  try {
-    return error.cause;
-  } catch {
-    return undefined;
-  }
-}
-
 /**
  * Whether the last stage of the agent's chart hands over no answer, because a sign-in is missing. False for an agent
  * that runs by itself: its own boundary raises the error.
@@ -151,7 +139,7 @@ export function endsWithoutAnswer(scope: Scope, run: AgentRun): boolean {
   const missing = run.own || !signInIsMissing(scope) ? undefined : scope.missingSignIns?.[0];
   if (missing === undefined) return false;
   if (memberLinkIn(scope) !== undefined) return true;
-  throw missingSignInError(missing, run.value.signInLinks);
+  throw errorInChart(scope, missingSignInError(missing, run.value.signInLinks));
 }
 
 /** The link to the composition's run (`core/memberRun.ts`), or `undefined` for an agent that is no member of one. */

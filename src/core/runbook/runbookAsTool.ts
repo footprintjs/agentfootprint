@@ -107,6 +107,7 @@ import {
 import { unionRedactionPolicies } from '../../redaction/policy.js';
 import { redactionMarker } from '../../redaction/marker.js';
 import { modelFacingState, servableSnapshot, watchRunRule } from '../servableSnapshot.js';
+import { errorForCaller } from '../signInErrorLink.js';
 import { argsRedactedBy, SHOWN_ARGS } from '../toolShownArgs.js';
 import {
   chartToolExecutorOptions,
@@ -354,7 +355,7 @@ export function runbookAsTool(opts: RunbookAsToolOptions): Tool {
       const watch = policy !== opts.redact ? watchRunRule(chart) : undefined;
       const executor = new FlowChartExecutor(
         chart,
-        chartToolExecutorOptions(observability, watch?.scopeFactory),
+        chartToolExecutorOptions(chart, observability, watch?.scopeFactory),
       );
       if (policy) {
         executor.setRedactionPolicy(policy);
@@ -427,7 +428,7 @@ export function runbookAsTool(opts: RunbookAsToolOptions): Tool {
           return signal.absence;
         }
         if (approval === undefined) keepRecordOf('error');
-        throw e;
+        throw errorForCaller(e);
       }
       if (executor.isPaused()) {
         keepRecordOf('paused');

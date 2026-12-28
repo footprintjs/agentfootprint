@@ -19,6 +19,7 @@ import { createTypedScopeFactory } from 'footprintjs/advanced';
 import type { RunContext } from '../bridge/eventMeta.js';
 import { keepSignInLinks } from './pausedSignInLink.js';
 import { nativeEntryFor } from './runEntry.js';
+import { errorForCaller, givesLinksToCaller } from './signInErrorLink.js';
 import { followResume, type ResumeFollower } from './signInStillOpen.js';
 
 /** Domain metadata only. The execution engine is the sole run-id and clock authority. */
@@ -205,6 +206,7 @@ export class RunnerExecution<T> {
             const leg = bound.read(this.metadata);
             const metadata = leg.present ? leg.value.metadata : this.defaults;
             hostContexts.set(scope, contextOf(bound.origin, metadata));
+            givesLinksToCaller(scope);
             if (leg.present) leg.value.bindScope?.(scope, context);
           }
           return scope;
@@ -278,7 +280,7 @@ export class RunnerExecution<T> {
     // the question again (`signInStillOpen.ts`).
     return leased.catch((error: unknown) => {
       if (made !== undefined && resumed?.cameTooEarly(error) === true) return made.value;
-      throw error;
+      throw errorForCaller(error);
     });
   }
 

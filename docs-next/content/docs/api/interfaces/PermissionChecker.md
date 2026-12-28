@@ -12,7 +12,7 @@ Defined in: [src/provider-contract/types.ts:189](https://github.com/footprintjs/
 
 > `readonly` `optional` **governs?**: readonly [`PermissionCapability`](/docs/api/type-aliases/PermissionCapability)[]
 
-Defined in: [src/provider-contract/types.ts:229](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L229)
+Defined in: [src/provider-contract/types.ts:231](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L231)
 
 Which capabilities BEYOND `'tool_call'` this checker asks to be consulted
 about (9.11.0). Optional and feature-detected — **absence is NO**.
@@ -61,13 +61,15 @@ Defined in: [src/provider-contract/types.ts:190](https://github.com/footprintjs/
 
 > **check**(`request`): [`PermissionDecision`](/docs/api/interfaces/PermissionDecision) \| `Promise`\<[`PermissionDecision`](/docs/api/interfaces/PermissionDecision)\>
 
-Defined in: [src/provider-contract/types.ts:198](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L198)
+Defined in: [src/provider-contract/types.ts:200](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L200)
 
 May this happen now? Asked before a tool runs, and once more right before it starts when the call waited in
 between (for a rule that answers with a promise, stored data, a credential, a person): a permission can be
-taken back meanwhile. The second question is about the arguments that will run, with the reference where the
-tool `wants` stored data. So one call can be asked about twice.
-A checker that counts reads `sequence`, which holds the calls that ran, and does not count its own questions.
+taken back meanwhile. The second question is about the arguments as they are then, after any change by a
+before-tool rule or a person. The tool can get them in another form: the question shows the reference where the
+tool `wants` stored data, and the relative time where the time layer hands the tool dates.
+So one call can be asked about twice. A checker that counts calls must not count its own questions. `sequence`
+lists the earlier calls, and is no proof that each of them ran.
 
 #### Parameters
 

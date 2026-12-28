@@ -4,7 +4,7 @@ title: RunnerInvocation<T>
 
 # Interface: RunnerInvocation\<T\>
 
-Defined in: [src/core/runnerExecution.ts:48](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runnerExecution.ts#L48)
+Defined in: [src/core/runnerExecution.ts:49](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runnerExecution.ts#L49)
 
 ## Type Parameters
 
@@ -18,7 +18,7 @@ Defined in: [src/core/runnerExecution.ts:48](https://github.com/footprintjs/agen
 
 > `readonly` **previous**: [`RunnerSelection`](/docs/api/interfaces/RunnerSelection)\<`T`\> \| `undefined`
 
-Defined in: [src/core/runnerExecution.ts:53](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runnerExecution.ts#L53)
+Defined in: [src/core/runnerExecution.ts:54](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runnerExecution.ts#L54)
 
 ***
 
@@ -26,7 +26,7 @@ Defined in: [src/core/runnerExecution.ts:53](https://github.com/footprintjs/agen
 
 > `readonly` **run**: `OwnedRun`
 
-Defined in: [src/core/runnerExecution.ts:50](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runnerExecution.ts#L50)
+Defined in: [src/core/runnerExecution.ts:51](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runnerExecution.ts#L51)
 
 ***
 
@@ -34,7 +34,7 @@ Defined in: [src/core/runnerExecution.ts:50](https://github.com/footprintjs/agen
 
 > `readonly` **value**: `T`
 
-Defined in: [src/core/runnerExecution.ts:49](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runnerExecution.ts#L49)
+Defined in: [src/core/runnerExecution.ts:50](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runnerExecution.ts#L50)
 
 ***
 
@@ -42,7 +42,7 @@ Defined in: [src/core/runnerExecution.ts:49](https://github.com/footprintjs/agen
 
 > `readonly` **view**: `RunView`
 
-Defined in: [src/core/runnerExecution.ts:52](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runnerExecution.ts#L52)
+Defined in: [src/core/runnerExecution.ts:53](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runnerExecution.ts#L53)
 
 Captured for this admission; never follows a later active/latest selection.
 
@@ -52,7 +52,7 @@ Captured for this admission; never follows a later active/latest selection.
 
 > **context**(): [`RunContext`](/docs/api/interfaces/RunContext)
 
-Defined in: [src/core/runnerExecution.ts:54](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runnerExecution.ts#L54)
+Defined in: [src/core/runnerExecution.ts:55](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runnerExecution.ts#L55)
 
 #### Returns
 
@@ -64,7 +64,7 @@ Defined in: [src/core/runnerExecution.ts:54](https://github.com/footprintjs/agen
 
 > **execute**(`entry`, `setup?`, `binding?`): `Promise`\<`ExecutorResult`\>
 
-Defined in: [src/core/runnerExecution.ts:55](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runnerExecution.ts#L55)
+Defined in: [src/core/runnerExecution.ts:56](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runnerExecution.ts#L56)
 
 #### Parameters
 

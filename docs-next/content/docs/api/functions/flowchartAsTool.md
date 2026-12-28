@@ -6,7 +6,7 @@ title: flowchartAsTool
 
 > **flowchartAsTool**(`opts`): [`Tool`](/docs/api/interfaces/Tool)
 
-Defined in: [src/core/flowchartAsTool.ts:392](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L392)
+Defined in: [src/core/flowchartAsTool.ts:393](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L393)
 
 Wrap a footprintjs `FlowChart` as a `Tool` the Agent's LLM can call.
 

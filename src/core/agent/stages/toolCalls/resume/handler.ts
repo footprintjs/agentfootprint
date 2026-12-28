@@ -10,6 +10,7 @@ import { callOccurrenceField, readCallOccurrenceKey } from '../../../../../lib/c
 import { keyedPausedProposal } from './pausedOccurrence.js';
 import { throwFromAnsweredStep } from './openQuestion.js';
 import {
+  declineSignIn,
   noteAnswerTakenUp,
   readSignInDeclined,
   refuseUsedSignIn,
@@ -52,6 +53,9 @@ export function buildToolResume(
     const signInDeclined =
       scope.pausedCredential === true ? readSignInDeclined(scope, input) : undefined;
     if (scope.pausedCredential === true) refuseUsedSignIn(scope, operations.decisionLedger);
+    // A "no" is final from here, whatever fails or refuses the call below.
+    if (signInDeclined !== undefined)
+      await declineSignIn(scope, deps, operations.decisionLedger, deps.resources?.answer);
     // Fresh components discover tools; saved party and current rules still govern dispatch.
     const catalog = deps.prepareProviderTools?.(scope);
     if (catalog) await catalog;

@@ -39,7 +39,8 @@
  * before they hand its text to the app's merge, which can throw it
  * (`landVerdict`, `readRefusalMarks`).
  */
-import { causesOf, signInErrorIn } from '../core/agent/missingSignIn.js';
+import { signInErrorIn } from '../core/agent/missingSignIn.js';
+import { causesOf } from '../lib/errorCauses.js';
 import {
   readsItsOwnOutcome,
   terminalErrorOf,
