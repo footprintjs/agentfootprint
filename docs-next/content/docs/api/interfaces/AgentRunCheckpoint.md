@@ -304,9 +304,9 @@ Index of the last completed iteration in the FAILING run
 Defined in: [src/core/runCheckpointTypes.ts:124](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L124)
 
 The sign-ins that were missing under `onAuthorizationRequired: 'tell-model'` where `history` ends, and those that
-the failed pass missed: the service, the tool and the pass, never the link. Used only by `resumeOnError`, which then ends with `CredentialConsentRequiredError`
-instead of an answer, unless a call gets the sign-in after all. Absent when none is missing, and an optional field
-is no format change: a runtime that does not know it ignores it.
+the failed pass missed: the service, the tool and the pass, never the link. Used only by `resumeOnError`, which
+then ends with `CredentialConsentRequiredError` instead of an answer, unless a call gets the sign-in after all.
+Absent when none is missing. No format change: a runtime that does not know the field ignores it.
 
 ***
 

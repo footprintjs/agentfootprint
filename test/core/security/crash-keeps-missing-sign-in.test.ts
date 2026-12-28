@@ -235,6 +235,15 @@ describe('only the retry of the same turn reads it', () => {
     expect(await same.followUp('never mind')).toContain('all done');
   });
 
+  it('a new turn that crashes too does not save what the turn before it missed', async () => {
+    const world = newWorld();
+    const saved = await crash(world, undefined, [['look_up']]);
+    const next = agentFor(world, undefined, [['other'], 'model down']);
+    const again = await savedAfter(next.run({ message: 'never mind', continueFrom: saved }));
+    expect(again).not.toHaveProperty('missingSignIns');
+    expect(await agentFor(world, undefined, ['answer']).resumeOnError(again)).toContain('all done');
+  });
+
   it('it does not stay on the agent that retried', async () => {
     const world = newWorld();
     const saved = await crash(world, undefined, [['look_up']]);
