@@ -153,6 +153,7 @@ try {
 | `originalInput` | `{ message: string }` | User's original ask |
 | `checkpointedAt` | `number` (ms) | Wall clock when captured |
 | `failurePoint?` | `{ iteration, phase }` | Where the failure happened (oncall triage) |
+| `missingSignIns?` | `{ id, service, tool, iteration }[]` | The sign-ins the failed run still missed under `onAuthorizationRequired: 'tell-model'`, never the link. `resumeOnError` then ends with `CredentialConsentRequiredError` until a call gets them. See [When the model was told instead](doc:identity-and-credentials#when-the-model-was-told-instead) |
 
 ### Failure-phase classifier
 

@@ -81,7 +81,7 @@ export class CredentialConsentRequiredError extends Error {
         `iteration=${ctx.iteration}). The tool did not run. ` +
         (ctx.authorizationUrl !== ''
           ? `Read \`error.authorizationUrl\` to send the person to consent.`
-          : `The consent URL is not known here: a saved pause does not keep it. A new run gets a new one.`),
+          : `The consent URL is not known here: a saved run does not keep it. A new run gets a new one.`),
     );
     this.name = 'CredentialConsentRequiredError';
     this.service = ctx.service;
@@ -92,9 +92,9 @@ export class CredentialConsentRequiredError extends Error {
 
   /**
    * The 3LO consent URL. A BEARER CAPABILITY — see the class note. Empty when
-   * it is not known any more: a saved pause does not keep it, so a run that
-   * paused for another question after the block ends without it. A new run gets
-   * a new one.
+   * it is not known any more: a saved run does not keep it, so a run that
+   * paused for another question after the block, or that crashed and went on
+   * with `resumeOnError`, ends without it. A new run gets a new one.
    */
   get authorizationUrl(): string {
     return signIns.get(this)?.authorizationUrl ?? '';

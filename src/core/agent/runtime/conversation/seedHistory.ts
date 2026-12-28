@@ -66,6 +66,8 @@ export interface PendingResumeHistory {
    */
   readonly turn?: number;
   readonly toolTurnEvidence?: ToolTurnEvidence;
+  /** The sign-ins the failed request still missed (`missingSignInCheckpoint.ts`). */
+  readonly missingSignIns?: AgentState['missingSignIns'];
   readonly previousCodeExecutionReceipt?: import('../../scripts/executionEvidence.js').CompletedCodeExecutionReceipt;
   readonly requestReplay?: RequestReplayValue;
   readonly negatives?: NegativeCheckpoint;
@@ -114,6 +116,8 @@ export function seedHistoryForTurn(
   scope.history = history;
   if (resume?.appendsUserTurn === false && resume.requestReplay !== undefined)
     writeRequestReplay(scope, resume.requestReplay);
+  if (resume?.appendsUserTurn === false && resume.missingSignIns !== undefined)
+    scope.missingSignIns = resume.missingSignIns;
   if (resume?.appendsUserTurn === false && resume.citations !== undefined) {
     scope.resultIdentities = resume.citations.claimVerification;
     scope.citationSources = resume.citations.citationSources;

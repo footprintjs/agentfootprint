@@ -14,3 +14,5 @@ and spent repair state; continuation and resume owners keep their existing
 native behavior scenarios beside them.
 
 A conversation checkpoint keeps shown inner-call arguments in history and the matching private policy inputs beside it. Both checkpoint writers select private inputs from the history they retain. Continuation admits the stored shape before arming native private recording and restoring the values. A legacy or missing private input cannot satisfy a permission sequence.
+
+A crash checkpoint says which sign-ins the run still missed (`missingSignIns`, `../../missingSignInCheckpoint.ts`), so the retry of the same turn cannot end with an answer as if the tool had run. Only `resumeOnError` restores it: `owner.ts` hands it to the seed when no user turn is appended, and `seedHistory.ts` writes it back into state. `Agent.checkpoint()` serves the next turn and does not carry it. The link is in neither.
