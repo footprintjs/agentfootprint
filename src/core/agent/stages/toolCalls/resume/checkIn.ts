@@ -44,7 +44,7 @@ import type { ToolScriptsOperations } from '../contracts/operations/scripts.js';
 import type { ToolObservationsOperations } from '../contracts/operations/observations.js';
 import { sourceEvidenceHaltOf } from '../../../sourceEvidence/permissions.js';
 import { innerCallsFieldOf } from '../../../innerToolCalls.js';
-import { haltResumedCall } from '../routing/policyHalt.js';
+import { haltResumedCall, POLICY_HALT_STOP } from '../routing/policyHalt.js';
 
 interface ResumeCheckInLinks {
   readonly endCall: ToolResourcesOperations['endCall'];
@@ -237,8 +237,7 @@ export function buildResumeCheckIn(
       }
       scriptSeen.resultFinalizer?.assertFinalized();
       const sourceHalt = sourceEvidenceHaltOf(scope);
-      if (sourceHalt && resumedHalt === undefined)
-        scope.$break(`policy-halt: ${sourceHalt.reason}`);
+      if (sourceHalt && resumedHalt === undefined) scope.$break(POLICY_HALT_STOP);
       let decisionResultStr =
         typeof modelResult === 'string' ? modelResult : safeStringify(modelResult);
       const servedToolText = decisionResultStr;

@@ -480,7 +480,8 @@ it.each(['classic', 'dynamic-grouped'] as const)(
     const positive = await run(undefined, true, mode);
     const ordinary = await run(undefined, false, mode);
     const row = positive.submitted!;
-    expect(positive.checked).toEqual(['before-rewrite', 'display']);
+    // The last question comes right before the tool starts: the source and the credential took time.
+    expect(positive.checked).toEqual(['before-rewrite', 'display', 'display']);
     expect(positive.reads).toEqual([{ identity, selectors: { table: 'current' } }]);
     expect(positive.admissionCalls).toBe(1);
     expect(positive.owner.count()).toBe(1);
@@ -517,12 +518,15 @@ it.each(['classic', 'dynamic-grouped'] as const)(
     expect(ordinary.served).toEqual(['observed:north']);
     expect(ordinary.nativeMarks).toHaveLength(1);
     expect(ordinary.owner.count()).toBe(0);
-    expect(ordinary.policyChecks).toEqual([
+    const oneQuestion = [
       ['tool_call', 'north', true],
       ['user_data', 'north', true],
-    ]);
+    ];
+    // Once when the call is proposed, once more after its credential was fetched.
+    expect(ordinary.policyChecks).toEqual([...oneQuestion, ...oneQuestion]);
     expect(enrolled.served).toEqual(ordinary.served);
-    expect(enrolled.policyChecks).toEqual([...ordinary.policyChecks, ...ordinary.policyChecks]);
+    // The enrolled call also asks before it reads the argument source.
+    expect(enrolled.policyChecks).toEqual([...oneQuestion, ...oneQuestion, ...oneQuestion]);
     expect(enrolled.entries).toEqual([{ field: 'north', table: 'current' }]);
     expect(enrolled.entries).toEqual(ordinary.entries);
     expect(enrolled.offered).toEqual(ordinary.offered);
@@ -534,29 +538,37 @@ it.each(['classic', 'dynamic-grouped'] as const)(
 it.each(['classic', 'dynamic-grouped'] as const)(
   'checks governed permission on the frozen rewrite before reading private values in %s mode',
   async (mode) => {
-    const ordinary = await run('governed-denied', false, mode, 'governed');
+    const ordinary = await run(undefined, false, mode, 'governed');
+    const ordinaryDenied = await run('governed-denied', false, mode, 'governed');
     const allowed = await run(undefined, true, mode, 'governed');
     const denied = await run('governed-denied', true, mode, 'governed');
     const proposedChecks = [
       ['tool_call', 'north', true],
       ['user_data', 'north', true],
     ];
-    const effectiveChecks = [
-      ...proposedChecks,
+    const rewrittenChecks = [
       ['tool_call', 'south', true],
       ['user_data', 'south', true],
     ];
-    expect(ordinary.policyChecks).toEqual(proposedChecks);
+    const effectiveChecks = [...proposedChecks, ...rewrittenChecks];
+    // Without the constraint the rewrite is asked about once, right before the tool starts.
+    expect(ordinary.policyChecks).toEqual(effectiveChecks);
     expect(ordinary.served).toEqual(['observed:south']);
     expect(ordinary.owner.count()).toBe(0);
     expect(ordinary.nativeMarks).toHaveLength(1);
+    expect(ordinaryDenied.policyChecks).toEqual(effectiveChecks);
+    expect(ordinaryDenied.credentials).toBe(1);
+    expect(ordinaryDenied.entries).toEqual([]);
+    expect(ordinaryDenied.nativeMarks).toEqual([]);
+    expect(ordinaryDenied.served).toEqual(['[permission denied: effective field withheld]']);
     expect(denied.reads).toEqual([]);
     expect(denied.admissionCalls).toBe(0);
     expect(denied.owner.count()).toBe(0);
     expect(denied.credentials).toBe(0);
     expect(denied.entries).toEqual([]);
     expect(denied.nativeMarks).toEqual([]);
-    expect(allowed.policyChecks).toEqual(effectiveChecks);
+    // Asked before the private values are read, and again after that read and the credential.
+    expect(allowed.policyChecks).toEqual([...effectiveChecks, ...rewrittenChecks]);
     expect(allowed.served).toEqual(ordinary.served);
     expect(allowed.reads).toHaveLength(1);
     expect(allowed.owner.count()).toBe(1);

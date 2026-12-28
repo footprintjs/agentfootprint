@@ -41,6 +41,7 @@ import { argumentAskReplyForEvent, isArgumentAskPause } from './agent/arguments/
 import { requireArgumentPartyCheckpoint } from './agent/stages/argumentParties.js';
 import { readAskComponent } from '../tools/askComponent.js';
 import { isPaused, pauseDemandsDecision } from './pause.js';
+import { giveLinksBack } from './pausedSignInLink.js';
 import {
   RunnerExecution,
   type RunnerInvocation,
@@ -536,17 +537,16 @@ export abstract class RunnerBase<
     // The engine paused, or the leg asks its sign-in question again (`signInStillOpen.ts`).
     if (!isPaused(result) || !(invocation.view.isPaused() || isAskedAgain(result)))
       return undefined;
-    const rawCheckpoint = result.checkpoint;
-    if (rawCheckpoint === undefined)
+    if (result.checkpoint === undefined)
       throw new TypeError('The native paused result has no checkpoint');
-    const checkpoint = checkpointWithPrivateRun(rawCheckpoint, invocation.value.redaction);
+    // Only the caller gets the link of a sign-in question (`pausedSignInLink.ts`).
+    const asked = giveLinksBack(invocation.context().runId, result.checkpoint);
+    const checkpoint = checkpointWithPrivateRun(asked, invocation.value.redaction);
 
     const pauseData =
       checkpoint.pauseData !== undefined
         ? checkpoint.pauseData
-        : typeof result === 'object' && result !== null && 'paused' in result
-        ? (result as { pauseData?: unknown }).pauseData
-        : undefined;
+        : (result as { pauseData?: unknown }).pauseData;
 
     this.emitPauseRequest(checkpoint, pauseData, invocation.value.redaction?.serving);
 

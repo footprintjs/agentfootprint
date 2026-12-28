@@ -287,7 +287,11 @@ async function walkChain(
   );
   // Only a link that rewrote hands arguments back; a pass-through changes nothing.
   if (walked.kind === 'allow') {
-    return walked.args === call.args ? { kind: 'allow' } : { kind: 'allow', args: walked.args };
+    return {
+      kind: 'allow',
+      ...(walked.args !== call.args && { args: walked.args }),
+      ...(walked.waited && { waited: walked.waited }),
+    };
   }
   // `askPolicy: 'refuse'` turns every ask into a deny that says why, so an
   // `ask` cannot come back here; it is refused all the same if one ever does.

@@ -67,9 +67,8 @@ export function buildResumedInvocation(
   //
   // `heldTo` names the consent gate a person approved this call through (a
   // check-in, an ask, or credential consent). Its arguments are then held to the request once more
-  // at the last moment before `execute` — defence in depth behind the frozen
-  // copies every app callback is handed (`lib/frozenCopy.ts`). Entry requires
-  // the original bound call to re-derive the request's id (`runsAsAsked`).
+  // at the last moment before `execute` — defence in depth behind the frozen copies every app callback
+  // is handed (`lib/frozenCopy.ts`). Entry requires the bound call to re-derive the request's id (`runsAsAsked`).
   const executeResumed = async (
     binding: OuterCallBinding,
     scope: TypedScope<AgentState>,
@@ -95,8 +94,7 @@ export function buildResumedInvocation(
         links.runFactsOf(scope)?.runId,
         resolved.party,
       );
-    /** What the approval covers — the arguments as handed in, before any
-     *  `wants` resolution or clock redraw derives the ones `execute` gets. */
+    /** What the approval covers: the arguments as handed in, before a `wants` resolution or a clock redraw. */
     let prepared = approved;
     const emitSecurity = bindToolSecurityEvents(scope, { toolCallId, iteration, ...occurrence });
     // Preserve the distinct missing-tool and unavailable-party refusals.
@@ -139,6 +137,7 @@ export function buildResumedInvocation(
       recheckResumedCall(scope, deps, {
         ...accessFrame,
         args,
+        approved,
         parkedNow: links.parkedNow,
         historyForCheckIn: links.historyForCheckIn,
       });
@@ -254,7 +253,10 @@ export function buildResumedInvocation(
       if (heldTo === 'credential') await links.useSignIn(scope, endWith);
       if (permissionCurrent && !(await permissionCurrent()))
         return { result: 'This pointer could not be authorized for tool entry.', error: true };
-
+      if (permissionCurrent === undefined) {
+        const withdrawn = await access.refusedAtEntry(tool.needs !== undefined);
+        if (withdrawn !== undefined) return withdrawn;
+      }
       ended = runEndedBy(env.signal);
       if (ended !== undefined) throw ended;
       // Recheck the original request after callbacks that saw its arguments.
@@ -366,9 +368,8 @@ export function buildResumedInvocation(
         ...(searchDispatch !== undefined && { dispatch: searchDispatch }),
         ...(status !== undefined && { status }),
       });
-      // The typed effects channel (9.19.0) — same unwrap as the batch loop,
-      // at this path's own execute boundary, so a resumed call's envelope is
-      // judged exactly as an inline one's.
+      // The typed effects channel (9.19.0) — same unwrap as the batch loop, at this path's own
+      // execute boundary, so a resumed call's envelope is judged exactly as an inline one's.
       const envelope = readExecutedResult(tool, result, codeRunSlot, declaredFailure);
       if (envelope !== undefined) {
         if (seen !== undefined && envelope.status === 'pending') seen.pendingAtReturn = true;
@@ -574,8 +575,7 @@ export function buildResumedInvocation(
         const category = classifyToolFailure(err, deps.answerLayer);
         if (category !== undefined) seen.toolFailureCategory = category;
       }
-      // A tool that threw still RAN, and may have done half its work; the
-      // after-tool moment exists precisely for the rules that care about that.
+      // A tool that threw still RAN, and may have done half its work: the after-tool moment is for such rules.
       return {
         result: err instanceof Error ? err.message : String(err),
         error: true,

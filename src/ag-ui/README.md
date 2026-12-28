@@ -21,8 +21,12 @@ words unless the app chose `toolErrors: 'served'` ("The tool failed.", or "The
 call was not executed." for a call that never reached its tool, read by the one
 reader `semantics/toolRan.ts` · `toolRanOf` — `toolResultWords.ts`); a tool's progress `payload`
 goes out only when the app lists it. Every id is minted
-by `ids.ts` from that address under the request's `runId`: injective, unique
-across a thread, and the same with or without a policy.
+by `ids.ts` from that address under the request's `runId`: injective, and of the
+same form with or without a policy. The page chooses that `runId` and may repeat
+it, so the ids a page answers (a question's and a tool call's) also carry a part
+the server made: an answer to an earlier one is refused by name
+(`test/ag-ui/repeated-run-id.test.ts`). The other ids are unique across a thread
+only when the page names each run differently.
 
 The standing-host bridge separately opts into `delivery: 'host'`. Candidate
 assistant text at every depth and nested answer results wait for the host's

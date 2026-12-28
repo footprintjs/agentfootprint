@@ -93,6 +93,9 @@ const firstBatch = [
   { toolCallId: 'call-two', iteration: 1 },
 ];
 
+/** Every call twice in a row: one call is finished before the next one is asked about. */
+const eachTwice = (calls: typeof firstBatch) => calls.flatMap((call) => [call, call]);
+
 function expectCalls(facts: readonly Fact[], expected = firstBatch) {
   expect(
     facts.map(({ payload }) => ({ toolCallId: payload.toolCallId, iteration: payload.iteration })),
@@ -117,7 +120,8 @@ describe('runtime tool security facts carry the actual call identity', () => {
         expect(starts.map(({ payload }) => payload.parallelCount)).toEqual([2, 2]);
         // These are a provider batch, not concurrent tool executions. Stage alone cannot join them.
         expect(new Set(starts.map(({ stage }) => stage)).size).toBe(1);
-        expectCalls(seen.of('permission.check'));
+        // Asked when the call is proposed and again after its credential was fetched.
+        expectCalls(seen.of('permission.check'), eachTwice(firstBatch));
         expectCalls(seen.of('credential.requested'));
         expectCalls(seen.of('credential.acquired'));
         expect(JSON.stringify(seen.facts)).not.toContain('synthetic-token-canary');
@@ -279,7 +283,8 @@ describe('runtime tool security facts carry the actual call identity', () => {
       { toolCallId: 'call-one', iteration: 1 },
       { toolCallId: 'call-one', iteration: 2 },
     ];
-    for (const suffix of ['permission.check', 'credential.requested', 'credential.acquired']) {
+    expectCalls(seen.of('permission.check'), eachTwice(expected));
+    for (const suffix of ['credential.requested', 'credential.acquired']) {
       expectCalls(seen.of(suffix), expected);
     }
   });

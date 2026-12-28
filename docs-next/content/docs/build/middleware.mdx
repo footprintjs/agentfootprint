@@ -215,7 +215,7 @@ Write a `deny` reason **for the model**, not for a log line — it is literally 
 permission gate → MIDDLEWARE CHAIN → arg validation → check-in → credentials → execute
 ```
 
-**After the permission gate**, so an existing [`PermissionChecker`](doc:security) still decides first — a call it denies never reaches a middleware, and every checker written before 7.18 behaves identically with or without a chain attached.
+**After the permission gate**, so an existing [`PermissionChecker`](doc:security) still decides first — a call it denies never reaches a middleware. A rule that answers with a promise makes the call wait, and a permission can be taken back meanwhile. So the checker is then asked [once more](doc:security), right before the tool starts, about the arguments the chain left. A chain whose rules all answer at once changes nothing for the checker.
 
 **Before arg validation**, so validation judges the args that will actually be sent. A middleware that transformed args into something the tool's schema rejects must be caught, not forwarded.
 

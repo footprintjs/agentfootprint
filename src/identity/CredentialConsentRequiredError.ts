@@ -26,11 +26,17 @@
  * recording. Treat it like the token it stands in for: hand it to the person
  * who must click it, and do not log it.
  *
- * In a flow the error is thrown inside a chart, so it reaches recorders and the
- * console. So the URL is no field of the error, and neither is the provider's
- * session id. They are kept beside it, and only code that reads
- * `error.authorizationUrl` or `error.sessionId` gets them: printing the error,
- * or turning it into JSON, does not show them.
+ * In a flow the error is thrown inside a chart, so recorders get it before the
+ * caller does. They get another object: the same failure, with an empty URL and
+ * an empty session id. The caller gets the one that has both
+ * (`core/signInErrorLink.ts`). An app that runs an agent's chart with an
+ * executor of its own is that caller, so there the error keeps them, and that
+ * executor's recorders get them too.
+ *
+ * On the caller's error the URL is no field, and neither is the session id.
+ * They are kept beside it, and only code that reads `error.authorizationUrl` or
+ * `error.sessionId` gets them: printing the error, or turning it into JSON, does
+ * not show them.
  *
  * Under the default `onAuthorizationRequired: 'pause'` the run pauses at the
  * block instead, and the same three fields ride `PendingAsk`. This error is
@@ -95,7 +101,8 @@ export class CredentialConsentRequiredError extends Error {
    * it is not known any more: a saved run does not keep it, so a run that
    * paused for another question after the block, or that crashed and went on
    * with `resumeOnError`, ends without it, unless the sign-in was asked for
-   * again. A new run gets a new one.
+   * again. A new run gets a new one. Also empty on the error that a recorder
+   * gets: only the caller of the run gets the URL.
    */
   get authorizationUrl(): string {
     return signIns.get(this)?.authorizationUrl ?? '';

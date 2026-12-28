@@ -563,19 +563,19 @@ describe('recordRun observes reported policy facts without upgrading their meani
     const recorder = recordRun(agent, { trustBoundaries: true });
     await agent.run(CONTENT);
     const facts = trustHandle(recorder).toSnapshot().data.facts;
-    for (const eventType of [
-      'agentfootprint.permission.check',
-      'agentfootprint.credential.requested',
-      'agentfootprint.credential.acquired',
-    ]) {
+    const one = { toolCallId: 'invoice-one', iteration: 1 };
+    const two = { toolCallId: 'invoice-two', iteration: 1 };
+    for (const [eventType, asked] of [
+      // Each call waited for its credential, so the checker is asked again right before the tool starts.
+      ['agentfootprint.permission.check', [one, one, two, two]],
+      ['agentfootprint.credential.requested', [one, two]],
+      ['agentfootprint.credential.acquired', [one, two]],
+    ] as const) {
       expect(
         facts
           .filter((fact) => fact.eventType === eventType)
           .map(({ toolCallId, iteration }) => ({ toolCallId, iteration })),
-      ).toEqual([
-        { toolCallId: 'invoice-one', iteration: 1 },
-        { toolCallId: 'invoice-two', iteration: 1 },
-      ]);
+      ).toEqual(asked);
     }
     expect(execute).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(facts)).not.toContain(CONTENT);

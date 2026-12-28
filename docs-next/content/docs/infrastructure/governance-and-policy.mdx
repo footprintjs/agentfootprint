@@ -11,7 +11,7 @@ points, they live at different layers, and only three of them are yours.
 |---|---|---|---|
 | **Visibility** — `ToolProvider` / `gatedTools` | What the model is *offered* | a boolean predicate | per tool, per iteration |
 | **Visibility** — `PermissionChecker` + skills (9.11.0) | Which **skills** the model is offered | `allow` / `deny` on `skill:<id>` | per skill, per iteration |
-| **Permission gate** — `PermissionChecker` | Whether a call *executes* | `allow` / `deny` / `halt` / `gate_open` | per tool call, before `execute`; plus once per DECLARED capability |
+| **Permission gate** — `PermissionChecker` | Whether a call *executes* | `allow` / `deny` / `halt` / `gate_open` | per tool call, before `execute`, and again after a wait; plus once per DECLARED capability each time |
 | **Middleware chain** — `.toolMiddleware()` | Whether it executes, with what args, and whether a person is asked first | `allow` / `deny` / `ask` | per tool call, after the gate |
 | **Upstream** — a gateway in front of the tool | Whether the request ever reaches your process | the gateway's own | before you see it |
 
@@ -25,9 +25,18 @@ For a single tool call:
 ```text
 permission (tool_call, then each DECLARED capability the checker governs)
            → MIDDLEWARE CHAIN → arg validation → skill gate (read_skill only)
-           → check-in → credentials → execute
+           → check-in → credentials
+           → permission AGAIN, if the call waited since the first answer → execute
            → THE CHAIN AGAIN, BACKWARDS (onToolResult) → the result ceiling
 ```
+
+The permission is asked again because it can be taken back while a call waits for a
+person, a credential, stored data or a rule that answers with a promise. The second
+question is about the arguments as they are then, after any change by a before-tool rule
+or a person. It shows a reference where the tool gets stored data. Where the
+[time layer](doc:time) changes a relative time, into dates or into a longer one, it can show
+either form, so a rule about time must read and check both. A call that waited for nothing is
+asked about once.
 
 Both 9.11.0 steps sit where they do for a reason. Capability checks are part of
 the **gate**, so an existing `PermissionChecker` still decides before any

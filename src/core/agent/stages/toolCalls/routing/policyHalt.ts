@@ -10,6 +10,13 @@ import type { ToolArgs } from '../../../../../tools/runChain.js';
 import type { ResumedPolicyHalt } from '../contracts/operations/resumedInvocation.js';
 import { bindToolSecurityEvents } from '../../../toolSecurityEvents.js';
 
+/**
+ * What the engine is told when a permission stops the run. Every recorder gets this text (`onBreak`), and `redact` can
+ * name the reason without the engine finding it there. So the text names the stop. The reason is on state
+ * (`policyHaltReason`).
+ */
+export const POLICY_HALT_STOP = 'policy-halt';
+
 type CallStartFacts = ReturnType<ReturnType<typeof buildCallStart>['beginDispatchCall']>;
 
 interface PolicyHaltFrame {
@@ -108,7 +115,7 @@ function endRunOnHalt(
   if (haltContext.checkerId !== undefined) {
     scope.policyHaltCheckerId = haltContext.checkerId;
   }
-  scope.$break(`policy-halt: ${haltContext.reason}`);
+  scope.$break(POLICY_HALT_STOP);
 }
 
 /** A terminal checkpoint closes before either native door can admit work. */
@@ -119,6 +126,6 @@ export function stopStoredPolicyHalt(scope: TypedScope<AgentState>): boolean {
   if (typeof reason !== 'string' || typeof scope.$getValue('policyHaltTarget') !== 'string') {
     throw new TypeError('The stored policy halt is unreadable.');
   }
-  scope.$break(`policy-halt: ${reason}`);
+  scope.$break(POLICY_HALT_STOP);
   return true;
 }

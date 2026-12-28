@@ -28,7 +28,6 @@ import type {
   ResumedCallResult,
   ResumedInvocation,
 } from '../contracts/operations/resumedInvocation.js';
-import type { SignInDeclined } from './answerOnce.js';
 import type { ToolMiddlewareOperations } from '../contracts/operations/middleware.js';
 import type { ToolArtifactsOperations } from '../contracts/operations/artifacts.js';
 import type { ToolLimitsOperations } from '../contracts/operations/limits.js';
@@ -40,18 +39,14 @@ import type { ToolScriptsOperations } from '../contracts/operations/scripts.js';
 import type { ToolObservationsOperations } from '../contracts/operations/observations.js';
 import { sourceEvidenceHaltOf } from '../../../sourceEvidence/permissions.js';
 import { innerCallsFieldOf } from '../../../innerToolCalls.js';
-import { haltResumedCall } from '../routing/policyHalt.js';
+import { haltResumedCall, POLICY_HALT_STOP } from '../routing/policyHalt.js';
 import { takeArguments } from '../../../innerCallArguments.js';
+import { declinedResult } from '../../../../checkin.js';
 
 interface ResumeCredentialLinks {
   readonly endCall: ToolResourcesOperations['endCall'];
   readonly resolveTool: ReturnType<typeof buildToolResolver>;
   readonly resolveCredentialAndExecute: ResumedInvocation['resolveCredentialAndExecute'];
-  /** The person will not sign in: use the pause up, and say what the model reads (`answerOnce.ts`). */
-  readonly decline: (
-    scope: TypedScope<AgentState>,
-    declined: SignInDeclined,
-  ) => Promise<ResumedCallResult>;
   /** The call is over, run or not: what becomes of the saved pause as the run goes on (`answerOnce.ts`). */
   readonly goOn: (scope: TypedScope<AgentState>) => Promise<void>;
   readonly afterMoment: ToolMiddlewareOperations['afterMoment'];
@@ -100,7 +95,7 @@ export function buildResumeCredential(
     try {
       const dispatched: ResumedCallResult =
         frame.declined !== undefined
-          ? await links.decline(scope, frame.declined)
+          ? { result: declinedResult(frame.declined.note) }
           : taken?.kind === 'copied'
           ? await links.resolveCredentialAndExecute(
               scope,
@@ -184,8 +179,7 @@ export function buildResumeCredential(
       }
       scriptSeen.resultFinalizer?.assertFinalized();
       const sourceHalt = sourceEvidenceHaltOf(scope);
-      if (sourceHalt && dispatched.halt === undefined)
-        scope.$break(`policy-halt: ${sourceHalt.reason}`);
+      if (sourceHalt && dispatched.halt === undefined) scope.$break(POLICY_HALT_STOP);
       let consentResultStr =
         typeof modelResult === 'string' ? modelResult : safeStringify(modelResult);
       const servedToolText = consentResultStr;

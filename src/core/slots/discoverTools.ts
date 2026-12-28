@@ -4,6 +4,7 @@ import type { ToolProvider, ToolDispatchContext } from '../../tools/toolProvider
 import type { Tool } from '../../tools/tools.js';
 import { listWithSelectionDecisions } from '../../tools/selectionListing.js';
 import type { ToolClaim } from '../agent/buildToolRegistry.js';
+import { errorInChart } from '../signInErrorLink.js';
 import { providerOmissions, type DiscoveryOmissions } from './providerOmissions.js';
 import { emitListUses } from '../../tools/mcpClientUse.js';
 import { requirePrivateQuestionSupport } from '../agent/arguments/privateAnswers.js';
@@ -135,7 +136,8 @@ export async function discoverTools(
       iteration,
       durationMs: Date.now() - startMs,
     });
-    throw err;
+    // The gateway of an MCP client can need a sign-in, and its error has the link.
+    throw errorInChart(scope, err);
   }
 
   requirePrivateQuestionSupport(scope, visibleTools);

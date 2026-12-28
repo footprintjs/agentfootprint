@@ -252,7 +252,11 @@ export async function admitConstraint(input: {
       return !execution.denied;
     },
   });
-  if (!('reason' in admission)) return admission;
+  if (!('reason' in admission)) {
+    // The argument source was read after the permission question above.
+    execution.waitedSincePermission = true;
+    return admission;
+  }
   recordInitialArgumentCheck(scope, runId, tc.callOccurrenceKey, {
     status: 'refused',
     sourceId: registration.constraint.sourceId,

@@ -262,7 +262,7 @@ describe('public inline and resumed artifact admission', () => {
     expect((await solve(store, ref, alive)).ok).toBe(false);
   });
   it.each([true, false])(
-    'rechecks prepared values before observing an approved call (allow=%s)',
+    'rechecks the approved reference before observing an approved call (allow=%s)',
     async (allow) => {
       const store = inMemoryArtifacts();
       const { meta } = await store.put(scope, input);
@@ -309,9 +309,9 @@ describe('public inline and resumed artifact admission', () => {
         paused.checkpoint,
         checkInApproved({ request: pausedRequest(paused), by: 'tester' }),
       );
-      // Approval admits the prepared operand. Permission is checked again before the
-      // observer, after it returns, and at execution after credential waits.
-      expect(subjects).toEqual(Array.from({ length: allow ? 4 : 1 }, () => ({ file: input.data })));
+      // Permission is checked again before the observer, after it returns, and at execution after
+      // credential waits: each time about the reference that was approved, never about the data.
+      expect(subjects).toEqual(Array.from({ length: allow ? 4 : 1 }, () => ({ file: meta.ref })));
       expect(entries).toBe(allow ? 1 : 0);
       expect(probe).toHaveBeenCalledTimes(allow ? 1 : 0);
       expect(list).not.toHaveBeenCalled();

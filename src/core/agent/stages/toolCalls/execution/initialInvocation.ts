@@ -24,6 +24,7 @@ import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../../../types.js';
 import { checkInvocationPauseComponent, commitInvocationPause } from './invocationPause.js';
 import type { ToolCallsHandlerDeps } from '../contracts/handlerDeps.js';
+import { allowedAtEntry } from '../access/askedArguments.js';
 import { unknownToolResult } from '../helpers/dispatchRefusals.js';
 import type { ToolArgs } from '../../../../../tools/runChain.js';
 import { type CodeRunSlot, CODE_RUN_SLOT } from '../../../../codeRunnerTool.js';
@@ -64,6 +65,8 @@ type DispatchContext = ReturnType<
 >;
 
 interface InvokeInitialToolFrame {
+  /** Ask the permission checker again. `false`: refused, and the call's cells say so. */
+  readonly permissionCurrent: (args: ToolArgs) => Promise<boolean>;
   readonly argumentAdmission: PreparedInitialArgumentAdmission | undefined;
   readonly tool: CallStartFacts['tool'];
   readonly resolved: CallStartFacts['resolved'];
@@ -134,9 +137,8 @@ export async function invokeInitialTool(
     callOccurrenceKey: frame.tc.callOccurrenceKey,
   };
   try {
-    // The two refusals share one door: a name nothing holds, and a
-    // name whose offered party cannot answer (9.92.0). Both land as
-    // an errored tool result the model reads, on the same path.
+    // The two refusals share one door: a name nothing holds, and a name whose offered party cannot
+    // answer (9.92.0). Both land as an errored tool result the model reads, on the same path.
     if (!frame.tool) {
       throw new Error(
         frame.resolved.refusal ?? unknownToolResult(frame.tc.name, frame.dispatchRoster(scope)),
@@ -164,9 +166,8 @@ export async function invokeInitialTool(
     const callTime = dispatched?.context;
     if (dispatched !== undefined) {
       frame.callArguments.callArgs = dispatched.args as ToolArgs;
-      // The record's copy gets the same redraw, so `tool_end.changedArgKeys`
-      // names the keys the tool ran with (`dispatchCall.ts` re-judges it). A
-      // fresh object when redrawn, which the tool is never handed.
+      // The record's copy gets the same redraw, so `tool_end.changedArgKeys` names the keys the tool ran
+      // with (`dispatchCall.ts` re-judges it). A fresh object when redrawn, which the tool is never handed.
       frame.callArguments.chainedArgs = dispatched.redraw(
         frame.callArguments.chainedArgs,
       ) as ToolArgs;
@@ -237,6 +238,10 @@ export async function invokeInitialTool(
       frame.outcome.error = true;
       frame.outcome.result = 'This pointer could not be authorized for tool entry.';
       return undefined;
+    }
+    if (frame.execution.waitedSincePermission) {
+      if (!(await allowedAtEntry(frame.tool, frame))) return undefined;
+      throwIfAborted(frame.env.signal);
     }
     const searchDispatch = frame.searchFunnel.dispatch(scope, frame.tool, callTime);
     frame.execution.negativeDispatch =

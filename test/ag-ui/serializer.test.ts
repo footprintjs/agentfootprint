@@ -24,6 +24,7 @@ import {
 import { AG_UI_TOOL_FAILED, AG_UI_TOOL_NOT_EXECUTED } from '../../src/ag-ui/toolResultWords.js';
 import type { AgUiEvent } from '../../src/ag-ui/types.js';
 import { LLM_ERROR_SENTENCES } from '../../src/lib/humanizeLLMError.js';
+import { withoutServerPart } from './helpers.js';
 
 let clock = 1_000;
 
@@ -322,7 +323,7 @@ describe('agUiSerializer — tool calls', () => {
       ),
     ]);
     const start = only(out, 'TOOL_CALL_START')[0]!;
-    expect(start).toMatchObject({
+    expect(withoutServerPart(start)).toMatchObject({
       toolCallId: 'ag-run/tool/0/tool-calls#8',
       toolCallName: 'weather',
       parentMessageId: 'ag-run/text/0/call-llm#5',
@@ -333,7 +334,8 @@ describe('agUiSerializer — tool calls', () => {
       '{"city":"Paris","err":{"name":"Error","message":"nope"}}',
     );
     expect(only(out, 'TOOL_CALL_END')).toHaveLength(1);
-    expect(only(out, 'TOOL_CALL_RESULT')[0]).toMatchObject({
+    expect(only(out, 'TOOL_CALL_RESULT')[0]!.toolCallId).toBe(start.toolCallId);
+    expect(withoutServerPart(only(out, 'TOOL_CALL_RESULT')[0])).toMatchObject({
       messageId: 'ag-run/result/0/tool-calls#8',
       toolCallId: 'ag-run/tool/0/tool-calls#8',
       content: '{"temp":21}',
@@ -365,13 +367,14 @@ describe('agUiSerializer — tool calls', () => {
         { rsid: 'tool-calls#8' },
       ),
     ]);
-    expect(only(out, 'TOOL_CALL_START').map((e) => e.toolCallId)).toEqual([
+    const calls = only(out, 'TOOL_CALL_START').map((e) => e.toolCallId);
+    expect(withoutServerPart(calls)).toEqual([
       'ag-run/tool/0/tool-calls#8',
       'ag-run/tool/1/tool-calls#8',
     ]);
     expect(only(out, 'TOOL_CALL_RESULT').map((e) => [e.toolCallId, e.messageId])).toEqual([
-      ['ag-run/tool/0/tool-calls#8', 'ag-run/result/0/tool-calls#8'],
-      ['ag-run/tool/1/tool-calls#8', 'ag-run/result/1/tool-calls#8'],
+      [calls[0], 'ag-run/result/0/tool-calls#8'],
+      [calls[1], 'ag-run/result/1/tool-calls#8'],
     ]);
   });
 
@@ -680,7 +683,7 @@ describe('agUiSerializer — terminals', () => {
     >;
     expect(outcome.type).toBe('interrupt');
     const [interrupt] = outcome.interrupts;
-    expect(interrupt).toMatchObject({
+    expect(withoutServerPart(interrupt)).toMatchObject({
       id: 'ag-run/interrupt/0/step-a/tool-calls#paused',
       reason: 'stage requested pause',
       message: 'Approve?',
@@ -836,7 +839,7 @@ describe('agUiSerializer — CUSTOM is an allow-list', () => {
       ),
     ]);
     expect(only(out, 'CUSTOM')[0]!.value).toEqual({
-      toolCallId: 'ag-run/tool/0/tool-calls#8',
+      toolCallId: only(out, 'TOOL_CALL_START')[0]!.toolCallId,
       iteration: 1,
     });
     // The payload is the tool author's own words: sent only when the app lists it.
@@ -927,17 +930,19 @@ describe('agUiSerializer — which run, and a run that continues another', () =>
     const end = paused.s.settle({ kind: 'paused' });
     const finished = end.at(-1) as Extract<AgUiEvent, { type: 'RUN_FINISHED' }>;
     if (finished.outcome?.type !== 'interrupt') throw new Error('expected an interrupt');
+    const { toolCallId } = only(paused.out, 'TOOL_CALL_START')[0]!;
+    expect(withoutServerPart(toolCallId)).toBe('ag-run/tool/0/tool-calls#2');
     expect(paused.s.suspension()).toEqual({
       version: 1,
       runId: 'ag-run',
       interruptId: finished.outcome.interrupts[0]!.id,
-      call: { toolCallId: 'ag-run/tool/0/tool-calls#2', mount: [], client: false },
+      call: { toolCallId, mount: [], client: false },
       rootAgent: true,
       scopes: [
         {
           mount: [],
           steps: ['iteration 1'],
-          calls: [{ toolCallId: 'ag-run/tool/0/tool-calls#2', client: false }],
+          calls: [{ toolCallId, client: false }],
           messageId: 'ag-run/text/0/tool-calls#2',
         },
       ],
@@ -1022,11 +1027,11 @@ describe('agUiSerializer — a pause is kept before the caller is told', () => {
   });
 
   it('…for a tool the client runs too', () => {
-    const { s } = feed(events);
+    const { s, out } = feed(events);
     const kept = s.suspension('caller');
     s.settle({ kind: 'paused', awaiting: 'caller' });
     expect(kept?.call).toEqual({
-      toolCallId: 'ag-run/tool/0/tool-calls#2',
+      toolCallId: only(out, 'TOOL_CALL_START')[0]!.toolCallId,
       mount: [],
       client: true,
     });

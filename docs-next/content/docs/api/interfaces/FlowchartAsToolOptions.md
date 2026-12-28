@@ -4,7 +4,7 @@ title: FlowchartAsToolOptions
 
 # Interface: FlowchartAsToolOptions
 
-Defined in: [src/core/flowchartAsTool.ts:200](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L200)
+Defined in: [src/core/flowchartAsTool.ts:201](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L201)
 
 Options for `flowchartAsTool`.
 
@@ -14,7 +14,7 @@ Options for `flowchartAsTool`.
 
 > `readonly` **description**: `string`
 
-Defined in: [src/core/flowchartAsTool.ts:210](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L210)
+Defined in: [src/core/flowchartAsTool.ts:211](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L211)
 
 Tool description shown to the LLM.
 
@@ -24,7 +24,7 @@ Tool description shown to the LLM.
 
 > `readonly` **flowchart**: `FlowChart`
 
-Defined in: [src/core/flowchartAsTool.ts:220](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L220)
+Defined in: [src/core/flowchartAsTool.ts:221](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L221)
 
 The footprintjs flowchart to mount as the tool's body.
 The chart's stages receive args via `scope.$getArgs()`.
@@ -35,7 +35,7 @@ The chart's stages receive args via `scope.$getArgs()`.
 
 > `readonly` `optional` **inputSchema?**: `Readonly`\<`Record`\<`string`, `unknown`\>\>
 
-Defined in: [src/core/flowchartAsTool.ts:215](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L215)
+Defined in: [src/core/flowchartAsTool.ts:216](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L216)
 
 JSON Schema describing the input args the LLM must produce.
 Becomes `flowchart.run({ input: args })`. Default: `{ type: 'object', properties: {} }`.
@@ -46,7 +46,7 @@ Becomes `flowchart.run({ input: args })`. Default: `{ type: 'object', properties
 
 > `readonly` `optional` **keepRecord?**: `boolean`
 
-Defined in: [src/core/flowchartAsTool.ts:283](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L283)
+Defined in: [src/core/flowchartAsTool.ts:284](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L284)
 
 KEEP the inner run's record, so the agent's trace can go THROUGH this
 tool boundary instead of stopping at it.
@@ -84,7 +84,7 @@ the two agents can mint the same id: build the tool twice instead.
 
 > `readonly` `optional` **keepRecordLimit?**: `number`
 
-Defined in: [src/core/flowchartAsTool.ts:290](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L290)
+Defined in: [src/core/flowchartAsTool.ts:291](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L291)
 
 How many invocations `keepRecord` retains. Default
 DEFAULT\_INNER\_RUN\_LIMIT (20) — a debugging window, not an
@@ -97,7 +97,7 @@ refused rather than silently ignored.
 
 > `readonly` **name**: `string`
 
-Defined in: [src/core/flowchartAsTool.ts:208](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L208)
+Defined in: [src/core/flowchartAsTool.ts:209](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L209)
 
 Tool name the LLM dispatches by. Must be unique across the agent's tools.
 
@@ -107,7 +107,7 @@ Tool name the LLM dispatches by. Must be unique across the agent's tools.
 
 > `readonly` `optional` **nestedApproval?**: `NestedToolApproval`
 
-Defined in: [src/core/flowchartAsTool.ts:202](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L202)
+Defined in: [src/core/flowchartAsTool.ts:203](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L203)
 
 Opt a static Agent tool into addressed child approvals on Node with FootPrintJS 14.8.0 or later.
 
@@ -117,7 +117,7 @@ Opt a static Agent tool into addressed child approvals on Node with FootPrintJS 
 
 > `readonly` `optional` **observability?**: `Readonly`\<`Pick`\<`RunDials`, `"writeProvenance"` \| `"readTracking"` \| `"writeTracking"` \| `"commitValues"`\>\>
 
-Defined in: [src/core/flowchartAsTool.ts:206](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L206)
+Defined in: [src/core/flowchartAsTool.ts:207](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L207)
 
 Native inner-run observation retention and commit encoding. Omitted fields
 keep native defaults; this changes no execution or redaction authority.
@@ -129,7 +129,7 @@ Summary writes also summarize native `onCommit` observations.
 
 > `readonly` `optional` **recorders?**: readonly [`CombinedRecorder`](/docs/api/type-aliases/CombinedRecorder)[]
 
-Defined in: [src/core/flowchartAsTool.ts:251](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L251)
+Defined in: [src/core/flowchartAsTool.ts:252](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L252)
 
 Observers to attach to the tool's INTERNAL `FlowChartExecutor`
 before each run. This is the hook that lets decide()/select()
@@ -161,7 +161,7 @@ detect the boundary via `event.traversalContext.runId !== lastRunId`
 
 > `readonly` `optional` **redact?**: [`RedactionPolicy`](/docs/api/interfaces/RedactionPolicy)
 
-Defined in: [src/core/flowchartAsTool.ts:362](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L362)
+Defined in: [src/core/flowchartAsTool.ts:363](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L363)
 
 Redaction policy for the INNER run, applied before every invocation
 (`executor.setRedactionPolicy`).
@@ -239,7 +239,7 @@ NATIVE CONTRACTS AND BOUNDARIES — said here so nobody has to rediscover it:
 
 > `readonly` `optional` **resultMapper?**: [`FlowchartResultMapper`](/docs/api/type-aliases/FlowchartResultMapper)
 
-Defined in: [src/core/flowchartAsTool.ts:225](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L225)
+Defined in: [src/core/flowchartAsTool.ts:226](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L226)
 
 Optional shaping function. Default: `JSON.stringify(snapshot.values)`.
 Errors throw into the tool's `[mapper-error: ...]` envelope.

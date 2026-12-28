@@ -161,11 +161,11 @@ async function pausedRun(build: (world: World) => unknown) {
   const events: { type: string; payload: object; meta: Meta }[] = [];
   runner.on('*', (event) => void events.push(event));
   const recording = recordRun(runner as never);
+  const raw: unknown[] = [];
+  runner.attach(rawRecorder(raw));
   const asked = await runner.run({ message: 'go' });
   if (!isPaused(asked)) throw new Error('the run did not ask');
   const first = events.splice(0);
-  const raw: unknown[] = [];
-  runner.attach(rawRecorder(raw));
   /** Everything that somebody else than the caller can see. */
   const surfaces = () => ({
     events: [first, events],

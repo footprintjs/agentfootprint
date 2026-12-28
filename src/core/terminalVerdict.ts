@@ -22,6 +22,7 @@ import { UnsupportedValuesError, type UnsupportedValuesContext } from './agent/e
 import { MessageDeniedError, type MessageDeniedContext } from './agent/middleware/errors.js';
 import { missingSignInError, type MissingSignInVerdict } from './agent/missingSignIn.js';
 import { signInLinksOf } from './memberRun.js';
+import { withoutLink } from './signInErrorLink.js';
 import {
   interventionErrorOf,
   type ProviderIntervention,
@@ -51,7 +52,9 @@ export function terminalErrorOf(verdict: TerminalVerdict, snapshot?: unknown): E
     case 'unsupported-values':
       return new UnsupportedValuesError(verdict.refusal);
     case 'sign-in-missing':
-      return missingSignInError(verdict.missing, signInLinksOf(verdict.run));
+      // Only a composition carries this verdict. It throws the error in its chart, and its runner gives the caller
+      // the one with the link.
+      return withoutLink(missingSignInError(verdict.missing, signInLinksOf(verdict.run)));
     case 'answer-validation':
       return new AnswerValidationError(verdict.report);
   }

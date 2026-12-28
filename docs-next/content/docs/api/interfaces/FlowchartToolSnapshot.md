@@ -4,7 +4,7 @@ title: FlowchartToolSnapshot
 
 # Interface: FlowchartToolSnapshot
 
-Defined in: [src/core/flowchartAsTool.ts:170](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L170)
+Defined in: [src/core/flowchartAsTool.ts:171](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L171)
 
 Pruned snapshot view passed to `resultMapper`. We keep this minimal
 (the values bag + the chart's narrative entries) to avoid leaking
@@ -17,7 +17,7 @@ pass a `passthrough` resultMapper that ignores the prune.
 
 > `readonly` **narrative**: readonly `object`[]
 
-Defined in: [src/core/flowchartAsTool.ts:182](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L182)
+Defined in: [src/core/flowchartAsTool.ts:183](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L183)
 
 The flowchart's combined narrative entries (flow + data).
 Useful for resultMappers that want to extract specific commit
@@ -29,7 +29,7 @@ artifacts or audit a decision path.
 
 > `readonly` **values**: `Readonly`\<`Record`\<`string`, `unknown`\>\>
 
-Defined in: [src/core/flowchartAsTool.ts:176](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L176)
+Defined in: [src/core/flowchartAsTool.ts:177](https://github.com/footprintjs/agentfootprint/blob/main/src/core/flowchartAsTool.ts#L177)
 
 Final scope state — the merged result of every stage's writes, as the
 tool may SHOW it: `executor.getSnapshot().sharedState` without a

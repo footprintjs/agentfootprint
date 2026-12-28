@@ -9,7 +9,13 @@ import type { ToolCallOperations } from '../compose.js';
 import { callOccurrenceField, readCallOccurrenceKey } from '../../../../../lib/callOccurrence.js';
 import { keyedPausedProposal } from './pausedOccurrence.js';
 import { throwFromAnsweredStep } from './openQuestion.js';
-import { noteAnswerTakenUp, readSignInDeclined, refuseUsedSignIn } from './answerOnce.js';
+import {
+  declineSignIn,
+  noteAnswerTakenUp,
+  readSignInDeclined,
+  refuseUsedSignIn,
+  useAnswerOfRefusedCall,
+} from './answerOnce.js';
 
 /** Existing native resume admission and four door-specific continuations. */
 export function buildToolResume(
@@ -47,6 +53,9 @@ export function buildToolResume(
     const signInDeclined =
       scope.pausedCredential === true ? readSignInDeclined(scope, input) : undefined;
     if (scope.pausedCredential === true) refuseUsedSignIn(scope, operations.decisionLedger);
+    // A "no" is final from here, whatever fails or refuses the call below.
+    if (signInDeclined !== undefined)
+      await declineSignIn(scope, deps, operations.decisionLedger, deps.resources?.answer);
     // Fresh components discover tools; saved party and current rules still govern dispatch.
     const catalog = deps.prepareProviderTools?.(scope);
     if (catalog) await catalog;
@@ -112,6 +121,15 @@ export function buildToolResume(
               reason: 'The original paused proposal is unavailable or ambiguous.',
             });
       if (refusal !== undefined) {
+        await useAnswerOfRefusedCall(
+          scope,
+          operations.decisionLedger,
+          consentGate !== undefined && consentDecision !== undefined
+            ? { gate: consentGate, taken: consentDecision }
+            : undefined,
+          deps.isOwnRun?.(scope) !== false,
+          deps.resources?.answer,
+        );
         scope.messageDeniedReason = refusal;
         scope.messageDeniedPhase = 'output';
         scope.messageDeniedBy = 'findings-reference-admission';

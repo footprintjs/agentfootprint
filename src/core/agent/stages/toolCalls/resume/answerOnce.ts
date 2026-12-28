@@ -9,9 +9,10 @@
  * `'already-answered'`.
  *
  * A sign-in pause that is resumed before the person has signed in is not used, and nothing goes on: the question is
- * asked again (`core/signInStillOpen.ts`). It is over when its call runs, or when the person says no
- * ({@link declineSignIn}). One more thing ends the call: a permission, or a tool that changed meanwhile, refuses it.
- * The run goes on then, and what it does next must happen once, too:
+ * asked again (`core/signInStillOpen.ts`). It is over when its call runs, or when the person says no. A "no" is
+ * used as soon as it is read ({@link declineSignIn}), before the tools are listed or the call is checked: a later "I
+ * signed in" must not run a call that a person refused. One more thing ends the call: a permission, or a tool that
+ * changed meanwhile, refuses it. The run goes on then, and what it does next must happen once, too:
  *
  *  - An agent that runs by itself has nothing after it. Its pause stays open: the person signs in, and the app
  *    resumes it again. But when the model calls another tool first, the pause is used up before the first call of
@@ -28,12 +29,15 @@ import {
   spendDecision,
   type DecisionLedger,
 } from '../../../../consentRequest.js';
-import { declinedResult } from '../../../../checkin.js';
-import { ResumeDecisionError, type ResumeRefusalGate } from '../../../../pause.js';
+import type { CheckInDecision } from '../../../../checkin.js';
+import {
+  ResumeDecisionError,
+  type ConsentGateKind,
+  type ResumeRefusalGate,
+} from '../../../../pause.js';
 import { refuseKnownSpent } from '../../../resumeAnswer.js';
 import type { AgentState } from '../../../types.js';
 import type { ToolCallsHandlerDeps } from '../contracts/handlerDeps.js';
-import type { ResumedCallResult } from '../contracts/operations/resumedInvocation.js';
 
 type OnceOnlyGate = Extract<ResumeRefusalGate, 'input' | 'credential'>;
 
@@ -122,20 +126,21 @@ export function readSignInDeclined(
 }
 
 /**
- * The person will not sign in: the pause is used up, the call does not run, and the model reads why. Nobody waits for
- * that sign-in any more, so the turn may end with an answer.
+ * The person will not sign in: the pause is used up, so its call never runs. Nobody waits for that sign-in any more, so
+ * the turn may end with an answer.
+ *
+ * Call it as soon as the "no" is read. What comes after it can fail, such as a tool catalog that cannot be loaded, and
+ * a pause that is still open then would take another answer.
  */
 export async function declineSignIn(
   scope: TypedScope<AgentState>,
   deps: Pick<ToolCallsHandlerDeps, 'signInIsOver'>,
   ledger: DecisionLedger,
-  declined: SignInDeclined,
   answer: AnswerConsumption | undefined,
-): Promise<ResumedCallResult> {
+): Promise<void> {
   await useAnswerOnce(scope, ledger, 'credential', answer, false);
   if (scope.pausedCredentialService !== undefined)
     deps.signInIsOver?.(scope, scope.pausedCredentialService);
-  return { result: declinedResult(declined.note) };
 }
 
 /**
@@ -170,6 +175,28 @@ export async function goOnFromSignIn(
 ): Promise<void> {
   if (!ownRun) await useAnswerOnce(scope, ledger, 'credential', answer);
   answer?.record();
+}
+
+/**
+ * The waiting call is refused before its door is reached, and the run goes on without it. The answer is used here
+ * then, as every door does with its own: resumed again, the same saved pause would run a flow's next steps twice. A
+ * plain pause takes no decision, so there is nothing to use.
+ *
+ * @param decision The approval or decline of a consent gate, already checked against the paused request.
+ * @param ownRun As for {@link goOnFromSignIn}, which decides for a sign-in.
+ * @throws ResumeDecisionError as {@link useAnswerOnce}.
+ */
+export async function useAnswerOfRefusedCall(
+  scope: TypedScope<AgentState>,
+  ledger: DecisionLedger,
+  decision: { readonly gate: ConsentGateKind; readonly taken: CheckInDecision } | undefined,
+  ownRun: boolean,
+  answer: AnswerConsumption | undefined,
+): Promise<void> {
+  if (scope.pausedCredential === true) return goOnFromSignIn(scope, ledger, ownRun, answer);
+  if (decision === undefined) return;
+  await spendDecision(ledger, decision.taken, decision.gate, scope.$getEnv().signal, answer);
+  scope.pausedRequest = undefined;
 }
 
 /**

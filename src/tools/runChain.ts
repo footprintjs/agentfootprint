@@ -120,7 +120,13 @@ function readOutcome<T>(value: unknown): ReadOutcome<T> {
 export type AskPolicy = 'pause' | 'refuse';
 
 export type ToolChainResult =
-  | { readonly kind: 'allow'; readonly args: ToolArgs; readonly decisions: MiddlewareDecision[] }
+  | {
+      readonly kind: 'allow';
+      readonly args: ToolArgs;
+      readonly decisions: MiddlewareDecision[];
+      /** A link answered with a promise, so time may have passed since the walk began. */
+      readonly waited?: true;
+    }
   | {
       readonly kind: 'deny';
       readonly reason: string;
@@ -143,6 +149,8 @@ export type ToolChainResult =
       /** Args as transformed up to the ask. These ride the checkpoint. */
       readonly args: ToolArgs;
       readonly decisions: MiddlewareDecision[];
+      /** As on `allow`. */
+      readonly waited?: true;
     };
 
 export interface ToolChainInput {
@@ -171,6 +179,7 @@ export async function runToolChain(
   const decisions: MiddlewareDecision[] = [];
   const askPolicy = input.askPolicy ?? 'pause';
   let args = input.args;
+  let waited = false;
 
   for (let i = input.startIndex ?? 0; i < chain.length; i++) {
     const mw = chain[i]!;
@@ -191,7 +200,7 @@ export async function runToolChain(
 
     let answer: unknown;
     try {
-      answer = await mw.onToolCall({
+      const answering: unknown = mw.onToolCall({
         toolName: input.toolName,
         // Present only when the tool HAS a source. An `undefined` key is not
         // the same fact as an absent one to a middleware that spells its rule
@@ -204,6 +213,8 @@ export async function runToolChain(
         ...(input.identity && { identity: input.identity }),
         ...(input.signal && { signal: input.signal }),
       });
+      waited ||= typeof (answering as { then?: unknown } | undefined | null)?.then === 'function';
+      answer = await answering;
     } catch (err) {
       const reason = `middleware '${mw.name}' threw: ${
         err instanceof Error ? err.message : String(err)
@@ -235,6 +246,7 @@ export async function runToolChain(
         index: i,
         args,
         decisions,
+        ...(waited && { waited }),
       };
     }
 
@@ -259,7 +271,7 @@ export async function runToolChain(
     }
   }
 
-  return { kind: 'allow', args, decisions };
+  return { kind: 'allow', args, decisions, ...(waited && { waited }) };
 }
 
 // ─── The after-tool moment ───────────────────────────────────────────
@@ -290,6 +302,24 @@ export interface ToolAfterChainInput {
   readonly signal?: AbortSignal;
 }
 
+/** One link of the chain that decides about results, with its hook as it was looked up. */
+export interface ResultRule {
+  readonly middleware: ToolMiddleware;
+  readonly hook: NonNullable<ToolMiddleware['onToolResult']>;
+}
+
+/**
+ * The links of `chain` that decide about ONE result, in declared order. Each hook is looked up here and nowhere else:
+ * whether there is a rule, and which one runs, is one answer. Looked up twice, a hook that went away in between counted
+ * as "there is a rule" and then did not run, so the model read a result that the rule refuses.
+ */
+export function resultRulesOf(chain: readonly ToolMiddleware[]): readonly ResultRule[] {
+  return chain.flatMap((middleware) => {
+    const hook = middleware.onToolResult;
+    return typeof hook === 'function' ? [{ middleware, hook }] : [];
+  });
+}
+
 /**
  * Walk the chain BACKWARDS over a finished call. Never throws — a throwing
  * link becomes a denial, which at this moment means the model reads the
@@ -301,7 +331,7 @@ export interface ToolAfterChainInput {
  * outcome union exists to prevent.
  */
 export async function runToolAfterChain(
-  chain: readonly ToolMiddleware[],
+  rules: readonly ResultRule[],
   input: ToolAfterChainInput,
 ): Promise<ToolAfterChainResult> {
   const decisions: MiddlewareDecision[] = [];
@@ -309,10 +339,8 @@ export async function runToolAfterChain(
   let result = real;
 
   // Reverse: first-declared saw the call first, so it sees the result last.
-  for (let i = chain.length - 1; i >= 0; i--) {
-    const mw = chain[i]!;
-    const hook = mw.onToolResult;
-    if (typeof hook !== 'function') continue;
+  for (let i = rules.length - 1; i >= 0; i--) {
+    const { middleware: mw, hook } = rules[i]!;
     const row = (extra: Partial<MiddlewareDecision>): MiddlewareDecision => ({
       middleware: mw.name,
       moment: 'after-tool',

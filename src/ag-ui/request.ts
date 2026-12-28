@@ -78,8 +78,8 @@ export const AG_UI_MAX_ID_LENGTH = 128;
  */
 const ID_FORMAT = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/;
 
-/** The longest message, tool-call or interrupt id read. */
-const MAX_ITEM_ID_LENGTH = 400;
+/** The longest message, tool-call or interrupt id read: a run id, the server's part (`ids.ts`) and a deep address. */
+const MAX_ITEM_ID_LENGTH = 440;
 
 /** A tool name the page may declare — the provider-portable alphabet. */
 const TOOL_NAME = /^[A-Za-z0-9_-]{1,64}$/;

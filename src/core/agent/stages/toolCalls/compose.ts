@@ -33,12 +33,7 @@ import { buildResumeAsk } from './resume/ask.js';
 import { buildResumeCheckIn } from './resume/checkIn.js';
 import { buildResumeCredential } from './resume/credential.js';
 import { buildResumePlain } from './resume/plain.js';
-import {
-  declineSignIn,
-  goOnFromSignIn,
-  refuseUsedSignIn,
-  useSignInBeforeCall,
-} from './resume/answerOnce.js';
+import { goOnFromSignIn, refuseUsedSignIn, useSignInBeforeCall } from './resume/answerOnce.js';
 import { buildFindingsAdmission } from './batch/findingsAdmission.js';
 import { buildDispatchContext } from './batch/dispatchContext.js';
 import { buildCallStart } from './execution/callStart.js';
@@ -312,8 +307,6 @@ export function composeToolCallOperations(deps: ToolCallsHandlerDeps) {
   const { resumeCredential } = buildResumeCredential(deps, {
     resolveTool,
     resolveCredentialAndExecute,
-    decline: (scope, declined) =>
-      declineSignIn(scope, deps, decisionLedger, declined, deps.resources?.answer),
     goOn: (scope) =>
       goOnFromSignIn(
         scope,

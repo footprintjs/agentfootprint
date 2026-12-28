@@ -27,7 +27,7 @@ describe('inner call policy contracts', () => {
       $break: stop,
     });
     expect(stopStoredPolicyHalt(scope as never)).toBe(true);
-    expect(stop).toHaveBeenCalledWith('policy-halt: fixture-stop');
+    expect(stop).toHaveBeenCalledWith('policy-halt');
     expect(stopStoredPolicyHalt({} as never)).toBe(false);
   });
 

@@ -327,6 +327,7 @@ export function buildCallDispatch(
             wanted,
             outcome,
           });
+          execution.waitedSincePermission = true;
         }
         const authorization: CallCredentialInput = {
           resolvedCredential: undefined,
@@ -334,6 +335,7 @@ export function buildCallDispatch(
         };
         const need = wanted.wantsBlocked ? undefined : tool?.needs;
         if (need) {
+          execution.waitedSincePermission = true;
           const pause = await admitToolCredential(scope, deps, {
             emitSecurity,
             need,
@@ -362,6 +364,7 @@ export function buildCallDispatch(
         }
         if (!authorization.credentialBlocked && !wanted.wantsBlocked) {
           const pause = await invokeInitialTool(scope, deps, {
+            permissionCurrent,
             argumentAdmission,
             tool,
             resolved,

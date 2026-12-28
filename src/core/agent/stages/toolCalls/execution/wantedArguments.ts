@@ -32,11 +32,13 @@ export async function admitWantedArguments(
   frame: AdmitWantedArgumentsFrame,
 ) {
   const capture = captureArtifactRedemption(scope, frame);
+  // One copy for the load and for the later permission question: a before-tool rule can still hold the live object.
+  const references = { ...frame.callArguments.callArgs };
   const resolution = await frame.resolveWantsAtDispatch(
     scope,
     frame.tc.name,
     frame.tool.wants!,
-    frame.callArguments.callArgs,
+    references,
     frame.tool.schema.inputSchema,
     capture?.recordRef,
     {
@@ -46,6 +48,7 @@ export async function admitWantedArguments(
     },
   );
   if (resolution.ok) {
+    frame.wanted.referenceArgs = references;
     frame.callArguments.callArgs = resolution.args;
     frame.wanted.wantedMeta = resolution.wanted;
     if (resolution.permissionCurrent) frame.wanted.permissionCurrent = resolution.permissionCurrent;

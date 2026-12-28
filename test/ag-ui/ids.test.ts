@@ -5,7 +5,8 @@
  * a tool call by its id across the whole conversation. So the law ships with
  * its check (CLAUDE.md, "Before changing anything"): a seeded property
  * over the strings most likely to fold — separators, escapes, the absence
- * marker, empty segments — plus the minter's per-(kind, address) counting.
+ * marker, empty segments — plus the minter's per-(kind, address) counting and
+ * the server-made part of the ids a page answers.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -73,10 +74,29 @@ describe('AG-UI ids — injective', () => {
 describe('AG-UI ids — the minter', () => {
   it('counts per (kind, address), from 0', () => {
     const ids = agUiIdMinter('r');
-    expect(ids.next('tool', 'tool-calls#8')).toEqual({ id: 'r/tool/0/tool-calls#8', n: 0 });
-    expect(ids.next('tool', 'tool-calls#8')).toEqual({ id: 'r/tool/1/tool-calls#8', n: 1 });
-    expect(ids.next('text', 'tool-calls#8')).toEqual({ id: 'r/text/0/tool-calls#8', n: 0 });
+    expect(ids.next('text', 'call-llm#8')).toEqual({ id: 'r/text/0/call-llm#8', n: 0 });
+    expect(ids.next('text', 'call-llm#8')).toEqual({ id: 'r/text/1/call-llm#8', n: 1 });
+    expect(ids.next('reasoning', 'call-llm#8')).toEqual({ id: 'r/reasoning/0/call-llm#8', n: 0 });
     expect(ids.at('result', 1, 'tool-calls#8')).toBe('r/result/1/tool-calls#8');
+  });
+
+  it('an id that a page answers starts its address with a part the server made, one per minter', () => {
+    const partOf = (id: string, kind: string, n: number, address: string) => {
+      const found = new RegExp(`^r/${kind}/${n}/([0-9a-f]{32})/${address}$`).exec(id);
+      expect(found, id).not.toBeNull();
+      return found![1];
+    };
+    const one = agUiIdMinter('r');
+    const call = one.next('tool', 'tool-calls#8');
+    const again = one.next('tool', 'tool-calls#8');
+    const question = one.next('interrupt', 'tool-calls#paused');
+    expect([call.n, again.n, question.n]).toEqual([0, 1, 0]);
+    const part = partOf(call.id, 'tool', 0, 'tool-calls#8');
+    expect(partOf(again.id, 'tool', 1, 'tool-calls#8')).toBe(part);
+    expect(partOf(question.id, 'interrupt', 0, 'tool-calls#paused')).toBe(part);
+    expect(one.at('tool', 0, 'tool-calls#8')).toBe(call.id);
+    // The page named another run the same: its ids are still different.
+    expect(agUiIdMinter('r').next('interrupt', 'tool-calls#paused').id).not.toBe(question.id);
   });
 
   it('refuses an empty run id', () => {

@@ -170,6 +170,15 @@ export async function replayRunsThroughClient(
 /** The event types, in order — the shape of a stream at a glance. */
 export const typesOf = (events: readonly AgUiEvent[]): string[] => events.map((e) => e.type);
 
+/**
+ * `value` as JSON, with the server-made part taken out of the ids a page answers (`src/ag-ui/ids.ts`): it is random,
+ * so a test that spells such an id compares the rest. `ids.test.ts` pins that the part is there.
+ */
+export function withoutServerPart<T>(value: T): T {
+  const text = JSON.stringify(value).replace(/(\/(?:tool|interrupt)\/\d+\/)[0-9a-f]{32}\//g, '$1');
+  return JSON.parse(text) as T;
+}
+
 /** Every string anywhere in `value`, keys included. */
 export function stringsIn(value: unknown, out: string[] = []): string[] {
   if (typeof value === 'string') out.push(value);

@@ -17,7 +17,9 @@ import {
 import { createTypedScopeFactory } from 'footprintjs/advanced';
 
 import type { RunContext } from '../bridge/eventMeta.js';
+import { keepSignInLinks } from './pausedSignInLink.js';
 import { nativeEntryFor } from './runEntry.js';
+import { errorForCaller, givesLinksToCaller } from './signInErrorLink.js';
 import { followResume, type ResumeFollower } from './signInStillOpen.js';
 
 /** Domain metadata only. The execution engine is the sole run-id and clock authority. */
@@ -204,6 +206,7 @@ export class RunnerExecution<T> {
             const leg = bound.read(this.metadata);
             const metadata = leg.present ? leg.value.metadata : this.defaults;
             hostContexts.set(scope, contextOf(bound.origin, metadata));
+            givesLinksToCaller(scope);
             if (leg.present) leg.value.bindScope?.(scope, context);
           }
           return scope;
@@ -243,7 +246,9 @@ export class RunnerExecution<T> {
           // Every runner resumes from a checkpoint it is given (`mode: 'fresh'`).
           if (entry.kind === 'resume' && entry.mode === 'fresh')
             resumed = followResume(entry.checkpoint);
-          const execution = run.execute(nativeEntryFor(entry), {
+          const links = keepSignInLinks();
+          run.onFinalize(() => links.end());
+          const execution = run.execute(nativeEntryFor(links.takeOff(entry)), {
             ...setup,
             onOrigin: (cells, origin) => {
               cells.set(this.metadata, {
@@ -255,6 +260,7 @@ export class RunnerExecution<T> {
               this.byOrigin.set(origin, values);
               this.metadataByOrigin.set(origin, metadata);
               resumed?.begin(origin.runId);
+              links.begin(origin.runId);
               return setup?.onOrigin?.(cells, origin);
             },
           });
@@ -274,7 +280,7 @@ export class RunnerExecution<T> {
     // the question again (`signInStillOpen.ts`).
     return leased.catch((error: unknown) => {
       if (made !== undefined && resumed?.cameTooEarly(error) === true) return made.value;
-      throw error;
+      throw errorForCaller(error);
     });
   }
 

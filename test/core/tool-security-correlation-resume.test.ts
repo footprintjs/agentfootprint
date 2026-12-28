@@ -93,6 +93,13 @@ function payloads(events: readonly AgentfootprintEvent[], type: AgentfootprintEv
   return events.filter((event) => event.type === type).map((event) => event.payload);
 }
 
+const firstOnResume = expect.objectContaining({
+  toolCallId: FIRST,
+  iteration: 1,
+  phase: 'resume',
+  result: 'allow',
+});
+
 describe.each(['same', 'fresh'] as const)('security correlation on %s-agent resume', (kind) => {
   it('keeps the original consent call and the later same-name call distinct', async () => {
     const state = { mode: 'consent' as VaultMode };
@@ -127,12 +134,10 @@ describe.each(['same', 'fresh'] as const)('security correlation on %s-agent resu
       ]);
     }
     expect(payloads(resumed.events, 'agentfootprint.permission.check')).toEqual([
-      expect.objectContaining({
-        toolCallId: FIRST,
-        iteration: 1,
-        phase: 'resume',
-        result: 'allow',
-      }),
+      // Asked when the call is taken up again and again after its credential was fetched.
+      firstOnResume,
+      firstOnResume,
+      expect.objectContaining({ toolCallId: SECOND, iteration: 2 }),
       expect.objectContaining({ toolCallId: SECOND, iteration: 2 }),
     ]);
     expect(JSON.stringify([...before, ...resumed.events])).not.toContain(TOKEN);
@@ -218,12 +223,9 @@ describe.each(['same', 'fresh'] as const)('security correlation on %s-agent resu
     );
     expect(resumed.executed).toEqual([FIRST]);
     expect(payloads(resumed.events, 'agentfootprint.permission.check')).toEqual([
-      expect.objectContaining({
-        toolCallId: FIRST,
-        iteration: 1,
-        phase: 'resume',
-        result: 'allow',
-      }),
+      // Asked when the call is taken up again and again after its credential was fetched.
+      firstOnResume,
+      firstOnResume,
       expect.objectContaining({ toolCallId: SECOND, iteration: 2, result: 'halt' }),
     ]);
     expect(payloads(resumed.events, 'agentfootprint.permission.halt')).toEqual([

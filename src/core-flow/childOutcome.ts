@@ -24,13 +24,23 @@
  *   the child's own error (`raiseChildVerdict`) before anything after the
  *   child runs.
  * - Parallel and graph() report failed children themselves, with the child's
- *   error (`childError`). They remember it and land nothing, so the merge or the
- *   level join names the branch or node on every engine. Only a Parallel whose
- *   branches are all required throws it as well, so its fork can stop at once.
+ *   error (`childError`). They remember it and land no answer, only a mark
+ *   (`landVerdict`), so the merge or the level join names the branch or node on
+ *   every engine. Only a Parallel whose branches are all required throws it as
+ *   well, so its fork can stop at once.
  *   What they remember is gone after a pause, so a missing sign-in is also kept
  *   on their state (`landVerdict`, `recallSignIns`).
+ *
+ * WHAT THE RECORD SHOWS OF A REFUSAL: its text can be hidden by the app's `redact`
+ * policy. The engine hides the text of an error when the stage that throws it
+ * READ something hidden, or something made from it. A carried verdict is read to
+ * be raised, so it is covered. Parallel and graph() take the error from memory,
+ * so they land a mark for a refused child and read it before they report, or
+ * before they hand its text to the app's merge, which can throw it
+ * (`landVerdict`, `readRefusalMarks`).
  */
-import { causesOf, signInErrorIn } from '../core/agent/missingSignIn.js';
+import { signInErrorIn } from '../core/agent/missingSignIn.js';
+import { causesOf } from '../lib/errorCauses.js';
 import {
   readsItsOwnOutcome,
   terminalErrorOf,
@@ -69,13 +79,27 @@ export function raiseChildVerdict(read: (key: string) => unknown): void {
 /** The key a Parallel or a graph() keeps the children under that miss a sign-in, on its own state. */
 const CHILD_SIGN_INS_KEY = 'childSignIns';
 
+/** The key a Parallel or a graph() marks its refused children under, on its own state. */
+const CHILD_REFUSALS_KEY = 'childRefusals';
+
+/** The composition's own read of its state, from the stage that is running. */
+export interface StageReads {
+  $getValue(key: string): unknown;
+}
+
 /**
- * What a refused child lands on the state of a Parallel or a graph(): nothing, except for a missing sign-in. The
- * caller can act on that one, so it must outlive a pause. It is the fact without the link (`missingSignIn.ts`). Any
- * other verdict can hold text that the app hides in its record.
+ * What a refused child lands on the state of a Parallel or a graph(): the KIND of refusal, and never its text, which
+ * the app can hide in its record. When the child's refusal is hidden, so is this mark, because it was made from it.
+ * That is how the engine knows that a report of this child is hidden as well ({@link failedChildren}).
+ *
+ * A missing sign-in is landed whole. The caller can act on that one, so it must outlive a pause. It is the fact without
+ * the link (`missingSignIn.ts`).
  */
 export function landVerdict(id: string, verdict: TerminalVerdict): Record<string, unknown> {
-  return verdict.kind === 'sign-in-missing' ? { [CHILD_SIGN_INS_KEY]: { [id]: [verdict] } } : {};
+  return {
+    [CHILD_REFUSALS_KEY]: { [id]: verdict.kind },
+    ...(verdict.kind === 'sign-in-missing' && { [CHILD_SIGN_INS_KEY]: { [id]: [verdict] } }),
+  };
 }
 
 /**
@@ -83,7 +107,7 @@ export function landVerdict(id: string, verdict: TerminalVerdict): Record<string
  * child whose error is unknown it reads nothing.
  */
 export function recallSignIns<Errors extends ReadonlyMap<string, unknown>>(
-  scope: { $getValue(key: string): unknown },
+  scope: StageReads,
   failedIds: readonly string[],
   errors: Errors,
   remember: (errors: Errors, id: string, error: Error) => void,
@@ -107,15 +131,25 @@ export function childError(verdict: TerminalVerdict): Error {
 /** The reports of a failed child whose own error is not known. */
 const withoutReason = new WeakSet<Error>();
 
+/** For a stage that can throw what a refused child said: the engine hides that error in the record when the mark is. */
+export function readRefusalMarks(scope: StageReads): void {
+  scope.$getValue(CHILD_REFUSALS_KEY);
+}
+
 /**
  * The error that reports failed children. Its `cause` is the first failed child's own error, when it is known. A
  * missing sign-in goes before the others, because the caller can act on it and only that error has the link.
+ *
+ * It reads the marks of the refused children first, in the stage that throws the report. The report quotes what they
+ * said, so the engine hides its text in the record when one of them is hidden. The caller still gets the whole error.
  */
 export function failedChildren(
+  scope: StageReads,
   message: string,
   failedIds: readonly string[],
   errors: ReadonlyMap<string, { readonly raw: unknown }>,
 ): Error {
+  readRefusalMarks(scope);
   const raised = failedIds.map((id) => errors.get(id)?.raw).filter((raw) => raw !== undefined);
   const cause = raised.find((raw) => signInErrorIn(raw) !== undefined) ?? raised[0];
   const report = new Error(message, cause === undefined ? undefined : { cause });
