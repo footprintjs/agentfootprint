@@ -83,7 +83,7 @@ import { doorGuard, warnAllowedHostsUnset } from '../hosting/doorGuard.js';
 import { lazyRequire } from '../lib/lazyRequire.js';
 import { sdkLoadFailure } from './sdkLoadFailure.js';
 import { callTimeOf, MCP_TOOL_EXTRAS_KEY, toolExtrasOf } from './toolExtras.js';
-import { runToolChain, runToolAfterChain } from '../tools/runChain.js';
+import { resultRulesOf, runToolChain, runToolAfterChain } from '../tools/runChain.js';
 import { formatToolArgIssues, validateToolArgs } from '../tools/toolArgsValidation.js';
 
 const DEFAULT_SERVER_NAME = 'agentfootprint';
@@ -249,7 +249,7 @@ export async function mcpServe(
       // is the whole record here, which is why a refusal answers as a named
       // tool error rather than quietly swapping the payload.
       if (opts.toolMiddleware && opts.toolMiddleware.length > 0) {
-        const verdict = await runToolAfterChain(opts.toolMiddleware, {
+        const verdict = await runToolAfterChain(resultRulesOf(opts.toolMiddleware), {
           toolName: tool.schema.name,
           ...(tool.source !== undefined && { toolSource: tool.source }),
           toolCallId,

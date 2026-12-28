@@ -2,7 +2,7 @@
  * Which node of a graph failed first, and the one sentence that says so.
  * `Graph.ts` keeps one map of these per run.
  */
-import { failedChildren } from './childOutcome.js';
+import { failedChildren, type StageReads } from './childOutcome.js';
 
 /**
  * A node's first failure. `raw` is the ORIGINAL thrown value, used to
@@ -28,6 +28,7 @@ export function nodeFailureMessage(graphId: string, nodeId: string, reason: stri
 
 /** The error a level join ends the graph with: which of its nodes failed, and why, as far as that is known. */
 export function levelFailure(
+  scope: StageReads,
   graphId: string,
   levelIndex: number,
   failedIds: readonly string[],
@@ -37,6 +38,7 @@ export function levelFailure(
   const [first = ''] = failedIds;
   const details = failedIds.map((id) => `  ${id}: ${reasonFor(id)}`).join('\n');
   return failedChildren(
+    scope,
     failedIds.length === 1
       ? nodeFailureMessage(graphId, first, reasonFor(first))
       : `graph '${graphId}': ${failedIds.length} nodes failed in level ${levelIndex}:\n${details}`,

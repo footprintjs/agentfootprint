@@ -17,6 +17,7 @@ import {
 import { createTypedScopeFactory } from 'footprintjs/advanced';
 
 import type { RunContext } from '../bridge/eventMeta.js';
+import { keepSignInLinks } from './pausedSignInLink.js';
 import { nativeEntryFor } from './runEntry.js';
 import { followResume, type ResumeFollower } from './signInStillOpen.js';
 
@@ -243,7 +244,9 @@ export class RunnerExecution<T> {
           // Every runner resumes from a checkpoint it is given (`mode: 'fresh'`).
           if (entry.kind === 'resume' && entry.mode === 'fresh')
             resumed = followResume(entry.checkpoint);
-          const execution = run.execute(nativeEntryFor(entry), {
+          const links = keepSignInLinks();
+          run.onFinalize(() => links.end());
+          const execution = run.execute(nativeEntryFor(links.takeOff(entry)), {
             ...setup,
             onOrigin: (cells, origin) => {
               cells.set(this.metadata, {
@@ -255,6 +258,7 @@ export class RunnerExecution<T> {
               this.byOrigin.set(origin, values);
               this.metadataByOrigin.set(origin, metadata);
               resumed?.begin(origin.runId);
+              links.begin(origin.runId);
               return setup?.onOrigin?.(cells, origin);
             },
           });

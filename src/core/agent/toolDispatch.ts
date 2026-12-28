@@ -119,11 +119,11 @@ export interface InnerCallAsked {
 }
 
 /**
- * A gate's answer: run (with `args` only when the gate rewrote them), or refuse
- * with the gate's own words — `halted` when the refusal is a checker's halt.
+ * A gate's answer: run (with `args` only when the gate rewrote them, `waited` when it took time), or
+ * refuse with the gate's own words — `halted` when the refusal is a checker's halt.
  */
 export type InnerGateAnswer =
-  | { readonly kind: 'allow'; readonly args?: ToolArgs }
+  | { readonly kind: 'allow'; readonly args?: ToolArgs; readonly waited?: true }
   | { readonly kind: 'refuse'; readonly reason: string; readonly halted?: true };
 
 /** The gates an inner call passes. A gate the agent did not configure is absent. */
@@ -298,6 +298,7 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
       let refusedBy: InnerCallRefuser = 'dispatch';
       let argumentAdmissionRefusal: 'inner-call' | undefined;
       let halted = false;
+      let waited = false;
       const end = (ended: InnerCallEnd): void =>
         keepRow({
           toolCallId,
@@ -332,6 +333,7 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
           trial?.assertCurrent();
           // Only a rewrite replaces what runs; an allow hands nothing back.
           assertOpen();
+          waited ||= answer.waited === true;
           if (answer.args !== undefined) {
             const rewritten = takeArguments(answer.args);
             if (rewritten.kind !== 'copied') {
@@ -406,11 +408,10 @@ export function agentToolDispatch(deps: AgentToolDispatchDeps): ToolDispatch {
           assertOpen();
           const submitted = structuredClone(ran);
           recorded = deps.prepareRecord?.(tool, submitted);
-          if (trial !== undefined) {
-            trial.assertCurrent();
-            await pass('permission');
-            trial.assertCurrent();
-          }
+          trial?.assertCurrent();
+          // The permission can be taken back while the call waits: the last question comes last.
+          if (trial !== undefined || waited || tool.needs !== undefined) await pass('permission');
+          trial?.assertCurrent();
           if (observed) {
             observed.start();
             // Inline listeners can cancel or retire the enrolled authority.

@@ -9,7 +9,12 @@ import type { ToolCallOperations } from '../compose.js';
 import { callOccurrenceField, readCallOccurrenceKey } from '../../../../../lib/callOccurrence.js';
 import { keyedPausedProposal } from './pausedOccurrence.js';
 import { throwFromAnsweredStep } from './openQuestion.js';
-import { noteAnswerTakenUp, readSignInDeclined, refuseUsedSignIn } from './answerOnce.js';
+import {
+  noteAnswerTakenUp,
+  readSignInDeclined,
+  refuseUsedSignIn,
+  useAnswerOfRefusedCall,
+} from './answerOnce.js';
 
 /** Existing native resume admission and four door-specific continuations. */
 export function buildToolResume(
@@ -112,6 +117,15 @@ export function buildToolResume(
               reason: 'The original paused proposal is unavailable or ambiguous.',
             });
       if (refusal !== undefined) {
+        await useAnswerOfRefusedCall(
+          scope,
+          operations.decisionLedger,
+          consentGate !== undefined && consentDecision !== undefined
+            ? { gate: consentGate, taken: consentDecision }
+            : undefined,
+          deps.isOwnRun?.(scope) !== false,
+          deps.resources?.answer,
+        );
         scope.messageDeniedReason = refusal;
         scope.messageDeniedPhase = 'output';
         scope.messageDeniedBy = 'findings-reference-admission';

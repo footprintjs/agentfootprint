@@ -14,6 +14,7 @@ import type { AgentConfiguration } from '../configuration/types.js';
 import type { StepPlanFor } from '../../../../injection-engine/skillSteps.js';
 import type { buildToolResolver } from '../../stages/toolResolver.js';
 import { canQualifyProvenWindow } from '../provenWindow.js';
+import { withholdLink } from '../../../pausedSignInLink.js';
 import { leaveSignInOpen } from '../../../signInStillOpen.js';
 import { evidenceExemptArm } from '../routing/exemptArm.js';
 import type { buildSlots } from '../slots/buildSlots.js';
@@ -370,5 +371,6 @@ export function toolCallsFactory(environment: ToolCallsEnvironment) {
       onAuthorizationRequired: environment.configuration.onAuthorizationRequired,
       // The link travels OFF tracked state (`missingSignIn.ts`).
       noteMissingSignIn: (scope, record) => noteMissingSignIn(scope, run, record),
+      withholdLink: (question) => withholdLink(run.context.runId, question),
     });
 }

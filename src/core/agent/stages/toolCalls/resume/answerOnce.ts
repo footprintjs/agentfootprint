@@ -28,8 +28,12 @@ import {
   spendDecision,
   type DecisionLedger,
 } from '../../../../consentRequest.js';
-import { declinedResult } from '../../../../checkin.js';
-import { ResumeDecisionError, type ResumeRefusalGate } from '../../../../pause.js';
+import { declinedResult, type CheckInDecision } from '../../../../checkin.js';
+import {
+  ResumeDecisionError,
+  type ConsentGateKind,
+  type ResumeRefusalGate,
+} from '../../../../pause.js';
 import { signInIsOver } from '../../../missingSignIn.js';
 import { refuseKnownSpent } from '../../../resumeAnswer.js';
 import type { AgentState } from '../../../types.js';
@@ -169,6 +173,28 @@ export async function goOnFromSignIn(
 ): Promise<void> {
   if (!ownRun) await useAnswerOnce(scope, ledger, 'credential', answer);
   answer?.record();
+}
+
+/**
+ * The waiting call is refused before its door is reached, and the run goes on without it. The answer is used here
+ * then, as every door does with its own: resumed again, the same saved pause would run a flow's next steps twice. A
+ * plain pause takes no decision, so there is nothing to use.
+ *
+ * @param decision The approval or decline of a consent gate, already checked against the paused request.
+ * @param ownRun As for {@link goOnFromSignIn}, which decides for a sign-in.
+ * @throws ResumeDecisionError as {@link useAnswerOnce}.
+ */
+export async function useAnswerOfRefusedCall(
+  scope: TypedScope<AgentState>,
+  ledger: DecisionLedger,
+  decision: { readonly gate: ConsentGateKind; readonly taken: CheckInDecision } | undefined,
+  ownRun: boolean,
+  answer: AnswerConsumption | undefined,
+): Promise<void> {
+  if (scope.pausedCredential === true) return goOnFromSignIn(scope, ledger, ownRun, answer);
+  if (decision === undefined) return;
+  await spendDecision(ledger, decision.taken, decision.gate, scope.$getEnv().signal, answer);
+  scope.pausedRequest = undefined;
 }
 
 /**

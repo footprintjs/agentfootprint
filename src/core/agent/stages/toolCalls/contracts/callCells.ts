@@ -47,6 +47,12 @@ export interface CallArguments {
 export interface CallExecution extends PendingDatasetLimits, ListingCapture {
   resultFinalizer?: NativeResultFinalizer;
   denied: boolean;
+  /**
+   * The call waited for something of the app's (a before-tool rule, an argument source, a credential) after the
+   * permission checker last answered. The permission can be taken back meanwhile, so the checker is asked again right
+   * before the tool starts. `toolPermission.ts` clears it whenever it asks.
+   */
+  waitedSincePermission?: boolean;
   /** Independent of call admission. The tool already ran when a result rule denied it. */
   deniedByHook?: true;
   executed: boolean;

@@ -64,6 +64,8 @@ type DispatchContext = ReturnType<
 >;
 
 interface InvokeInitialToolFrame {
+  /** Ask the permission checker again. `false`: refused, and the call's cells say so. */
+  readonly permissionCurrent: (args: ToolArgs) => Promise<boolean>;
   readonly argumentAdmission: PreparedInitialArgumentAdmission | undefined;
   readonly tool: CallStartFacts['tool'];
   readonly resolved: CallStartFacts['resolved'];
@@ -134,9 +136,8 @@ export async function invokeInitialTool(
     callOccurrenceKey: frame.tc.callOccurrenceKey,
   };
   try {
-    // The two refusals share one door: a name nothing holds, and a
-    // name whose offered party cannot answer (9.92.0). Both land as
-    // an errored tool result the model reads, on the same path.
+    // The two refusals share one door: a name nothing holds, and a name whose offered party cannot
+    // answer (9.92.0). Both land as an errored tool result the model reads, on the same path.
     if (!frame.tool) {
       throw new Error(
         frame.resolved.refusal ?? unknownToolResult(frame.tc.name, frame.dispatchRoster(scope)),
@@ -237,6 +238,10 @@ export async function invokeInitialTool(
       frame.outcome.error = true;
       frame.outcome.result = 'This pointer could not be authorized for tool entry.';
       return undefined;
+    }
+    if (frame.execution.waitedSincePermission) {
+      if (!(await frame.permissionCurrent(frame.callArguments.callArgs))) return undefined;
+      throwIfAborted(frame.env.signal);
     }
     const searchDispatch = frame.searchFunnel.dispatch(scope, frame.tool, callTime);
     frame.execution.negativeDispatch =

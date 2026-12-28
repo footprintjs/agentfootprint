@@ -665,7 +665,7 @@ export class Graph extends RunnerBase<GraphInput, GraphOutput, GraphRunValues> {
               status: 'err',
               durationMs: Date.now() - this.runExecution().forScope(scope).context.runStartMs,
             });
-            throw levelFailure(compositionId, levelIndex, missing, nodeErrors);
+            throw levelFailure(scope, compositionId, levelIndex, missing, nodeErrors);
           }
           return undefined;
         },

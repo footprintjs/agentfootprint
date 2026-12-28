@@ -103,6 +103,7 @@ const agent = Agent.create({ provider: llm, model, permissionChecker: policy }) 
 
 - **Visibility — `gatedTools`.** The agent asks its tool provider for the list on every iteration, and the predicate hides a tool before its description is sent. The model cannot be talked into calling a tool it has never been shown, and a rule that depends on conversation state takes effect on the next iteration without rebuilding anything. The predicate receives the [`ToolDispatchContext`](doc:tool-providers) (`iteration`, the active skill, the caller `identity`). If it throws, the error propagates — a broken policy crashes loudly rather than letting tools through.
 - **Execution — `permissionChecker`.** It runs before every `tool.execute()` — of a call the model makes, and of a call one tool makes to another through `ctx.tools.call` (asked with the inner call's own arguments, and recorded under its own id, `<outer call id>#inner-<n>`). Use it for anything the name alone cannot decide: arguments, caller, the calls made so far.
+- **Asked again after a wait.** A permission can be taken back while a call waits: for a person, for a credential, for a rule that answers with a promise. So the checker is asked once more right before the tool starts, about the arguments that will run. A call that waited for nothing is asked about once. A short moment always remains between the last answer and the tool's first line. A tool that must be sure, such as a payment, checks once more itself. If your checker counts calls, count the ones in `sequence`, which holds the calls that ran, and not the questions.
 
 Every execute-time decision emits `agentfootprint.permission.check`, whose `result` is `'allow'`, `'deny'`, `'halt'` or `'gate_open'`, alongside `capability`, `actor`, `target`, `policyRuleId` and `rationale`. A tool hidden by `gatedTools` never reaches the checker, so it produces **no** `permission.check` event. To audit visibility decisions too, log them inside your predicate.
 
@@ -258,7 +259,7 @@ to.
 **The consent URL is a bearer capability.** Its `state` parameter correlates the
 authorization session, so anyone holding the URL can complete the flow. It is delivered
 to the CALLER only — on the pause outcome or on the error object — and never to the
-model, the conversation, the trace or any recording. The error's `message` deliberately
+model, the conversation, the trace, any recording or a recorder of `agent.attach()`. The error's `message` deliberately
 omits it, because a message is the one string that reliably reaches a log line. Printing the
 error, or turning it into JSON, does not show it either; read `error.authorizationUrl` instead.
 The same goes for `error.sessionId`, the provider's id of that sign-in. One event carries that id,

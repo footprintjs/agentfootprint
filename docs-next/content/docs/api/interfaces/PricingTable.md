@@ -4,7 +4,7 @@ title: PricingTable
 
 # Interface: PricingTable
 
-Defined in: [src/provider-contract/types.ts:239](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L239)
+Defined in: [src/provider-contract/types.ts:245](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L245)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/provider-contract/types.ts:239](https://github.com/footprintjs/
 
 > `readonly` **name**: `string`
 
-Defined in: [src/provider-contract/types.ts:240](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L240)
+Defined in: [src/provider-contract/types.ts:246](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L246)
 
 ## Methods
 
@@ -20,7 +20,7 @@ Defined in: [src/provider-contract/types.ts:240](https://github.com/footprintjs/
 
 > **pricePerToken**(`model`, `kind`): `number`
 
-Defined in: [src/provider-contract/types.ts:242](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L242)
+Defined in: [src/provider-contract/types.ts:248](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L248)
 
 USD per ONE token for the given model+kind.
 

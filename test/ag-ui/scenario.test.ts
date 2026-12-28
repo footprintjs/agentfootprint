@@ -26,7 +26,7 @@ import { agUiSse } from '../../src/ag-ui/framing.js';
 import { AG_UI_RUN_FAILED } from '../../src/ag-ui/serializer.js';
 import { AG_UI_TOOL_FAILED } from '../../src/ag-ui/toolResultWords.js';
 import type { AgUiEvent } from '../../src/ag-ui/types.js';
-import { replayThroughClient, runAsAgUi } from './helpers.js';
+import { replayThroughClient, runAsAgUi, withoutServerPart } from './helpers.js';
 
 const only = <T extends AgUiEvent['type']>(events: readonly AgUiEvent[], type: T) =>
   events.filter((e): e is Extract<AgUiEvent, { type: T }> => e.type === type);
@@ -86,7 +86,9 @@ describe('scenario — a full run with a tool call', () => {
     const start = only(run.events, 'TOOL_CALL_START')[0]!;
     const toolStart = run.served.find((e) => e.type === 'agentfootprint.stream.tool_start')!;
     expect(start.metadata?.agentfootprint?.toolCallId).toBe('toolu_01');
-    expect(start.toolCallId).toBe(`ag-1/tool/0/${toolStart.meta.runtimeStageId}`);
+    expect(withoutServerPart(start.toolCallId)).toBe(
+      `ag-1/tool/0/${toolStart.meta.runtimeStageId}`,
+    );
     const [tool] = client.messages.filter((m) => m.role === 'tool');
     expect(tool).toMatchObject({ toolCallId: start.toolCallId });
 

@@ -57,6 +57,7 @@ export async function checkToolPermission(frame: CheckToolPermissionFrame) {
       `change during this run — do not call it again. Continue without it, or say ` +
       `what you are unable to do.]`;
   };
+  frame.execution.waitedSincePermission = false;
   try {
     // Sequence is derived from history at check time (not parallel
     // state) — single source of truth, survives resumeOnError. An inner

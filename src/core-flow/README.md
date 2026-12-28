@@ -187,6 +187,8 @@ Pinned by `test/core-flow/composed-terminal-verdicts.test.ts`: every verdict × 
 
 A missing sign-in (`'tell-model'`) is a verdict without its link and without the provider's session id. The link is a bearer capability, so neither enters state: they wait beside the composition's run (`../core/memberRun.ts` · `signInLinksOf`), and the raised error picks them up there. `Parallel` and `graph()` hand the error on as the `cause` of their own, before the error of any other failed child (`failedChildren`). They also keep the verdict on their own state (`childSignIns`), so they can name it after a pause, without the link.
 
+**The reason of a refusal can be hidden** (`redact` on the member). The report of a `Parallel` or a `graph()` quotes it, in another stage, where the policy's names do not match. The engine hides the text of an error when the stage that throws it read something hidden, or something made from it. So a refused child lands a mark with the KIND of its refusal (`childRefusals`, `landVerdict`), which is hidden when the refusal is, and the report's stage reads it before it throws (`failedChildren`). The caller of a composition that runs by itself still gets the whole error. A composition around it gets the hidden form, as it does from a `Sequence` or from a child that throws. Pinned by `test/core-flow/security/hidden-refusal.test.ts`.
+
 ### Decision 12: a composition's records are covered by its members' redaction
 
 A composition runs its members as subflows of ONE executor, so a member's

@@ -126,6 +126,7 @@ export async function admitMiddlewareCall(
   );
   frame.callArguments.callArgs = chain.args;
   frame.callArguments.chainedArgs = chain.args;
+  if (chain.kind === 'allow' && chain.waited) frame.execution.waitedSincePermission = true;
   // The links were handed the live arguments (a link rewrites by what
   // it hands back, and may have edited them in place): the shared
   // frozen copy is made again from what the chain handed back.

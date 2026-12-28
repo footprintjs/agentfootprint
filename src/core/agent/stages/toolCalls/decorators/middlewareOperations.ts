@@ -1,5 +1,5 @@
 import type { ToolCallsHandlerDeps } from '../contracts/handlerDeps.js';
-import { runToolAfterChain } from '../../../../../tools/runChain.js';
+import { resultRulesOf, runToolAfterChain } from '../../../../../tools/runChain.js';
 import { captureNegativeRefusal, keepNegativeResultOut } from '../../../negativeClaims/capture.js';
 import { servedToModel } from '../../../../../semantics/coverage/read.js';
 import { recordDecisions } from '../../../middleware/ledger.js';
@@ -51,13 +51,13 @@ export function buildToolMiddlewareOperations(
     if (deps.negativeClaimsArmed === true && call.error)
       captureNegativeRefusal(scope, call.toolName, call.result, call.args);
     const served = servedToModel(call.result);
-    const chain = deps.toolMiddleware ?? [];
+    const rules = resultRulesOf(deps.toolMiddleware ?? []);
     // No `onToolResult` hook anywhere in the chain → no walk, no rows, no await
     // beyond the ones this dispatch already made. An agent whose middleware
     // only governs calls is byte-identical to one built before this moment
     // existed.
-    if (!chain.some((mw) => typeof mw.onToolResult === 'function')) return { modelResult: served };
-    const verdict = await runToolAfterChain(chain, {
+    if (rules.length === 0) return { modelResult: served };
+    const verdict = await runToolAfterChain(rules, {
       toolName: call.toolName,
       ...(call.tool?.source !== undefined && { toolSource: call.tool.source }),
       toolCallId: call.toolCallId,

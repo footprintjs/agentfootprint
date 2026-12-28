@@ -4,7 +4,7 @@ import type {
   ToolOutcome,
   ToolResultOutcome,
 } from '../core/agent/middleware/types.js';
-import { runMessageChain, runToolAfterChain, runToolChain } from './runChain.js';
+import { resultRulesOf, runMessageChain, runToolAfterChain, runToolChain } from './runChain.js';
 
 const args = { category: 'sample' };
 const input = {
@@ -98,10 +98,10 @@ describe('middleware answers at the shared walker', () => {
     const returned = { sample: 'value' };
     const next = vi.fn((): ToolResultOutcome => ({ kind: 'allow' }));
     const result = await runToolAfterChain(
-      [
+      resultRulesOf([
         { name: 'later', onToolResult: next },
         { name: 'sample', onToolResult: () => ({ kind: 'unfamiliar' } as ToolResultOutcome) },
-      ],
+      ]),
       { ...input, result: returned },
     );
     expect(next).not.toHaveBeenCalled();

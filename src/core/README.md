@@ -431,6 +431,8 @@ not proof that a call ran or that a host closed it. Local close evidence is
 scoped to the exact ledger identity and request; eviction or restart loses it.
 `answerRecord.ts` makes the record of a pause that takes no decision (a missing
 detail, a sign-in): the same ledger lets that pause be used once.
+`pausedSignInLink.ts` keeps the link of a sign-in question beside the run, so that
+only the caller gets it: the engine reports a question to everyone who watches.
 
 `pauseRecord.ts` provides the position and reason for native pause events.
 `consentRequest.ts`, `agent/resumeAnswer.ts`, and `agent/stages/argumentParties.ts`

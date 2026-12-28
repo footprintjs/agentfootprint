@@ -78,6 +78,11 @@ type ResumedAdmission =
       readonly allowed: true;
       readonly args: ToolArgs;
       readonly permissionCurrent: () => Promise<boolean>;
+      /**
+       * Right before the tool starts: the refusal, when the call waited after the last answer (here on a before-tool
+       * rule, or `waited` by the caller) and the permission checker, asked again, does not allow it any more.
+       */
+      readonly refusedAtEntry: (waited: boolean) => Promise<ResumedCallResult | undefined>;
       readonly matchesPrepared: (args: ToolArgs) => boolean;
     }
   | { readonly allowed: false; readonly refusal: ResumedCallResult };
@@ -287,18 +292,18 @@ export async function recheckResumedCall(
     await askSelection(true);
     return refused({ result: frame.hiddenSelectionRefusal, error: true });
   }
-  const deniedByPolicy = (): ResumedAdmission =>
-    refused({
-      result: outcome.result,
-      error: true,
-      ...(execution.haltContext !== undefined && {
-        halt: {
-          ...execution.haltContext,
-          outer: true as const,
-          call: { toolCallId, toolName, args },
-        },
-      }),
-    });
+  const policyRefusal = (): ResumedCallResult => ({
+    result: outcome.result,
+    error: true,
+    ...(execution.haltContext !== undefined && {
+      halt: {
+        ...execution.haltContext,
+        outer: true as const,
+        call: { toolCallId, toolName, args },
+      },
+    }),
+  });
+  const deniedByPolicy = (): ResumedAdmission => refused(policyRefusal());
   const permissionCurrent = async () => {
     if (permissionChecker !== undefined) {
       await awaitUnder(env.signal, () =>
@@ -365,6 +370,7 @@ export async function recheckResumedCall(
     };
     let chain = await awaitUnder(env.signal, () => runToolChain(middleware, input));
     record(chain.decisions);
+    if (chain.kind !== 'deny' && chain.waited) execution.waitedSincePermission = true;
     if (
       chain.kind === 'ask' &&
       sameArguments(args, chain.args) &&
@@ -373,6 +379,7 @@ export async function recheckResumedCall(
       const next = { ...input, args: chain.args, startIndex: chain.index + 1 };
       chain = await awaitUnder(env.signal, () => runToolChain(middleware, next));
       record(chain.decisions);
+      if (chain.kind !== 'deny' && chain.waited) execution.waitedSincePermission = true;
     }
     if (chain.kind === 'deny') return refused({ result: chain.reason, error: true });
     if (!sameArguments(args, chain.args)) {
@@ -400,10 +407,16 @@ export async function recheckResumedCall(
     );
   if (needsAnotherQuestion) return refuse('second-question', secondQuestion(toolName));
 
+  const refusedAtEntry = async (waited: boolean): Promise<ResumedCallResult | undefined> =>
+    (waited || execution.waitedSincePermission === true) && !(await permissionCurrent())
+      ? policyRefusal()
+      : undefined;
+
   // Only the invocation gets this copy. A tool still receives ordinary
   // arguments, even when the policy views were frozen.
   try {
-    return { allowed: true, args: structuredClone(args), matchesPrepared, permissionCurrent };
+    const copy = structuredClone(args);
+    return { allowed: true, args: copy, matchesPrepared, permissionCurrent, refusedAtEntry };
   } catch {
     return uncopiable();
   }

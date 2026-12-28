@@ -188,6 +188,12 @@ export interface PermissionDecision {
 
 export interface PermissionChecker {
   readonly name: string;
+  /**
+   * May this happen now? Asked before a tool runs, and once more right before it starts when the call waited in
+   * between (for a rule that answers with a promise, a credential, a person): a permission can be taken back
+   * meanwhile. The second question is about the arguments that will run. So one call can be asked about twice.
+   * A checker that counts reads `sequence`, which holds the calls that ran, and does not count its own questions.
+   */
   check(request: PermissionRequest): Promise<PermissionDecision> | PermissionDecision;
   /**
    * Which capabilities BEYOND `'tool_call'` this checker asks to be consulted
@@ -196,9 +202,9 @@ export interface PermissionChecker {
    * `'tool_call'` is always asked and needs no declaration. Everything else is
    * asked only when it appears here AND the other side declares it too:
    *
-   * - a {@link ToolCapability} — asked once per declared capability, per
+   * - a {@link ToolCapability} — asked per declared capability, for each
    *   dispatch of a tool whose `Tool.capabilities` names it, right after
-   *   the `'tool_call'` check allows.
+   *   the `'tool_call'` check allows, so again when that one is asked again.
    * - `'skill_read'` — asked once per skill when the `read_skill` menu is
    *   composed (a refused skill's row disappears from what the model is
    *   offered) and again when the model activates one (a refused activation

@@ -588,6 +588,11 @@ whole conversation, so the adapter never uses it as the id. It rides beside:
 written: it counts every run the process made, and a browser has no business
 learning how many other callers ran.
 
+The page chooses the `runId`, and it may send the same one for every request. So the ids a
+page answers, an interrupt's and a tool call's, also carry a random part from the server, in
+front of the stage execution: `<runId>/interrupt/<n>/<server part>/<runtimeStageId>`. An answer
+to an earlier question then names nothing that waits, and is refused. Treat every id as opaque.
+
 ## Redaction
 
 The adapter reads only the served stream — what every listener receives. Under a

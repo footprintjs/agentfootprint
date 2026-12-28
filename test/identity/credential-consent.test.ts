@@ -251,6 +251,8 @@ describe('3LO consent — the run behaves honestly', () => {
     ).toMatchObject([
       { payload: { toolCallId: 'c1', result: 'allow' } },
       { payload: { toolCallId: 'c1', result: 'allow', phase: 'resume' } },
+      // Asked again after the credential was fetched, right before the tool starts.
+      { payload: { toolCallId: 'c1', result: 'allow', phase: 'resume' } },
     ]);
     const history = (
       h.agent.getSnapshot()?.sharedState as { history?: { role: string; content: string }[] }

@@ -32,8 +32,8 @@ describe('what a refused child leaves on the state of a Parallel or a graph()', 
     });
   });
 
-  it('nothing of any other verdict, whose text the app can hide in its record', () => {
-    expect(landVerdict('a', denied)).toEqual({});
+  it('the kind of any other verdict, and never its text, which the app can hide in its record', () => {
+    expect(landVerdict('a', denied)).toEqual({ childRefusals: { a: 'message-denied' } });
   });
 
   it('is read only for a failed child whose error is unknown', () => {
@@ -53,11 +53,26 @@ describe('what a refused child leaves on the state of a Parallel or a graph()', 
 describe('the report of failed children', () => {
   const known = new Map([['a', { raw: new Error('down') }]]);
 
+  it('reads what the refused children left first, so the engine knows whether to hide it', () => {
+    const scope = scopeOf(landVerdict('a', denied));
+    failedChildren(scope, 'a failed', ['a'], known);
+    expect(scope.reads).toEqual(['childRefusals']);
+  });
+
   it('says when nobody knows why a child failed, also deep in another report', () => {
-    const lost = failedChildren('b failed', ['a', 'b'], known);
-    const outer = failedChildren('the flow failed', ['inner'], new Map([['inner', { raw: lost }]]));
+    const lost = failedChildren(scopeOf({}), 'b failed', ['a', 'b'], known);
+    const outer = failedChildren(
+      scopeOf({}),
+      'the flow failed',
+      ['inner'],
+      new Map([['inner', { raw: lost }]]),
+    );
     for (const report of [lost, outer]) expect(lostAReason(report)).toBe(true);
-    for (const other of [failedChildren('a failed', ['a'], known), new Error('x'), undefined])
+    for (const other of [
+      failedChildren(scopeOf({}), 'a failed', ['a'], known),
+      new Error('x'),
+      undefined,
+    ])
       expect(lostAReason(other)).toBe(false);
   });
 });

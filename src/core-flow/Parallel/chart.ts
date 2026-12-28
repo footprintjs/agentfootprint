@@ -167,6 +167,7 @@ export function buildParallelChart(context: ParallelChartContext): FlowChart {
           .map((id) => `  ${id}: ${branchErrors.get(id)?.message ?? 'unknown error'}`)
           .join('\n');
         throw failedChildren(
+          scope,
           `Parallel '${compositionId}': ${failedRequired.length} required branch(es) failed:\n${details}`,
           failedRequired,
           branchErrors,
@@ -176,6 +177,7 @@ export function buildParallelChart(context: ParallelChartContext): FlowChart {
         .map((id) => `  ${id}: ${branchErrors.get(id)?.message ?? 'unknown error'}`)
         .join('\n');
       throw failedChildren(
+        scope,
         `Parallel '${compositionId}': ${failedIds.length} branch(es) failed:\n${details}\n` +
           `(use .mergeOutcomesWithFn() for tolerant-mode partial-failure handling)`,
         failedIds,

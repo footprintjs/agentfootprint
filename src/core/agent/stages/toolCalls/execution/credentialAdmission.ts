@@ -94,7 +94,10 @@ function refuseStaleIdentity(scope: TypedScope<AgentState>, frame: AdmitToolCred
  */
 export async function admitToolCredential(
   scope: TypedScope<AgentState>,
-  deps: Pick<ToolCallsHandlerDeps, 'noteMissingSignIn' | 'permissionChecker' | 'toolMiddleware'>,
+  deps: Pick<
+    ToolCallsHandlerDeps,
+    'noteMissingSignIn' | 'permissionChecker' | 'toolMiddleware' | 'withholdLink'
+  >,
   frame: AdmitToolCredentialFrame,
 ) {
   if (refuseStaleIdentity(scope, frame)) return undefined;
@@ -187,8 +190,9 @@ export async function admitToolCredential(
         // object becomes the checkpoint's pauseData, and standingAgent's
         // describePause hands it to the caller as `PendingAsk`.
         // `CONSENT_PAUSE_KEY` is what lets `pause.request` withhold
-        // the URL from the event stream by name.
-        return signInQuestion(
+        // the URL from the event stream by name. The engine reports this
+        // object too, so the URL itself waits beside the run.
+        const question = signInQuestion(
           { toolCallId: frame.tc.id, toolName: frame.tc.name },
           {
             service: frame.need.credential,
@@ -196,6 +200,7 @@ export async function admitToolCredential(
             sessionId: cred.sessionId,
           },
         );
+        return deps.withholdLink?.(question) ?? question;
       }
       // `'tell-model'`: the model reads a refusal naming the service
       // and never the URL, and may route around the block. The turn

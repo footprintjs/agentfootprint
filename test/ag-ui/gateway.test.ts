@@ -39,6 +39,7 @@ import type { AgUiRequestReader, AgUiTurnRequest } from '../../src/ag-ui/request
 import type { AgUiEvent } from '../../src/ag-ui/types.js';
 import { gatewayEnvelope, gatewayReader } from '../../examples/deploy/ag-ui-gateway.js';
 import { defaultWire } from './fixtures/defaultWireScenario.js';
+import { withoutServerPart } from './helpers.js';
 
 /** The app's binder: the signed-in user rides a header the app verified; the key is theirs. */
 const byUser: ThreadBinder = {
@@ -112,13 +113,16 @@ describe('1 — the default composition is byte-identical', () => {
     const golden = JSON.parse(
       readFileSync(new URL('./fixtures/default-wire.golden.json', import.meta.url), 'utf8'),
     ) as unknown[];
-    const replayed = await defaultWire(true);
+    const wire = await defaultWire(true);
+    // The capture is older than the server-made part of the ids a page answers: everything else is byte for byte.
+    const replayed = withoutServerPart(wire);
+    expect(replayed).not.toEqual(wire);
     expect(replayed.map((e) => e.label)).toEqual(golden.map((e) => (e as { label: string }).label));
     expect(replayed).toEqual(golden);
   });
 
   it('pins the complete wire with the default answer assessment', async () => {
-    const replies = await defaultWire(false);
+    const replies = withoutServerPart(await defaultWire(false));
     const turn = replies.find((reply) => reply.label === 'turn')!;
     expect(turn.body).not.toContain('Let me check.');
     const deltas = turn.body

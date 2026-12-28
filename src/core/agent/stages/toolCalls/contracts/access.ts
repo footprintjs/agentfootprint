@@ -11,6 +11,7 @@ import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../../../types.js';
 import type { MissingSignIn } from '../../../missingSignIn.js';
 import type { SignInLink } from '../../../../memberRun.js';
+import type { SignInQuestion } from '../../../../signInStillOpen.js';
 
 /** The access dependencies of the existing tool-call stage. */
 export interface ToolAccessPort {
@@ -87,6 +88,13 @@ export interface ToolAccessPort {
     scope: TypedScope<AgentState>,
     record: Omit<MissingSignIn, 'id'> & SignInLink,
   ) => void;
+  /**
+   * The sign-in question as the stage returns it: without its link, which the runner puts back for the caller. Whatever
+   * a stage returns to pause is reported to everyone who watches the run (`core/pausedSignInLink.ts`).
+   *
+   * @internal
+   */
+  readonly withholdLink?: (question: SignInQuestion) => SignInQuestion;
   /**
    * The host's own context for the inputs layer's batch ask
    * (`AgentOptions.argumentAskContext`) — called when an ask is built, its
