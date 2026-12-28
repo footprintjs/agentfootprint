@@ -222,3 +222,20 @@ describe.each(Object.entries(REFUSED))('%s, whose reason the app hides', (_what,
     });
   });
 });
+
+describe('the mark of a refused member', () => {
+  const readsOfTheMark = (kept: Record<string, unknown[]>) =>
+    kept.recorder!.filter((event) => (event as { key?: unknown }).key === 'childRefusals');
+
+  it('is not read by a merge when no member failed', async () => {
+    const { ended, kept } = await runOnce(tolerant(plain('x')));
+    expect(ended).toBe('went on');
+    expect(readsOfTheMark(kept)).toEqual([]);
+  });
+
+  it('is read by a merge that goes on without the member', async () => {
+    const { ended, kept } = await runOnce(tolerant(REFUSED['a denied answer'].build({}) as never));
+    expect(ended).toBe('went on');
+    expect(readsOfTheMark(kept)).not.toEqual([]);
+  });
+});

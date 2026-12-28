@@ -11,8 +11,9 @@ import type { ResumedPolicyHalt } from '../contracts/operations/resumedInvocatio
 import { bindToolSecurityEvents } from '../../../toolSecurityEvents.js';
 
 /**
- * What the engine is told when a permission stops the run. It hands this text to every recorder as it is (`onBreak`),
- * so it names the stop and not the reason. The reason is on state (`policyHaltReason`), where `redact` can hide it.
+ * What the engine is told when a permission stops the run. Every recorder gets this text (`onBreak`), and `redact` can
+ * name the reason without the engine finding it there. So the text names the stop. The reason is on state
+ * (`policyHaltReason`).
  */
 export const POLICY_HALT_STOP = 'policy-halt';
 

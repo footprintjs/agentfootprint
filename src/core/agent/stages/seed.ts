@@ -433,7 +433,7 @@ function buildSeedBody(
       scope.messageDeniedPhase = 'input';
       scope.messageDeniedBy = verdict.middleware;
       // Stops the chart here: no injections, no slots, no LLM call. The boundary turns these flags into a
-      // MessageDeniedError. Every recorder gets the text of the stop as it is, so it never quotes the reason.
+      // MessageDeniedError. Every recorder gets the text of the stop, so it does not quote the reason.
       // No turn anchoring on this path: a denied message never reaches the
       // memory subflows, so nothing will be written under this turn and the
       // store call would be spent on a question nothing asks.

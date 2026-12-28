@@ -223,3 +223,45 @@ it('after a person’s answer the before-tool rules get the reference too', asyn
   expect(seen.ran).toHaveLength(1);
   expect(shown).toEqual([expect.stringMatching(/^art_/)]);
 });
+
+describe('a before-tool rule that edits its arguments after it answered', () => {
+  /** Adds a second reference, and keeps the object that it handed back. */
+  const keeps = () => {
+    const held: Record<string, unknown> = {};
+    const rule: ToolMiddleware = {
+      name: 'keeps',
+      onToolCall: ({ toolName, args }) => {
+        if (toolName !== 'report') return allow();
+        const own = args as { dataset: unknown };
+        return allow(Object.assign(held, own, { second: own.dataset }), 'the same rows twice');
+      },
+    };
+    return { held, rule };
+  };
+  const twoReferences = {
+    inputSchema: {
+      type: 'object',
+      properties: {
+        dataset: { type: 'string' },
+        second: { type: 'string' },
+        to: { type: 'string' },
+      },
+      required: ['dataset'],
+    },
+    wants: { dataset: 'rows', second: 'rows' },
+  };
+
+  it.each(['load', 'credential'] as const)(
+    'changes neither the question nor the data: during the %s',
+    async (moment) => {
+      const { held, rule } = keeps();
+      const { seen, during, run } = world({ rules: [rule], tool: { ...twoReferences, ...NEEDS } });
+      during[moment] = () => Object.assign(held, { dataset: '[edited]', second: '[edited]' });
+      await run();
+      expect(seen.ran).toEqual([{ dataset: ROWS, second: ROWS, to: 'Ana' }]);
+      const reference = expect.stringMatching(/^art_/);
+      expect(seen.asked.at(-1)).toEqual({ dataset: reference, second: reference, to: 'Ana' });
+      expect(seen.asked).toHaveLength(2);
+    },
+  );
+});

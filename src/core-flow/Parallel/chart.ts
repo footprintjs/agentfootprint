@@ -217,7 +217,7 @@ export function buildParallelChart(context: ParallelChartContext): FlowChart {
         merged = await mergeWithLLM(scope, merge.opts, results);
       } else {
         // Tolerant-mode: synthesize BranchOutcome map for the consumer.
-        readRefusalMarks(scope);
+        if (failedIds.length > 0) readRefusalMarks(scope);
         const outcomes: Record<string, BranchOutcome> = {};
         for (const b of branches) {
           if (Object.hasOwn(results, b.id)) {
