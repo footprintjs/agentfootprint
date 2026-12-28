@@ -4,6 +4,7 @@ import { compactionMeter } from '../../recorders/core/CompactionMeter.js';
 import type { LLMMessage } from '../../provider-contract/types.js';
 import type { RunnerEntry } from '../runnerExecution.js';
 import type { RunCheckpointTracker } from '../runCheckpoint.js';
+import { saveMissingSignIns } from './missingSignInCheckpoint.js';
 import type { AgentRunValues } from './runValues.js';
 
 /** One native component leg's working observers; never an Agent-wide listener. */
@@ -127,7 +128,10 @@ function observeCheckpoint(tracker: RunCheckpointTracker, type: string, payload:
     case 'agentfootprint.agent.iteration_end': {
       const p = payload as { iterIndex?: number; history?: ReadonlyArray<unknown> } | undefined;
       if (typeof p?.iterIndex === 'number') tracker.lastCompletedIteration = p.iterIndex;
-      if (Array.isArray(p?.history)) tracker.history = p.history as readonly LLMMessage[];
+      if (Array.isArray(p?.history)) {
+        tracker.history = p.history as readonly LLMMessage[];
+        saveMissingSignIns(tracker);
+      }
       tracker.inFlightIteration = undefined;
       tracker.inFlightPhase = undefined;
       return;

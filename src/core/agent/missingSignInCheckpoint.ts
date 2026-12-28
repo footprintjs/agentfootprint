@@ -10,30 +10,57 @@
  *    turn, and a new turn misses nothing yet.
  *  - The fact, never the link or the provider's session id: state has neither, so a saved run cannot leak them.
  *
- * It is the run's own list at the moment it stopped, so a sign-in that a COMPLETED pass missed, and that no call got
- * since, is always in it. The pass that crashed is not in the saved conversation. What that pass missed or got is in
- * the list too, except under `reactMode: 'dynamic-whole-pass'`, where a pass hands its state on only when it ends.
+ * The saved conversation ends with the last pass that was completed, so the list must not say less than that
+ * conversation does. It has every sign-in that was missing when that pass ended, also when the pass that crashed got it:
+ * the model does not read of that, and it can call the tool again. It also has what the pass that crashed missed.
+ * The list is state, but the state of a pass that was cut off cannot always be read (`reactMode: 'dynamic-whole-pass'`).
+ * So the run keeps a copy beside it, in its checkpoint tracker ({@link TrackedSignIns}).
  */
 import { readOwnList } from '../../lib/boundedJson.js';
 import { MAX_ENTERED_TOOL_CALLS } from './honesty/enteredToolCalls.js';
 import type { MissingSignIn } from './missingSignIn.js';
 import { isRecord } from './recordedCalls/record.js';
-import type { AgentState } from './types.js';
 
 /** One per service, and each needed a call. */
 const MAX_MISSING_SIGN_INS = MAX_ENTERED_TOOL_CALLS;
 const FIELDS = ['id', 'service', 'tool', 'iteration'] as const;
 
-/** What the state of a failing run still misses, detached. `undefined` when nothing is missing. */
-export function missingSignInsFrom(state: unknown): readonly MissingSignIn[] | undefined {
-  const noted = isRecord(state) ? (state as Partial<AgentState>).missingSignIns : undefined;
-  if (noted === undefined || noted.length === 0) return undefined;
-  return noted
-    .slice(0, MAX_MISSING_SIGN_INS)
-    .map(({ id, service, tool, iteration }) => ({ id, service, tool, iteration }));
+/** What a run misses, as its checkpoint needs it. */
+export interface TrackedSignIns {
+  /** At this moment. */
+  readonly now: readonly MissingSignIn[];
+  /** When the last completed pass ended, which is where the saved conversation ends. */
+  readonly saved: readonly MissingSignIn[];
 }
 
-/** The same list read off a STORED checkpoint, detached. A list that is damaged is refused, never skipped. */
+interface Tracker {
+  missingSignIns?: TrackedSignIns;
+}
+
+/** The list of the run changed (`missingSignIn.ts`). */
+export function trackMissingSignIns(
+  tracker: Tracker | undefined,
+  missing: readonly MissingSignIn[],
+): void {
+  if (tracker === undefined) return;
+  const now = missing.map(({ id, service, tool, iteration }) => ({ id, service, tool, iteration }));
+  tracker.missingSignIns = { now, saved: tracker.missingSignIns?.saved ?? [] };
+}
+
+/** A pass was completed, and its conversation is saved. */
+export function saveMissingSignIns(tracker: Tracker): void {
+  const now = tracker.missingSignIns?.now;
+  if (now !== undefined) tracker.missingSignIns = { now, saved: now };
+}
+
+/** The list for the checkpoint of a run that crashed, one row for each service. `undefined` when nothing is missing. */
+export function missingSignInsOf(tracker: Tracker): readonly MissingSignIn[] | undefined {
+  const { now, saved } = tracker.missingSignIns ?? { now: [], saved: [] };
+  const rows = new Map([...saved, ...now].map((one) => [one.service, one]));
+  return rows.size === 0 ? undefined : [...rows.values()].slice(0, MAX_MISSING_SIGN_INS);
+}
+
+/** The list read off a STORED checkpoint, detached. A list that is damaged is refused, never skipped. */
 export function admitMissingSignIns(checkpoint: object): readonly MissingSignIn[] | undefined {
   const field = Object.getOwnPropertyDescriptor(checkpoint, 'missingSignIns');
   if (field === undefined ? !('missingSignIns' in checkpoint) : isAbsent(field)) return undefined;

@@ -116,8 +116,8 @@ export interface AgentRunCheckpoint {
   /** Bounded, private tool proof from the failed request, used only by `resumeOnError`. */
   readonly toolTurnEvidence?: import('./agent/recordedCalls/toolTurnCheckpoint.js').ToolTurnEvidence;
   /**
-   * The sign-ins the failed request still missed under `onAuthorizationRequired: 'tell-model'`: the service, the tool
-   * and the pass, never the link. Used only by `resumeOnError`, which then ends with `CredentialConsentRequiredError`
+   * The sign-ins that were missing under `onAuthorizationRequired: 'tell-model'` where `history` ends, and those that
+   * the failed pass missed: the service, the tool and the pass, never the link. Used only by `resumeOnError`, which then ends with `CredentialConsentRequiredError`
    * instead of an answer, unless a call gets the sign-in after all. Absent when none is missing, and an optional field
    * is no format change: a runtime that does not know it ignores it.
    */

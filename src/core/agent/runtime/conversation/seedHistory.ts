@@ -66,7 +66,7 @@ export interface PendingResumeHistory {
    */
   readonly turn?: number;
   readonly toolTurnEvidence?: ToolTurnEvidence;
-  /** The sign-ins the failed request still missed (`missingSignInCheckpoint.ts`). */
+  /** The sign-ins the failed request missed (`missingSignInCheckpoint.ts`). */
   readonly missingSignIns?: AgentState['missingSignIns'];
   readonly previousCodeExecutionReceipt?: import('../../scripts/executionEvidence.js').CompletedCodeExecutionReceipt;
   readonly requestReplay?: RequestReplayValue;

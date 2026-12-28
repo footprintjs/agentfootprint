@@ -313,7 +313,7 @@ export function composeToolCallOperations(deps: ToolCallsHandlerDeps) {
     resolveTool,
     resolveCredentialAndExecute,
     decline: (scope, declined) =>
-      declineSignIn(scope, decisionLedger, declined, deps.resources?.answer),
+      declineSignIn(scope, deps, decisionLedger, declined, deps.resources?.answer),
     goOn: (scope) =>
       goOnFromSignIn(
         scope,

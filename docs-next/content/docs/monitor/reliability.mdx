@@ -209,6 +209,7 @@ async function processRefund(message: string, sessionId: string) {
 // Worker that drains the queue (separate process, fresh container, hours later)
 async function resumeWorker(sessionId: string) {
   const checkpoint = await checkpointStore.get(sessionId);
+  // A CredentialConsentRequiredError from here needs a person. Do not put it back in the queue.
   return await agent.resumeOnError(checkpoint);
 }
 ```

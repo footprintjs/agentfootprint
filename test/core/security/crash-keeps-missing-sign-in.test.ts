@@ -137,7 +137,7 @@ describe.each(modes)('after a crash, reactMode %s', (mode) => {
     await expectSignInMissing(retry, { service: 'bank', authorizationUrl: link(2) });
   });
 
-  it('a later pass, and a second crash, keep every missing sign-in', async () => {
+  it('a later pass, and more crashes, keep every missing sign-in', async () => {
     const world = newWorld();
     const first = await crash(world, mode, [['look_up'], ['other']]);
     expect(first.missingSignIns).toMatchObject([{ service: 'bank', iteration: 1 }]);
@@ -145,6 +145,11 @@ describe.each(modes)('after a crash, reactMode %s', (mode) => {
       agentFor(world, mode, [['ship'], 'model down']).resumeOnError(first),
     );
     expect(second.missingSignIns).toMatchObject([{ service: 'bank' }, { service: 'shop' }]);
+
+    const third = await savedAfter(
+      agentFor(world, mode, [['other'], 'model down']).resumeOnError(second),
+    );
+    expect(third.missingSignIns).toEqual(second.missingSignIns);
 
     // One of the two is not enough.
     world.signedIn = ['bank'];
@@ -177,17 +182,44 @@ describe.each(modes)('after a crash, reactMode %s', (mode) => {
     expect(await agentFor(world, mode, ['answer']).resumeOnError(again)).toContain('all done');
   });
 
-  it('a pass that is cut off keeps what the passes before it missed', async () => {
+  it('a pass that is cut off keeps what the passes before it missed, and what it missed itself', async () => {
     const [world, stop] = [newWorld(), new AbortController()];
     const run = agentFor(world, mode, [['look_up'], ['ship', 'stop'], 'answer'], stop);
     const saved = await savedAfter(run.run({ message: 'go' }, { signal: stop.signal }));
     expect(saved.lastCompletedIteration).toBe(1);
-    expect(saved.missingSignIns?.[0]).toMatchObject({ service: 'bank', iteration: 1 });
-    // The pass that was cut off is not in the saved conversation. Only this mode leaves out what it missed, too.
-    expect(saved.missingSignIns).toHaveLength(mode === 'dynamic-whole-pass' ? 1 : 2);
-    await expectSignInMissing(agentFor(world, mode, ['answer']).resumeOnError(saved), {
-      service: 'bank',
-    });
+    expect(saved.missingSignIns).toMatchObject([
+      { service: 'bank', iteration: 1 },
+      { service: 'shop', iteration: 2 },
+    ]);
+    const retry = agentFor(world, mode, ['answer']).resumeOnError(saved);
+    await expectSignInMissing(retry, { service: 'bank' });
+  });
+
+  it.each(['agentfootprint.stream.tool_end', 'agentfootprint.agent.iteration_end'] as const)(
+    'a listener that stops the run on %s does not lose it: the pass is saved, and so is the sign-in',
+    async (event) => {
+      const [world, stop] = [newWorld(), new AbortController()];
+      const agent = agentFor(world, mode, [['look_up'], 'answer']);
+      agent.on(event, () => stop.abort(new Error('one step only')));
+      const saved = await savedAfter(agent.run({ message: 'go' }, { signal: stop.signal }));
+      expect(saved.lastCompletedIteration).toBe(1);
+      expect(JSON.stringify(saved.history)).toContain('authorization required');
+      const retry = agentFor(world, mode, ['answer']).resumeOnError(saved);
+      await expectSignInMissing(retry, { service: 'bank', authorizationUrl: '' });
+    },
+  );
+
+  it('a sign-in that only the pass that was cut off got is still missing in the saved conversation', async () => {
+    const [world, stop] = [newWorld(), new AbortController()];
+    const agent = agentFor(world, mode, [['look_up'], ['look_up', 'stop'], 'answer'], stop);
+    agent.on('agentfootprint.agent.iteration_end', () => (world.signedIn = ['bank']));
+    const saved = await savedAfter(agent.run({ message: 'go' }, { signal: stop.signal }));
+    expect(saved.lastCompletedIteration).toBe(1);
+    expect(saved.missingSignIns).toMatchObject([{ service: 'bank', iteration: 1 }]);
+    const only = agentFor(world, mode, ['answer']).resumeOnError(saved);
+    await expectSignInMissing(only, { service: 'bank' });
+    const calls = agentFor(world, mode, [['look_up'], 'answer']).resumeOnError(saved);
+    expect(await calls).toContain('all done');
   });
 });
 

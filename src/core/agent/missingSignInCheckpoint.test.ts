@@ -1,34 +1,73 @@
 import { describe, expect, it } from 'vitest';
 
 import type { MissingSignIn } from './missingSignIn.js';
-import { admitMissingSignIns, missingSignInsFrom } from './missingSignInCheckpoint.js';
+import {
+  admitMissingSignIns,
+  missingSignInsOf,
+  saveMissingSignIns,
+  trackMissingSignIns,
+  type TrackedSignIns,
+} from './missingSignInCheckpoint.js';
 
 const bank: MissingSignIn = { id: 'one', service: 'bank', tool: 'look_up', iteration: 1 };
 const shop: MissingSignIn = { id: 'two', service: 'shop', tool: 'pay', iteration: 2 };
 const many = (n: number) => Array.from({ length: n }, (_, i) => ({ ...bank, id: String(i) }));
 
 describe('what a crash saves', () => {
-  it('nothing, when no sign-in is missing', () => {
-    for (const state of [
-      undefined,
-      null,
-      {},
-      { missingSignIns: [] },
-      { missingSignIns: undefined },
-    ])
-      expect(missingSignInsFrom(state)).toBeUndefined();
+  const tracked = (): { missingSignIns?: TrackedSignIns } => ({});
+
+  it('nothing, when no sign-in is or was missing', () => {
+    const tracker = tracked();
+    expect(missingSignInsOf(tracker)).toBeUndefined();
+    saveMissingSignIns(tracker);
+    expect(tracker).toEqual({});
+    trackMissingSignIns(tracker, []);
+    saveMissingSignIns(tracker);
+    expect(missingSignInsOf(tracker)).toBeUndefined();
   });
 
-  it('every missing sign-in, as a copy, with its four fields and no other', () => {
-    const state = { missingSignIns: [{ ...bank, authorizationUrl: 'https://SECRET' }, shop] };
-    const saved = missingSignInsFrom(state)!;
-    expect(saved).toEqual([bank, shop]);
-    state.missingSignIns[1] = bank;
-    expect(saved).toEqual([bank, shop]);
+  it('what the completed passes missed, and what the pass that crashed missed', () => {
+    const tracker = tracked();
+    trackMissingSignIns(tracker, [bank]);
+    expect(missingSignInsOf(tracker)).toEqual([bank]);
+    saveMissingSignIns(tracker);
+    trackMissingSignIns(tracker, [bank, shop]);
+    expect(missingSignInsOf(tracker)).toEqual([bank, shop]);
+  });
+
+  it('a sign-in is over when the pass that got it is completed, not before', () => {
+    const tracker = tracked();
+    trackMissingSignIns(tracker, [bank, shop]);
+    saveMissingSignIns(tracker);
+    trackMissingSignIns(tracker, [shop]);
+    expect(missingSignInsOf(tracker)).toEqual([bank, shop]);
+    saveMissingSignIns(tracker);
+    expect(missingSignInsOf(tracker)).toEqual([shop]);
+  });
+
+  it('one row for each service, the latest call in the first place', () => {
+    const tracker = tracked();
+    trackMissingSignIns(tracker, [bank, shop]);
+    saveMissingSignIns(tracker);
+    const again = { ...bank, id: 'three', iteration: 3 };
+    trackMissingSignIns(tracker, [again, shop]);
+    expect(missingSignInsOf(tracker)).toEqual([again, shop]);
+  });
+
+  it('copies, with the four fields and no other', () => {
+    const tracker = tracked();
+    const list = [{ ...bank, authorizationUrl: 'https://SECRET' }];
+    trackMissingSignIns(tracker, list);
+    list[0]!.service = 'changed';
+    expect(missingSignInsOf(tracker)).toEqual([bank]);
   });
 
   it('never more than it will read back', () => {
-    const saved = missingSignInsFrom({ missingSignIns: many(2_000) })!;
+    const tracker = tracked();
+    const rows = many(2_000).map((row) => ({ ...row, service: row.id }));
+    trackMissingSignIns(tracker, rows);
+    const saved = missingSignInsOf(tracker)!;
+    expect(saved).toHaveLength(1_024);
     expect(admitMissingSignIns({ missingSignIns: saved })).toEqual(saved);
   });
 });

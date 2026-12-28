@@ -55,6 +55,7 @@ export type ResumedInvocationDeps = Pick<
   | 'permissionChecker'
   | 'toolMiddleware'
   | 'noteMissingSignIn'
+  | 'signInIsOver'
   | 'leaveSignInOpen'
   | 'time'
   | 'negativeClaimsArmed'

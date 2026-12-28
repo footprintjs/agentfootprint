@@ -22,6 +22,7 @@ import type { TypedScope } from 'footprintjs';
 import { CredentialConsentRequiredError } from '../../identity/CredentialConsentRequiredError.js';
 import { signInLinksOf, type SignInLink, type SignInLinks } from '../memberRun.js';
 import type { RunnerScopeValues } from '../runnerExecution.js';
+import { trackMissingSignIns } from './missingSignInCheckpoint.js';
 import type { AgentRunValues } from './runValues.js';
 import type { AgentState } from './types.js';
 
@@ -65,18 +66,24 @@ export function noteMissingSignIn(
   const noted = signInIsMissing(scope) ? [...(scope.missingSignIns ?? [])] : [];
   const at = noted.findIndex((one) => one.service === missing.service);
   noted.splice(at < 0 ? noted.length : at, 1, missing);
-  scope.missingSignIns = noted;
+  writeMissing(scope, run, noted);
 }
 
 /**
  * The sign-in for `service` is not missing any more: the provider issued a credential, or the person was asked for that
  * sign-in and said no. A "no" to another question, such as a check-in, is no answer to it.
  */
-export function signInIsOver(scope: Scope, service: string): void {
+export function signInIsOver(scope: Scope, run: AgentRun, service: string): void {
   if (!signInIsMissing(scope)) return;
   const noted = scope.missingSignIns ?? [];
   const left = noted.filter((one) => one.service !== service);
-  if (left.length < noted.length) scope.missingSignIns = left;
+  if (left.length < noted.length) writeMissing(scope, run, left);
+}
+
+/** Every change of the list. A run that crashes needs it beside the state too (`missingSignInCheckpoint.ts`). */
+function writeMissing(scope: Scope, run: AgentRun, missing: readonly MissingSignIn[]): void {
+  scope.missingSignIns = missing;
+  trackMissingSignIns(run.value.checkpointTracker, missing);
 }
 
 /** The first sign-in that a turn misses, read off the state its chart ended with. */

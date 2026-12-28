@@ -81,7 +81,11 @@ import { AGENT_CHECKPOINT_VERSION } from './runCheckpointTypes.js';
 import { markLegacySkillListings } from '../security/skillListingHistory.js';
 import { priorDisputes, savedDisputes } from './agent/findings/prior.js';
 import { validateCheckpointLedger } from './checkpointLedger.js';
-import { admitMissingSignIns, missingSignInsFrom } from './agent/missingSignInCheckpoint.js';
+import {
+  admitMissingSignIns,
+  missingSignInsOf,
+  type TrackedSignIns,
+} from './agent/missingSignInCheckpoint.js';
 import {
   admitRequestReplayCheckpoint,
   captureRequestReplayCheckpoint,
@@ -375,6 +379,8 @@ export interface RunCheckpointTracker {
   replayRetirements?: readonly ReplayRetirement[];
   /** Updated on every `agentfootprint.agent.iteration_end`. */
   lastCompletedIteration: number;
+  /** What the run misses now, and what it missed when `history` was updated. */
+  missingSignIns?: TrackedSignIns;
   /** Set when an iteration begins (used to attribute the failure
    *  phase if we throw before the next iteration_end). */
   inFlightIteration?: number;
@@ -438,7 +444,7 @@ export function buildCheckpoint(
   const placedTickets = ticketsStillServed(placed, history);
   const innerCallPolicyArgs = innerCallPolicyFor(state, history);
   const toolTurnEvidence = toolTurnEvidenceFrom(state);
-  const missingSignIns = missingSignInsFrom(state);
+  const missingSignIns = missingSignInsOf(tracker);
   const requestReplay = captureRequestReplayCheckpoint(state, history);
   return {
     version: AGENT_CHECKPOINT_VERSION,
