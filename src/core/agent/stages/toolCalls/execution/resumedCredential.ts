@@ -5,7 +5,6 @@ import type { Credential } from '../../../../../identity/types.js';
 import type { ToolCallsHandlerDeps } from '../contracts/handlerDeps.js';
 import type { ToolCredentialsOperations } from '../contracts/operations/credentials.js';
 import type { ToolSecurityEmitter } from '../../../toolSecurityEvents.js';
-import { signInIsOver } from '../../../missingSignIn.js';
 import { modelRefusal, type ConsentRequest } from '../../../../../identity/consent.js';
 import { signInQuestion } from '../../../../signInStillOpen.js';
 import { errorClassOf } from '../decorators/reportingCredentials.js';
@@ -33,7 +32,7 @@ export interface WaitingSignIn {
  */
 export async function resumedCredential(
   scope: TypedScope<AgentState>,
-  deps: Pick<ToolCallsHandlerDeps, 'noteMissingSignIn' | 'leaveSignInOpen'>,
+  deps: Pick<ToolCallsHandlerDeps, 'noteMissingSignIn' | 'signInIsOver' | 'leaveSignInOpen'>,
   credentialsIn: ToolCredentialsOperations['credentialsIn'],
   tool: Tool,
   toolName: string,
@@ -70,7 +69,7 @@ export async function resumedCredential(
         kind: cred.credential.kind,
         ...(cred.expiresAt !== undefined && { expiresAt: cred.expiresAt }),
       });
-      signInIsOver(scope, service);
+      deps.signInIsOver?.(scope, service);
       return { ok: true, credential: cred.credential };
     }
     emitSecurity('agentfootprint.credential.authorization_required', {

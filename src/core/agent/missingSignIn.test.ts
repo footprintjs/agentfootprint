@@ -94,18 +94,31 @@ describe('which sign-ins are missing', () => {
 
   it('a sign-in that is over takes only its own service off', () => {
     const scope = scopeOf({ missingSignIns: [bank, shop] });
-    signInIsOver(scope, 'bank');
+    signInIsOver(scope, runOf(), 'bank');
     expect(scope.missingSignIns).toEqual([shop]);
-    signInIsOver(scope, 'shop');
+    signInIsOver(scope, runOf(), 'shop');
     expect(signInIsMissing(scope)).toBe(false);
     expect(missingSignInVerdict(scope)).toBeUndefined();
   });
 
   it('writes nothing in a turn that never missed one', () => {
     const scope = scopeOf();
-    signInIsOver(scope, 'bank');
+    signInIsOver(scope, runOf(), 'bank');
     expect(scope).toEqual({});
     expect(missingSignInVerdict(scope)).toBeUndefined();
+  });
+
+  it('a run that can crash keeps the same list beside the state', () => {
+    const [scope, run] = [scopeOf(), runOf(true)];
+    const tracker = { runId: 'r', originalInput: { message: '' }, history: [], lastCompletedIteration: 0 }; // prettier-ignore
+    run.value.checkpointTracker = tracker;
+    noteMissingSignIn(scope, run, { ...bankCall, ...signIn(1) });
+    noteMissingSignIn(scope, run, { ...shopCall, ...signIn(2) });
+    expect(tracker).toMatchObject({ missingSignIns: { now: scope.missingSignIns, saved: [] } });
+    expect(JSON.stringify(tracker)).not.toContain('SECRET');
+    signInIsOver(scope, run, 'bank');
+    expect(tracker).toMatchObject({ missingSignIns: { now: scope.missingSignIns, saved: [] } });
+    expect(scope.missingSignIns).toMatchObject([shopCall]);
   });
 });
 

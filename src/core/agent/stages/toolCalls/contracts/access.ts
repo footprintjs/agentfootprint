@@ -87,6 +87,8 @@ export interface ToolAccessPort {
     scope: TypedScope<AgentState>,
     record: Omit<MissingSignIn, 'id'> & SignInLink,
   ) => void;
+  /** The sign-in for `service` is not missing any more (`missingSignIn.ts`). @internal */
+  readonly signInIsOver?: (scope: TypedScope<AgentState>, service: string) => void;
   /**
    * The host's own context for the inputs layer's batch ask
    * (`AgentOptions.argumentAskContext`) — called when an ask is built, its

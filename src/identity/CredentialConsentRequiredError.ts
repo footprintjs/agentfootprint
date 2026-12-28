@@ -1,6 +1,6 @@
 /**
- * CredentialConsentRequiredError — typed error thrown by `run()` and `resume()`
- * when a turn finished while a tool's DECLARED credential was never obtained,
+ * CredentialConsentRequiredError — typed error thrown by `run()`, `resume()` and
+ * `resumeOnError()` when a turn finished while a tool's DECLARED credential was never obtained,
  * because the model was told instead of the run pausing
  * (`onAuthorizationRequired: 'tell-model'`). An agent that runs by itself
  * throws it, and so does every flow the agent is a step of, before the flow's
@@ -78,10 +78,10 @@ export class CredentialConsentRequiredError extends Error {
     // a capability out of logs.
     super(
       `Authorization required for '${ctx.service}' (tool='${ctx.tool}', ` +
-        `iteration=${ctx.iteration}). The tool did not run. ` +
+        `iteration=${ctx.iteration}). That call did not run. ` +
         (ctx.authorizationUrl !== ''
           ? `Read \`error.authorizationUrl\` to send the person to consent.`
-          : `The consent URL is not known here: a saved pause does not keep it. A new run gets a new one.`),
+          : `The consent URL is not known here: a saved run does not keep it. A new run gets a new one.`),
     );
     this.name = 'CredentialConsentRequiredError';
     this.service = ctx.service;
@@ -92,9 +92,10 @@ export class CredentialConsentRequiredError extends Error {
 
   /**
    * The 3LO consent URL. A BEARER CAPABILITY — see the class note. Empty when
-   * it is not known any more: a saved pause does not keep it, so a run that
-   * paused for another question after the block ends without it. A new run gets
-   * a new one.
+   * it is not known any more: a saved run does not keep it, so a run that
+   * paused for another question after the block, or that crashed and went on
+   * with `resumeOnError`, ends without it, unless the sign-in was asked for
+   * again. A new run gets a new one.
    */
   get authorizationUrl(): string {
     return signIns.get(this)?.authorizationUrl ?? '';

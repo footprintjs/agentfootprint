@@ -30,9 +30,9 @@ import {
 } from '../../../../consentRequest.js';
 import { declinedResult } from '../../../../checkin.js';
 import { ResumeDecisionError, type ResumeRefusalGate } from '../../../../pause.js';
-import { signInIsOver } from '../../../missingSignIn.js';
 import { refuseKnownSpent } from '../../../resumeAnswer.js';
 import type { AgentState } from '../../../types.js';
+import type { ToolCallsHandlerDeps } from '../contracts/handlerDeps.js';
 import type { ResumedCallResult } from '../contracts/operations/resumedInvocation.js';
 
 type OnceOnlyGate = Extract<ResumeRefusalGate, 'input' | 'credential'>;
@@ -127,13 +127,14 @@ export function readSignInDeclined(
  */
 export async function declineSignIn(
   scope: TypedScope<AgentState>,
+  deps: Pick<ToolCallsHandlerDeps, 'signInIsOver'>,
   ledger: DecisionLedger,
   declined: SignInDeclined,
   answer: AnswerConsumption | undefined,
 ): Promise<ResumedCallResult> {
   await useAnswerOnce(scope, ledger, 'credential', answer, false);
   if (scope.pausedCredentialService !== undefined)
-    signInIsOver(scope, scope.pausedCredentialService);
+    deps.signInIsOver?.(scope, scope.pausedCredentialService);
   return { result: declinedResult(declined.note) };
 }
 

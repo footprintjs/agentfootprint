@@ -153,6 +153,7 @@ try {
 | `originalInput` | `{ message: string }` | User's original ask |
 | `checkpointedAt` | `number` (ms) | Wall clock when captured |
 | `failurePoint?` | `{ iteration, phase }` | Where the failure happened (oncall triage) |
+| `missingSignIns?` | `{ id, service, tool, iteration }[]` | The sign-ins that were missing under `onAuthorizationRequired: 'tell-model'` where `history` ends, and those that the failed pass missed. Never the link. `resumeOnError` then ends with `CredentialConsentRequiredError` until a call gets them. See [When the model was told instead](doc:identity-and-credentials#when-the-model-was-told-instead) |
 
 ### Failure-phase classifier
 
@@ -208,6 +209,7 @@ async function processRefund(message: string, sessionId: string) {
 // Worker that drains the queue (separate process, fresh container, hours later)
 async function resumeWorker(sessionId: string) {
   const checkpoint = await checkpointStore.get(sessionId);
+  // A CredentialConsentRequiredError from here needs a person. Do not put it back in the queue.
   return await agent.resumeOnError(checkpoint);
 }
 ```

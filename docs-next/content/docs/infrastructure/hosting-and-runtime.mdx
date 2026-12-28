@@ -2881,6 +2881,10 @@ the conversation as of the pause with no answer appended. And it does not trim:
 bounding what the model is shown is the memory subsystem's job, not a silent cap
 applied on the way to storage.
 
+It is made for the next message. To retry a run that crashed, give `resumeOnError` the
+`error.checkpoint` of the `RunCheckpointError` instead: only that one says which
+[sign-ins were still missing](doc:identity-and-credentials#when-the-model-was-told-instead).
+
 ## The conformance suites
 
 The claim this whole subpath rests on is that **one handler serves any host

@@ -33,6 +33,7 @@ import { InvalidRunInputError, normalizeRunInput } from '../../../runInput.js';
 import { composedInput } from '../../../messageFrom.js';
 import type { AgentInput, AgentOutput, AgentState } from '../../types.js';
 import { citationCheckpointFromState } from '../../citations/checkpoint.js';
+import { trackMissingSignIns } from '../../missingSignInCheckpoint.js';
 import { negativeCheckpointOf } from '../../negativeClaims/checkpoint.js';
 import { requestOf } from '../../../requestOfRun.js';
 import { AROUND_TURN_STAGE_ID } from '../../run/eventStageIds.js';
@@ -222,6 +223,8 @@ export async function runLeg(
     history: [],
     lastCompletedIteration: 0,
   };
+  // What a retried run missed before it crashed. Seed puts the same list into state.
+  trackMissingSignIns(tracker, invocation.value.pendingResumeHistory?.missingSignIns ?? []);
   invocation.value.checkpointTracker = tracker;
   // The answer this run produces is the only place the final assistant turn
   // exists (nothing writes it back into `scope.history`), so `checkpoint()`
