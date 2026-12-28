@@ -46,6 +46,7 @@ export async function admitWantedArguments(
     },
   );
   if (resolution.ok) {
+    frame.wanted.referenceArgs = frame.callArguments.callArgs;
     frame.callArguments.callArgs = resolution.args;
     frame.wanted.wantedMeta = resolution.wanted;
     if (resolution.permissionCurrent) frame.wanted.permissionCurrent = resolution.permissionCurrent;

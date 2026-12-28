@@ -7,6 +7,7 @@ import {
   childOutcome,
   failedChildren,
   landVerdict,
+  readRefusalMarks,
   recallSignIns,
 } from '../childOutcome.js';
 import { rememberBranchFailure, wrapBranchOutputMapper } from './mapper.js';
@@ -104,8 +105,8 @@ export function buildParallelChart(context: ParallelChartContext): FlowChart {
         return withParentRun(mapped, parentRunIn(parent), branch.runner);
       },
       // The child reads its own outcome (`childOutcome.ts`). A branch that
-      // ended on a verdict is a FAILED branch: its error is remembered and
-      // nothing is landed, so the branch is absent and the merge reports it.
+      // ended on a verdict is a FAILED branch: its error is remembered and no
+      // answer is landed, so the branch is absent and the merge reports it.
       // Only a fork that stops at the first failure needs the throw. Elsewhere
       // it would also fire an engine error on FootPrintJS 16 and later, and an
       // outer composition would keep that bare reason: without this Parallel's
@@ -216,6 +217,7 @@ export function buildParallelChart(context: ParallelChartContext): FlowChart {
         merged = await mergeWithLLM(scope, merge.opts, results);
       } else {
         // Tolerant-mode: synthesize BranchOutcome map for the consumer.
+        readRefusalMarks(scope);
         const outcomes: Record<string, BranchOutcome> = {};
         for (const b of branches) {
           if (Object.hasOwn(results, b.id)) {

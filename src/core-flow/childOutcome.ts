@@ -24,9 +24,10 @@
  *   the child's own error (`raiseChildVerdict`) before anything after the
  *   child runs.
  * - Parallel and graph() report failed children themselves, with the child's
- *   error (`childError`). They remember it and land nothing, so the merge or the
- *   level join names the branch or node on every engine. Only a Parallel whose
- *   branches are all required throws it as well, so its fork can stop at once.
+ *   error (`childError`). They remember it and land no answer, only a mark
+ *   (`landVerdict`), so the merge or the level join names the branch or node on
+ *   every engine. Only a Parallel whose branches are all required throws it as
+ *   well, so its fork can stop at once.
  *   What they remember is gone after a pause, so a missing sign-in is also kept
  *   on their state (`landVerdict`, `recallSignIns`).
  *
@@ -34,8 +35,9 @@
  * policy. The engine hides the text of an error when the stage that throws it
  * READ something hidden, or something made from it. A carried verdict is read to
  * be raised, so it is covered. Parallel and graph() take the error from memory,
- * so they land a mark for a refused child and read it before they report
- * (`landVerdict`, `failedChildren`).
+ * so they land a mark for a refused child and read it before they report, or
+ * before they hand its text to the app's merge, which can throw it
+ * (`landVerdict`, `readRefusalMarks`).
  */
 import { causesOf, signInErrorIn } from '../core/agent/missingSignIn.js';
 import {
@@ -128,6 +130,11 @@ export function childError(verdict: TerminalVerdict): Error {
 /** The reports of a failed child whose own error is not known. */
 const withoutReason = new WeakSet<Error>();
 
+/** For a stage that can throw what a refused child said: the engine hides that error in the record when the mark is. */
+export function readRefusalMarks(scope: StageReads): void {
+  scope.$getValue(CHILD_REFUSALS_KEY);
+}
+
 /**
  * The error that reports failed children. Its `cause` is the first failed child's own error, when it is known. A
  * missing sign-in goes before the others, because the caller can act on it and only that error has the link.
@@ -141,7 +148,7 @@ export function failedChildren(
   failedIds: readonly string[],
   errors: ReadonlyMap<string, { readonly raw: unknown }>,
 ): Error {
-  scope.$getValue(CHILD_REFUSALS_KEY);
+  readRefusalMarks(scope);
   const raised = failedIds.map((id) => errors.get(id)?.raw).filter((raw) => raw !== undefined);
   const cause = raised.find((raw) => signInErrorIn(raw) !== undefined) ?? raised[0];
   const report = new Error(message, cause === undefined ? undefined : { cause });

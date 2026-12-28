@@ -621,7 +621,7 @@ export class Graph extends RunnerBase<GraphInput, GraphOutput, GraphRunValues> {
           // The child reads its own outcome (`childOutcome.ts`): an agent's
           // validated answer arrives as its text, not the object it leaves as.
           // A node that ended on a verdict is a FAILED node: its error is
-          // recorded and nothing is landed, so the node is absent and the level
+          // recorded and no answer is landed, so the node is absent and the level
           // join names it and closes the graph. The mapper does not throw to say
           // so: engines treat a mapper's throw differently (16 ends a linear run
           // before the join, an earlier one goes on).

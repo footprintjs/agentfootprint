@@ -67,9 +67,8 @@ export function buildResumedInvocation(
   //
   // `heldTo` names the consent gate a person approved this call through (a
   // check-in, an ask, or credential consent). Its arguments are then held to the request once more
-  // at the last moment before `execute` — defence in depth behind the frozen
-  // copies every app callback is handed (`lib/frozenCopy.ts`). Entry requires
-  // the original bound call to re-derive the request's id (`runsAsAsked`).
+  // at the last moment before `execute` — defence in depth behind the frozen copies every app callback
+  // is handed (`lib/frozenCopy.ts`). Entry requires the bound call to re-derive the request's id (`runsAsAsked`).
   const executeResumed = async (
     binding: OuterCallBinding,
     scope: TypedScope<AgentState>,
@@ -138,6 +137,7 @@ export function buildResumedInvocation(
       recheckResumedCall(scope, deps, {
         ...accessFrame,
         args,
+        approved,
         parkedNow: links.parkedNow,
         historyForCheckIn: links.historyForCheckIn,
       });

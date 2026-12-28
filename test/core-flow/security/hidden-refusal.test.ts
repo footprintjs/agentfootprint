@@ -49,6 +49,13 @@ const REFUSED = {
         .act({ output: [{ name: 'gate', onMessage: () => deny(`because ${SECRET}`) }] } as never)
         .build(),
   },
+  'a denied request': {
+    keys: ['messageDeniedReason', 'middlewareDecisions'],
+    build: (options: object) =>
+      Agent.create({ provider: says('hello'), model: 'mock', ...options } as never)
+        .act({ input: [{ name: 'gate', onMessage: () => deny(`because ${SECRET}`) }] } as never)
+        .build(),
+  },
   'a stop by a permission rule': {
     keys: ['policyHaltReason'],
     build: (options: object) =>
@@ -72,6 +79,34 @@ const REFUSED = {
         .build(),
   },
 } as const;
+
+/** What the engine tells a recorder: each hook that a flow can fire. */
+const HOOKS = [
+  'onRunStart',
+  'onRunEnd',
+  'onRunFailed',
+  'onStageStart',
+  'onStageEnd',
+  'onStageExecuted',
+  'onRead',
+  'onWrite',
+  'onCommit',
+  'onNext',
+  'onDecision',
+  'onSelected',
+  'onFork',
+  'onLoop',
+  'onBreak',
+  'onError',
+  'onSubflowEntry',
+  'onSubflowExit',
+  'onSubflowRegistered',
+  'onPause',
+  'onResume',
+  'onEmit',
+  'onAttempt',
+  'onStageRetry',
+];
 
 /** The compositions that report their failed members themselves. */
 const REPORTS: Record<string, (member: AnyRunner) => AnyRunner> = {
@@ -102,6 +137,16 @@ const REPORTS: Record<string, (member: AnyRunner) => AnyRunner> = {
     } as never) as unknown as AnyRunner,
 };
 
+/** A composition that hands what its failed members said to the app, and the app throws it. */
+const throwing = (member: AnyRunner) =>
+  Parallel.create({ id: 'inner' })
+    .branch('a', member)
+    .branch('b', plain('b'))
+    .mergeOutcomesWithFn(({ a }) => {
+      throw new Error(`the app says: ${a?.ok === false ? a.error : 'fine'}`);
+    })
+    .build() as unknown as AnyRunner;
+
 /** A composition that goes on without its failed members. */
 const tolerant = (member: AnyRunner) =>
   Parallel.create({ id: 'outer' })
@@ -119,7 +164,8 @@ async function runOnce(runner: AnyRunner) {
   for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const)
     vi.spyOn(console, method).mockImplementation((...line) => void kept.console!.push(line));
   runner.on('*', (event) => void kept.events!.push(event));
-  runner.attach({ id: 'raw', onError: (event) => void kept.recorder!.push(event) });
+  const listen = (event: unknown) => void kept.recorder!.push(event);
+  runner.attach({ id: 'raw', ...Object.fromEntries(HOOKS.map((hook) => [hook, listen])) });
   const ended = await runner.run({ message: 'go' } as never).catch((error: unknown) => error);
   const reader = runner as unknown as { getSnapshot(options: object): unknown };
   kept.snapshot = [reader.getSnapshot({ redact: true })];
@@ -131,6 +177,18 @@ afterEach(() => void vi.restoreAllMocks());
 describe.each(Object.entries(REFUSED))('%s, whose reason the app hides', (_what, refused) => {
   const member = (hidden: boolean) =>
     refused.build(hidden ? { redact: { keys: refused.keys } } : {}) as unknown as AnyRunner;
+
+  it.each([
+    ['by itself', (one: AnyRunner) => one],
+    ['in a merge that throws it', throwing],
+    ['in a merge that throws it, in another one', (one: AnyRunner) => tolerant(throwing(one))],
+  ])('is hidden in every record, and reaches the caller: %s', async (how, build) => {
+    const { ended, kept } = await runOnce(build(member(true)));
+    for (const [name, record] of Object.entries(kept))
+      expect(everything(record), `${name} has the reason`).not.toContain(SECRET);
+    if (how !== 'in a merge that throws it, in another one')
+      expect(everything(ended)).toContain(SECRET);
+  });
 
   describe.each(Object.entries(REPORTS))('in %s', (_where, around) => {
     it.each([

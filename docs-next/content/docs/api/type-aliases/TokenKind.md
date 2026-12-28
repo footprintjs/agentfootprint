@@ -6,4 +6,4 @@ title: TokenKind
 
 > **TokenKind** = `"input"` \| `"output"` \| `"cacheRead"` \| `"cacheWrite"`
 
-Defined in: [src/provider-contract/types.ts:243](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L243)
+Defined in: [src/provider-contract/types.ts:244](https://github.com/footprintjs/agentfootprint/blob/main/src/provider-contract/types.ts#L244)

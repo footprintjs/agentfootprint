@@ -40,7 +40,7 @@ import type { ToolScriptsOperations } from '../contracts/operations/scripts.js';
 import type { ToolObservationsOperations } from '../contracts/operations/observations.js';
 import { sourceEvidenceHaltOf } from '../../../sourceEvidence/permissions.js';
 import { innerCallsFieldOf } from '../../../innerToolCalls.js';
-import { haltResumedCall } from '../routing/policyHalt.js';
+import { haltResumedCall, POLICY_HALT_STOP } from '../routing/policyHalt.js';
 import { takeArguments } from '../../../innerCallArguments.js';
 
 interface ResumeCredentialLinks {
@@ -184,8 +184,7 @@ export function buildResumeCredential(
       }
       scriptSeen.resultFinalizer?.assertFinalized();
       const sourceHalt = sourceEvidenceHaltOf(scope);
-      if (sourceHalt && dispatched.halt === undefined)
-        scope.$break(`policy-halt: ${sourceHalt.reason}`);
+      if (sourceHalt && dispatched.halt === undefined) scope.$break(POLICY_HALT_STOP);
       let consentResultStr =
         typeof modelResult === 'string' ? modelResult : safeStringify(modelResult);
       const servedToolText = consentResultStr;

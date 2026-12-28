@@ -24,6 +24,7 @@ import type { TypedScope } from 'footprintjs';
 import type { AgentState } from '../../../types.js';
 import { checkInvocationPauseComponent, commitInvocationPause } from './invocationPause.js';
 import type { ToolCallsHandlerDeps } from '../contracts/handlerDeps.js';
+import { allowedAtEntry } from '../access/askedArguments.js';
 import { unknownToolResult } from '../helpers/dispatchRefusals.js';
 import type { ToolArgs } from '../../../../../tools/runChain.js';
 import { type CodeRunSlot, CODE_RUN_SLOT } from '../../../../codeRunnerTool.js';
@@ -165,9 +166,8 @@ export async function invokeInitialTool(
     const callTime = dispatched?.context;
     if (dispatched !== undefined) {
       frame.callArguments.callArgs = dispatched.args as ToolArgs;
-      // The record's copy gets the same redraw, so `tool_end.changedArgKeys`
-      // names the keys the tool ran with (`dispatchCall.ts` re-judges it). A
-      // fresh object when redrawn, which the tool is never handed.
+      // The record's copy gets the same redraw, so `tool_end.changedArgKeys` names the keys the tool ran
+      // with (`dispatchCall.ts` re-judges it). A fresh object when redrawn, which the tool is never handed.
       frame.callArguments.chainedArgs = dispatched.redraw(
         frame.callArguments.chainedArgs,
       ) as ToolArgs;
@@ -240,7 +240,7 @@ export async function invokeInitialTool(
       return undefined;
     }
     if (frame.execution.waitedSincePermission) {
-      if (!(await frame.permissionCurrent(frame.callArguments.callArgs))) return undefined;
+      if (!(await allowedAtEntry(frame.tool, frame))) return undefined;
       throwIfAborted(frame.env.signal);
     }
     const searchDispatch = frame.searchFunnel.dispatch(scope, frame.tool, callTime);

@@ -14,6 +14,7 @@ import type {
   ResumedInvocationLinks,
 } from '../contracts/operations/resumedInvocation.js';
 import { isHiddenSkillRead } from '../../../skillContext/readSkillArguments.js';
+import { askedArguments } from './askedArguments.js';
 import type { ToolCatalogOperations } from '../contracts/operations/catalog.js';
 import {
   runToolChain,
@@ -97,7 +98,10 @@ interface ResumeGateFrame {
   readonly toolName: string;
   readonly toolCallId: string;
   readonly iteration: number;
+  /** What the tool gets. */
   readonly args: ToolArgs;
+  /** The arguments of the paused call. They hold a reference where `args` holds the stored data behind it. */
+  readonly approved?: ToolArgs;
   readonly env: ReturnType<TypedScope<AgentState>['$getEnv']>;
   readonly parkedNow: ToolCatalogOperations['parkedNow'];
   readonly historyForCheckIn: (
@@ -243,6 +247,10 @@ export async function recheckResumedCall(
   }
   if (snapshot === undefined) return uncopiable();
   const args = snapshot;
+  // Every gate below decides about the call as it was asked about the first time.
+  const withReferences = askedArguments(args, tool.wants, frame.approved);
+  const asked = withReferences === args ? args : frozenCopyOf(withReferences);
+  if (asked === undefined) return uncopiable();
   let matchesPrepared: (current: ToolArgs) => boolean;
   try {
     matchesPrepared = preparedArgumentWitness(args);
@@ -256,13 +264,13 @@ export async function recheckResumedCall(
     return history;
   };
   const runIdentity = scope.runIdentity;
-  const tc = { id: toolCallId, name: toolName, args };
+  const tc = { id: toolCallId, name: toolName, args: asked };
   const { callArguments, execution, outcome } = prepareCallState(
     tc,
     undefined,
     undefined,
     undefined,
-    args,
+    asked,
   );
   const bindings = {
     historyForCallbacks,
@@ -282,7 +290,7 @@ export async function recheckResumedCall(
       permissionChecker,
       {
         toolName,
-        args,
+        args: asked,
         ...(auditOnly === true && { auditOnly }),
         currentSkillId: () => scope.currentSkillId,
         parked: () => frame.parkedNow(scope),
@@ -299,7 +307,7 @@ export async function recheckResumedCall(
       halt: {
         ...execution.haltContext,
         outer: true as const,
-        call: { toolCallId, toolName, args },
+        call: { toolCallId, toolName, args: asked },
       },
     }),
   });
@@ -310,7 +318,7 @@ export async function recheckResumedCall(
         checkToolPermission({
           ...bindings,
           permissionChecker,
-          runArgs: args,
+          runArgs: asked,
           innerArgsOf: (inner) => policyArgsOf(scope, inner),
         }),
       );
@@ -351,7 +359,7 @@ export async function recheckResumedCall(
     // Middleware may edit its input. Use another tree and keep the bound args for entry.
     let detached: ToolArgs;
     try {
-      detached = copyJson(args, Infinity, false) as ToolArgs;
+      detached = copyJson(asked, Infinity, false) as ToolArgs;
     } catch {
       return refuse(
         'Resumed arguments could not be copied.',
@@ -373,7 +381,7 @@ export async function recheckResumedCall(
     if (chain.kind !== 'deny' && chain.waited) execution.waitedSincePermission = true;
     if (
       chain.kind === 'ask' &&
-      sameArguments(args, chain.args) &&
+      sameArguments(asked, chain.args) &&
       isApprovedQuestion(scope, policy, chain)
     ) {
       const next = { ...input, args: chain.args, startIndex: chain.index + 1 };
@@ -382,7 +390,7 @@ export async function recheckResumedCall(
       if (chain.kind !== 'deny' && chain.waited) execution.waitedSincePermission = true;
     }
     if (chain.kind === 'deny') return refused({ result: chain.reason, error: true });
-    if (!sameArguments(args, chain.args)) {
+    if (!sameArguments(asked, chain.args)) {
       return refuse(
         'call-changed',
         rewrittenAfterApproval(toolName, changedAfterApproval(chain.decisions)),
@@ -395,7 +403,7 @@ export async function recheckResumedCall(
   const needsAnotherQuestion =
     gate !== 'checkIn' &&
     tool.checkIn !== undefined &&
-    shouldCheckIn(tool.checkIn, args, {
+    shouldCheckIn(tool.checkIn, asked, {
       iteration,
       toolCallId,
       history: frame.historyForCheckIn(scope, historyForCallbacks()),

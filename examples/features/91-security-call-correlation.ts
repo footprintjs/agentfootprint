@@ -62,9 +62,16 @@ export async function run(input: string): Promise<unknown> {
   });
   await agent.run(input);
 
+  // Asked, credential requested and acquired, and asked again: the call waited for its credential.
+  const ofOneCall = [
+    'agentfootprint.permission.check',
+    'agentfootprint.credential.requested',
+    'agentfootprint.credential.acquired',
+    'agentfootprint.permission.check',
+  ];
   assert.deepEqual(
-    facts.map((fact) => fact.toolCallId),
-    ['first-call', 'first-call', 'first-call', 'second-call', 'second-call', 'second-call'],
+    facts.map(({ toolCallId, event }) => [toolCallId, event]),
+    ['first-call', 'second-call'].flatMap((id) => ofOneCall.map((event) => [id, event])),
   );
   assert.ok(facts.every((fact) => fact.iteration === 1));
   assert.equal(new Set(facts.map((fact) => fact.runId)).size, 1);

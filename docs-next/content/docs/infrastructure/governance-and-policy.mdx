@@ -31,8 +31,9 @@ permission (tool_call, then each DECLARED capability the checker governs)
 ```
 
 The permission is asked again because it can be taken back while a call waits for a
-person, a credential or a rule that answers with a promise. The second question is
-about the arguments that will run. A call that waited for nothing is asked about once.
+person, a credential, stored data or a rule that answers with a promise. The second
+question is about the arguments that will run, with a reference where the tool gets
+stored data. A call that waited for nothing is asked about once.
 
 Both 9.11.0 steps sit where they do for a reason. Capability checks are part of
 the **gate**, so an existing `PermissionChecker` still decides before any

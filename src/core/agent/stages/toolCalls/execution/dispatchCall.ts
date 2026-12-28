@@ -327,6 +327,7 @@ export function buildCallDispatch(
             wanted,
             outcome,
           });
+          execution.waitedSincePermission = true;
         }
         const authorization: CallCredentialInput = {
           resolvedCredential: undefined,
