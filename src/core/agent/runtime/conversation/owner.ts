@@ -428,6 +428,8 @@ export function applyContinuation(
     ...(cp.turnNumber !== undefined && { turn: cp.turnNumber }),
     ...(!appendsUserTurn &&
       cp.toolTurnEvidence !== undefined && { toolTurnEvidence: cp.toolTurnEvidence }),
+    ...(!appendsUserTurn &&
+      cp.missingSignIns !== undefined && { missingSignIns: cp.missingSignIns }),
     ...(!appendsUserTurn && cp.requestReplay !== undefined && { requestReplay: cp.requestReplay }),
     ...(!appendsUserTurn && citations !== undefined && { citations }),
     // The tickets the library placed in earlier turns (`placedTickets.ts`):

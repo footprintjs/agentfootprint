@@ -88,6 +88,8 @@ export interface ToolAccessPort {
     scope: TypedScope<AgentState>,
     record: Omit<MissingSignIn, 'id'> & SignInLink,
   ) => void;
+  /** The sign-in for `service` is not missing any more (`missingSignIn.ts`). @internal */
+  readonly signInIsOver?: (scope: TypedScope<AgentState>, service: string) => void;
   /**
    * The sign-in question as the stage returns it: without its link, which the runner puts back for the caller. Whatever
    * a stage returns to pause is reported to everyone who watches the run (`core/pausedSignInLink.ts`).

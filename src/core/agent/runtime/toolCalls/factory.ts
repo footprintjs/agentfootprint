@@ -18,7 +18,7 @@ import { withholdLink } from '../../../pausedSignInLink.js';
 import { leaveSignInOpen } from '../../../signInStillOpen.js';
 import { evidenceExemptArm } from '../routing/exemptArm.js';
 import type { buildSlots } from '../slots/buildSlots.js';
-import { noteMissingSignIn } from '../../missingSignIn.js';
+import { noteMissingSignIn, signInIsOver } from '../../missingSignIn.js';
 
 /** Build-time declarations and live native ports for this one stage factory. */
 export interface ToolCallsEnvironment {
@@ -371,6 +371,7 @@ export function toolCallsFactory(environment: ToolCallsEnvironment) {
       onAuthorizationRequired: environment.configuration.onAuthorizationRequired,
       // The link travels OFF tracked state (`missingSignIn.ts`).
       noteMissingSignIn: (scope, record) => noteMissingSignIn(scope, run, record),
+      signInIsOver: (scope, service) => signInIsOver(scope, run, service),
       withholdLink: (question) => withholdLink(run.context.runId, question),
     });
 }

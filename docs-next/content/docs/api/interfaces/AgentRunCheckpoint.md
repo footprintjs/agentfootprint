@@ -19,7 +19,7 @@ Version 2 distinguishes checkpoints produced with catalog provenance.
 
 > `readonly` `optional` **agent?**: `object`
 
-Defined in: [src/core/runCheckpointTypes.ts:262](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L262)
+Defined in: [src/core/runCheckpointTypes.ts:269](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L269)
 
 WHICH agent recorded this conversation — present only when that agent was
 given an explicit `Agent.create({ id })` (9.2.0).
@@ -72,7 +72,7 @@ Wall-clock when the checkpoint was captured. Diagnostic only.
 
 > `readonly` `optional` **citationSources?**: readonly `StoredCitationSource`[]
 
-Defined in: [src/core/runCheckpointTypes.ts:174](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L174)
+Defined in: [src/core/runCheckpointTypes.ts:181](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L181)
 
 Private bounded locators beside the canonical receipt carrier.
 
@@ -82,7 +82,7 @@ Private bounded locators beside the canonical receipt carrier.
 
 > `readonly` `optional` **claimVerification?**: `ClaimVerificationState`
 
-Defined in: [src/core/runCheckpointTypes.ts:172](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L172)
+Defined in: [src/core/runCheckpointTypes.ts:179](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L179)
 
 Private, opt-in exact evidence and reservation counters. Unlike historical
 observations, this carrier can support later checks on the same request
@@ -129,7 +129,7 @@ Absent for checkpoints written before request-scoped recovery.
 
 > `readonly` `optional` **failurePoint?**: `object`
 
-Defined in: [src/core/runCheckpointTypes.ts:266](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L266)
+Defined in: [src/core/runCheckpointTypes.ts:273](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L273)
 
 Where the failure happened. Diagnostic — surfaces in oncall
  triage so you can tell "LLM 500 mid-iteration" from "tool
@@ -165,7 +165,7 @@ whoever is on call; nothing that could carry a secret goes in it. Do not
 
 > `readonly` `optional` **findingsDisputeBinding?**: `string`
 
-Defined in: [src/core/runCheckpointTypes.ts:165](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L165)
+Defined in: [src/core/runCheckpointTypes.ts:172](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L172)
 
 Paired with findingsDisputes. Restore both fields from the same checkpoint.
 
@@ -175,7 +175,7 @@ Paired with findingsDisputes. Restore both fields from the same checkpoint.
 
 > `readonly` `optional` **findingsDisputes?**: `FindingsDisputes`
 
-Defined in: [src/core/runCheckpointTypes.ts:163](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L163)
+Defined in: [src/core/runCheckpointTypes.ts:170](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L170)
 
 Private omissions for prior declarations. Contains positions, native addresses and binding checks only.
 
@@ -185,7 +185,7 @@ Private omissions for prior declarations. Contains positions, native addresses a
 
 > `readonly` `optional` **findingsLedger?**: [`FindingsLedger`](/docs/api/type-aliases/FindingsLedger)
 
-Defined in: [src/core/runCheckpointTypes.ts:161](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L161)
+Defined in: [src/core/runCheckpointTypes.ts:168](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L168)
 
 The model's standings on its tool results (9.101.0) — the committed
 `AgentState.findingsLedger`, carried so a continued conversation keeps
@@ -209,7 +209,7 @@ they round-trip through JSON and `structuredClone` unchanged.
 
 > `readonly` `optional` **folded?**: readonly [`FoldedSpan`](/docs/api/interfaces/FoldedSpan)[]
 
-Defined in: [src/core/runCheckpointTypes.ts:143](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L143)
+Defined in: [src/core/runCheckpointTypes.ts:150](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L150)
 
 Every span this conversation folded into a summary, oldest first — what
 makes a compacted conversation still a provable one after the process
@@ -249,7 +249,7 @@ Conversation history at the LAST completed iteration boundary
 
 > `readonly` `optional` **identity?**: `MemoryIdentity`
 
-Defined in: [src/core/runCheckpointTypes.ts:223](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L223)
+Defined in: [src/core/runCheckpointTypes.ts:230](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L230)
 
 WHO this conversation belongs to — the `identity` the stored run was
 given, carried so that continuing it lands in the same namespace it
@@ -297,6 +297,19 @@ Index of the last completed iteration in the FAILING run
 
 ***
 
+### missingSignIns?
+
+> `readonly` `optional` **missingSignIns?**: readonly `MissingSignIn`[]
+
+Defined in: [src/core/runCheckpointTypes.ts:124](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L124)
+
+The sign-ins that were missing under `onAuthorizationRequired: 'tell-model'` where `history` ends, and those that
+the failed pass missed: the service, the tool and the pass, never the link. Used only by `resumeOnError`, which
+then ends with `CredentialConsentRequiredError` instead of an answer, unless a call gets the sign-in after all.
+Absent when none is missing. No format change: a runtime that does not know the field ignores it.
+
+***
+
 ### negativeClaimState?
 
 > `readonly` `optional` **negativeClaimState?**: `NegativeRuntimeState`
@@ -336,7 +349,7 @@ Present on the opt-in whole-pass chart. Legacy charts omit this binding.
 
 > `readonly` `optional` **placedTickets?**: readonly `PlacedTicket`[]
 
-Defined in: [src/core/runCheckpointTypes.ts:201](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L201)
+Defined in: [src/core/runCheckpointTypes.ts:208](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L208)
 
 The placement tickets the library issued whose `role: 'tool'` messages the
 stored `history` still holds — so a continued conversation still knows
@@ -349,7 +362,7 @@ Absent when there are none. Version 1 still, by the [folded](/docs/api/interface
 
 > `readonly` `optional` **requestReplay?**: `RequestReplayValue`
 
-Defined in: [src/core/runCheckpointTypes.ts:120](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L120)
+Defined in: [src/core/runCheckpointTypes.ts:127](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L127)
 
 Private request context for a signed, unfinished tool turn. It belongs in
 trusted checkpoint storage and is used only to retry the same request.
@@ -381,7 +394,7 @@ Defined in: [src/core/runCheckpointTypes.ts:87](https://github.com/footprintjs/a
 
 > `readonly` `optional` **skillCursor?**: `string`
 
-Defined in: [src/core/runCheckpointTypes.ts:242](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L242)
+Defined in: [src/core/runCheckpointTypes.ts:249](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L249)
 
 WHERE the conversation's skill graph stood when the stored turn ended —
 the graph cursor, carried so a continued conversation can default its
@@ -449,7 +462,7 @@ Defined in: [src/core/runCheckpointTypes.ts:70](https://github.com/footprintjs/a
 
 > `readonly` `optional` **turnNumber?**: `number`
 
-Defined in: [src/core/runCheckpointTypes.ts:194](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L194)
+Defined in: [src/core/runCheckpointTypes.ts:201](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runCheckpointTypes.ts#L201)
 
 The conversation TURN the stored history ends on — the stored run's
 `AgentState.turnNumber` — carried while an honesty layer is armed.

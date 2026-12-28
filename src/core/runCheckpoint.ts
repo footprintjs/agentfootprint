@@ -82,6 +82,11 @@ import { markLegacySkillListings } from '../security/skillListingHistory.js';
 import { priorDisputes, savedDisputes } from './agent/findings/prior.js';
 import { validateCheckpointLedger } from './checkpointLedger.js';
 import {
+  admitMissingSignIns,
+  missingSignInsOf,
+  type TrackedSignIns,
+} from './agent/missingSignInCheckpoint.js';
+import {
   admitRequestReplayCheckpoint,
   captureRequestReplayCheckpoint,
 } from './agent/requestTurn/checkpoint.js';
@@ -374,6 +379,8 @@ export interface RunCheckpointTracker {
   replayRetirements?: readonly ReplayRetirement[];
   /** Updated on every `agentfootprint.agent.iteration_end`. */
   lastCompletedIteration: number;
+  /** What the run misses now, and what it missed when `history` was updated. */
+  missingSignIns?: TrackedSignIns;
   /** Set when an iteration begins (used to attribute the failure
    *  phase if we throw before the next iteration_end). */
   inFlightIteration?: number;
@@ -437,6 +444,7 @@ export function buildCheckpoint(
   const placedTickets = ticketsStillServed(placed, history);
   const innerCallPolicyArgs = innerCallPolicyFor(state, history);
   const toolTurnEvidence = toolTurnEvidenceFrom(state);
+  const missingSignIns = missingSignInsOf(tracker);
   const requestReplay = captureRequestReplayCheckpoint(state, history);
   return {
     version: AGENT_CHECKPOINT_VERSION,
@@ -448,6 +456,7 @@ export function buildCheckpoint(
     checkpointedAt: Date.now(),
     ...(failurePoint && { failurePoint }),
     ...(toolTurnEvidence !== undefined && { toolTurnEvidence }),
+    ...(missingSignIns !== undefined && { missingSignIns }),
     ...(requestReplay !== undefined && { requestReplay }),
     ...(folded !== undefined && folded.length > 0 && { folded }),
     ...(owner?.identity !== undefined && { identity: owner.identity }),
@@ -506,6 +515,7 @@ export function validateCheckpoint(value: unknown): AgentRunCheckpoint {
     );
   }
   const toolTurnEvidence = admitToolTurnEvidence(c);
+  const missingSignIns = admitMissingSignIns(c);
   const sourceEvidence = sourceEvidenceOf(c);
   const sourceDeclarationCorrection = sourceDeclarationCorrectionOf(c);
   const answerReview = answerReviewCheckpointFrom(c);
@@ -561,6 +571,7 @@ export function validateCheckpoint(value: unknown): AgentRunCheckpoint {
     answerReview === undefined &&
     innerCallPolicyArgs === undefined &&
     toolTurnEvidence === undefined &&
+    missingSignIns === undefined &&
     requestReplay === undefined &&
     citationSources === undefined
     ? checkpoint
@@ -571,6 +582,7 @@ export function validateCheckpoint(value: unknown): AgentRunCheckpoint {
         ...(answerReview !== undefined && { answerReview }),
         ...(innerCallPolicyArgs !== undefined && { innerCallPolicyArgs }),
         ...(toolTurnEvidence !== undefined && { toolTurnEvidence }),
+        ...(missingSignIns !== undefined && { missingSignIns }),
         ...(requestReplay !== undefined && { requestReplay }),
         ...(citationSources !== undefined && { citationSources }),
       };
