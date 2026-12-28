@@ -9,10 +9,10 @@
  * `'already-answered'`.
  *
  * A sign-in pause that is resumed before the person has signed in is not used, and nothing goes on: the question is
- * asked again (`core/signInStillOpen.ts`). It is over when its call runs, or when the person says no. A "no" is final
- * as soon as it is read ({@link declineSignIn}), before anything else can fail or refuse the call: a later "I signed
- * in" must never run a call that a person refused. One more thing ends the call: a permission, or a tool that changed
- * meanwhile, refuses it. The run goes on then, and what it does next must happen once, too:
+ * asked again (`core/signInStillOpen.ts`). It is over when its call runs, or when the person says no. A "no" is
+ * used as soon as it is read ({@link declineSignIn}), before the tools are listed or the call is checked: a later "I
+ * signed in" must not run a call that a person refused. One more thing ends the call: a permission, or a tool that
+ * changed meanwhile, refuses it. The run goes on then, and what it does next must happen once, too:
  *
  *  - An agent that runs by itself has nothing after it. Its pause stays open: the person signs in, and the app
  *    resumes it again. But when the model calls another tool first, the pause is used up before the first call of
