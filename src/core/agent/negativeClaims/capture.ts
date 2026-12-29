@@ -8,7 +8,6 @@ import type { MemoryIdentity } from '../../../memory/identity/types.js';
 import type { SearchTool, TurnCall, TurnRecord } from '../../../integrity/negative-claim/types.js';
 import { readResultIdentity } from '../../../integrity/claim-binding/capture.js';
 import { callOccurrenceField, type CallOccurrenceKey } from '../../../lib/callOccurrence.js';
-import { sameName } from '../../../lib/normalize.js';
 import { isJsonFaithful } from '../../../lib/jsonFaithful.js';
 import { stableJson } from '../../../lib/stableJson.js';
 import { runKeepsOut } from '../../../redaction/runRedaction.js';
@@ -23,7 +22,6 @@ import {
   type NegativeOverclaim,
 } from './overclaims.js';
 import { readToolResultEnvelope } from '../../../semantics/toolEffects.js';
-import { namesFacetOf } from '../../../semantics/coverage/among.js';
 import {
   readAbsence,
   readDeclaredAbsence,
@@ -33,7 +31,6 @@ import {
 import type {
   ComposedCoverage,
   ComposedItem,
-  CoverageGap,
 } from '../../../semantics/coverage/composedCoverage.js';
 import { composeChecked } from '../../../semantics/coverage/search/facets.js';
 import { readArgument } from '../../../semantics/coverage/search/inEffect.js';
@@ -43,6 +40,7 @@ import type { Tool, ToolExecutionContext } from '../../../tools/tools.js';
 import { readOnlyByDeclaration } from '../../../tools/tools.js';
 import type { ToolParty } from '../../slots/buildToolsSlot.js';
 import { jsonBytes } from '../../../lib/boundedJson.js';
+import { amongRow } from './amongRow.js';
 import { mayShowReplacementLimits, replacementLimits } from './replacementLimits.js';
 import { readEmptiness } from '../emptiness.js';
 import { createVerificationState, reserveResultIdentity } from '../findings/verificationState.js';
@@ -324,70 +322,6 @@ export function startNegativeCall(
       },
     });
   return { ...dispatch, args, local: !remote };
-}
-
-/** Bind a standalone among miss to the actual argument, never its looked-for prose. */
-function amongRow(
-  call: NegativeRuntimeCall,
-  value: unknown,
-  handle: string,
-  tool: Tool,
-): ComposedCoverage | undefined {
-  const absence = readAbsence(value);
-  if (absence === undefined) return undefined;
-  const names = namesFacetOf(absence);
-  if (names === undefined) return undefined;
-  const sent = call.arguments[names.argument];
-  if (
-    (typeof sent !== 'string' && typeof sent !== 'number') ||
-    !sameName(String(sent), absence.looked_for)
-  )
-    return undefined;
-  const fills = hostFillsOf(tool);
-  const host: ComposedItem[] = Object.entries(fills?.identity ?? {}).map(
-    ([argument, identity]) => ({
-      what: argument,
-      facet: 'filter',
-      argument,
-      value: { identity },
-      from: 'host',
-    }),
-  );
-  const gaps: CoverageGap[] = [...(absence.not_checked ?? []), ...(absence.cannot_cover ?? [])].map(
-    (gap) => ({
-      kind: gap.kind === 'scope' ? 'scope' : 'prose',
-      what: gap.what,
-      ...(gap.why !== undefined && { why: gap.why }),
-      ...((gap as CoverageGap).bears !== undefined && { bears: (gap as CoverageGap).bears }),
-    }),
-  );
-  return {
-    kind: 'absence',
-    toolName: call.toolName,
-    toolCallId: call.toolCallId,
-    iteration: call.batch,
-    composed: tool.source === undefined ? 'local' : 'remote',
-    resultId: call.resultId,
-    handle,
-    lookedFor: absence.looked_for,
-    checked: [
-      { what: names.source, facet: 'source', from: 'result' },
-      {
-        what: names.argument,
-        facet: 'population',
-        argument: names.argument,
-        value: sent,
-        from: 'call',
-        quote: true,
-      },
-      { ...names, measuredAt: absence.provenance?.measured_at },
-      ...host,
-    ],
-    notChecked: absence.not_checked ?? [],
-    cannotCover: absence.cannot_cover ?? [],
-    complete: false,
-    gaps,
-  };
 }
 
 /** All described data slots, in a stable order shared by capture and display admission. */
