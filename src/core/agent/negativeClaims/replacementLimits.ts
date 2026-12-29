@@ -67,15 +67,18 @@ export function replacementLimits(
     const marker = copy.af_coverage;
     const unchecked = normalizeCoverageList('notChecked', marker.not_checked, false);
     const impossible = normalizeCoverageList('cannotCover', marker.cannot_cover, true);
-    // Compare the actual printed names. Do not retain the unprinted tail of a
-    // replacement label in the checkpoint. The renderer still quotes at use.
-    const seen = new Set(call.row.gaps.map((gap) => quoteGap(gap.what)));
+    // Compare what the renderer prints from each source. Removing invisible
+    // characters can bring a combining mark next to its letter after normalization.
+    const displayKey = (name: string) => quoteGap(name).normalize('NFC');
+    const seen = new Set(call.row.gaps.map((gap) => displayKey(gap.what)));
     const additional = (items: readonly { readonly what: string }[]) =>
       items.flatMap(({ what }) => {
-        const label = quoteGap(what);
-        if (label.length <= 2 || seen.has(label)) return [];
-        seen.add(label);
-        return [label.slice(1, -1)];
+        // The renderer reads the bounded checkpoint name, not the original input.
+        const stored = quoteGap(what).slice(1, -1);
+        const key = displayKey(stored);
+        if (!stored || seen.has(key)) return [];
+        seen.add(key);
+        return [stored];
       });
     const cannotCover = additional(impossible);
     const notChecked = additional(unchecked);

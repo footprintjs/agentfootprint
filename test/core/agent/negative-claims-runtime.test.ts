@@ -1587,6 +1587,68 @@ describe('final replacement search limits', () => {
   );
 });
 
+describe('visible replacement warning names', () => {
+  const composed = 'café';
+  const separated = 'cafe\u200b\u0301';
+
+  async function statement(native: string[], unchecked: string[], unavailable: string[] = []) {
+    const f = fixture([readCall, { content: draft() }], {
+      readResult: () => absent({ what: 'open incidents', checked: 'declared', notChecked: native }),
+    });
+    const agent = f.builder
+      .toolMiddleware({
+        name: 'final-view',
+        onToolResult: () =>
+          allow(
+            coverage([], {
+              checked: 'declared',
+              notChecked: unchecked,
+              cannotCover: unavailable.map((what) => ({ what, why: 'offline' })),
+            }),
+            'permitted',
+          ),
+      })
+      .build();
+    try {
+      const answer = await agent.runTyped<DeliveredReply>(ASK);
+      expect(agent.answerNegatives()?.checks[0]?.code).toBe('established');
+      return answer.negatives[0]!.statement;
+    } finally {
+      await agent.shutdown();
+    }
+  }
+
+  it.each([
+    ['invisible', composed, separated],
+    ['reverse', separated, composed],
+  ])('prints one application warning for equivalent spellings (%s)', async (_, first, second) => {
+    const text = await statement([], [first, second]);
+    expect.soft(text).toContain('application reports not checked: `café`');
+    expect.soft(text.split('`café`')).toHaveLength(2);
+
+    // A capability limit takes precedence over an unchecked source in the app's view.
+    const mixed = await statement([], [first, 'cafe'], [second, 'tea']);
+    expect.soft(mixed).toContain('application reports not checked: `cafe`');
+    expect.soft(mixed).toContain('application reports it cannot cover: `café`, `tea`');
+    expect.soft(mixed.split('`café`')).toHaveLength(2);
+  });
+
+  it('retains only the original attribution for a shared warning in either order', async () => {
+    for (const [native, replacement] of [
+      [composed, separated],
+      [separated, composed],
+    ]) {
+      const raw = await statement([native], [replacement]);
+      const original = native === composed ? composed : 'cafe\u0301';
+      expect.soft(raw).toContain('not checked: `' + GAP + '` (declared by the tool)');
+      expect.soft(raw).toContain('`' + original + '` (as the tool wrote it)');
+      const text = raw.normalize('NFC');
+      expect.soft(text.split('`café`')).toHaveLength(2);
+      expect.soft(text).not.toContain('application reports');
+    }
+  });
+});
+
 describe('replacement limits at the recording boundary', () => {
   function withGap(name: string) {
     return {
