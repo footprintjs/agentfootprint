@@ -189,6 +189,7 @@ export function buildResumeCredential(
           scope,
           dispatched.negativeResultId,
           consentResultStr,
+          toolResultDisposition === 'rewritten' ? modelResult : undefined,
         );
       // Typed tool effects (9.19.0) — same judge as every other path.
       const consentEnvelope =

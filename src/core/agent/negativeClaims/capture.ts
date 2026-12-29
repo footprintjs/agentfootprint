@@ -42,6 +42,7 @@ import { searchOf } from '../../../tools/searchOf.js';
 import type { Tool, ToolExecutionContext } from '../../../tools/tools.js';
 import { readOnlyByDeclaration } from '../../../tools/tools.js';
 import type { ToolParty } from '../../slots/buildToolsSlot.js';
+import { replacementLimits } from './replacementLimits.js';
 import { readEmptiness } from '../emptiness.js';
 import { createVerificationState, reserveResultIdentity } from '../findings/verificationState.js';
 import type { SearchDispatch } from '../stages/searchCoverage.js';
@@ -163,6 +164,11 @@ function staleMetadataOf(call: NegativeRuntimeCall): NegativeRuntimeCall {
 function publish(scope: TypedScope<AgentState>, next: NegativeRuntimeState): void {
   try {
     if (JSON.stringify(next).length > MAX_BYTES) {
+      // Presentation metadata cannot displace proof at the existing record limit.
+      if (next.calls.some((c) => c.applicationLimits !== undefined)) {
+        const calls = next.calls.map(({ applicationLimits: _limits, ...call }) => call);
+        return publish(scope, { ...next, calls });
+      }
       const prior = stateOf(scope);
       if (prior !== undefined) scope.negativeClaimState = { ...prior, complete: false };
       return;
@@ -544,6 +550,7 @@ export function serveNegativeHandle(
   scope: TypedScope<AgentState>,
   resultId: string | undefined,
   text: string,
+  replacement?: unknown,
 ): string {
   const call = stateOf(scope)?.calls.find((c) => c.resultId === resultId);
   // This boundary receives the serialized result AFTER middleware, artifact
@@ -577,6 +584,11 @@ export function serveNegativeHandle(
     });
   }
   if (call?.row === undefined || call.keptOut || call.outcome !== 'ok') return text;
+  if (replacement !== undefined && text.length <= MAX_BYTES) {
+    const applicationLimits = replacementLimits(scope, replacement, call);
+    if (applicationLimits !== undefined)
+      replace(scope, call.resultId, (current) => ({ ...current, applicationLimits }));
+  }
   const row = call.row;
   return `${text}\n${JSON.stringify({
     af_search: {
