@@ -34,6 +34,7 @@ import {
 } from '../../../src/memory/index.js';
 import { memorySessions, standingAgent } from '../../../src/hosting/index.js';
 import { inProcessHost } from '../../hosting/testHost.js';
+import { bearer, type CredentialProvider } from '../../../src/identity.js';
 import { assessAnswer, recordRun } from '../../../src/observe.js';
 import { assessmentDataOf } from '../../../src/core/agent/assessment/compose.js';
 import { streamHandler } from '../../../src/hosting/streamHandler.js';
@@ -176,6 +177,7 @@ function readTool(
   name = 'read_incidents',
   checkIn = false,
   partialSource = false,
+  needsConsent = false,
 ) {
   const execute = vi.fn((_args: Record<string, unknown>) =>
     result === undefined ? absent({ what: 'open incidents', checked: 'declared' }) : result(),
@@ -189,6 +191,9 @@ function readTool(
       required: identityKey === false ? ['service'] : ['service', 'tenantId'],
     },
     effects: 'read',
+    ...(needsConsent && {
+      needs: { credential: 'synthetic', mode: 'user' as const, scopes: ['incidents.read'] },
+    }),
     ...(checkIn && { checkIn: 'always' as const }),
     search: {
       source: { what: 'the incident store', said: ['the incident store'] },
@@ -231,6 +236,7 @@ function fixture(
     outputStrategy?: 'instruct' | 'native';
     checkIn?: boolean;
     partialSource?: boolean;
+    credentials?: CredentialProvider;
   } = {},
 ) {
   const source = streamed(turns);
@@ -240,9 +246,11 @@ function fixture(
     'read_incidents',
     options.checkIn,
     options.partialSource,
+    options.credentials !== undefined,
   );
   const builder = Agent.create({
     provider: source.provider,
+    ...(options.credentials && { credentials: options.credentials }),
     model: 'synthetic',
     reactMode: options.reactMode ?? 'dynamic',
     maxIterations: 8,
@@ -1578,3 +1586,144 @@ describe('final replacement search limits', () => {
     },
   );
 });
+
+describe('replacement limits at the recording boundary', () => {
+  function withGap(name: string) {
+    return {
+      name: 'limits',
+      onToolResult: () => allow(coverage([], { checked: 'declared', notChecked: [name] }), 'limit'),
+    };
+  }
+  it('after credential consent, the first and only read carries its permitted limit', async () => {
+    let granted = false;
+    const f = fixture([readCall, { content: draft() }], {
+      credentials: {
+        id: 'test-only',
+        getCredential: async () =>
+          granted
+            ? { status: 'issued', credential: bearer('synthetic') }
+            : {
+                status: 'authorization-required',
+                authorizationUrl: 'https://example.invalid/consent',
+                sessionId: 'synthetic',
+              },
+      },
+    });
+    const agent = f.builder.toolMiddleware(withGap('mail')).build();
+    try {
+      const pause = await agent.run(ASK);
+      if (!isPaused(pause)) throw new Error('Expected credential approval');
+      expect(f.read.execute).not.toHaveBeenCalled();
+      granted = true;
+      const answer = await agent.resume(
+        JSON.parse(JSON.stringify(pause.checkpoint)),
+        undefined as never,
+      );
+      expect(f.read.execute).toHaveBeenCalledTimes(1);
+      expect(agent.answerNegatives()?.checks[0]?.code).toBe('established');
+      expect(answer).toContain('`mail`');
+    } finally {
+      await agent.shutdown();
+    }
+  });
+  it('bounds new display metadata in a recoverable checkpoint even for a long multibyte label', async () => {
+    const f = fixture([readCall, { content: draft() }]);
+    const agent = f.builder.toolMiddleware(withGap('界'.repeat(700000))).build();
+    try {
+      const answer = await agent.runTyped<DeliveredReply>(ASK);
+      expect(answer.negatives[0]?.statement).toContain('界'.repeat(120) + '…');
+      expect(agent.answerNegatives()?.checks[0]?.code).toBe('established');
+      const saved = agent.checkpoint();
+      expect(saved).toBeDefined();
+      expect(JSON.stringify(saved?.negativeClaimState).length).toBeLessThan(8000);
+    } finally {
+      await agent.shutdown();
+    }
+  }, 20000);
+  it('merges visibly identical names after normalization, preserving genuinely distinct limits', async () => {
+    const f = fixture([readCall, { content: draft() }], {
+      readResult: () =>
+        absent({
+          what: 'open incidents',
+          checked: 'declared',
+          notChecked: ['mail', 'café', 'two words'],
+        }),
+    });
+    const agent = f.builder
+      .toolMiddleware({
+        name: 'normalized',
+        onToolResult: () =>
+          allow(
+            coverage([], {
+              checked: 'declared',
+              notChecked: ['ｍａｉｌ', 'cafe\u0301', 'two   words', 'chat', 'ch\u200bat'],
+            }),
+            'limit',
+          ),
+      })
+      .build();
+    try {
+      const answer = await agent.runTyped<DeliveredReply>(ASK);
+      const statement = answer.negatives[0]!.statement;
+      for (const name of ['mail', 'café', 'two words', 'chat'])
+        expect(statement.split('`' + name + '`')).toHaveLength(2);
+    } finally {
+      await agent.shutdown();
+    }
+  });
+  it.each([
+    { keys: ['coverageDeclared'] },
+    { fields: { coverageDeclared: ['0.notChecked.0.what'] } },
+    conversationRedaction(),
+  ])('never reintroduces an application limit across a newly protected resume', async (redact) => {
+    const f = fixture([readCall, { error: new Error('synthetic') }]);
+    const initial = f.builder.toolMiddleware(withGap('resume-only-name')).build();
+    const later = fixture([{ content: draft() }]);
+    const fresh = later.builder.toolMiddleware(withGap('other')).build();
+    try {
+      const error = await initial.run(ASK).catch((e: unknown) => e);
+      if (!(error instanceof RunCheckpointError)) throw new Error('Expected checkpoint');
+      const answer = await fresh.resumeOnError(JSON.parse(JSON.stringify(error.checkpoint)), {
+        redact,
+      });
+      expect(later.read.execute).not.toHaveBeenCalled();
+      expect(answer).not.toContain('resume-only-name');
+    } finally {
+      await initial.shutdown();
+      await fresh.shutdown();
+    }
+  });
+});
+
+it('preserves a small application warning and the proof when the combined names exceed the checkpoint byte budget', async () => {
+  const f = fixture([readCall, { content: draft() }], {
+    readResult: () =>
+      absent({
+        what: 'open incidents',
+        checked: 'declared',
+        notChecked: [{ what: 'fax', why: 'x'.repeat(350000) }],
+      }),
+  });
+  const agent = f.builder
+    .toolMiddleware({
+      name: 'limits',
+      onToolResult: () =>
+        allow(
+          coverage([], {
+            checked: 'declared',
+            notChecked: Array.from({ length: 4500 }, (_, i) => String(i) + '界'.repeat(118)),
+          }),
+          'reported limits',
+        ),
+    })
+    .build();
+  try {
+    const answer = await agent.runTyped<DeliveredReply>(ASK);
+    expect(agent.answerNegatives()?.checks[0]?.code).toBe('established');
+    expect(answer.negatives[0]?.statement).toContain('`fax`');
+    expect(answer.negatives[0]?.statement).toMatch(/application reports additional search limits/i);
+    expect(agent.checkpoint()).toBeDefined();
+  } finally {
+    await agent.shutdown();
+  }
+}, 20000);

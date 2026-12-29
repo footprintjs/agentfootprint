@@ -6,6 +6,8 @@ import {
   normalizeCoverageList,
 } from '../../../semantics/coverage/items.js';
 import type { TurnCall } from '../../../integrity/negative-claim/types.js';
+import { quoteGap } from '../../../integrity/negative-claim/statement.js';
+import { policyInForce, runKeepsOut } from '../../../redaction/runRedaction.js';
 import { negativeReturnSnapshot } from './overclaims.js';
 
 /** An application-created declared ledger has not gone through native search composition. */
@@ -22,6 +24,27 @@ export function servedReplacement(value: unknown): unknown {
   return marker === view.af_coverage ? value : { ...view, af_coverage: marker };
 }
 
+// A saved approval or error checkpoint can be resumed under a stricter policy.
+// This display-only addition cannot bypass a mask on either its source or its copy.
+// A replacement has no native coverage row index to which a partial grant can bind.
+export function mayShowReplacementLimits(scope: object): boolean {
+  const fields = policyInForce(scope)?.fields;
+  return ![
+    'coverageDeclared',
+    'negativeClaimState',
+    'history',
+    'toolResults',
+    'result',
+    'af_coverage',
+    'not_checked',
+    'cannot_cover',
+    'what',
+    'applicationLimits',
+    'notChecked',
+    'cannotCover',
+  ].some((key) => runKeepsOut(scope, key) || (fields?.[key]?.length ?? 0) > 0);
+}
+
 /** Read only a final structured empty view, after application rules, placement and
  * caps. Never scan text or walk into rows. Retain only the visible names, bound to
  * the same admitted call as the native statement. */
@@ -33,18 +56,26 @@ export function replacementLimits(
   if (call.emptiness !== 'declared-absent' || call.row?.composed !== 'local') return;
   try {
     const view = emptyView(value);
-    if (!view || Object.keys(view).some((key) => key !== 'result' && key !== 'af_coverage')) return;
+    if (
+      !view ||
+      !mayShowReplacementLimits(scope) ||
+      Object.keys(view).some((key) => key !== 'result' && key !== 'af_coverage')
+    )
+      return;
     const { copy, keptOut } = negativeReturnSnapshot(scope, view);
     if (keptOut) return;
     const marker = copy.af_coverage;
     const unchecked = normalizeCoverageList('notChecked', marker.not_checked, false);
     const impossible = normalizeCoverageList('cannotCover', marker.cannot_cover, true);
-    const seen = new Set(call.row.gaps.map((gap) => gap.what));
+    // Compare the actual printed names. Do not retain the unprinted tail of a
+    // replacement label in the checkpoint. The renderer still quotes at use.
+    const seen = new Set(call.row.gaps.map((gap) => quoteGap(gap.what)));
     const additional = (items: readonly { readonly what: string }[]) =>
       items.flatMap(({ what }) => {
-        if (seen.has(what)) return [];
-        seen.add(what);
-        return [what];
+        const label = quoteGap(what);
+        if (label.length <= 2 || seen.has(label)) return [];
+        seen.add(label);
+        return [label.slice(1, -1)];
       });
     const cannotCover = additional(impossible);
     const notChecked = additional(unchecked);

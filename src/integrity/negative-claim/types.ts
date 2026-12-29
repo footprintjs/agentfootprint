@@ -63,10 +63,12 @@ export interface TurnCall {
    * never supplies evidence; absent on older checkpoints and transformed/hidden results. */
   readonly rowsMayDisplay?: true;
   /** Display only. Never a member of the tool's composed proof or its gaps. */
-  readonly applicationLimits?: {
-    readonly notChecked: readonly string[];
-    readonly cannotCover: readonly string[];
-  };
+  readonly applicationLimits?:
+    | 'omitted'
+    | {
+        readonly notChecked: readonly string[];
+        readonly cannotCover: readonly string[];
+      };
   /** The column that names a row (`resultColumns`' id column); else a fact's `entity`. */
   readonly idColumn?: string;
   /** The composed row (#199's `ComposedCoverage`) — present when a `search` tool's call returned. */

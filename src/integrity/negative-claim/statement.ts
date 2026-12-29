@@ -73,7 +73,7 @@ export function clauseLimit(gaps: number): number {
 export const quoteValue = (value: unknown): string => quotedText(value, VALUE_CHARS);
 
 /** One gap's text as quoted data (its declared 120). */
-const quoteGap = (value: unknown): string => quotedText(value, GAP_CHARS);
+export const quoteGap = (value: unknown): string => quotedText(value, GAP_CHARS);
 
 const capped = (items: readonly string[], cap: number, more: (n: number) => string): string[] =>
   items.length > cap ? [...items.slice(0, cap), more(items.length - cap)] : [...items];
@@ -336,12 +336,18 @@ function clauseOf(
   const notChecked = [...gapParts(row), ...unchecked];
   if (notChecked.length > 0) parts.push(`not checked: ${notChecked.join('; ')}`);
   const limits = call.applicationLimits;
-  if (limits?.notChecked.length)
-    parts.push(`application reports not checked: ${limits.notChecked.map(quoteGap).join(', ')}`);
-  if (limits?.cannotCover.length)
+  if (limits === 'omitted') {
     parts.push(
-      `application reports it cannot cover: ${limits.cannotCover.map(quoteGap).join(', ')}`,
+      'application reports additional search limits whose names did not fit in the record',
     );
+  } else {
+    if (limits?.notChecked.length)
+      parts.push(`application reports not checked: ${limits.notChecked.map(quoteGap).join(', ')}`);
+    if (limits?.cannotCover.length)
+      parts.push(
+        `application reports it cannot cover: ${limits.cannotCover.map(quoteGap).join(', ')}`,
+      );
+  }
   return `${head} — ${parts.join('; ')}.`;
 }
 

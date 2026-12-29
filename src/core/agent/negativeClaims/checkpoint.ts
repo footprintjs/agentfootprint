@@ -65,6 +65,7 @@ export function negativeCheckpointOf(
       typeof call.trustedContext !== 'boolean' ||
       (call.rowsMayDisplay !== undefined && call.rowsMayDisplay !== true) ||
       (call.applicationLimits !== undefined &&
+        call.applicationLimits !== 'omitted' &&
         (!call.applicationLimits ||
           ![call.applicationLimits.notChecked, call.applicationLimits.cannotCover].every(
             (list) =>

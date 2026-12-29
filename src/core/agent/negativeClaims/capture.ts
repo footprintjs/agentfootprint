@@ -42,7 +42,8 @@ import { searchOf } from '../../../tools/searchOf.js';
 import type { Tool, ToolExecutionContext } from '../../../tools/tools.js';
 import { readOnlyByDeclaration } from '../../../tools/tools.js';
 import type { ToolParty } from '../../slots/buildToolsSlot.js';
-import { replacementLimits } from './replacementLimits.js';
+import { jsonBytes } from '../../../lib/boundedJson.js';
+import { mayShowReplacementLimits, replacementLimits } from './replacementLimits.js';
 import { readEmptiness } from '../emptiness.js';
 import { createVerificationState, reserveResultIdentity } from '../findings/verificationState.js';
 import type { SearchDispatch } from '../stages/searchCoverage.js';
@@ -161,14 +162,32 @@ function staleMetadataOf(call: NegativeRuntimeCall): NegativeRuntimeCall {
   };
 }
 
+function withoutApplicationLimits(
+  calls: readonly NegativeRuntimeCall[],
+): readonly NegativeRuntimeCall[] {
+  return calls.map(({ applicationLimits: _limits, ...call }) => call);
+}
+
 function publish(scope: TypedScope<AgentState>, next: NegativeRuntimeState): void {
   try {
+    // Check the entire record on every update. A later native read can need the
+    // space used by an earlier notice. Prefer a nameless notice, then the
+    // unchanged native record. Keep the legacy limit for a record with no additions.
+    if (next.calls.some((c) => c.applicationLimits !== undefined) && jsonBytes(next) > MAX_BYTES) {
+      const compact = {
+        ...next,
+        calls: next.calls.map((call) =>
+          call.applicationLimits === undefined
+            ? call
+            : { ...call, applicationLimits: 'omitted' as const },
+        ),
+      };
+      next =
+        jsonBytes(compact) <= MAX_BYTES
+          ? compact
+          : { ...next, calls: withoutApplicationLimits(next.calls) };
+    }
     if (JSON.stringify(next).length > MAX_BYTES) {
-      // Presentation metadata cannot displace proof at the existing record limit.
-      if (next.calls.some((c) => c.applicationLimits !== undefined)) {
-        const calls = next.calls.map(({ applicationLimits: _limits, ...call }) => call);
-        return publish(scope, { ...next, calls });
-      }
       const prior = stateOf(scope);
       if (prior !== undefined) scope.negativeClaimState = { ...prior, complete: false };
       return;
@@ -622,7 +641,12 @@ export function negativeRecordOf(scope: TypedScope<AgentState>, runId?: string):
     clock:
       (clock?.turn === scope.turnNumber ? clock.now : undefined) ??
       (Number.isFinite(scope.turnStartMs) ? new Date(scope.turnStartMs).toISOString() : ''),
-    calls: owned ? state.calls : [],
+    calls: owned
+      ? state.calls.some((call) => call.applicationLimits !== undefined) &&
+        !mayShowReplacementLimits(scope)
+        ? withoutApplicationLimits(state.calls)
+        : state.calls
+      : [],
     tools: owned ? state.tools : {},
     ledgerComplete: owned && state.complete && state.pending.length === 0,
   };
