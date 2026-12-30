@@ -64,6 +64,14 @@ export function negativeCheckpointOf(
       typeof call.dispatched !== 'boolean' ||
       typeof call.trustedContext !== 'boolean' ||
       (call.rowsMayDisplay !== undefined && call.rowsMayDisplay !== true) ||
+      (call.applicationLimits !== undefined &&
+        call.applicationLimits !== 'omitted' &&
+        (!call.applicationLimits ||
+          ![call.applicationLimits.notChecked, call.applicationLimits.cannotCover].every(
+            (list) =>
+              Array.isArray(list) &&
+              list.every((name) => typeof name === 'string' && name.trim() !== ''),
+          ))) ||
       !['ok', 'error', 'not-run'].includes(call.outcome) ||
       typeof call.toolName !== 'string' ||
       call.arguments === null ||

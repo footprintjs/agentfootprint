@@ -8,7 +8,6 @@ import type { MemoryIdentity } from '../../../memory/identity/types.js';
 import type { SearchTool, TurnCall, TurnRecord } from '../../../integrity/negative-claim/types.js';
 import { readResultIdentity } from '../../../integrity/claim-binding/capture.js';
 import { callOccurrenceField, type CallOccurrenceKey } from '../../../lib/callOccurrence.js';
-import { sameName } from '../../../lib/normalize.js';
 import { isJsonFaithful } from '../../../lib/jsonFaithful.js';
 import { stableJson } from '../../../lib/stableJson.js';
 import { runKeepsOut } from '../../../redaction/runRedaction.js';
@@ -23,7 +22,6 @@ import {
   type NegativeOverclaim,
 } from './overclaims.js';
 import { readToolResultEnvelope } from '../../../semantics/toolEffects.js';
-import { namesFacetOf } from '../../../semantics/coverage/among.js';
 import {
   readAbsence,
   readDeclaredAbsence,
@@ -33,7 +31,6 @@ import {
 import type {
   ComposedCoverage,
   ComposedItem,
-  CoverageGap,
 } from '../../../semantics/coverage/composedCoverage.js';
 import { composeChecked } from '../../../semantics/coverage/search/facets.js';
 import { readArgument } from '../../../semantics/coverage/search/inEffect.js';
@@ -42,6 +39,9 @@ import { searchOf } from '../../../tools/searchOf.js';
 import type { Tool, ToolExecutionContext } from '../../../tools/tools.js';
 import { readOnlyByDeclaration } from '../../../tools/tools.js';
 import type { ToolParty } from '../../slots/buildToolsSlot.js';
+import { jsonBytes } from '../../../lib/boundedJson.js';
+import { amongRow } from './amongRow.js';
+import { mayShowReplacementLimits, replacementLimits } from './replacementLimits.js';
 import { readEmptiness } from '../emptiness.js';
 import { createVerificationState, reserveResultIdentity } from '../findings/verificationState.js';
 import type { SearchDispatch } from '../stages/searchCoverage.js';
@@ -160,8 +160,31 @@ function staleMetadataOf(call: NegativeRuntimeCall): NegativeRuntimeCall {
   };
 }
 
+function withoutApplicationLimits(
+  calls: readonly NegativeRuntimeCall[],
+): readonly NegativeRuntimeCall[] {
+  return calls.map(({ applicationLimits: _limits, ...call }) => call);
+}
+
 function publish(scope: TypedScope<AgentState>, next: NegativeRuntimeState): void {
   try {
+    // Check the entire record on every update. A later native read can need the
+    // space used by an earlier notice. Prefer a nameless notice, then the
+    // unchanged native record. Keep the legacy limit for a record with no additions.
+    if (next.calls.some((c) => c.applicationLimits !== undefined) && jsonBytes(next) > MAX_BYTES) {
+      const compact = {
+        ...next,
+        calls: next.calls.map((call) =>
+          call.applicationLimits === undefined
+            ? call
+            : { ...call, applicationLimits: 'omitted' as const },
+        ),
+      };
+      next =
+        jsonBytes(compact) <= MAX_BYTES
+          ? compact
+          : { ...next, calls: withoutApplicationLimits(next.calls) };
+    }
     if (JSON.stringify(next).length > MAX_BYTES) {
       const prior = stateOf(scope);
       if (prior !== undefined) scope.negativeClaimState = { ...prior, complete: false };
@@ -299,70 +322,6 @@ export function startNegativeCall(
       },
     });
   return { ...dispatch, args, local: !remote };
-}
-
-/** Bind a standalone among miss to the actual argument, never its looked-for prose. */
-function amongRow(
-  call: NegativeRuntimeCall,
-  value: unknown,
-  handle: string,
-  tool: Tool,
-): ComposedCoverage | undefined {
-  const absence = readAbsence(value);
-  if (absence === undefined) return undefined;
-  const names = namesFacetOf(absence);
-  if (names === undefined) return undefined;
-  const sent = call.arguments[names.argument];
-  if (
-    (typeof sent !== 'string' && typeof sent !== 'number') ||
-    !sameName(String(sent), absence.looked_for)
-  )
-    return undefined;
-  const fills = hostFillsOf(tool);
-  const host: ComposedItem[] = Object.entries(fills?.identity ?? {}).map(
-    ([argument, identity]) => ({
-      what: argument,
-      facet: 'filter',
-      argument,
-      value: { identity },
-      from: 'host',
-    }),
-  );
-  const gaps: CoverageGap[] = [...(absence.not_checked ?? []), ...(absence.cannot_cover ?? [])].map(
-    (gap) => ({
-      kind: gap.kind === 'scope' ? 'scope' : 'prose',
-      what: gap.what,
-      ...(gap.why !== undefined && { why: gap.why }),
-      ...((gap as CoverageGap).bears !== undefined && { bears: (gap as CoverageGap).bears }),
-    }),
-  );
-  return {
-    kind: 'absence',
-    toolName: call.toolName,
-    toolCallId: call.toolCallId,
-    iteration: call.batch,
-    composed: tool.source === undefined ? 'local' : 'remote',
-    resultId: call.resultId,
-    handle,
-    lookedFor: absence.looked_for,
-    checked: [
-      { what: names.source, facet: 'source', from: 'result' },
-      {
-        what: names.argument,
-        facet: 'population',
-        argument: names.argument,
-        value: sent,
-        from: 'call',
-        quote: true,
-      },
-      { ...names, measuredAt: absence.provenance?.measured_at },
-      ...host,
-    ],
-    notChecked: absence.not_checked ?? [],
-    cannotCover: absence.cannot_cover ?? [],
-    complete: false,
-    gaps,
-  };
 }
 
 /** All described data slots, in a stable order shared by capture and display admission. */
@@ -544,6 +503,7 @@ export function serveNegativeHandle(
   scope: TypedScope<AgentState>,
   resultId: string | undefined,
   text: string,
+  replacement?: unknown,
 ): string {
   const call = stateOf(scope)?.calls.find((c) => c.resultId === resultId);
   // This boundary receives the serialized result AFTER middleware, artifact
@@ -577,6 +537,11 @@ export function serveNegativeHandle(
     });
   }
   if (call?.row === undefined || call.keptOut || call.outcome !== 'ok') return text;
+  if (replacement !== undefined && text.length <= MAX_BYTES) {
+    const applicationLimits = replacementLimits(scope, replacement, call);
+    if (applicationLimits !== undefined)
+      replace(scope, call.resultId, (current) => ({ ...current, applicationLimits }));
+  }
   const row = call.row;
   return `${text}\n${JSON.stringify({
     af_search: {
@@ -610,7 +575,12 @@ export function negativeRecordOf(scope: TypedScope<AgentState>, runId?: string):
     clock:
       (clock?.turn === scope.turnNumber ? clock.now : undefined) ??
       (Number.isFinite(scope.turnStartMs) ? new Date(scope.turnStartMs).toISOString() : ''),
-    calls: owned ? state.calls : [],
+    calls: owned
+      ? state.calls.some((call) => call.applicationLimits !== undefined) &&
+        !mayShowReplacementLimits(scope)
+        ? withoutApplicationLimits(state.calls)
+        : state.calls
+      : [],
     tools: owned ? state.tools : {},
     ledgerComplete: owned && state.complete && state.pending.length === 0,
   };

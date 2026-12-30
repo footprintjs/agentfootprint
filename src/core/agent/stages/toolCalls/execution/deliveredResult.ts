@@ -39,6 +39,7 @@ type DispatchContext = ReturnType<
 >;
 
 interface LandCallResultFrame {
+  readonly replacement?: unknown;
   readonly delivery: CallDelivery;
   readonly execution: CallExecution;
   readonly tc: DispatchCall;
@@ -87,6 +88,7 @@ export function landCallResult(
       scope,
       frame.execution.negativeDispatch?.resultId,
       frame.delivery.resultStr,
+      frame.replacement,
     );
   const hasNegativeNote = frame.delivery.resultStr !== deliveredResult;
   // How this call settled, said once: the procedure step and the committed

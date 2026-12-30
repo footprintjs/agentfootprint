@@ -243,7 +243,12 @@ export function buildResumeCheckIn(
       const servedToolText = decisionResultStr;
       const decisionToolChars = servedToolText.length;
       if (deps.negativeClaimsArmed === true)
-        decisionResultStr = serveNegativeHandle(scope, negativeResultId, decisionResultStr);
+        decisionResultStr = serveNegativeHandle(
+          scope,
+          negativeResultId,
+          decisionResultStr,
+          toolResultDisposition === 'rewritten' ? modelResult : undefined,
+        );
       // How the call settled — read by the step and by the message's `outcome`.
       const decisionSettled: DispatchSettlement = {
         ran: toolRan,

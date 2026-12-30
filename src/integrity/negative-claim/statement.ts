@@ -42,6 +42,10 @@ const instantMs = (value: unknown): number | undefined => instantOf(value, 'leni
 
 /** Bump with any change to a template or to how a value is rendered. */
 export const STATEMENT_VERSION = '7';
+/** Only statements with the new application attribution use the new template. */
+export function statementVersion(calls: readonly TurnCall[]): string {
+  return calls.some((call) => call.applicationLimits !== undefined) ? '8' : STATEMENT_VERSION;
+}
 
 const VALUE_CHARS = 64;
 const GAP_CHARS = 120;
@@ -69,7 +73,7 @@ export function clauseLimit(gaps: number): number {
 export const quoteValue = (value: unknown): string => quotedText(value, VALUE_CHARS);
 
 /** One gap's text as quoted data (its declared 120). */
-const quoteGap = (value: unknown): string => quotedText(value, GAP_CHARS);
+export const quoteGap = (value: unknown): string => quotedText(value, GAP_CHARS);
 
 const capped = (items: readonly string[], cap: number, more: (n: number) => string): string[] =>
   items.length > cap ? [...items.slice(0, cap), more(items.length - cap)] : [...items];
@@ -331,6 +335,19 @@ function clauseOf(
   }
   const notChecked = [...gapParts(row), ...unchecked];
   if (notChecked.length > 0) parts.push(`not checked: ${notChecked.join('; ')}`);
+  const limits = call.applicationLimits;
+  if (limits === 'omitted') {
+    parts.push(
+      'application reports additional search limits whose names did not fit in the record',
+    );
+  } else {
+    if (limits?.notChecked.length)
+      parts.push(`application reports not checked: ${limits.notChecked.map(quoteGap).join(', ')}`);
+    if (limits?.cannotCover.length)
+      parts.push(
+        `application reports it cannot cover: ${limits.cannotCover.map(quoteGap).join(', ')}`,
+      );
+  }
   return `${head} — ${parts.join('; ')}.`;
 }
 
@@ -354,7 +371,11 @@ export function composeStatement(
 ): NegativeStatement {
   const ordered = [...reads].sort((a, b) => ordinalOf(a.call) - ordinalOf(b.call));
   const clauses = ordered.map((read) => clauseOf(kind, read, clock));
-  return { text: clauses.join('\n'), clauses, version: STATEMENT_VERSION };
+  return {
+    text: clauses.join('\n'),
+    clauses,
+    version: statementVersion(reads.map((read) => read.call)),
+  };
 }
 
 /** State only the admitted read and all its limits, without asserting completeness. */
@@ -416,5 +437,9 @@ export function composeRecordedStatement(
   );
   if (explanation === undefined)
     clauses.push('The requested negative claim is not established by these recorded searches.');
-  return { text: clauses.join('\n'), clauses, version: STATEMENT_VERSION };
+  return {
+    text: clauses.join('\n'),
+    clauses,
+    version: statementVersion(reads.map((read) => read.call)),
+  };
 }

@@ -1,6 +1,7 @@
 import type { ToolCallsHandlerDeps } from '../contracts/handlerDeps.js';
 import { resultRulesOf, runToolAfterChain } from '../../../../../tools/runChain.js';
 import { captureNegativeRefusal, keepNegativeResultOut } from '../../../negativeClaims/capture.js';
+import { servedReplacement } from '../../../negativeClaims/replacementLimits.js';
 import { servedToModel } from '../../../../../semantics/coverage/read.js';
 import { recordDecisions } from '../../../middleware/ledger.js';
 import { readToolResultEnvelope } from '../../../../../semantics/toolEffects.js';
@@ -70,7 +71,7 @@ export function buildToolMiddlewareOperations(
       ...(call.signal && { signal: call.signal }),
     });
     recordDecisions(scope, verdict.decisions, call.callOccurrenceKey);
-    const delivered = verdict.kind === 'deny' ? verdict.reason : verdict.result;
+    let delivered = verdict.kind === 'deny' ? verdict.reason : verdict.result;
     if (verdict.kind === 'deny') call.onSourceWithheld?.();
     // An explicit policy denial withdraws access to the native observation.
     // A guessed handle must not make the final composer disclose it again.
@@ -81,6 +82,8 @@ export function buildToolMiddlewareOperations(
       const notRead = ['invalid', 'denied', 'failure', 'pending'].includes(transformedStatus ?? '');
       if (verdict.kind === 'deny' || notRead || !isJsonFaithful(delivered))
         keepNegativeResultOut(scope, call.negativeResultId);
+      else if (verdict.decisions.some((decision) => decision.changed))
+        delivered = servedReplacement(delivered);
       if (verdict.kind === 'deny' || notRead)
         captureNegativeRefusal(scope, call.toolName, delivered, call.args);
     }

@@ -16,6 +16,7 @@ import { sameValue, scopeOf, returnedReading } from '../../../integrity/negative
 import {
   composeRecordedStatement,
   STATEMENT_VERSION,
+  statementVersion,
 } from '../../../integrity/negative-claim/statement.js';
 import type {
   TurnCall,
@@ -321,7 +322,7 @@ export function renderNegativeCandidate(
           : [],
       statement: statement ?? "I don't know. No admitted search supports this claim.",
       delivery: 'record-composed',
-      version: STATEMENT_VERSION,
+      version: canDescribe || established ? statementVersion(reads) : STATEMENT_VERSION,
     });
   }
   const established = checks.every((row) => row.code === 'established');
@@ -343,7 +344,8 @@ export function renderNegativeCandidate(
   }));
   const answer: AnswerNegatives = {
     field: config.field,
-    version: STATEMENT_VERSION,
+    version:
+      claims.find((claim) => claim.version !== STATEMENT_VERSION)?.version ?? STATEMENT_VERSION,
     delivery: allowed
       ? established && checks.length > 0 && Object.keys(source).every((key) => key === config.field)
         ? 'as-checked'

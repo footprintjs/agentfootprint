@@ -537,6 +537,7 @@ export function buildCallDispatch(
         substituted: frameworkResult || modelResultPlaced,
       });
       landCallResult(scope, deps, {
+        replacement: toolResultDisposition === 'rewritten' ? modelResult : undefined,
         delivery,
         execution,
         tc,

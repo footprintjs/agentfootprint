@@ -288,7 +288,12 @@ export function buildResumeAsk(
       const servedToolText = askResultStr;
       const askToolChars = servedToolText.length;
       if (deps.negativeClaimsArmed === true)
-        askResultStr = serveNegativeHandle(scope, negativeResultId, askResultStr);
+        askResultStr = serveNegativeHandle(
+          scope,
+          negativeResultId,
+          askResultStr,
+          toolResultDisposition === 'rewritten' ? modelResult : undefined,
+        );
       // How the call settled — read by the step and by the message's `outcome`.
       const askSettled: DispatchSettlement = {
         ran: toolRan,

@@ -13,6 +13,7 @@ import {
   ask,
   askHuman,
   checkInApproved,
+  coverage,
   defineTool,
   deny,
   fromIdentity,
@@ -33,6 +34,7 @@ import {
 } from '../../../src/memory/index.js';
 import { memorySessions, standingAgent } from '../../../src/hosting/index.js';
 import { inProcessHost } from '../../hosting/testHost.js';
+import { bearer, type CredentialProvider } from '../../../src/identity.js';
 import { assessAnswer, recordRun } from '../../../src/observe.js';
 import { assessmentDataOf } from '../../../src/core/agent/assessment/compose.js';
 import { streamHandler } from '../../../src/hosting/streamHandler.js';
@@ -174,6 +176,8 @@ function readTool(
   result?: () => unknown,
   name = 'read_incidents',
   checkIn = false,
+  partialSource = false,
+  needsConsent = false,
 ) {
   const execute = vi.fn((_args: Record<string, unknown>) =>
     result === undefined ? absent({ what: 'open incidents', checked: 'declared' }) : result(),
@@ -187,6 +191,9 @@ function readTool(
       required: identityKey === false ? ['service'] : ['service', 'tenantId'],
     },
     effects: 'read',
+    ...(needsConsent && {
+      needs: { credential: 'synthetic', mode: 'user' as const, scopes: ['incidents.read'] },
+    }),
     ...(checkIn && { checkIn: 'always' as const }),
     search: {
       source: { what: 'the incident store', said: ['the incident store'] },
@@ -196,7 +203,7 @@ function readTool(
         { name: 'service', role: 'population' },
         { name: 'tenantId', role: 'filter' },
       ],
-      complete: 'within-arguments',
+      ...(!partialSource && { complete: 'within-arguments' as const }),
       gaps: [{ what: GAP, why: 'email reports never enter this store', bears: 'source' }],
     },
     execute,
@@ -228,12 +235,22 @@ function fixture(
     outputParser?: OutputSchemaParser<Reply>;
     outputStrategy?: 'instruct' | 'native';
     checkIn?: boolean;
+    partialSource?: boolean;
+    credentials?: CredentialProvider;
   } = {},
 ) {
   const source = streamed(turns);
-  const read = readTool(options.identityKey, options.readResult, 'read_incidents', options.checkIn);
+  const read = readTool(
+    options.identityKey,
+    options.readResult,
+    'read_incidents',
+    options.checkIn,
+    options.partialSource,
+    options.credentials !== undefined,
+  );
   const builder = Agent.create({
     provider: source.provider,
+    ...(options.credentials && { credentials: options.credentials }),
     model: 'synthetic',
     reactMode: options.reactMode ?? 'dynamic',
     maxIterations: 8,
@@ -1290,3 +1307,485 @@ describe('negative-claim policy and evidence boundaries', () => {
     });
   }
 });
+
+// The app may narrow a displayed read, but it cannot change what the tool proved.
+describe('final replacement search limits', () => {
+  const projected = (what = 'mail') =>
+    coverage([], { checked: 'declared', notChecked: [{ what }] });
+  const first = {
+    name: 'temporary',
+    onToolResult: () => allow(projected('private intermediate'), 'temporary projection'),
+  };
+  const last = { name: 'final-view', onToolResult: () => allow(projected(), 'final projection') };
+
+  for (const unestablished of ['withhold', 'state-searched'] as const) {
+    it(`keeps native and final gaps once across delivery, history and replay (${unestablished})`, async () => {
+      const store = new InMemoryStore();
+      const f = fixture([readCall, { content: draft() }], { unestablished, store });
+      // Result rules run from the last registered to the first.
+      const agent = f.builder.toolMiddleware(last).toolMiddleware(first).build();
+      const seen = observe(agent);
+      const rec = recordRun(agent);
+      try {
+        const answer = await agent.runTyped<DeliveredReply>(ASK);
+        const text = JSON.stringify(answer);
+        expectStatement(answer);
+        expect(agent.answerNegatives()?.checks[0]?.code).toBe('established');
+        expect(seen.tokens).toEqual([text]);
+        expect(seen.ends.map((e) => e.finalContent)).toEqual([text]);
+        expect(agent.checkpoint()?.history.at(-1)?.content).toBe(text);
+        expect(await memoryAnswers(store)).toEqual([text]);
+        expect(JSON.stringify(f.source.requests.at(-1)?.messages)).not.toContain(
+          'private intermediate',
+        );
+        const saved = JSON.parse(JSON.stringify(rec.toRecording()));
+        expect(assessmentDataOf(assessAnswer(saved))).toEqual(
+          assessmentDataOf((await agent.assessment())!),
+        );
+        expect(text).not.toContain('private intermediate');
+        expect(answer.negatives[0]?.statement.split('`mail`')).toHaveLength(2);
+        expect(answer.negatives[0]?.statement).toMatch(/application|app rule/i);
+        expect(JSON.stringify(saved)).toContain('`mail`');
+      } finally {
+        rec.stop();
+        await agent.shutdown();
+      }
+    });
+  }
+
+  for (const gate of ['check-in', 'ask'] as const) {
+    it(`keeps the warning after a serialized ${gate} approval`, async () => {
+      const f = fixture([readCall, { content: draft() }], { checkIn: gate === 'check-in' });
+      const agent = f.builder
+        .toolMiddleware({
+          ...last,
+          ...(gate === 'ask' && { onToolCall: () => ask({ question: 'Allow this read?' }) }),
+        })
+        .build();
+      try {
+        const paused = await agent.run(ASK);
+        if (!isPaused(paused)) throw new Error('Expected approval');
+        const answer = await agent.resume(
+          JSON.parse(JSON.stringify(paused.checkpoint)),
+          checkInApproved({ request: pausedRequest(paused), by: 'synthetic-reviewer' }),
+        );
+        expect(f.read.execute).toHaveBeenCalledTimes(1);
+        expect(agent.answerNegatives()?.checks[0]?.code).toBe('established');
+        expect(answer).toContain('`mail`');
+      } finally {
+        await agent.shutdown();
+      }
+    });
+  }
+
+  it('keeps the final warning across an error checkpoint with no new lookup', async () => {
+    const initial = fixture([readCall, { error: new Error('Synthetic stop') }]);
+    const agent = initial.builder.toolMiddleware(last).build();
+    const resumed = fixture([{ content: draft() }]);
+    const fresh = resumed.builder.toolMiddleware(last).build();
+    try {
+      const failure = await agent.run(ASK).catch((e: unknown) => e);
+      if (!(failure instanceof RunCheckpointError)) throw new Error('Expected checkpoint');
+      const answer = await fresh.resumeOnError(JSON.parse(JSON.stringify(failure.checkpoint)));
+      expect(resumed.read.execute).not.toHaveBeenCalled();
+      expect(fresh.answerNegatives()?.checks[0]?.code).toBe('established');
+      expect(answer).toContain('`mail`');
+    } finally {
+      await agent.shutdown();
+      await fresh.shutdown();
+    }
+  });
+
+  it('uses only the gap for the cited occurrence even when provider IDs repeat', async () => {
+    const f = fixture([readCall, readCall, { content: draft('r2') }]);
+    let index = 0;
+    const agent = f.builder
+      .toolMiddleware({
+        name: 'replace',
+        onToolResult: () =>
+          allow(projected(++index === 1 ? 'first only' : 'second only'), 'limits'),
+      })
+      .build();
+    try {
+      const answer = await agent.runTyped<DeliveredReply>(ASK);
+      expect(f.read.execute).toHaveBeenCalledTimes(2);
+      expect(answer.negatives[0]?.statement).not.toContain('first only');
+      expect(answer.negatives[0]?.statement).toContain('second only');
+    } finally {
+      await agent.shutdown();
+    }
+  });
+
+  it('withholds completeness of an incomplete native search even with an empty projection', async () => {
+    const content = draft().replace('"none"', '"complete"');
+    const f = fixture([readCall, { content }, { content }], { partialSource: true });
+    const agent = f.builder.toolMiddleware(last).build();
+    const seen = observe(agent);
+    try {
+      await expect(agent.run(ASK)).rejects.toBeInstanceOf(AnswerValidationError);
+      expect(seen.tokens).toEqual([]);
+      expect(agent.answerNegatives()?.checks[0]?.code).toBe('search-incomplete');
+    } finally {
+      await agent.shutdown();
+    }
+  });
+
+  it('retains the native complete decision and distinguishes the application limit', async () => {
+    const f = fixture([readCall, { content: draft().replace('"none"', '"complete"') }]);
+    const agent = f.builder.toolMiddleware(last).build();
+    try {
+      const answer = await agent.runTyped<DeliveredReply>(ASK);
+      expect(agent.answerNegatives()?.checks[0]).toMatchObject({
+        code: 'established',
+        kind: 'complete',
+      });
+      expect(answer.negatives[0]?.statement).toContain('`mail`');
+    } finally {
+      await agent.shutdown();
+    }
+  });
+
+  it('preserves other native limits and does not duplicate a shared gap or expose private labels', async () => {
+    const f = fixture([readCall, { content: draft() }], {
+      readResult: () =>
+        absent({ what: 'open incidents', checked: 'declared', notChecked: ['mail', 'chat'] }),
+    });
+    const agent = f.builder
+      .toolMiddleware({
+        name: 'limits',
+        onToolResult: () =>
+          allow(
+            coverage([], {
+              checked: 'declared',
+              notChecked: ['mail'],
+              cannotCover: [
+                { what: 'archive storage', why: 'offline', short: 'operator', kind: 'scope' },
+              ],
+            }),
+            'app boundary',
+          ),
+      })
+      .build();
+    try {
+      const answer = await agent.runTyped<DeliveredReply>(ASK);
+      const statement = answer.negatives[0]!.statement;
+      expect(statement.split('`mail`')).toHaveLength(2);
+      expect(statement).toContain('`chat`');
+      expect(statement).not.toContain('operator');
+      expect.soft(statement).toContain('`archive storage`');
+      expect.soft(statement).toMatch(/cannot cover/i);
+      const tool = f.source.requests.at(-1)?.messages.find((m) => m.role === 'tool');
+      expect(tool?.content).toContain('archive storage');
+      const served = JSON.parse(String(tool?.content).split('\n')[0]!);
+      expect(served.af_coverage.cannot_cover).toEqual([
+        { what: 'archive storage', why: 'offline' },
+      ]);
+    } finally {
+      await agent.shutdown();
+    }
+  });
+
+  it('keeps identical wording for no rule, observation and a copy of the original result', async () => {
+    const texts = [];
+    for (const mode of ['none', 'observe', 'copy']) {
+      const f = fixture([readCall, { content: draft() }], {
+        readResult: () =>
+          absent({ what: 'open incidents', checked: 'declared', notChecked: ['mail'] }),
+      });
+      if (mode !== 'none')
+        f.builder.toolMiddleware({
+          name: 'observe',
+          onToolResult: ({ result }) =>
+            mode === 'observe' ? allow() : allow(structuredClone(result), 'copy'),
+        });
+      const agent = f.builder.build();
+      try {
+        const answer = await agent.runTyped<DeliveredReply>(ASK);
+        expectStatement(answer);
+        expect(answer.negatives[0]!.statement.split('`mail`')).toHaveLength(2);
+        texts.push(answer.negatives[0]!.statement);
+      } finally {
+        await agent.shutdown();
+      }
+    }
+    expect(new Set(texts).size).toBe(1);
+  });
+
+  it.each([
+    ['nested', { data: projected() }],
+    [
+      'invalid',
+      { result: [], af_coverage: { checked: 'declared', not_checked: [{ what: 'mail' }, null] } },
+    ],
+    ['missing result', { af_coverage: { checked: 'declared', not_checked: [{ what: 'mail' }] } }],
+    [
+      'mismatched rows',
+      coverage([{ service: 'elsewhere' }], { checked: 'declared', notChecked: ['mail'] }),
+    ],
+    ['text', JSON.stringify(projected())],
+  ] as const)(
+    'does not promote a %s replacement into a declaration on the original absence',
+    async (_name, value) => {
+      const f = fixture([readCall, { content: draft() }]);
+      const agent = f.builder
+        .toolMiddleware({ name: 'replace', onToolResult: () => allow(value, 'test') })
+        .build();
+      try {
+        const answer = await agent.runTyped<DeliveredReply>(ASK);
+        expectStatement(answer);
+        expect(answer.negatives[0]?.statement).not.toContain('`mail`');
+      } finally {
+        await agent.shutdown();
+      }
+    },
+  );
+
+  it.each(['failed', 'denied', 'wrong citation', 'positive result'] as const)(
+    'never turns a %s into a new confirmation',
+    async (mode) => {
+      const content = draft(mode === 'wrong citation' ? 'r999' : 'r1');
+      const f = fixture([readCall, { content }, { content }], {
+        unestablished: 'state-searched',
+        readResult: () => {
+          if (mode === 'failed') throw new Error('offline');
+          if (mode === 'positive result')
+            return [{ entity: 'incident-1', service: 'payments', status: 'open' }];
+          return absent({ what: 'open incidents', checked: 'declared' });
+        },
+      });
+      if (mode === 'denied')
+        f.builder
+          .toolMiddleware({ name: 'veto', onToolResult: () => deny('denied') })
+          .toolMiddleware(first);
+      else f.builder.toolMiddleware(last);
+      const agent = f.builder.build();
+      try {
+        const answer = await agent.runTyped<DeliveredReply>(ASK);
+        expect(agent.answerNegatives()?.checks[0]?.code).not.toBe('established');
+        expect(JSON.stringify(answer)).not.toMatch(/found none|private intermediate|`mail`/);
+      } finally {
+        await agent.shutdown();
+      }
+    },
+  );
+
+  it.each([{ keys: ['coverageDeclared'] }, conversationRedaction()])(
+    'obeys the existing read redaction',
+    async (redact) => {
+      const f = fixture([readCall, { content: draft() }, { content: draft() }], {
+        unestablished: 'state-searched',
+      });
+      const agent = f.builder.toolMiddleware(last).build();
+      try {
+        const answer = await agent.runTyped<DeliveredReply>(ASK, { redact });
+        expect(agent.answerNegatives()?.checks[0]?.code).not.toBe('established');
+        expect(JSON.stringify(answer)).not.toContain('`mail`');
+      } finally {
+        await agent.shutdown();
+      }
+    },
+  );
+});
+
+describe('visible replacement warning names', () => {
+  const composed = 'café';
+  const separated = 'cafe\u200b\u0301';
+
+  async function statement(native: string[], unchecked: string[], unavailable: string[] = []) {
+    const f = fixture([readCall, { content: draft() }], {
+      readResult: () => absent({ what: 'open incidents', checked: 'declared', notChecked: native }),
+    });
+    const agent = f.builder
+      .toolMiddleware({
+        name: 'final-view',
+        onToolResult: () =>
+          allow(
+            coverage([], {
+              checked: 'declared',
+              notChecked: unchecked,
+              cannotCover: unavailable.map((what) => ({ what, why: 'offline' })),
+            }),
+            'permitted',
+          ),
+      })
+      .build();
+    try {
+      const answer = await agent.runTyped<DeliveredReply>(ASK);
+      expect(agent.answerNegatives()?.checks[0]?.code).toBe('established');
+      return answer.negatives[0]!.statement;
+    } finally {
+      await agent.shutdown();
+    }
+  }
+
+  it.each([
+    ['invisible', composed, separated],
+    ['reverse', separated, composed],
+  ])('prints one application warning for equivalent spellings (%s)', async (_, first, second) => {
+    const text = await statement([], [first, second]);
+    expect.soft(text).toContain('application reports not checked: `café`');
+    expect.soft(text.split('`café`')).toHaveLength(2);
+
+    // A capability limit takes precedence over an unchecked source in the app's view.
+    const mixed = await statement([], [first, 'cafe'], [second, 'tea']);
+    expect.soft(mixed).toContain('application reports not checked: `cafe`');
+    expect.soft(mixed).toContain('application reports it cannot cover: `café`, `tea`');
+    expect.soft(mixed.split('`café`')).toHaveLength(2);
+  });
+
+  it('retains only the original attribution for a shared warning in either order', async () => {
+    for (const [native, replacement] of [
+      [composed, separated],
+      [separated, composed],
+    ]) {
+      const raw = await statement([native], [replacement]);
+      const original = native === composed ? composed : 'cafe\u0301';
+      expect.soft(raw).toContain('not checked: `' + GAP + '` (declared by the tool)');
+      expect.soft(raw).toContain('`' + original + '` (as the tool wrote it)');
+      const text = raw.normalize('NFC');
+      expect.soft(text.split('`café`')).toHaveLength(2);
+      expect.soft(text).not.toContain('application reports');
+    }
+  });
+});
+
+describe('replacement limits at the recording boundary', () => {
+  function withGap(name: string) {
+    return {
+      name: 'limits',
+      onToolResult: () => allow(coverage([], { checked: 'declared', notChecked: [name] }), 'limit'),
+    };
+  }
+  it('after credential consent, the first and only read carries its permitted limit', async () => {
+    let granted = false;
+    const f = fixture([readCall, { content: draft() }], {
+      credentials: {
+        id: 'test-only',
+        getCredential: async () =>
+          granted
+            ? { status: 'issued', credential: bearer('synthetic') }
+            : {
+                status: 'authorization-required',
+                authorizationUrl: 'https://example.invalid/consent',
+                sessionId: 'synthetic',
+              },
+      },
+    });
+    const agent = f.builder.toolMiddleware(withGap('mail')).build();
+    try {
+      const pause = await agent.run(ASK);
+      if (!isPaused(pause)) throw new Error('Expected credential approval');
+      expect(f.read.execute).not.toHaveBeenCalled();
+      granted = true;
+      const answer = await agent.resume(
+        JSON.parse(JSON.stringify(pause.checkpoint)),
+        undefined as never,
+      );
+      expect(f.read.execute).toHaveBeenCalledTimes(1);
+      expect(agent.answerNegatives()?.checks[0]?.code).toBe('established');
+      expect(answer).toContain('`mail`');
+    } finally {
+      await agent.shutdown();
+    }
+  });
+  it('bounds new display metadata in a recoverable checkpoint even for a long multibyte label', async () => {
+    const f = fixture([readCall, { content: draft() }]);
+    const agent = f.builder.toolMiddleware(withGap('界'.repeat(700000))).build();
+    try {
+      const answer = await agent.runTyped<DeliveredReply>(ASK);
+      expect(answer.negatives[0]?.statement).toContain('界'.repeat(120) + '…');
+      expect(agent.answerNegatives()?.checks[0]?.code).toBe('established');
+      const saved = agent.checkpoint();
+      expect(saved).toBeDefined();
+      expect(JSON.stringify(saved?.negativeClaimState).length).toBeLessThan(8000);
+    } finally {
+      await agent.shutdown();
+    }
+  }, 20000);
+  it('merges visibly identical names after normalization, preserving genuinely distinct limits', async () => {
+    const f = fixture([readCall, { content: draft() }], {
+      readResult: () =>
+        absent({
+          what: 'open incidents',
+          checked: 'declared',
+          notChecked: ['mail', 'café', 'two words'],
+        }),
+    });
+    const agent = f.builder
+      .toolMiddleware({
+        name: 'normalized',
+        onToolResult: () =>
+          allow(
+            coverage([], {
+              checked: 'declared',
+              notChecked: ['ｍａｉｌ', 'cafe\u0301', 'two   words', 'chat', 'ch\u200bat'],
+            }),
+            'limit',
+          ),
+      })
+      .build();
+    try {
+      const answer = await agent.runTyped<DeliveredReply>(ASK);
+      const statement = answer.negatives[0]!.statement;
+      for (const name of ['mail', 'café', 'two words', 'chat'])
+        expect(statement.split('`' + name + '`')).toHaveLength(2);
+    } finally {
+      await agent.shutdown();
+    }
+  });
+  it.each([
+    { keys: ['coverageDeclared'] },
+    { fields: { coverageDeclared: ['0.notChecked.0.what'] } },
+    conversationRedaction(),
+  ])('never reintroduces an application limit across a newly protected resume', async (redact) => {
+    const f = fixture([readCall, { error: new Error('synthetic') }]);
+    const initial = f.builder.toolMiddleware(withGap('resume-only-name')).build();
+    const later = fixture([{ content: draft() }]);
+    const fresh = later.builder.toolMiddleware(withGap('other')).build();
+    try {
+      const error = await initial.run(ASK).catch((e: unknown) => e);
+      if (!(error instanceof RunCheckpointError)) throw new Error('Expected checkpoint');
+      const answer = await fresh.resumeOnError(JSON.parse(JSON.stringify(error.checkpoint)), {
+        redact,
+      });
+      expect(later.read.execute).not.toHaveBeenCalled();
+      expect(answer).not.toContain('resume-only-name');
+    } finally {
+      await initial.shutdown();
+      await fresh.shutdown();
+    }
+  });
+});
+
+it('preserves a small application warning and the proof when the combined names exceed the checkpoint byte budget', async () => {
+  const f = fixture([readCall, { content: draft() }], {
+    readResult: () =>
+      absent({
+        what: 'open incidents',
+        checked: 'declared',
+        notChecked: [{ what: 'fax', why: 'x'.repeat(350000) }],
+      }),
+  });
+  const agent = f.builder
+    .toolMiddleware({
+      name: 'limits',
+      onToolResult: () =>
+        allow(
+          coverage([], {
+            checked: 'declared',
+            notChecked: Array.from({ length: 4500 }, (_, i) => String(i) + '界'.repeat(118)),
+          }),
+          'reported limits',
+        ),
+    })
+    .build();
+  try {
+    const answer = await agent.runTyped<DeliveredReply>(ASK);
+    expect(agent.answerNegatives()?.checks[0]?.code).toBe('established');
+    expect(answer.negatives[0]?.statement).toContain('`fax`');
+    expect(answer.negatives[0]?.statement).toMatch(/application reports additional search limits/i);
+    expect(agent.checkpoint()).toBeDefined();
+  } finally {
+    await agent.shutdown();
+  }
+}, 20000);
