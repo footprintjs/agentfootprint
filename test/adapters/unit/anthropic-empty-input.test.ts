@@ -17,15 +17,18 @@ import {
 const closed = { type: 'object', properties: {}, additionalProperties: false };
 const tool = { name: 'lookup', description: 'Static lookup.', inputSchema: closed };
 describe.each(['sdk', 'browser', 'gateway'] as const)('%s zero-byte tool arguments', (mode) => {
-  function call(value: Fixture, schema: Record<string, unknown> = closed) {
+  type Schema = Record<string, unknown>;
+  /** One call of `lookup`. With `beside`, one more tool stands before it and one behind it. */
+  function call(value: Fixture, schema: Schema = closed, beside?: Schema) {
     const stream = mode === 'gateway' ? gateway(value) : providerFor(mode, value);
+    const neighbour = (name: string) => (beside ? [{ ...tool, name, inputSchema: beside }] : []);
     return drain(stream.provider, {
       ...request,
-      tools: [{ ...tool, inputSchema: schema }],
+      tools: [...neighbour('first'), { ...tool, inputSchema: schema }, ...neighbour('last')],
     });
   }
-  async function refused(value: Fixture, schema = closed as Record<string, unknown>) {
-    const result = call(value, schema);
+  async function refused(value: Fixture, schema: Schema = closed, beside?: Schema) {
+    const result = call(value, schema, beside);
     if (mode === 'gateway') {
       await expect(result).rejects.toMatchObject({ reason: 'malformed-tool-args' });
     } else {
@@ -33,23 +36,71 @@ describe.each(['sdk', 'browser', 'gateway'] as const)('%s zero-byte tool argumen
     }
   }
 
-  it('accepts zero bytes only for a completed declaration with no argument slots', async () => {
-    for (const parts of [[''], ['', ''], ['', '{', '}']]) {
-      const response = await call(fixture({ parts }));
-      expect(response.toolCalls).toStrictEqual([{ id: 'same-id', name: 'lookup', args: {} }]);
-      expect(response.replay?.lossy).not.toBe(true);
+  it('accepts zero bytes of a completed call when the declaration requires nothing', async () => {
+    const optional = { target: { type: 'string', description: 'Leave it out to read all.' } };
+    for (const schema of [
+      closed,
+      { type: 'object' },
+      { ...closed, additionalProperties: true },
+      { ...closed, properties: optional },
+      { ...closed, properties: optional, required: [] },
+      { ...closed, title: 'Lookup', description: 'What to read.', $schema: 'a dialect', $defs: {} },
+      { ...closed, $id: 'lookup', id: 'lookup', $comment: 'For us.', definitions: {} },
+      { ...closed, default: {}, examples: [{}], deprecated: true, propertyNames: { maxLength: 9 } },
+      { type: 'object', properties: undefined, required: undefined, minProperties: undefined },
+    ])
+      for (const parts of [[''], ['', ''], ['', '{', '}']]) {
+        const response = await call(fixture({ parts }), schema);
+        expect(response.toolCalls).toStrictEqual([{ id: 'same-id', name: 'lookup', args: {} }]);
+        expect(response.replay?.lossy).not.toBe(true);
+      }
+  });
+
+  it('preserves refusal when input is required, or may be for all this reader knows', async () => {
+    for (const schema of [
+      { ...closed, required: ['target'] },
+      { ...closed, required: 'target' },
+      { ...closed, minProperties: 1 },
+      { ...closed, anyOf: [{ required: ['target'] }] },
+      { ...closed, not: {} },
+      { properties: {} },
+      { ...closed, type: ['object', 'null'] },
+    ]) {
+      await refused(fixture({ parts: [''] }), schema);
     }
   });
 
-  it('preserves refusal for open, optional, required or compound schemas', async () => {
-    for (const schema of [
-      { type: 'object' },
-      { ...closed, additionalProperties: true },
-      { ...closed, properties: { target: { type: 'string' } } },
-      { ...closed, required: ['target'] },
-      { ...closed, minProperties: 1 },
-    ]) {
-      await refused(fixture({ parts: [''] }), schema);
+  it('judges the tool that was called, not one beside it', async () => {
+    const needing = { ...closed, required: ['target'] };
+    await refused(fixture({ parts: [''] }), needing, closed);
+    const { toolCalls } = await call(fixture({ parts: [''] }), closed, needing);
+    expect(toolCalls).toStrictEqual([{ id: 'same-id', name: 'lookup', args: {} }]);
+  });
+
+  it('judges each call of one answer by its own tool', async () => {
+    const needing = { ...closed, required: ['target'] };
+    for (const [lookup, other] of [
+      [closed, needing],
+      [needing, closed],
+    ] as const) {
+      const value = fixture({ parts: [''] });
+      value.events.splice(-2, 0, startTool(1, 'second', 'other'), fragment(1, ''), stopTool(1));
+      value.final.content.push({ type: 'tool_use', id: 'second', name: 'other', input: {} });
+      const stream = mode === 'gateway' ? gateway(value) : providerFor(mode, value);
+      const result = drain(stream.provider, {
+        ...request,
+        tools: [
+          { ...tool, inputSchema: lookup },
+          { ...tool, name: 'other', inputSchema: other },
+        ],
+      });
+      if (mode === 'gateway')
+        await expect(result).rejects.toMatchObject({ reason: 'malformed-tool-args' });
+      else
+        expect((await result).toolCalls.map((one) => 'argumentsFailure' in one)).toEqual([
+          lookup === needing,
+          other === needing,
+        ]);
     }
   });
 

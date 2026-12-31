@@ -82,8 +82,11 @@ decides whether a malformed streamed tool argument refuses the whole response:
 finite `argumentsFailure` with a non-executable placeholder. The shared
 `anthropicToolArguments` owner checks completed raw argument fragments at their
 original block index, before SDK partial-JSON repairs can authorize execution.
-A stream of zero-byte argument fragments can represent `{}` only for a unique
-tool whose object schema declares no properties and disallows additional ones.
+A call without any input streams zero-byte argument fragments and no JSON, where
+the same call without streaming carries `input: {}`. So zero bytes represent `{}`
+for a unique tool whose object schema requires nothing: no `required` name, and only
+keywords that are known to allow an empty object. `minProperties`, `anyOf` or a word
+this reader does not know may forbid it.
 The observed input and final input must both be empty objects, every block must
 close before the final stop, and the stream and final message must agree on a `tool_use`
 stop. Whitespace and partial JSON still go through the normal parser.
