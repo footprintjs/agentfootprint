@@ -81,6 +81,27 @@ function toolReply({
   };
 }
 
+/** The same reply, with a signed thinking block in front of it. */
+function signed({ events: [start, ...rest], ...reply }: Reply): Reply {
+  const block = (type: string, more: Record<string, unknown> = {}) => ({ type, index: 0, ...more });
+  const delta = (value: WireBlock) => block('content_block_delta', { delta: value });
+  return {
+    ...reply,
+    events: [
+      start!,
+      block('content_block_start', {
+        content_block: { type: 'thinking', thinking: '', signature: '' },
+      }),
+      delta({ type: 'thinking_delta', thinking: 'Look at all of it.' }),
+      delta({ type: 'signature_delta', signature: 'offline-signature' }),
+      block('content_block_stop'),
+      ...rest.map((event) =>
+        typeof event.index === 'number' ? { ...event, index: event.index + 1 } : event,
+      ),
+    ],
+  };
+}
+
 function finalReply(): Reply {
   return {
     events: [
@@ -199,7 +220,7 @@ describe('official SDK streamed argument evidence', () => {
     expect(adapted.fetch).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['{}', null])('accepts valid complete empty arguments from raw %j', async (raw) => {
+  it.each(['{}', null, ''])('accepts valid complete empty arguments from raw %j', async (raw) => {
     const s = setup([toolReply({ raw })]);
     const response = await drain(s.provider);
     expect(response.toolCalls).toStrictEqual([{ id: 'bad-call', name: 'lookup', args: {} }]);
@@ -377,7 +398,7 @@ describe('official SDK + public Agent optional-argument recovery', () => {
     },
   );
 
-  it.each(['{}', null])(
+  it.each(['{}', null, ''])(
     'executes complete valid empty raw %j once without a repair turn',
     async (raw) => {
       const execute = vi.fn((_args: Readonly<Record<string, unknown>>) => 'Local fixture result.');
@@ -400,6 +421,43 @@ describe('official SDK + public Agent optional-argument recovery', () => {
       ]);
     },
   );
+});
+
+describe('official SDK + public Agent signed reasoning beside a call without input', () => {
+  const lookup = (properties: Record<string, unknown>, execute: () => string) =>
+    defineTool({
+      name: 'lookup',
+      description: 'Read all records, or one.',
+      inputSchema: { type: 'object', properties, additionalProperties: false },
+      execute,
+    });
+
+  // `.findings()` offers every tool an optional `_findings` of its own, so a tool
+  // that takes nothing is declared with an optional property all the same.
+  it.each([
+    ['an optional input', { id: { type: 'string' } }, false],
+    ['no input, and the findings protocol', {}, true],
+  ])('finishes the turn for a tool with %s', async (_name, properties, findings) => {
+    const execute = vi.fn(() => 'Two local records.');
+    const s = setup([signed(toolReply({ raw: '', id: 'bare-call' })), finalReply()]);
+    const builder = Agent.create({ provider: s.provider, model: MODEL, maxIterations: 3 })
+      .thinking({ budget: 1024 })
+      .tool(lookup(properties, execute));
+    const agent = (findings ? builder.findings() : builder).build();
+    try {
+      await agent.run({ message: 'Read all local records.' });
+      expect(execute).toHaveBeenCalledTimes(1);
+      expect(s.fetch).toHaveBeenCalledTimes(2);
+      expect(
+        blocks(s.bodies[1]!).filter(({ type }) => type === 'thinking' || type === 'tool_use'),
+      ).toEqual([
+        { type: 'thinking', thinking: 'Look at all of it.', signature: 'offline-signature' },
+        expect.objectContaining({ type: 'tool_use', id: 'bare-call', name: 'lookup', input: {} }),
+      ]);
+    } finally {
+      await agent.shutdown();
+    }
+  });
 });
 
 describe('official SDK + public Agent mixed-batch recovery ordering', () => {

@@ -3,7 +3,7 @@
  * Consumes already-decoded events; it neither frames SSE nor assembles a
  * message. Original block positions, not provider IDs, associate evidence.
  */
-import { argumentlessTools, emptyObject } from './anthropicEmptyInput.js';
+import { emptyObject, toolsWithoutRequiredInput } from './anthropicEmptyInput.js';
 import type { LLMResponse } from '../../provider-contract/types.js';
 
 type Failure = NonNullable<LLMResponse['toolCalls'][number]['argumentsFailure']>;
@@ -49,13 +49,13 @@ export class AnthropicToolArguments {
   private observedTool = false;
   private ended = false;
   private invalid = false;
-  private readonly argumentless: ReadonlySet<string>;
+  private readonly mayBeEmpty: ReadonlySet<string>;
   private messageId?: string;
   private closedBlocks = 0;
   private zeroByteState: 'start' | 'reading' | 'tool-use' | 'confirmed' | 'refused' = 'start';
 
   constructor(tools?: readonly { name: string; input_schema: Record<string, unknown> }[]) {
-    this.argumentless = argumentlessTools(tools);
+    this.mayBeEmpty = toolsWithoutRequiredInput(tools);
   }
 
   /** Fetch adapters select an SSE name independently of the decoded payload.
@@ -224,14 +224,14 @@ export class AnthropicToolArguments {
     ) {
       return { input: {}, failure: { reason: 'incomplete-stream' }, raw };
     }
-    // A closed no-argument call can emit a zero-byte input_json_delta.
+    // A closed call without input emits only a zero-byte input_json_delta.
     // Never trim actual bytes, parse the SDK's repaired object or infer a stop.
     if (
       block.parts.length > 0 &&
       raw === '' &&
       this.zeroByteState === 'confirmed' &&
       block.id.length > 0 &&
-      this.argumentless.has(block.name) &&
+      this.mayBeEmpty.has(block.name) &&
       block.emptyInput &&
       emptyObject(block.initial) &&
       emptyObject(tool.input)

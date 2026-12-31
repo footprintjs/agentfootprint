@@ -128,8 +128,13 @@ describe.each(['sdk', 'browser'] as const)('%s streamed tool argument integrity'
     expect(s.sent).toHaveBeenCalledTimes(2);
   });
 
-  it('refuses an explicit empty argument delta instead of treating it as no delta', async () => {
-    const response = await drain(providerFor(mode, fixture({ parts: [''] })).provider);
+  it('refuses an explicit empty argument delta when the tool requires input', async () => {
+    const [tool] = request.tools!;
+    const needing = { ...tool!, inputSchema: { type: 'object', required: ['service'] } };
+    const response = await drain(providerFor(mode, fixture({ parts: [''] })).provider, {
+      ...request,
+      tools: [needing],
+    });
     expect(response.toolCalls[0]).toHaveProperty('argumentsFailure', {
       reason: 'invalid-json',
     });

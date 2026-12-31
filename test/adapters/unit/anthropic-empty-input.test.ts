@@ -33,21 +33,32 @@ describe.each(['sdk', 'browser', 'gateway'] as const)('%s zero-byte tool argumen
     }
   }
 
-  it('accepts zero bytes only for a completed declaration with no argument slots', async () => {
-    for (const parts of [[''], ['', ''], ['', '{', '}']]) {
-      const response = await call(fixture({ parts }));
-      expect(response.toolCalls).toStrictEqual([{ id: 'same-id', name: 'lookup', args: {} }]);
-      expect(response.replay?.lossy).not.toBe(true);
-    }
-  });
-
-  it('preserves refusal for open, optional, required or compound schemas', async () => {
+  it('accepts zero bytes of a completed call when the declaration requires nothing', async () => {
+    const optional = { target: { type: 'string', description: 'Leave it out to read all.' } };
     for (const schema of [
+      closed,
       { type: 'object' },
       { ...closed, additionalProperties: true },
-      { ...closed, properties: { target: { type: 'string' } } },
+      { ...closed, properties: optional },
+      { ...closed, properties: optional, required: [] },
+      { ...closed, title: 'Lookup', description: 'What to read.', $schema: 'a dialect', $defs: {} },
+    ])
+      for (const parts of [[''], ['', ''], ['', '{', '}']]) {
+        const response = await call(fixture({ parts }), schema);
+        expect(response.toolCalls).toStrictEqual([{ id: 'same-id', name: 'lookup', args: {} }]);
+        expect(response.replay?.lossy).not.toBe(true);
+      }
+  });
+
+  it('preserves refusal when input is required, or may be for all this reader knows', async () => {
+    for (const schema of [
       { ...closed, required: ['target'] },
+      { ...closed, required: 'target' },
       { ...closed, minProperties: 1 },
+      { ...closed, anyOf: [{ required: ['target'] }] },
+      { ...closed, not: {} },
+      { properties: {} },
+      { ...closed, type: ['object', 'null'] },
     ]) {
       await refused(fixture({ parts: [''] }), schema);
     }
