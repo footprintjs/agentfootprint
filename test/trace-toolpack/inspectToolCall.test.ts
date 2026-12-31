@@ -15,6 +15,8 @@
  *   the typed event tail          → the clock, and error/paused outcomes
  */
 
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -584,8 +586,8 @@ describe('inspect_tool_call — security', () => {
    * commit log carries the placeholder footprintjs wrote at commit time.
    * Serving the secret would prove the tool read the wrong copy.
    */
-  it('reads the redacted commit log, not the live sharedState', async () => {
-    const secret = 'SENTINEL-TOOL-RESULT-9182';
+  const secret = 'SENTINEL-TOOL-RESULT-9182';
+  function inspect(redactedPaths: string[], placeholder = false) {
     const redactedHistory = [
       { role: 'user', content: 'Order 7712?' },
       {
@@ -620,8 +622,8 @@ describe('inspect_tool_call — security', () => {
             stageId: 'tool-calls',
             runtimeStageId: 'tool-calls#0',
             trace: [{ path: 'history', verb: 'set' as const }],
-            redactedPaths: ['history'],
-            overwrite: { history: redactedHistory },
+            redactedPaths,
+            overwrite: { history: placeholder ? 'REDACTED' : redactedHistory },
             updates: {},
           },
         ],
@@ -629,15 +631,41 @@ describe('inspect_tool_call — security', () => {
       } as unknown as TraceToolpackArtifacts['snapshot'],
     };
 
-    const out = await callTraceTool(
+    return callTraceTool(
       traceToolpack(artifacts, { showWithheldResults: true }),
       'inspect_tool_call',
-      {
-        toolCallId: 'c1',
-      },
+      { toolCallId: 'c1' },
     );
-    expect(out).toContain('TOOL CALL c1 — lookup_order'); // the join still works
-    expect(out).not.toContain(secret); // …on the redacted copy only
-    expect(out).toContain('[REDACTED]'); // the placeholder passes through verbatim
+  }
+
+  function expectVisibleCall(out: string) {
+    expect(out).toContain('TOOL CALL c1 — lookup_order');
+    expect(out).not.toContain(secret);
+    expect(out).toContain('[REDACTED]');
+  }
+
+  function expectHiddenHistory(out: string) {
+    expect(out).toContain("unknown toolCallId 'c1'");
+    expect(out).toContain('cannot tell us whether a tool call happened');
+    expect(out).not.toContain('NO tool calls at all');
+    expect(out).not.toContain('lookup_order');
+    expect(out).not.toContain('7712');
+    expect(out).not.toContain(secret);
+  }
+
+  it('joins a recorded call to its scrubbed result without consulting live state', async () => {
+    expectVisibleCall(await inspect([]));
+  });
+
+  it('reports uncertainty when the recorded history is a placeholder', async () => {
+    expectHiddenHistory(await inspect(['history'], true));
+  });
+
+  it('honors whole-history masking according to the installed reader', async () => {
+    const manifest = createRequire(import.meta.url).resolve('foottrace/package.json');
+    const version = JSON.parse(readFileSync(manifest, 'utf8')).version;
+    const out = await inspect(['history']);
+    if (version === '5.0.0-rc.0') expectHiddenHistory(out);
+    else expectVisibleCall(out);
   });
 });

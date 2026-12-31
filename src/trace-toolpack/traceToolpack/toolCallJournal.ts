@@ -368,12 +368,12 @@ function buildInspectToolCall(artifacts: TraceToolpackArtifacts, reader: ToolCal
       if (!calls.some((call) => call.id === toolCallId)) {
         if (calls.length === 0) {
           return (
-            `unknown toolCallId '${toolCallId}' — this run recorded NO tool calls at all. ` +
-            (artifacts.events === undefined && history().length === 0
-              ? '⚠ it also carries no committed conversation history and no event tail, so a ' +
-                'tool call could not be seen even if one happened. '
+            `unknown toolCallId '${toolCallId}' — no tool calls are visible in this record. ` +
+            (!artifacts.events?.length && history().length === 0
+              ? '⚠ Without readable conversation history or an event tail, this record ' +
+                'cannot tell us whether a tool call happened. '
               : '') +
-            'Call run_overview to see what the run did do.'
+            'Call run_overview for the available evidence.'
           );
         }
         const sample = calls
