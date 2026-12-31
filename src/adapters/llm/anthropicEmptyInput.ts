@@ -5,17 +5,27 @@
  */
 type Tool = { readonly name: string; readonly input_schema: Record<string, unknown> };
 
-/** What a declaration may hold beside `required` and still allow `{}`. Any other keyword may forbid it. */
+/** What a declaration may hold and still allow `{}`. Any other keyword may forbid it. */
 const ALLOWS_EMPTY: ReadonlySet<string> = new Set([
+  // Looked at one by one below.
   'type',
   'properties',
-  'additionalProperties',
   'required',
-  'title',
-  'description',
+  // They judge only properties that are there.
+  'additionalProperties',
+  'propertyNames',
+  // They name something, or describe it.
   '$schema',
+  '$id',
+  'id',
   '$defs',
   'definitions',
+  '$comment',
+  'title',
+  'description',
+  'default',
+  'examples',
+  'deprecated',
 ]);
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -28,14 +38,16 @@ export function emptyObject(value: unknown): boolean {
   return record(value) && Object.keys(value).length === 0;
 }
 
+/** A keyword that holds `undefined` is never sent, so it says nothing here either. */
 function requiresNothing(schema: unknown): boolean {
+  if (!record(schema)) return false;
+  const { type, properties = {}, required = [] } = schema;
   return (
-    record(schema) &&
-    schema.type === 'object' &&
-    (!Object.hasOwn(schema, 'properties') || record(schema.properties)) &&
-    (!Object.hasOwn(schema, 'required') ||
-      (Array.isArray(schema.required) && schema.required.length === 0)) &&
-    Object.keys(schema).every((key) => ALLOWS_EMPTY.has(key))
+    type === 'object' &&
+    record(properties) &&
+    Array.isArray(required) &&
+    required.length === 0 &&
+    Object.keys(schema).every((key) => schema[key] === undefined || ALLOWS_EMPTY.has(key))
   );
 }
 

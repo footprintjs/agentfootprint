@@ -17,15 +17,18 @@ import {
 const closed = { type: 'object', properties: {}, additionalProperties: false };
 const tool = { name: 'lookup', description: 'Static lookup.', inputSchema: closed };
 describe.each(['sdk', 'browser', 'gateway'] as const)('%s zero-byte tool arguments', (mode) => {
-  function call(value: Fixture, schema: Record<string, unknown> = closed) {
+  type Schema = Record<string, unknown>;
+  /** One call of `lookup`. With `beside`, one more tool stands before it and one behind it. */
+  function call(value: Fixture, schema: Schema = closed, beside?: Schema) {
     const stream = mode === 'gateway' ? gateway(value) : providerFor(mode, value);
+    const neighbour = (name: string) => (beside ? [{ ...tool, name, inputSchema: beside }] : []);
     return drain(stream.provider, {
       ...request,
-      tools: [{ ...tool, inputSchema: schema }],
+      tools: [...neighbour('first'), { ...tool, inputSchema: schema }, ...neighbour('last')],
     });
   }
-  async function refused(value: Fixture, schema = closed as Record<string, unknown>) {
-    const result = call(value, schema);
+  async function refused(value: Fixture, schema: Schema = closed, beside?: Schema) {
+    const result = call(value, schema, beside);
     if (mode === 'gateway') {
       await expect(result).rejects.toMatchObject({ reason: 'malformed-tool-args' });
     } else {
@@ -42,6 +45,9 @@ describe.each(['sdk', 'browser', 'gateway'] as const)('%s zero-byte tool argumen
       { ...closed, properties: optional },
       { ...closed, properties: optional, required: [] },
       { ...closed, title: 'Lookup', description: 'What to read.', $schema: 'a dialect', $defs: {} },
+      { ...closed, $id: 'lookup', id: 'lookup', $comment: 'For us.', definitions: {} },
+      { ...closed, default: {}, examples: [{}], deprecated: true, propertyNames: { maxLength: 9 } },
+      { type: 'object', properties: undefined, required: undefined, minProperties: undefined },
     ])
       for (const parts of [[''], ['', ''], ['', '{', '}']]) {
         const response = await call(fixture({ parts }), schema);
@@ -62,6 +68,13 @@ describe.each(['sdk', 'browser', 'gateway'] as const)('%s zero-byte tool argumen
     ]) {
       await refused(fixture({ parts: [''] }), schema);
     }
+  });
+
+  it('judges the tool that was called, not one beside it', async () => {
+    const needing = { ...closed, required: ['target'] };
+    await refused(fixture({ parts: [''] }), needing, closed);
+    const { toolCalls } = await call(fixture({ parts: [''] }), closed, needing);
+    expect(toolCalls).toStrictEqual([{ id: 'same-id', name: 'lookup', args: {} }]);
   });
 
   it('never discards actual bytes, an interrupted response or an initial value', async () => {
