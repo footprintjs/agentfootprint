@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [22.5.2] - 2026-12-31
+
+### Fixed
+
+- **A streamed Claude tool call without any input no longer ends the run.** When the model calls a tool and gives it nothing, the API streams one empty piece of input and no JSON. That was read as `{}` only for a tool declared to take nothing at all. For a tool whose inputs are all optional the call was refused as invalid JSON. With signed thinking the run then stopped with `UnsafeThinkingReplayError`; through `invokeModelGateway` it always stopped, with `InvokeModelGatewayError`. With `.findings()` this met every tool that can be called without input, because the protocol offers each of them an optional `_findings`. Such a call is now `{}`, as it already was without streaming. A tool that requires input, one declared with a keyword that may forbid an empty object (such as `minProperties` or `anyOf`), and a call that did not arrive whole are refused as before.
+
 ## [22.5.1] - 2026-12-30
 
 ### Fixed
