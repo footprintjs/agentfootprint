@@ -495,7 +495,7 @@ const LEGACY_MEMORY_BYTES = {
 function expectedCauseBytes(version: string) {
   const [major, minor] = version.split('.').map(Number);
   if (major === 3 && minor === 4) return LEGACY_CAUSE_BYTES;
-  if (major !== 4 && !(major === 3 && minor >= 5)) {
+  if (version !== '5.0.0-rc.0' && major !== 4 && !(major === 3 && minor >= 5)) {
     throw new Error(`No saved-cause fixture for Foottrace ${version}`);
   }
   const root = JSON.parse(LEGACY_CAUSE_BYTES.root_cause);
@@ -512,6 +512,7 @@ describe('saved cause: unchanged ordinary hosts', () => {
     ]);
     expect(expectedCauseBytes('4.0.0-rc.0')).toEqual(current);
     expect(expectedCauseBytes('4.0.0')).toEqual(current);
+    expect(expectedCauseBytes('5.0.0-rc.0')).toEqual(current);
     expect(() => expectedCauseBytes('5.0.0')).toThrow('No saved-cause fixture');
   });
 

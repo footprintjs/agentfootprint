@@ -1,0 +1,71 @@
+name: Foottrace 5 candidate
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_call:
+    inputs:
+      runner:
+        description: Exact revision of this workflow in footprintjs/agentfootprint
+        required: true
+        type: string
+      reader:
+        description: Exact published prerelease to exercise
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  compatibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ${{ fromJSON((github.repository == 'footprintjs/footprint-blueprint' || github.repository == 'footprintjs/smallbusiness-footprint') && '["24.21.0"]' || '["22.16.0","24.21.0"]') }}
+    steps:
+      - name: Check out the exact consumer head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: consumer
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Check out the pinned runner
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: runner
+          repository: footprintjs/footPrint
+          ref: a8f70376ab7e0430e39deeb42d4cc8803fc68654
+          sparse-checkout: scripts/foottrace-candidate
+          persist-credentials: false
+      - name: Check out the exact configuration when called by another project
+        if: github.repository != 'footprintjs/agentfootprint'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: configuration
+          repository: footprintjs/agentfootprint
+          ref: ${{ inputs.runner }}
+          sparse-checkout: scripts/foottrace-5
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Exercise the isolated reader graph
+        env:
+          READER: ${{ inputs.reader || '5.0.0-rc.0' }}
+          RUNNER_REVISION: a8f70376ab7e0430e39deeb42d4cc8803fc68654
+          CONFIG_REVISION: ${{ inputs.runner || github.event.pull_request.head.sha }}
+          CONSUMER_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git -C runner rev-parse HEAD)" = "$RUNNER_REVISION"
+          test "$(git -C consumer rev-parse HEAD)" = "$CONSUMER_REVISION"
+          config=consumer
+          if [ "$GITHUB_REPOSITORY" != footprintjs/agentfootprint ]; then config=configuration; fi
+          test "$(git -C "$config" rev-parse HEAD)" = "$CONFIG_REVISION"
+          cp "$config/scripts/foottrace-5/profiles.mjs" runner/scripts/foottrace-candidate/
+          node --test runner/scripts/foottrace-candidate/check.test.mjs
+          npm install --global --ignore-scripts --no-audit --no-fund npm@11.21.1
+          node runner/scripts/foottrace-candidate/run.mjs consumer "$GITHUB_REPOSITORY" "$READER"
