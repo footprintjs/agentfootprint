@@ -1,7 +1,7 @@
 /**
  * A call without any input streams one empty fragment and no JSON at all. The
  * same call without streaming carries `input: {}`. So zero bytes mean `{}`, but
- * only for a tool whose own declaration requires nothing.
+ * only for a tool whose declaration, as it is sent, requires nothing.
  */
 type Tool = { readonly name: string; readonly input_schema: Record<string, unknown> };
 

@@ -77,6 +77,33 @@ describe.each(['sdk', 'browser', 'gateway'] as const)('%s zero-byte tool argumen
     expect(toolCalls).toStrictEqual([{ id: 'same-id', name: 'lookup', args: {} }]);
   });
 
+  it('judges each call of one answer by its own tool', async () => {
+    const needing = { ...closed, required: ['target'] };
+    for (const [lookup, other] of [
+      [closed, needing],
+      [needing, closed],
+    ] as const) {
+      const value = fixture({ parts: [''] });
+      value.events.splice(-2, 0, startTool(1, 'second', 'other'), fragment(1, ''), stopTool(1));
+      value.final.content.push({ type: 'tool_use', id: 'second', name: 'other', input: {} });
+      const stream = mode === 'gateway' ? gateway(value) : providerFor(mode, value);
+      const result = drain(stream.provider, {
+        ...request,
+        tools: [
+          { ...tool, inputSchema: lookup },
+          { ...tool, name: 'other', inputSchema: other },
+        ],
+      });
+      if (mode === 'gateway')
+        await expect(result).rejects.toMatchObject({ reason: 'malformed-tool-args' });
+      else
+        expect((await result).toolCalls.map((one) => 'argumentsFailure' in one)).toEqual([
+          lookup === needing,
+          other === needing,
+        ]);
+    }
+  });
+
   it('never discards actual bytes, an interrupted response or an initial value', async () => {
     for (const parts of [[' '], ['{'], ['', '{bad'], ['[]']]) await refused(fixture({ parts }));
     await refused(fixture({ parts: [''], closed: false }));
