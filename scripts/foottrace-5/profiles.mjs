@@ -1,14 +1,14 @@
 // The only source inputs apart from the caller are immutable public revisions.
 // Prerelease manifests exist only in the temporary installation.
 export const reader = {
-  version: '5.0.0-rc.0',
-  integrity: 'sha512-sZfTkVBVcsUMC8yPpGq3POYo9LZtEcxfBhB+M+qvtZFvJROKoh4btSJhYGHBH+1Kyoj1vmFgG7mn7yUZyd2L/g==',
+  version: '5.0.0-rc.1',
+  integrity: 'sha512-i30cw05OOWAJEUCQYj9CCtVSmzpPSpfT7l7dMr1f7ELcvE6StEwvhBDXSYNBiQn5Rp4L3fcAQB3SnxiHfz3LEA==',
 };
 
 export const sources = {
-  'footPrint': '6fbf1aced583af280550bf5db0677e32f36c0fbe',
-  'foottrailjs': '51ba244ae3a2d0738ea80e2709c3ed244c3d201f',
-  'agentfootprint': '1f4d05eec4cf9c5a7f41ebc9d67dc4140b86a3b9',
+  'footPrint': 'b08e5510b1e6ff9fedfa2bc3bd29aa62c64f1a6c',
+  'foottrailjs': '8a4f8b3e05532536a71c435f078058ad119e2707',
+  'agentfootprint': '8688dc6370ff115df83d65434f7945af46cf7349',
   'explainable-ui': 'db54f53421fb6bde5389003f6714c734adfd86ac',
   'footprint-story': 'b114c9f8a3762256243d5dfa70277d1f0bbd85f6',
   'storydeck': '1945c7ff01f6a9c9814bf153f52f084b617cccde',

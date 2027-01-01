@@ -665,7 +665,7 @@ describe('inspect_tool_call — security', () => {
     const manifest = createRequire(import.meta.url).resolve('foottrace/package.json');
     const version = JSON.parse(readFileSync(manifest, 'utf8')).version;
     const out = await inspect(['history']);
-    if (version === '5.0.0-rc.0') expectHiddenHistory(out);
+    if (version === '5.0.0-rc.1') expectHiddenHistory(out);
     else expectVisibleCall(out);
   });
 });
