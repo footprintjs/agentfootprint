@@ -530,10 +530,12 @@ describe('find_in_trace', () => {
 // ─── inspect_tool_call — honest absence on a run with no tool calls ────────
 
 describe('inspect_tool_call — honest absence', () => {
-  it('says plainly when the run recorded no tool calls at all', async () => {
+  it('distinguishes no visible calls from evidence that no call happened', async () => {
     const tools = traceToolpack(fixture.artifacts);
     const out = await callTraceTool(tools, 'inspect_tool_call', { toolCallId: 'c1' });
-    expect(out).toContain('this run recorded NO tool calls at all');
+    expect(out).toContain('no tool calls are visible in this record');
+    expect(out).toContain('cannot tell us whether a tool call happened');
+    expect(out).not.toContain('NO tool calls at all');
     expect(out).toContain('run_overview');
   });
 });

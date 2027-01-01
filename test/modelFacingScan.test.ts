@@ -324,8 +324,8 @@ const LEDGER: Readonly<Record<string, readonly Entry[]>> = {
     },
     {
       kind: 'unrepaired',
-      count: 3,
-      why: 'two unknown-tool-call corrections and the retained-inner-record link carry navigation imperatives in tool results',
+      count: 2,
+      why: 'the correction listing known ids says "This run" and the retained inner record says "this call" in a tool result',
     },
     {
       kind: 'ephemeral',
@@ -1535,11 +1535,12 @@ describe('every model-facing-shaped literal in src/ is accounted for', () => {
         // and two developer refusals (notModelFacing 168→170), three new files.
         // Outcome studies reject free-form overrides before invoking the runner.
         // One host-turn description and one findings configuration message.
+        // An unavailable tool-call history no longer claims what this run recorded.
         files: 141,
-        total: 247,
+        total: 246,
         registry: 7,
         ephemeral: 31,
-        unrepaired: 36,
+        unrepaired: 35,
         notModelFacing: 173,
         unrepairedEntries: 21,
       });
