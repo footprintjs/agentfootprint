@@ -61,7 +61,7 @@ jobs:
           package-manager-cache: false
       - name: Exercise the isolated reader graph
         env:
-          READER: ${{ inputs.reader || '5.0.0-rc.1' }}
+          READER: ${{ inputs.reader || '5.0.0-rc.2' }}
           RUNNER_REVISION: a8f70376ab7e0430e39deeb42d4cc8803fc68654
           CONFIG_REVISION: ${{ inputs.runner || github.event.pull_request.head.sha }}
           CONSUMER_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}

@@ -1,13 +1,13 @@
 // The only source inputs apart from the caller are immutable public revisions.
 // Prerelease manifests exist only in the temporary installation.
 export const reader = {
-  version: '5.0.0-rc.1',
-  integrity: 'sha512-i30cw05OOWAJEUCQYj9CCtVSmzpPSpfT7l7dMr1f7ELcvE6StEwvhBDXSYNBiQn5Rp4L3fcAQB3SnxiHfz3LEA==',
+  version: '5.0.0-rc.2',
+  integrity: 'sha512-J2qM2/hBuEwWlT94MoPHdlcOa/fKn9zdDBC1ZkvEw9GL565irALLs7vUpTA2iY80vOJ2Yu3tqX8P7Rj8fXy/2g==',
 };
 
 export const sources = {
-  'footPrint': 'b08e5510b1e6ff9fedfa2bc3bd29aa62c64f1a6c',
-  'foottrailjs': '8a4f8b3e05532536a71c435f078058ad119e2707',
+  'footPrint': 'ce6a3b25e1c572b2953edf8afbdb49d70455e7b3',
+  'foottrailjs': 'bdaec5e5be5a986b87528374f7912f24e808deb4',
   'agentfootprint': '8688dc6370ff115df83d65434f7945af46cf7349',
   'explainable-ui': 'db54f53421fb6bde5389003f6714c734adfd86ac',
   'footprint-story': 'b114c9f8a3762256243d5dfa70277d1f0bbd85f6',
