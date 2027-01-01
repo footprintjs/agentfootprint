@@ -24,11 +24,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Docs runs TypeScript directly and needs Node 22.18 or newer.
+        # Docs runs TypeScript directly. Its Astro example needs at least Node 22.23.4.
         node: >-
           ${{ fromJSON(
             (github.repository == 'footprintjs/footprint-blueprint' || github.repository == 'footprintjs/smallbusiness-footprint') && '["24.21.0"]' ||
-            github.repository == 'footprintjs/footprint-docs' && '["22.18.0","24.21.0"]' ||
+            github.repository == 'footprintjs/footprint-docs' && '["22.23.5","24.21.0"]' ||
             '["22.16.0","24.21.0"]'
           ) }}
     steps:
