@@ -198,6 +198,30 @@ export interface EventMeta {
   readonly tenant?: string;
 }
 
+/**
+ * The result of one outer runner invocation. Retained text is optional.
+ * A pause or failure has no answer. A graph with several terminal nodes
+ * cannot name one answer. Redacted text is never reconstructed.
+ */
+export interface RunnerOutcomePayload {
+  readonly schemaVersion: 1;
+  readonly status: 'completed' | 'paused' | 'failed';
+  readonly question?: string;
+  readonly answer?: string;
+  readonly chart: {
+    readonly id: string;
+    readonly name?: string;
+    readonly version?: string;
+    readonly digest?: string;
+  };
+  readonly models?: readonly {
+    readonly provider?: string;
+    readonly model: string;
+    readonly modelOverrides?: readonly string[];
+  }[];
+  readonly redacted?: true;
+}
+
 /** Discriminated-union envelope every event implements. */
 export interface AgentfootprintEventEnvelope<TType extends string, TPayload> {
   readonly type: TType;

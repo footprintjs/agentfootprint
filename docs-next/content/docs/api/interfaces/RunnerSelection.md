@@ -4,7 +4,7 @@ title: RunnerSelection<T>
 
 # Interface: RunnerSelection\<T\>
 
-Defined in: [src/core/runnerExecution.ts:74](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runnerExecution.ts#L74)
+Defined in: [src/core/runnerExecution.ts:76](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runnerExecution.ts#L76)
 
 ## Type Parameters
 
@@ -18,7 +18,7 @@ Defined in: [src/core/runnerExecution.ts:74](https://github.com/footprintjs/agen
 
 > `readonly` **context**: [`RunContext`](/docs/api/interfaces/RunContext)
 
-Defined in: [src/core/runnerExecution.ts:76](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runnerExecution.ts#L76)
+Defined in: [src/core/runnerExecution.ts:78](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runnerExecution.ts#L78)
 
 ***
 
@@ -26,7 +26,7 @@ Defined in: [src/core/runnerExecution.ts:76](https://github.com/footprintjs/agen
 
 > `readonly` **value**: `T`
 
-Defined in: [src/core/runnerExecution.ts:75](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runnerExecution.ts#L75)
+Defined in: [src/core/runnerExecution.ts:77](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runnerExecution.ts#L77)
 
 ***
 
@@ -34,4 +34,4 @@ Defined in: [src/core/runnerExecution.ts:75](https://github.com/footprintjs/agen
 
 > `readonly` **view**: `RunView`
 
-Defined in: [src/core/runnerExecution.ts:77](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runnerExecution.ts#L77)
+Defined in: [src/core/runnerExecution.ts:79](https://github.com/footprintjs/agentfootprint/blob/main/src/core/runnerExecution.ts#L79)

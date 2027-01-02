@@ -65,6 +65,7 @@
  * identity refuses rather than substituting a selected snapshot's id.
  */
 
+import { eventsForRunId } from './pauseNotice.js';
 import type { AgentfootprintEvent } from '../../events/registry.js';
 import { engineVersion, libraryVersion } from '../../lib/libraryVersion.js';
 import type { Recording, RunRecorder } from './recordRun.js';
@@ -507,12 +508,11 @@ export function buildRecordingEnvelope(
   const droppedEvents = resolveDroppedEvents(source, facts.droppedEvents);
   const firstRetainedEventIndex = resolveFirstRetained(source, facts.firstRetainedEventIndex);
 
-  // ── runId ──
   let runId: string;
   if (facts.runId !== undefined) {
     runId = facts.runId;
   } else {
-    const found = distinctMetaValues(events, 'runId');
+    const found = distinctMetaValues(eventsForRunId(events), 'runId');
     if (found.length === 1) {
       runId = found[0] as string;
     } else if (found.length === 0) {

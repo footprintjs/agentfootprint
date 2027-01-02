@@ -4,6 +4,7 @@
   "pages": [
     "---[Boxes]Primitives---",
     "agent",
+    "bring-your-own-flowchart",
     "recipes",
     "conversations",
     "host-ended-turns",

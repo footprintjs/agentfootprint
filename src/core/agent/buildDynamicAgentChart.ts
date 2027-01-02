@@ -66,7 +66,7 @@ import { systemPromptInput } from './runtime/slots/systemPromptInput.js';
 import { finalBranchInput, finalBranchOutput } from './stages/breakFinal.js';
 import { buildCacheSubflow, cacheMountInput } from './buildCacheSubflow.js';
 import { mountHostTurn } from './hostEnd/chart.js';
-import { mountAgentMemoryReads } from './memoryReads.js';
+import { mountAgentMemoryReads, mountIterationReads } from './memoryReads.js';
 import type { AgentChartDeps } from './buildAgentChart.js';
 import { timeClockArg, timeLimitsArg, timeWindowsArg } from './chartTimeInputs.js';
 import { mountInputsLayer, mountResultsLayer, RESULTS_LOOP_TARGET } from './honesty/mounts.js';
@@ -352,6 +352,8 @@ export function buildDynamicAgentChart(deps: AgentChartDeps, wholePass = false):
     );
   }
 
+  const recall = mountIterationReads(builder, deps.memories);
+  builder = recall.builder;
   const root = builder;
   const pass = wholePass ? startPass(deps) : undefined;
   if (pass) builder = pass.builder;
@@ -373,16 +375,15 @@ export function buildDynamicAgentChart(deps: AgentChartDeps, wholePass = false):
       `Apply the '${deps.windowStage.strategyName}' window strategy to the live window`,
     );
   }
-  // The results layer (honesty layer 3) heads the loop when armed: every
-  // tool-calls loop enters it first, so it reads the batch just run before any
-  // window strategy folds it away (`honesty/mounts.ts` · `mountResultsLayer`).
+  // A whole pass returns to the outer chart before repeating its read.
   const loopTarget = wholePass
     ? undefined
-    : deps.resultsLayer !== undefined
-    ? RESULTS_LOOP_TARGET
-    : deps.windowStage
-    ? STAGE_IDS.COMPACT
-    : SUBFLOW_IDS.LLM_CALL;
+    : recall.target ??
+      (deps.resultsLayer !== undefined
+        ? RESULTS_LOOP_TARGET
+        : deps.windowStage
+        ? STAGE_IDS.COMPACT
+        : SUBFLOW_IDS.LLM_CALL);
 
   const withLlmCall = builder
     .addSubFlowChartNext(SUBFLOW_IDS.LLM_CALL, llmCallSubflow, 'LLM', {
@@ -536,7 +537,7 @@ export function buildDynamicAgentChart(deps: AgentChartDeps, wholePass = false):
         'Follow the committed route without evaluating policy again',
       )
       .addFunctionBranch('repeat', 'Repeat', () => undefined, 'Begin the next pass', {
-        loopTo: PASS_ID,
+        loopTo: recall.target ?? PASS_ID,
       });
   }
   const chart = decider

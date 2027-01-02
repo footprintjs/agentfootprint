@@ -95,6 +95,8 @@ export {
   type RecordRunOptions,
   type RunRecorder,
 } from './recorders/observability/recordRun.js';
+export { readOuterRun } from './recorders/observability/readOuterRun.js';
+export type { RunnerOutcomePayload } from './events/types.js';
 export {
   recordingSizeReport,
   type RecordingSizeFields,

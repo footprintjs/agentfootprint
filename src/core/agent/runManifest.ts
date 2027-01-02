@@ -106,23 +106,11 @@ export interface RunManifestSources {
  * minted here (the runId the arms are grouped by is already on `meta`).
  */
 export function buildRunManifest(sources: RunManifestSources): AgentRunConfiguredPayload {
-  // Who may replace the model mid-run. Built as a list of NAMES rather than a
-  // boolean so a reader knows which mechanism to go look at, and left absent
-  // when nobody can — that absence is the strong statement: `model` is then
-  // what every call of this run used, and an arm can be grouped on it alone.
-  const modelOverrides: ('configure' | 'skill-brains')[] = [];
-  if (sources.hasRunConfig) modelOverrides.push('configure');
-  if (sources.hasSkillBrains) modelOverrides.push('skill-brains');
-
   const artifacts = sources.artifacts;
 
   return {
     agentId: sources.agentId,
-    llm: {
-      provider: sources.providerName,
-      model: sources.model,
-      ...(modelOverrides.length > 0 && { modelOverrides }),
-    },
+    llm: configuredModel(sources),
     reactMode: sources.reactMode,
     ...(sources.cacheUnsupported !== undefined && {
       cache: {
@@ -184,5 +172,24 @@ function describeMemory(def: MemoryDefinition): RunConfiguredMemoryPayload {
     ...(def.retrieval !== undefined && { retrieval: def.retrieval }),
     ...(def.embedderId !== undefined && { embedderId: def.embedderId }),
     ...(def.flavor !== undefined && { flavor: def.flavor }),
+  };
+}
+
+/** Same declared model and override names for standalone and mounted Agents. */
+export function configuredModel(
+  sources: Pick<RunManifestSources, 'providerName' | 'model' | 'hasRunConfig' | 'hasSkillBrains'>,
+): AgentRunConfiguredPayload['llm'] {
+  // Who may replace the model mid-run. Built as a list of NAMES rather than a
+  // boolean so a reader knows which mechanism to go look at, and left absent
+  // when nobody can — that absence is the strong statement: `model` is then
+  // what every call of this run used, and an arm can be grouped on it alone.
+  const modelOverrides: ('configure' | 'skill-brains')[] = [];
+  if (sources.hasRunConfig) modelOverrides.push('configure');
+  if (sources.hasSkillBrains) modelOverrides.push('skill-brains');
+
+  return {
+    provider: sources.providerName,
+    model: sources.model,
+    ...(modelOverrides.length > 0 && { modelOverrides }),
   };
 }

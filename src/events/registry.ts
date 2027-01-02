@@ -4,6 +4,7 @@
  */
 
 import type { AgentfootprintEventEnvelope } from './types.js';
+import type { CompositionEventMap } from './registry/compositionEvents.js';
 import type { ToolEventMap } from './registry/toolEvents.js';
 import type { MemoryEventMap } from './registry/memoryEvents.js';
 import type { SkillEventMap } from './registry/skillEvents.js';
@@ -16,9 +17,6 @@ import type {
   AgentRouteDecidedPayload,
   AgentTurnEndPayload,
   AgentTurnStartPayload,
-  CompositionEnterPayload,
-  CompositionExitPayload,
-  ConditionalRouteDecidedPayload,
   ContextBudgetPressurePayload,
   ContextEvaluatedPayload,
   ContextEvictedPayload,
@@ -48,11 +46,6 @@ import type {
   LLMEndPayload,
   LLMStartPayload,
   LLMTokenPayload,
-  LoopIterationExitPayload,
-  LoopIterationStartPayload,
-  ParallelBranchCompletePayload,
-  ParallelForkStartPayload,
-  ParallelMergeEndPayload,
   PauseRequestPayload,
   PauseResumePayload,
   CheckInRequestPayload,
@@ -103,40 +96,11 @@ import type {
 export { EVENT_NAMES } from './registry/names.js';
 
 // ─── Event type → payload: the key table typed `.on(type, ...)` reads ───
-export interface AgentfootprintEventMap extends ToolEventMap, SkillEventMap, MemoryEventMap {
-  // composition
-  'agentfootprint.composition.enter': AgentfootprintEventEnvelope<
-    'agentfootprint.composition.enter',
-    CompositionEnterPayload
-  >;
-  'agentfootprint.composition.exit': AgentfootprintEventEnvelope<
-    'agentfootprint.composition.exit',
-    CompositionExitPayload
-  >;
-  'agentfootprint.composition.fork_start': AgentfootprintEventEnvelope<
-    'agentfootprint.composition.fork_start',
-    ParallelForkStartPayload
-  >;
-  'agentfootprint.composition.branch_complete': AgentfootprintEventEnvelope<
-    'agentfootprint.composition.branch_complete',
-    ParallelBranchCompletePayload
-  >;
-  'agentfootprint.composition.merge_end': AgentfootprintEventEnvelope<
-    'agentfootprint.composition.merge_end',
-    ParallelMergeEndPayload
-  >;
-  'agentfootprint.composition.route_decided': AgentfootprintEventEnvelope<
-    'agentfootprint.composition.route_decided',
-    ConditionalRouteDecidedPayload
-  >;
-  'agentfootprint.composition.iteration_start': AgentfootprintEventEnvelope<
-    'agentfootprint.composition.iteration_start',
-    LoopIterationStartPayload
-  >;
-  'agentfootprint.composition.iteration_exit': AgentfootprintEventEnvelope<
-    'agentfootprint.composition.iteration_exit',
-    LoopIterationExitPayload
-  >;
+export interface AgentfootprintEventMap
+  extends ToolEventMap,
+    SkillEventMap,
+    MemoryEventMap,
+    CompositionEventMap {
   // agent
   'agentfootprint.agent.turn_start': AgentfootprintEventEnvelope<
     'agentfootprint.agent.turn_start',
@@ -497,6 +461,7 @@ export type AgentfootprintEventType = keyof AgentfootprintEventMap;
 
 /** Every registered event type. A new event MUST be added or exhaustiveness tests fail. */
 export const ALL_EVENT_TYPES: readonly AgentfootprintEventType[] = [
+  'agentfootprint.runner.outcome',
   'agentfootprint.composition.enter',
   'agentfootprint.composition.exit',
   'agentfootprint.composition.fork_start',

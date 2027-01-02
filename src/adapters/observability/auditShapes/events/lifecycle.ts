@@ -20,6 +20,27 @@ type RouteDecisions = At<PayloadOf<'agentfootprint.agent.route_decided'>, 'route
 export function lifecycleShapes() {
   return {
     // ── Every other event: structure, and the fields bounded whole ─────
+    'agentfootprint.runner.outcome': eventShape<'agentfootprint.runner.outcome'>({
+      schemaVersion: num,
+      status: oneOf('completed', 'failed', 'paused'),
+      question: charsMarker,
+      answer: charsMarker,
+      redacted: bool,
+      chart: shapeOf<At<PayloadOf<'agentfootprint.runner.outcome'>, 'chart'>>({
+        id: str,
+        name: str,
+        version: str,
+        digest: str,
+      }),
+      models: listOf(
+        shapeOf<ItemOf<At<PayloadOf<'agentfootprint.runner.outcome'>, 'models'>>>({
+          provider: str,
+          model: str,
+          modelOverrides: listOf(str),
+        }),
+      ),
+    }),
+
     'agentfootprint.composition.enter': eventShape<'agentfootprint.composition.enter'>({
       kind: oneOf('Conditional', 'Loop', 'Parallel', 'Sequence'),
       id: str,

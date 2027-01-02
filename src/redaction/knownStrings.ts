@@ -29,7 +29,8 @@ import { SERVED_PLACEHOLDER } from './placeholder.js';
 // Runbook address fields have meaning only on native envelopes. They do not
 // expand the vocabulary for arbitrary tool data inside a progress report.
 type Lifecycle = 'agentfootprint.stream.inner_tool_start' | 'agentfootprint.stream.inner_tool_end';
-type OrdinaryEvent = Exclude<AgentfootprintEventType, Lifecycle>;
+// An outcome's own fields must never admit new words in existing Agent records.
+type OrdinaryEvent = Exclude<AgentfootprintEventType, Lifecycle | 'agentfootprint.runner.outcome'>;
 type Progress = 'agentfootprint.stream.tool_progress';
 type Payloads =
   | AgentfootprintEventMap[Exclude<OrdinaryEvent, Progress>]['payload']
@@ -168,6 +169,9 @@ export function keepKnownValues(value: unknown, envelope?: string): unknown {
 }
 
 function isAddressField(envelope: string | undefined, key: string): boolean {
+  if (envelope === 'agentfootprint.runner.outcome') {
+    return key === 'redacted' || key === 'schemaVersion' || key === 'chart';
+  }
   if (envelope === 'agentfootprint.agent.route_decided' && key === 'subagentRunId') return true;
   if (envelope === 'runbookInvocations' && key === 'forwardInnerToolEvents') return true;
   return (
@@ -221,7 +225,9 @@ function keep(value: unknown, depth: number, envelope?: string): unknown {
     }
     const item = record[key];
     copy[servedKey] =
-      envelope === 'agentfootprint.stream.inner_tool_end' && key === 'outcome' && item === 'paused'
+      ((envelope === 'agentfootprint.stream.inner_tool_end' && key === 'outcome') ||
+        (envelope === 'agentfootprint.runner.outcome' && key === 'status')) &&
+      item === 'paused'
         ? item
         : keep(item, depth + 1);
   }

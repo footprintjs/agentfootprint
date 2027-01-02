@@ -57,6 +57,7 @@ export const eventDispositions: Readonly<
   'agentfootprint.agent.output_contract_unmet': 'The answer contract remains unmet.',
   'agentfootprint.agent.evidence_checked': 'The agent checked the answer against its evidence.',
   'agentfootprint.agent.grounding_nudged': 'The agent added guidance about the available evidence.',
+  'agentfootprint.runner.outcome': 'The runner recorded its outcome.',
   'agentfootprint.agent.run_configured': 'The run recorded its configuration.',
   'agentfootprint.agent.thinking_parse_failed': 'The recorded reasoning could not be parsed.',
   'agentfootprint.agent.thinking_omitted': 'Some older reasoning was left out of this request.',

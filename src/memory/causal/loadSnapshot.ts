@@ -61,8 +61,7 @@ export interface LoadSnapshotConfig {
 }
 
 function defaultQueryFrom(scope: TypedScope<MemoryState>): string {
-  const scopeAny = scope as unknown as { messages?: readonly LLMMessage[] };
-  const incoming = scopeAny.messages ?? [];
+  const incoming = scope.messages ?? [];
   const source = incoming.length > 0 ? incoming : scope.newMessages ?? [];
   for (let i = source.length - 1; i >= 0; i--) {
     const m = source[i];

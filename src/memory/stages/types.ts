@@ -5,7 +5,7 @@
  * shows who wrote what. Fields are added as layers need them — this is the
  * minimal shape for Layer 2 (load + write stages). Layer 3 will add
  * `candidates`, `selected`, `formatted`; Layer 8 will add summarization
- * fields. Every field is optional so pipelines can mix stages freely.
+ * fields. Intermediate results are optional so pipelines can mix stages freely.
  *
  * Shape design: fields cluster by pipeline direction.
  *   - `identity` / `turnNumber` / `contextTokensRemaining` are INPUTS
@@ -24,6 +24,9 @@ export interface MemoryState {
    * populates this before the pipeline runs; stages MUST NOT mutate it.
    */
   readonly identity: MemoryIdentity;
+
+  /** Live conversation at read time, including the current question and any tool results. */
+  readonly messages: readonly Message[];
 
   /**
    * WHICH TURN of this conversation this pipeline is running for — 1 for the

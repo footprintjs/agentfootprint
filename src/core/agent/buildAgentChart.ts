@@ -55,7 +55,7 @@ import {
 import type { ActiveInjection } from '../../injection-engine/types.js';
 
 import { mountHostTurn } from './hostEnd/chart.js';
-import { mountAgentMemoryReads } from './memoryReads.js';
+import { mountAgentMemoryReads, mountIterationReads } from './memoryReads.js';
 import { integrityRail, integrityRailInto } from './integrityFindings.js';
 import { withMemoryRecall } from './memoryRecallInjections.js';
 import { resumeGuidanceChanged, systemPromptInput } from './runtime/slots/systemPromptInput.js';
@@ -129,11 +129,9 @@ export function buildAgentChart(deps: AgentChartDeps): FlowChart {
     );
   }
 
-  // ── The results layer — conditional mount at the LOOP HEAD (honesty layer 3).
-  // Mounted before the window strategy and made the loop target below: it reads
-  // the batch ToolCalls just ran before any window strategy folds it away.
-  // Absent → the builder, untouched.
-  builder = mountResultsLayer(builder, deps.resultsLayer);
+  // Optional repeated recall sees the latest tool results before windowing.
+  const recall = mountIterationReads(builder, deps.memories);
+  builder = mountResultsLayer(recall.builder, deps.resultsLayer);
 
   // Window strategy — mounted immediately before the current loop target, and
   // it BECOMES the loop target below. That placement is the whole design: the
@@ -148,17 +146,13 @@ export function buildAgentChart(deps: AgentChartDeps): FlowChart {
       `Apply the '${deps.windowStage.strategyName}' window strategy to the live window`,
     );
   }
-  // Where `tool-calls` loops back to. With a window strategy the head moves
-  // one stage earlier; without it, this is the id it has always been.
-  // The results layer (honesty layer 3) heads the loop when armed: every
-  // tool-calls loop enters it first, so it reads the batch just run before any
-  // window strategy folds it away (`honesty/mounts.ts` · `mountResultsLayer`).
-  const loopTarget: string =
-    deps.resultsLayer !== undefined
+  const loopTarget =
+    recall.target ??
+    (deps.resultsLayer !== undefined
       ? RESULTS_LOOP_TARGET
       : deps.windowStage
       ? STAGE_IDS.COMPACT
-      : SUBFLOW_IDS.INJECTION_ENGINE;
+      : SUBFLOW_IDS.INJECTION_ENGINE);
 
   builder = builder
     // Injection Engine — evaluates every Injection's trigger once
@@ -350,7 +344,8 @@ export function buildAgentChart(deps: AgentChartDeps): FlowChart {
         const includeStatic = reactMode === 'dynamic' || firstTurn;
         return select(scope, [
           {
-            when: () => includeStatic || resumeGuidanceChanged(scope),
+            when: () =>
+              includeStatic || recall.target !== undefined || resumeGuidanceChanged(scope),
             then: SUBFLOW_IDS.SYSTEM_PROMPT,
             label: 'engineer system-prompt',
           },

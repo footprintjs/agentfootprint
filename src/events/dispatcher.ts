@@ -2,9 +2,7 @@
  * EventDispatcher — the central event bus (one per runner).
  *
  * Pattern: Observer (GoF) + Pub/Sub over a typed discriminated union.
- * Role:    Single flat dispatcher for every event emitted during a run.
- *          Replaces DOM-style bubbling — we have a central bus by
- *          construction, so tree propagation is unnecessary.
+ * Role:    A single dispatcher routes all events for a run.
  * Emits:   N/A — this IS the emitter. It ROUTES events to listeners.
  *
  * Semantics:
@@ -66,6 +64,7 @@ const noopUnsubscribe: Unsubscribe = () => undefined;
 // Matches a prefix against dispatched events.
 
 export type DomainWildcard =
+  | 'agentfootprint.runner.*'
   | 'agentfootprint.composition.*'
   | 'agentfootprint.agent.*'
   | 'agentfootprint.stream.*'

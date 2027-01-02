@@ -65,7 +65,7 @@ Defined in: [src/core-flow/Loop.ts:125](https://github.com/footprintjs/agentfoot
 
 > `readonly` **enable**: [`EnableNamespace`](/docs/api/interfaces/EnableNamespace)
 
-Defined in: [src/core/RunnerBase.ts:1016](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L1016)
+Defined in: [src/core/RunnerBase.ts:1014](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L1014)
 
 Enable-namespace for high-level observability features. Each method
 attaches a pre-built CombinedRecorder and returns an unsubscribe
@@ -98,7 +98,7 @@ Defined in: [src/core-flow/Loop.ts:114](https://github.com/footprintjs/agentfoot
 
 > **attach**(`recorder`): `Unsubscribe`
 
-Defined in: [src/core/RunnerBase.ts:809](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L809)
+Defined in: [src/core/RunnerBase.ts:807](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L807)
 
 Attach a footprintjs CombinedRecorder to observe every subsequent run.
 
@@ -149,7 +149,7 @@ that run and none of its beginning.
 
 > **closeToolSessions**(`options?`): `Promise`\<`number`\>
 
-Defined in: [src/core/RunnerBase.ts:1000](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L1000)
+Defined in: [src/core/RunnerBase.ts:998](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L998)
 
 End the tool sessions held for one hosting session.
 Pass `{ scope: 'run', sessionId }` to terminate only its paused turn's
@@ -229,7 +229,7 @@ Defined in: [src/core-flow/Loop.ts:159](https://github.com/footprintjs/agentfoot
 
 > **emit**(`name`, `payload`): `void`
 
-Defined in: [src/core/RunnerBase.ts:1070](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L1070)
+Defined in: [src/core/RunnerBase.ts:1068](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L1068)
 
 Emit a consumer-defined custom event.
 
@@ -262,7 +262,7 @@ minimal meta. Library events remain reserved under `agentfootprint.*`.
 
 > **getCommitCount**(): `number`
 
-Defined in: [src/core/RunnerBase.ts:334](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L334)
+Defined in: [src/core/RunnerBase.ts:335](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L335)
 
 Zero during preparation before native origin; never the preceding run's count.
 
@@ -280,7 +280,7 @@ Zero during preparation before native origin; never the preceding run's count.
 
 > **getLastSnapshot**(`options?`): `RuntimeSnapshot` & `object` \| `undefined`
 
-Defined in: [src/core/RunnerBase.ts:158](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L158)
+Defined in: [src/core/RunnerBase.ts:159](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L159)
 
 Returns the footprintjs snapshot from the most recent run. The snapshot is
 the CANONICAL STRUCTURE: nodes, edges, executionTree, runtimeStageId,
@@ -333,7 +333,7 @@ getter — what it computes on is the live run (`liveSnapshot`).
 
 > **getSnapshot**(`options?`): `RuntimeSnapshot` & `object` \| `undefined`
 
-Defined in: [src/core/RunnerBase.ts:311](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L311)
+Defined in: [src/core/RunnerBase.ts:312](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L312)
 
 Alias for `getLastSnapshot()` that mirrors `FlowChartExecutor.getSnapshot()`
 so consumers (lens, playground, ExplainableShell) can read the live or
@@ -367,7 +367,7 @@ redaction policy, the placeholder where a selected value was.
 
 > **getSpec**(): `FlowChart`
 
-Defined in: [src/core/RunnerBase.ts:357](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L357)
+Defined in: [src/core/RunnerBase.ts:358](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L358)
 
 Return the footprintjs FlowChart for this runner — the canonical
 design-time blueprint. STABLE REFERENCE across calls (`getSpec()
@@ -399,7 +399,7 @@ instead; this getter must remain a thin cache-read.
 
 > **getUIGroup**\<`T`\>(): `T` \| `undefined`
 
-Defined in: [src/core/RunnerBase.ts:393](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L393)
+Defined in: [src/core/RunnerBase.ts:394](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L394)
 
 Return the consumer-shaped UI group for this composition — produced
 by invoking the consumer's `groupTranslator` (if attached) with this
@@ -434,7 +434,7 @@ supply the `GroupMetadata` for their composition kind. This method
 
 > **getUIGroupWith**\<`T`\>(`override`): `T` \| `undefined`
 
-Defined in: [src/core/RunnerBase.ts:437](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L437)
+Defined in: [src/core/RunnerBase.ts:438](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L438)
 
 Translate this runner's group metadata with a CALLER-SUPPLIED
 translator that overrides the runner's own default. Used by
@@ -467,7 +467,7 @@ See the `Runner.getUIGroupWith` JSDoc for the contract.
 
 > **listenerCount**(`type?`): `number`
 
-Defined in: [src/core/RunnerBase.ts:773](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L773)
+Defined in: [src/core/RunnerBase.ts:771](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L771)
 
 Diagnostic — how many event listeners this runner currently retains.
 No argument = total across all buckets (the leak-detection number);
@@ -496,7 +496,7 @@ keyof AgentfootprintEventMap \| `WildcardSubscription`
 
 > **off**\<`K`\>(`type`, `listener`): `void`
 
-Defined in: [src/core/RunnerBase.ts:716](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L716)
+Defined in: [src/core/RunnerBase.ts:714](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L714)
 
 Unsubscribe a previously-registered listener.
 
@@ -528,7 +528,7 @@ Unsubscribe a previously-registered listener.
 
 > **off**(`type`, `listener`): `void`
 
-Defined in: [src/core/RunnerBase.ts:717](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L717)
+Defined in: [src/core/RunnerBase.ts:715](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L715)
 
 ##### Parameters
 
@@ -556,7 +556,7 @@ Defined in: [src/core/RunnerBase.ts:717](https://github.com/footprintjs/agentfoo
 
 > **on**\<`K`\>(`type`, `listener`, `options?`): `Unsubscribe`
 
-Defined in: [src/core/RunnerBase.ts:693](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L693)
+Defined in: [src/core/RunnerBase.ts:691](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L691)
 
 Subscribe a typed listener. Returns unsubscribe.
 
@@ -598,7 +598,7 @@ runners (servers).
 
 > **on**(`type`, `listener`, `options?`): `Unsubscribe`
 
-Defined in: [src/core/RunnerBase.ts:698](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L698)
+Defined in: [src/core/RunnerBase.ts:696](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L696)
 
 Subscribe to a domain wildcard (e.g. 'agentfootprint.context.*') or '*'.
 
@@ -632,7 +632,7 @@ Subscribe to a domain wildcard (e.g. 'agentfootprint.context.*') or '*'.
 
 > **once**\<`K`\>(`type`, `listener`, `options?`): `Unsubscribe`
 
-Defined in: [src/core/RunnerBase.ts:727](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L727)
+Defined in: [src/core/RunnerBase.ts:725](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L725)
 
 Subscribe a one-shot listener (fires once then auto-removes). Accepts `{ signal }`.
 
@@ -668,7 +668,7 @@ Subscribe a one-shot listener (fires once then auto-removes). Accepts `{ signal 
 
 > **once**(`type`, `listener`, `options?`): `Unsubscribe`
 
-Defined in: [src/core/RunnerBase.ts:732](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L732)
+Defined in: [src/core/RunnerBase.ts:730](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L730)
 
 ##### Parameters
 
@@ -698,7 +698,7 @@ Defined in: [src/core/RunnerBase.ts:732](https://github.com/footprintjs/agentfoo
 
 > **removeAllListeners**(): `void`
 
-Defined in: [src/core/RunnerBase.ts:763](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L763)
+Defined in: [src/core/RunnerBase.ts:761](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L761)
 
 Lifecycle escape hatch — drop EVERY event listener on this runner in
 one call (typed, domain-wildcard, and `'*'`). Delegates to
@@ -789,7 +789,7 @@ mapping, but default invokes getSpec() + FlowChartExecutor.
 
 > **shutdown**(`options?`): `Promise`\<`void`\>
 
-Defined in: [src/core/RunnerBase.ts:911](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L911)
+Defined in: [src/core/RunnerBase.ts:909](https://github.com/footprintjs/agentfootprint/blob/main/src/core/RunnerBase.ts#L909)
 
 Drain and release what was enabled on this runner.
 

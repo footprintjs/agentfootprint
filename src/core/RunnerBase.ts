@@ -1,5 +1,6 @@
 /** Shared native execution adapter, serving, recorders and subscriptions for runners. */
 
+import { outerObserver } from './outerRun.js';
 import { compositionRecorders } from './runRecorders.js';
 import type {
   CombinedRecorder,
@@ -459,12 +460,8 @@ export abstract class RunnerBase<
    * to be immutable post-construction. Each `run()` reuses the same
    * chart in a fresh `FlowChartExecutor`.
    *
-   * Implementation invariant (per footprintjs inventor review):
-   * each attached `StructureRecorder` fires exactly N times per
-   * construction (N = node count). Two `getSpec()` calls return the
-   * same `FlowChart` object reference. `_mergeStageMap` collision
-   * guards never see false-positives because each child runner's
-   * stage functions are created once and reused.
+   * Structure recorders fire once per node at construction. Reusing the same
+   * chart and stage functions preserves identity across mounts.
    */
   protected initChart(
     builder: () => FlowChart,
@@ -488,6 +485,7 @@ export abstract class RunnerBase<
       execution.initialize,
       execution.options,
       execution.componentSetup,
+      outerObserver(this, this.chart, execution.runnerId, this.dispatcher),
     );
     // A stage that runs outside this runner's runs (its chart mounted into an
     // executor the app built) serves its events under what this runner
