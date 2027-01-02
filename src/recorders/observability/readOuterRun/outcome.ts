@@ -1,7 +1,7 @@
 import type { RunnerOutcomePayload } from '../../../events/types.js';
 import { ownData, readOwnList } from '../../../lib/boundedJson.js';
 import { isPlaceholder } from '../../../redaction/marker.js';
-import { withheldOutcome } from '../../../redaction/withheldOutcome.js';
+import { isNoAnswer, withheldOutcome } from '../../../redaction/withheldOutcome.js';
 import { text, type OuterEvidence } from './evidence.js';
 
 type Model = NonNullable<RunnerOutcomePayload['models']>[number];
@@ -41,9 +41,7 @@ export function readOutcome(evidence: OuterEvidence): RunnerOutcomePayload | und
     return undefined;
   if (
     noAnswer !== undefined &&
-    (status !== 'completed' ||
-      answer !== undefined ||
-      (noAnswer !== 'several-ends' && noAnswer !== 'not-text'))
+    (status !== 'completed' || answer !== undefined || !isNoAnswer(noAnswer))
   )
     return undefined;
   const { id, name, version, digest, digestOf } = ownData(chart);

@@ -1,3 +1,4 @@
+import { isNoAnswer } from './withheldOutcome.js';
 import { generatedWords as WORDS } from './knownStrings/words.js';
 import { generatedFields as FIELDS } from './knownStrings/fields.js';
 /**
@@ -170,7 +171,13 @@ export function keepKnownValues(value: unknown, envelope?: string): unknown {
 
 function isAddressField(envelope: string | undefined, key: string): boolean {
   if (envelope === 'agentfootprint.runner.outcome') {
-    return key === 'redacted' || key === 'schemaVersion' || key === 'chart';
+    return (
+      key === 'redacted' ||
+      key === 'schemaVersion' ||
+      key === 'chart' ||
+      key === 'noAnswer' ||
+      key === 'answer'
+    );
   }
   if (envelope === 'agentfootprint.agent.route_decided' && key === 'subagentRunId') return true;
   if (envelope === 'runbookInvocations' && key === 'forwardInnerToolEvents') return true;
@@ -224,6 +231,10 @@ function keep(value: unknown, depth: number, envelope?: string): unknown {
       continue;
     }
     const item = record[key];
+    if (envelope === 'agentfootprint.runner.outcome' && key === 'noAnswer' && isNoAnswer(item)) {
+      copy[servedKey] = item;
+      continue;
+    }
     copy[servedKey] =
       ((envelope === 'agentfootprint.stream.inner_tool_end' && key === 'outcome') ||
         (envelope === 'agentfootprint.runner.outcome' && key === 'status')) &&

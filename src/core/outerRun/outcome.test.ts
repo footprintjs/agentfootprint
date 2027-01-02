@@ -110,7 +110,7 @@ describe('outer execution evidence', () => {
   it.each(['workflow', 'graph', 'loop', 'sequence'])(
     'keeps the actual final prose before a %s note',
     async (kind) => {
-      const prose = 'My heading\\n\\n---\\n\\nThere are 4242 open orders.';
+      const prose = 'My heading\n\n---\n\nThere are 4242 open orders.';
       const agent = Agent.create({
         model: 'writer',
         provider: mock({
@@ -161,11 +161,68 @@ describe('outer execution evidence', () => {
     },
   );
   it('keeps a separator inside an unmodified answer', async () => {
-    const reply = 'a\\n\\n---\\n\\nb';
+    const reply = 'a\n\n---\n\nb';
     const record = await outcome(workflow(call('one'), call('two', reply)));
     expect(record.answer).toBe(reply);
     expect(record).not.toHaveProperty('ownAnswer');
   });
+  it('keeps branch and final synthesis models in execution order at every mount', async () => {
+    const make = (model: string) =>
+      Parallel.create()
+        .branch('one', call('small'))
+        .branch('two', call('big'))
+        .mergeWithLLM({
+          provider: mock({ reply: 'chosen', thinkingMs: 0, chunkDelayMs: 0 }),
+          model,
+          prompt: 'Choose',
+        })
+        .build();
+    const first = await outcome(make('judge'));
+    expect(first.models).toMatchObject([
+      { at: 'one', model: 'small' },
+      { at: 'two', model: 'big' },
+      { at: 'merge', provider: 'mock', model: 'judge' },
+    ]);
+    const second = await outcome(workflow(call('before'), make('other')));
+    expect(second.models?.at(-1)).toMatchObject({ at: 'step-2/merge', model: 'other' });
+    expect(second.answer).toBe('chosen');
+  });
+
+  it('does not turn protected graphs with several ends into hidden text answers', async () => {
+    const agent = Agent.create({
+      provider: mock({ reply: 'hidden', thinkingMs: 0, chunkDelayMs: 0 }),
+      model: 'secret',
+      redact: conversationRedaction(),
+    }).build();
+    const runner = graph({
+      nodes: [
+        { id: 'a', runner: agent },
+        { id: 'b', runner: call('two') },
+      ],
+      edges: [],
+    });
+    const recorder = recordRun(runner);
+    try {
+      await runner.run({ message: question });
+      const recording = recorder.toRecording();
+      const payload = recording.events.find(
+        (e) => e.type === 'agentfootprint.runner.outcome',
+      )?.payload;
+      for (const result of [payload, await readOuterRun(recording)]) {
+        expect(result).toMatchObject({
+          redacted: true,
+          status: 'completed',
+          noAnswer: 'several-ends',
+        });
+        expect(result).not.toHaveProperty('answer');
+        expect(JSON.stringify(result)).not.toContain('secret');
+      }
+    } finally {
+      recorder.stop();
+      await runner.shutdown();
+    }
+  });
+
   it('records why a non-text result cannot be scored', async () => {
     const runner = Parallel.create()
       .branch('one', call('one'))
@@ -183,6 +240,23 @@ describe('outer execution evidence', () => {
     }).build();
     expect((await saved(a)).some((e) => e.type === 'agentfootprint.runner.outcome')).toBe(false);
   });
+  it('keeps a protected non-text completion separate from a hidden answer', async () => {
+    const agent = Agent.create({
+      provider: mock({ reply: 'private', thinkingMs: 0, chunkDelayMs: 0 }),
+      model: 'private',
+      redact: conversationRedaction(),
+    }).build();
+    const result = await outcome(
+      Parallel.create()
+        .branch('one', agent)
+        .branch('two', call('two'))
+        .mergeWithFn(() => ' ')
+        .build(),
+    );
+    expect(result).toMatchObject({ redacted: true, noAnswer: 'not-text' });
+    expect(result).not.toHaveProperty('answer');
+  });
+
   it('does not copy protected questions, answers or models to new fields', async () => {
     const a = Agent.create({
       provider: mock({ reply: 'private reply', thinkingMs: 0, chunkDelayMs: 0 }),

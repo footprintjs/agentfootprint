@@ -21,6 +21,8 @@ import type {
   ParallelInput,
 } from './types.js';
 
+export const MERGE_STAGE_ID = 'merge';
+
 export interface ParallelChartContext {
   readonly branches: readonly BranchEntry[];
   readonly merge: MergeStrategy;
@@ -266,7 +268,7 @@ export function buildParallelChart(context: ParallelChartContext): FlowChart {
     return merged;
   };
 
-  builder = builder.addFunction('Merge', mergeStage, 'merge', 'Parallel merge');
+  builder = builder.addFunction('Merge', mergeStage, MERGE_STAGE_ID, 'Parallel merge');
 
   const chart = builder.build();
 

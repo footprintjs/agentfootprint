@@ -10,6 +10,8 @@ interface GraphSetup {
 interface Declaration {
   readonly agent?: true;
   readonly model?: () => Omit<Model, 'at'>;
+  /** A direct model call after the mounted children, such as parallel synthesis. */
+  readonly synthesis?: { at: string; read: () => Omit<Model, 'at'> };
   /** The only mount whose text is returned unchanged by a composition. */
   readonly terminal?: string;
   readonly graph?: GraphSetup;
@@ -101,6 +103,8 @@ export function bindSetup(owner: object, spec: FlowChart) {
         finalAgent = [...path, ...child.terminal];
       graphs.push(...child.graphs);
     }
+    if (current?.synthesis)
+      models.push({ path: [current.synthesis.at], read: current.synthesis.read });
     return (resolved = { models, graphs, terminal: finalAgent });
   }
   setups.set(owner, resolve);

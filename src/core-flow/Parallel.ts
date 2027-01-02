@@ -31,7 +31,8 @@ import { resilienceRecorder } from '../recorders/core/ResilienceRecorder.js';
 import { readsMessageFromIfAny } from '../core/messageFrom.js';
 import { adoptMemberRedaction } from '../redaction/declared.js';
 import { ParallelBuilder } from './Parallel/builder.js';
-import { buildParallelChart } from './Parallel/chart.js';
+import { declareSetup } from '../core/outerRun.js';
+import { buildParallelChart, MERGE_STAGE_ID } from './Parallel/chart.js';
 import type {
   ParallelOptions,
   ParallelInput,
@@ -95,6 +96,14 @@ export class Parallel extends RunnerBase<ParallelInput, ParallelOutput, Parallel
       branches.map((b) => b.runner),
     );
     this.merge = merge;
+    if (merge.kind === 'llm') {
+      declareSetup(this, {
+        synthesis: {
+          at: MERGE_STAGE_ID,
+          read: () => ({ provider: merge.opts.provider.name, model: merge.opts.model }),
+        },
+      });
+    }
     // Set BEFORE initChart — buildChart reads both fields.
     this.requiredIds = new Set(branches.filter((b) => b.required === true).map((b) => b.id));
     this.failFastEngaged = branches.every((b) => b.required === true);

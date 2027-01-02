@@ -111,7 +111,7 @@ Use a separate recorder for each run. Pass a saved recording or its envelope to
 | `ownAnswer` | The part before an added framework note, only when a final Agent can identify that part and it differs. A custom selector owns all the text it returns. |
 | `noAnswer` | A completed graph with several final nodes reports `several-ends`. Other completed results without one nonblank text reply report `not-text`. |
 | `chart` | `id`, `name`, `version` and a Foottrace `digest` of the steps and connections. Compare digests only when `digestOf` agrees (currently `agentfootprint.chart-structure.v1`). |
-| `models` | One row per configured model, in chart order. The `at` path is `.` for the root or a mount such as `step-1` or `shop/step-2`. Repeated mounts count separately. A branch can be configured without being visited. |
+| `models` | One row per configured model, in chart order. The `at` path is `.` for the root or a mount such as `step-1` or `shop/step-2`. Repeated mounts count separately. A parallel model that combines replies appears last at `merge`. A branch can be configured without being visited. |
 
 The result type is `RunnerOutcomePayload`, exported from `agentfootprint/observe`.
 The reader uses the root `agentfootprint.runner.outcome` event (schema version 1).

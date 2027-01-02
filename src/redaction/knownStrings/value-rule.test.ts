@@ -40,6 +40,18 @@ import {
   unknownStringsIn,
 } from '../../../test/redaction/fixture.js';
 
+it('keeps missing-answer reasons local to the outer outcome', () => {
+  const event = 'agentfootprint.runner.outcome';
+  for (const noAnswer of ['several-ends', 'not-text']) {
+    expect(keepKnownValues({ noAnswer }, event)).toEqual({ noAnswer });
+    expect(
+      JSON.stringify(keepKnownValues({ noAnswer }, 'agentfootprint.agent.turn_end')),
+    ).not.toContain(noAnswer);
+    expect(keepKnownValues({ answer: noAnswer }, event)).toEqual({ answer: SERVED_PLACEHOLDER });
+  }
+  expect(keepKnownValues({ noAnswer: 'private' }, event)).toEqual({ noAnswer: SERVED_PLACEHOLDER });
+});
+
 const serve = (policy: RedactionPolicy | undefined, type: string, payload: unknown): unknown => {
   const rule = new RedactionRule(policy);
   return eventServing(() => rule, namesAnything(policy)).payload(type, payload);
