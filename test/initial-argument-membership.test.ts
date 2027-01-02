@@ -27,6 +27,8 @@ type Fault =
   | 'malformed'
   | 'long-revision'
   | 'getter'
+  | 'proxy'
+  | 'null-prototype'
   | 'list-and-member'
   | 'negative-no-ack'
   | 'no-ack'
@@ -49,6 +51,7 @@ async function run(fault: Fault, reactMode: 'classic' | 'dynamic-grouped' = 'cla
   const readStarted = deferred();
   const members = new Set(values);
   let getterReads = 0;
+  let proxyDescriptorReads = 0;
   const reads: unknown[] = [];
   const acks: { row: InitialArgumentMembershipAdmission; digest: string }[] = [];
   const entries: unknown[] = [];
@@ -98,6 +101,15 @@ async function run(fault: Fault, reactMode: 'classic' | 'dynamic-grouped' = 'cla
             return true;
           },
         };
+      if (fault === 'proxy')
+        return new Proxy(result, {
+          getOwnPropertyDescriptor(target, key) {
+            proxyDescriptorReads++;
+            return Reflect.getOwnPropertyDescriptor(target, key);
+          },
+        });
+      if (fault === 'null-prototype')
+        return Object.assign(Object.create(null), result) as typeof result;
       if (fault === 'list-and-member') return { ...result, allowed: values };
       if (fault === 'long-revision') return { revision: 'r'.repeat(257), member: true };
       return result;
@@ -160,7 +172,7 @@ async function run(fault: Fault, reactMode: 'classic' | 'dynamic-grouped' = 'cla
   expect(JSON.stringify(saved)).not.toContain(values.at(-1)!);
   const rows = (field as { rows: Record<string, unknown>[] } | undefined)?.rows ?? [];
   expect(getterReads).toBe(0);
-  return { reads, acks, entries, rows, checked };
+  return { reads, acks, entries, rows, checked, proxyDescriptorReads };
 }
 
 it.each(['classic', 'dynamic-grouped'] as const)(
@@ -218,6 +230,29 @@ it.each([
   expect(outcome.rows[0]).not.toHaveProperty('member');
   expect(outcome.rows[0]).not.toHaveProperty('digest');
 });
+
+it.each(['classic', 'dynamic-grouped'] as const)(
+  'accepts own-data decisions and refuses Proxy replies in %s',
+  async (mode) => {
+    const ordinary = await run('null-prototype', mode);
+    expect(ordinary.reads).toHaveLength(1);
+    expect(ordinary.acks).toHaveLength(1);
+    expect(ordinary.entries).toHaveLength(1);
+    expect(ordinary.rows).toMatchObject([{ status: 'admitted', member: true, revision: 'r1' }]);
+
+    const proxied = await run('proxy', mode);
+    expect(proxied.reads).toHaveLength(1);
+    expect({
+      descriptors: proxied.proxyDescriptorReads,
+      acknowledgements: proxied.acks,
+      toolEntries: proxied.entries,
+    }).toEqual({ descriptors: 0, acknowledgements: [], toolEntries: [] });
+    expect(proxied.rows).toMatchObject([{ status: 'refused', reason: 'source-unavailable' }]);
+    expect(proxied.rows[0]).not.toHaveProperty('member');
+    expect(proxied.rows[0]?.revision).toBeUndefined();
+    expect(proxied.rows[0]).not.toHaveProperty('digest');
+  },
+);
 
 it('withholds redacted admission', async () => {
   const outcome = await run('masked');
