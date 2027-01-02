@@ -35,6 +35,51 @@ it('the AI receives exactly the selected text and owns the final reply', async (
   expect(answer).toHaveBeenCalledTimes(1);
 });
 
+it('counts both mounts of the same nested chart', async () => {
+  const model = LLMCall.create({ model: 'inside', provider: mock({ reply: 'ok' }) }).build();
+  const child = flowChart<State>(
+    'Begin',
+    (s) => {
+      s.draft = 'hi';
+    },
+    'begin',
+  )
+    .addSubFlowChartNext('call', model.getSpec(), 'model', {
+      inputMapper: () => ({ message: 'hi' }),
+      outputMapper: (text) => ({ draft: text }),
+    })
+    .build();
+  const flowchart = flowChart<State>(
+    'Start',
+    (s) => {
+      s.draft = 'ok';
+    },
+    'start',
+  )
+    .addSubFlowChartNext('a', child, 'First')
+    .addSubFlowChartNext('b', child, 'Second')
+    .addFunction(
+      'Finish',
+      (scope) => {
+        scope.draft = 'selected';
+      },
+      'finish',
+    )
+    .build();
+  const mine = flowchartAsRunner({ ...settings, flowchart, answer: () => 'selected' });
+  const trace = recordRun(mine);
+  try {
+    await mine.run({ message: 'question' });
+    const saved = await readOuterRun(trace.toRecording());
+    expect(saved?.models?.map((m) => m.at)).toEqual(['flowchart/a/call', 'flowchart/b/call']);
+    expect(saved?.answer).toBe('selected');
+    expect(saved).not.toHaveProperty('ownAnswer');
+  } finally {
+    trace.stop();
+    await mine.shutdown();
+  }
+});
+
 it('keeps the stages and events of both mounted runners in a single recording', async () => {
   const call = LLMCall.create({ model: 'model-a', provider: mock({ reply: 'draft' }) }).build();
   const agent = Agent.create({ model: 'model-b', provider: mock({ reply: 'reviewed' }) }).build();
@@ -85,7 +130,10 @@ it('keeps the stages and events of both mounted runners in a single recording', 
   expect(await readOuterRun(trace.toRecording())).toMatchObject({
     question: 'question',
     answer: 'reviewed!',
-    models: [{ model: 'model-a' }, { model: 'model-b' }],
+    models: [
+      { at: 'flowchart/call', model: 'model-a' },
+      { at: 'flowchart/agent', model: 'model-b' },
+    ],
   });
   expect(stages).toContainEqual(expect.stringMatching(/^flowchart\/start#\d+$/));
   expect(stages).toContainEqual(expect.stringMatching(/^flowchart\/finish#\d+$/));

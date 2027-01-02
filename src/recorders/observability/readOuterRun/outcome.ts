@@ -1,7 +1,7 @@
 import type { RunnerOutcomePayload } from '../../../events/types.js';
 import { ownData, readOwnList } from '../../../lib/boundedJson.js';
 import { isPlaceholder } from '../../../redaction/marker.js';
-import { withheldOutcome } from '../../../lib/withheldOutcome.js';
+import { withheldOutcome } from '../../../redaction/withheldOutcome.js';
 import { text, type OuterEvidence } from './evidence.js';
 
 type Model = NonNullable<RunnerOutcomePayload['models']>[number];

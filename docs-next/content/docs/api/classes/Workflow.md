@@ -4,7 +4,7 @@ title: Workflow<TIn, TOut>
 
 # Class: Workflow\<TIn, TOut\>
 
-Defined in: [src/core-flow/Workflow.ts:144](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Workflow.ts#L144)
+Defined in: [src/core-flow/Workflow.ts:145](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Workflow.ts#L145)
 
 A sequential composition that passes values through untouched. Build one
 with [workflow](/docs/api/functions/workflow) — that factory carries the type-level chain proof.
@@ -29,7 +29,7 @@ with [workflow](/docs/api/functions/workflow) — that factory carries the type-
 
 > **new Workflow**\<`TIn`, `TOut`\>(`steps`, `opts?`): `Workflow`\<`TIn`, `TOut`\>
 
-Defined in: [src/core-flow/Workflow.ts:150](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Workflow.ts#L150)
+Defined in: [src/core-flow/Workflow.ts:151](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Workflow.ts#L151)
 
 #### Parameters
 
@@ -72,7 +72,7 @@ instead of N `.on()` subscriptions.
 
 > `readonly` **id**: `string`
 
-Defined in: [src/core-flow/Workflow.ts:146](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Workflow.ts#L146)
+Defined in: [src/core-flow/Workflow.ts:147](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Workflow.ts#L147)
 
 ***
 
@@ -80,7 +80,7 @@ Defined in: [src/core-flow/Workflow.ts:146](https://github.com/footprintjs/agent
 
 > `readonly` **name**: `string`
 
-Defined in: [src/core-flow/Workflow.ts:145](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Workflow.ts#L145)
+Defined in: [src/core-flow/Workflow.ts:146](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Workflow.ts#L146)
 
 ## Methods
 
@@ -697,7 +697,7 @@ calling if you still want them. Does NOT touch attached recorders
 
 > **resume**(`checkpoint`, `input?`, `options?`): `Promise`\<[`RunnerPauseOutcome`](/docs/api/interfaces/RunnerPauseOutcome) \| `TOut`\>
 
-Defined in: [src/core-flow/Workflow.ts:193](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Workflow.ts#L193)
+Defined in: [src/core-flow/Workflow.ts:195](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Workflow.ts#L195)
 
 Resume a paused run from its checkpoint. Default behavior: rebuild the
 chart, wire the same core recorders + consumer recorders, call
@@ -732,7 +732,7 @@ returning. Subclass overrides only if it needs specialized behavior.
 
 > **run**(`input`, `options?`): `Promise`\<[`RunnerPauseOutcome`](/docs/api/interfaces/RunnerPauseOutcome) \| `TOut`\>
 
-Defined in: [src/core-flow/Workflow.ts:174](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Workflow.ts#L174)
+Defined in: [src/core-flow/Workflow.ts:176](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Workflow.ts#L176)
 
 Execute the runner. Subclass may override for specialized input
 mapping, but default invokes getSpec() + FlowChartExecutor.

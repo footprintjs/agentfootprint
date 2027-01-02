@@ -4,7 +4,7 @@ import type { EventDispatcher } from '../events/dispatcher.js';
 import type { RunnerOutcomePayload } from '../events/types.js';
 import { chartDigest, DIGEST_OF } from '../lib/chartDigest.js';
 import { libraryVersion } from '../lib/libraryVersion.js';
-import { withheldOutcome } from '../lib/withheldOutcome.js';
+import { withheldOutcome } from '../redaction/withheldOutcome.js';
 import { admitLeg, originalQuestion, textAt } from './outerRun/leg.js';
 export { keepPausedQuestion, bindTerminal, captureTerminal } from './outerRun/leg.js';
 import { bindSetup } from './outerRun/declarations.js';

@@ -30,19 +30,22 @@ type Step = FlowChart['buildTimeStructure'];
  * executes an extra model at build time. */
 function mounted(root: Step, checkPolicy: boolean) {
   const members: { member: object; path: string[] }[] = [];
-  const pending = [{ step: root, path: [] as string[] }];
-  const seen = new Set<object>();
+  // Each mounted chart has a separate set of visited steps. Two mounts can
+  // share the same blueprint. Only recursion into a current ancestor is a loop.
+  const pending = [{ step: root, path: [] as string[], seen: new Set<object>(), roots: [root] }];
   while (pending.length) {
-    const { step, path } = pending.pop()!;
+    const item = pending.pop();
+    if (!item) break;
+    const { step, path, seen, roots } = item;
     if (!step || seen.has(step)) continue;
     seen.add(step);
-    if (step.next) pending.push({ step: step.next, path });
+    if (step.next) pending.push({ ...item, step: step.next });
     if (step.children)
       pending.push(
         ...step.children
           .slice()
           .reverse()
-          .map((step) => ({ step, path })),
+          .map((step) => ({ ...item, step })),
       );
     if (checkPolicy && step.isLazy && !step.subflowStructure) {
       throw new TypeError(
@@ -54,7 +57,8 @@ function mounted(root: Step, checkPolicy: boolean) {
     const member = owners.get(child);
     const mount = [...path, step.subflowId ?? step.id];
     if (member) members.push({ member, path: mount });
-    else pending.push({ step: child, path: mount });
+    else if (!roots.includes(child))
+      pending.push({ step: child, path: mount, seen: new Set(), roots: [...roots, child] });
   }
   return members;
 }

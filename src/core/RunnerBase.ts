@@ -250,12 +250,7 @@ export abstract class RunnerBase<
         attachments: recorders.map((recorder) => ({ recorder })),
         onOrigin: () => this.bindRunServing(invocation),
       },
-      binding: {
-        bindScope(scope, context, clones) {
-          redaction.bindScope(scope, context, clones);
-          bindTerminal(invocation, scope, context.runtimeStageId);
-        },
-      },
+      binding: { bindScope: bindTerminal(invocation, redaction.bindScope) },
     };
   }
 

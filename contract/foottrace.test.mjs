@@ -376,6 +376,16 @@ function contracts(ft, cause, paths, canonical) {
       assert.deepEqual(ft.stateAt({ commitLog: births }, 1).state.history, ['a', 'b']);
     },
     ...indexedCommitContracts(cause, address, log),
+    'foottrace/cause:savedChartDigest': async () => {
+      const steps = { id: 'start', type: 'stage', next: { id: 'end', type: 'stage' } };
+      const digest = await cause.savedChartDigest(steps);
+      assert.match(digest, /^[a-f0-9]{64}$/);
+      assert.equal(await cause.savedChartDigest(JSON.parse(JSON.stringify(steps))), digest);
+      assert.notEqual(
+        await cause.savedChartDigest({ ...steps, next: { id: 'retry', type: 'stage' } }),
+        digest,
+      );
+    },
     'foottrace/cause:createRecordGraph': async () => {
       const g = graph();
       const id = g.nodeId(address, { runtimeStageId: 'answer#1', commitIdx: 1, key: 'answer' });

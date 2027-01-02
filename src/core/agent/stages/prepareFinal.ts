@@ -468,11 +468,13 @@ export function prepareFinalWithAnswerLayerStage(
     // disclaimer. Withhold the whole free-form draft, retaining the exact
     // candidate only in the run record. Typed and validated bytes have
     // their own delivery contracts above.
-    const replaced =
-      'answerExecutionClaims' in scope && scope.answerExecutionClaims?.operational !== undefined;
-    const prose = replaced
-      ? reviewOperationalAnswer(scope.answerExecutionClaims!.operational!, line !== '')
-      : scope.llmLatestContent;
+    const { prose, original } =
+      'answerExecutionClaims' in scope && scope.answerExecutionClaims?.operational !== undefined
+        ? {
+            prose: reviewOperationalAnswer(scope.answerExecutionClaims.operational, line !== ''),
+            original: false,
+          }
+        : { prose: scope.llmLatestContent, original: true };
     const declared = o.limits ? scope.coverageDeclared ?? [] : [];
     let assumed = '';
     // The "Assumed" block when no line names the assumed values: the line arm is
@@ -514,7 +516,7 @@ export function prepareFinalWithAnswerLayerStage(
       assessed,
       turn,
       standing,
-      replaced ? null : prose,
+      original ? prose : null,
     );
   };
 }

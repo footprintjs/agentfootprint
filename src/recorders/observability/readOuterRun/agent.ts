@@ -3,7 +3,7 @@ import { ownData } from '../../../lib/boundedJson.js';
 import { chartDigest, DIGEST_OF } from '../../../lib/chartDigest.js';
 import { isPlaceholder } from '../../../redaction/marker.js';
 import { text, type OuterEvidence } from './evidence.js';
-import { withheldOutcome } from '../../../lib/withheldOutcome.js';
+import { withheldOutcome } from '../../../redaction/withheldOutcome.js';
 import { readModel } from './outcome.js';
 
 /** Read an ordinary Agent entirely from its original, unchanged evidence. */

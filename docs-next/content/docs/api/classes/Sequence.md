@@ -4,7 +4,7 @@ title: Sequence
 
 # Class: Sequence
 
-Defined in: [src/core-flow/Sequence.ts:105](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L105)
+Defined in: [src/core-flow/Sequence.ts:106](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L106)
 
 Every primitive (LLMCall, Agent), every composition (Sequence, Parallel,
 Conditional, Loop), and every pattern factory result implements Runner.
@@ -21,7 +21,7 @@ composition.
 
 > **new Sequence**(`opts`, `steps`): `Sequence`
 
-Defined in: [src/core-flow/Sequence.ts:111](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L111)
+Defined in: [src/core-flow/Sequence.ts:112](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L112)
 
 #### Parameters
 
@@ -64,7 +64,7 @@ instead of N `.on()` subscriptions.
 
 > `readonly` **id**: `string`
 
-Defined in: [src/core-flow/Sequence.ts:107](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L107)
+Defined in: [src/core-flow/Sequence.ts:108](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L108)
 
 ***
 
@@ -72,7 +72,7 @@ Defined in: [src/core-flow/Sequence.ts:107](https://github.com/footprintjs/agent
 
 > `readonly` **name**: `string`
 
-Defined in: [src/core-flow/Sequence.ts:106](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L106)
+Defined in: [src/core-flow/Sequence.ts:107](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L107)
 
 ## Methods
 
@@ -193,7 +193,7 @@ host.onSessionEnd(async (sessionId) => {
 
 > `static` **create**(`opts?`): [`SequenceBuilder`](/docs/api/classes/SequenceBuilder)
 
-Defined in: [src/core-flow/Sequence.ts:142](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L142)
+Defined in: [src/core-flow/Sequence.ts:144](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L144)
 
 #### Parameters
 
@@ -707,7 +707,7 @@ calling if you still want them. Does NOT touch attached recorders
 
 > **resume**(`checkpoint`, `input?`, `options?`): `Promise`\<`string` \| [`RunnerPauseOutcome`](/docs/api/interfaces/RunnerPauseOutcome)\>
 
-Defined in: [src/core-flow/Sequence.ts:192](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L192)
+Defined in: [src/core-flow/Sequence.ts:194](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L194)
 
 Resume a paused run from its checkpoint. Default behavior: rebuild the
 chart, wire the same core recorders + consumer recorders, call
@@ -742,7 +742,7 @@ returning. Subclass overrides only if it needs specialized behavior.
 
 > **run**(`input`, `options?`): `Promise`\<`string` \| [`RunnerPauseOutcome`](/docs/api/interfaces/RunnerPauseOutcome)\>
 
-Defined in: [src/core-flow/Sequence.ts:174](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L174)
+Defined in: [src/core-flow/Sequence.ts:176](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Sequence.ts#L176)
 
 Execute the runner. Subclass may override for specialized input
 mapping, but default invokes getSpec() + FlowChartExecutor.

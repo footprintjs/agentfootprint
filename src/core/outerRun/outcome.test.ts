@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defineTool } from '../../tools/tools.js';
 import { readOuterRun } from '../../observe.js';
+import { Parallel } from '../../core-flow/Parallel.js';
 import { Loop } from '../../core-flow/Loop.js';
 import { Sequence } from '../../core-flow/Sequence.js';
 import { Agent } from '../Agent.js';
@@ -164,6 +165,16 @@ describe('outer execution evidence', () => {
     const record = await outcome(workflow(call('one'), call('two', reply)));
     expect(record.answer).toBe(reply);
     expect(record).not.toHaveProperty('ownAnswer');
+  });
+  it('records why a non-text result cannot be scored', async () => {
+    const runner = Parallel.create()
+      .branch('one', call('one'))
+      .branch('two', call('two'))
+      .mergeWithFn(() => '  ')
+      .build();
+    const result = await outcome(runner);
+    expect(result).toMatchObject({ status: 'completed', noAnswer: 'not-text' });
+    expect(result).not.toHaveProperty('answer');
   });
   it('does not add an outcome to ordinary agents', async () => {
     const a = Agent.create({

@@ -3,6 +3,7 @@ import { SUBFLOW_IDS, STAGE_IDS } from '../../lib/conventions.js';
 import { isRegExpWhitespace, trimTrailing } from '../../lib/linearText.js';
 import type { FlowchartCheckpoint, RunEntry } from 'footprintjs';
 import { withCheckpointData } from '../../redaction/privateCaller.js';
+import type { RunRedaction } from '../../redaction/runRedaction.js';
 import type { EventServing } from '../../redaction/served.js';
 
 const key = 'agentfootprintOuterQuestion';
@@ -26,7 +27,17 @@ export function admitLeg(invocation: object, question: string | undefined): Leg 
 // It never goes through sharedState, a checkpoint or a user-visible event.
 const terminalScopes = new WeakMap<object, Leg>();
 
-export function bindTerminal(invocation: object, scope: unknown, address?: string): void {
+export function bindTerminal(
+  invocation: object,
+  bind: RunRedaction['bindScope'],
+): RunRedaction['bindScope'] {
+  return (scope, context, clones) => {
+    bind(scope, context, clones);
+    matchTerminal(invocation, scope, context.runtimeStageId);
+  };
+}
+
+function matchTerminal(invocation: object, scope: unknown, address?: string): void {
   const leg = admitted.get(invocation);
   if (!leg?.finalPath || !address || !scope || typeof scope !== 'object') return;
   const { stageId, subflowPath } = parseRuntimeStageId(address);
