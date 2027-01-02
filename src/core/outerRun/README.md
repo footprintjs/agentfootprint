@@ -1,4 +1,4 @@
-# Outermost runner evidence
+**Trace** — Outermost runner evidence
 
 Declarations bind to chart objects at construction. Native composition keeps the
 nested build-time structure by reference. This lets a chart mounted with

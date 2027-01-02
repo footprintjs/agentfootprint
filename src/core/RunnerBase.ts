@@ -1,6 +1,6 @@
 /** Shared native execution adapter, serving, recorders and subscriptions for runners. */
 
-import { outerObserver } from './outerRun.js';
+import { outerObserver, keepPausedQuestion } from './outerRun.js';
 import { compositionRecorders } from './runRecorders.js';
 import type {
   CombinedRecorder,
@@ -521,12 +521,8 @@ export abstract class RunnerBase<
   // ─── Pause/resume utilities (shared by every concrete runner) ───
 
   /**
-   * Inspect an executor result. On pause, emits `pause.request` and returns
-   * a `RunnerPauseOutcome`. Otherwise returns `undefined` and the subclass
-   * continues its normal result-shape handling (string, BranchResults, Error).
-   *
-   * Subclasses call this BEFORE their own type checks, so pause is never
-   * misinterpreted as "unexpected result shape".
+   * Test for a native pause before interpreting application data.
+   * Emit the pause request only for a confirmed stop.
    */
   protected detectPause(
     invocation: RunnerInvocation<TValues>,
@@ -539,7 +535,11 @@ export abstract class RunnerBase<
       throw new TypeError('The native paused result has no checkpoint');
     // Only the caller gets the link of a sign-in question (`pausedSignInLink.ts`).
     const asked = giveLinksBack(invocation.context().runId, result.checkpoint);
-    const checkpoint = checkpointWithPrivateRun(asked, invocation.value.redaction);
+    const checkpoint = keepPausedQuestion(
+      invocation,
+      checkpointWithPrivateRun(asked, invocation.value.redaction),
+      invocation.value.redaction?.serving,
+    );
 
     const pauseData =
       checkpoint.pauseData !== undefined

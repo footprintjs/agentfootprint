@@ -250,7 +250,7 @@ export class RunnerExecution<T> {
           // Every runner resumes from a checkpoint it is given (`mode: 'fresh'`).
           if (entry.kind === 'resume' && entry.mode === 'fresh')
             resumed = followResume(entry.checkpoint);
-          const outcome = this.observe?.(entry);
+          const outcome = this.observe?.(entry, invocation);
           const links = keepSignInLinks();
           run.onFinalize(() => links.end());
           const execution = run.execute(nativeEntryFor(links.takeOff(entry)), {

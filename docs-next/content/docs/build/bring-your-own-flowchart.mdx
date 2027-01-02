@@ -60,7 +60,9 @@ This is the name checked by `compareStrategyArms`.
 - Write `formatted` on every path. Each item needs a role (`system`, `user` or `assistant`)
   and nonblank text in `content`. A missing or malformed value stops the run before the model call.
 - Write `formatted = []` when no note fits. The shared state records the latest count,
-  including zero, in `memoryHandoverCount_notes` for this example.
+  including zero, in `memoryHandoverCount_notes` for this example. This counts the messages
+  handed over. Use `system` for notes. A `user` note may be deferred after the customer's
+  question or a tool result. Check `messagesDelivery.deferred` to see what was held back.
 - The defaults are `timing: 'turn-start'` and `flavor: 'memory'`. Use `'every-iteration'` to
   check again after a tool call. Use `flavor: 'rag'` for retrieved sources. As in
   `defineMemory`, `description` describes the memory and `corpus` selects a shared collection.
@@ -84,6 +86,11 @@ graph nodes. Missing or blank text fails the run. A graph still returns a map su
 as `{ mine: 'Refund sent Friday.' }`. Mounted agents and model calls keep their own events.
 When you mount an Agent yourself with its `getSpec()` chart, its input mapper must
 supply the conversation identity, just as in any hand-written chart.
+Both adapters need built charts at registration. Resolve lazy mounts first so that
+the parent can apply each mounted runner's redaction policy before the first step.
+Include custom fields that hold sensitive text in that policy. For example, if you
+copy a reply into a field called `draft`, use `conversationRedaction({ keys: ['draft'] })`
+from `agentfootprint/security` on the Agent. A policy cannot infer your field names.
 
 ## Check what ran
 
@@ -105,7 +112,9 @@ An ordinary Agent keeps its existing recording format. The reader uses its setup
 turn events and saved structure. Its display name can be absent. For the library
 version, save an envelope. Built-in runners use the library version. Change your
 own version when you change code inside a step, since the structural fingerprint
-does not identify function bodies.
+does not identify function bodies. A composition reports its own version.
+When comparing versions of a child chart whose steps are identical, record that runner
+directly so you can check its declared version.
 
 Compare only completed runs with a visible question, answer and the expected
 configuration. Skip missing results, withheld fields and `redacted` results.

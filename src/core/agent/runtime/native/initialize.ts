@@ -5,6 +5,7 @@ type AgentConstructorInputs = Parameters<typeof configureAgent> extends [
 ]
   ? Inputs
   : never;
+import { isFlowchartMemory } from '../../../../memory/flowchart/definition.js';
 import { declareSetup } from '../../../outerRun.js';
 import { modelSources } from '../integrity/owner.js';
 import { configuredModel } from '../../runManifest.js';
@@ -59,6 +60,7 @@ export function initializeAgent(
   configureAgent(this.configuration, this.runner, ...args);
   declareSetup(this.runner, {
     agent: true,
+    custom: this.configuration.memories.some(isFlowchartMemory),
     model: () => configuredModel(modelSources(this.configuration)),
   });
 

@@ -1,4 +1,4 @@
-# Read the outer result
+**Fold** — Read the outer result
 
 A fold over one saved run. `evidence.ts` checks run identity, capture completeness
 and ownership. The outer runner's versioned event goes to `outcome.ts`. An

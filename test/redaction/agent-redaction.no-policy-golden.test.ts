@@ -25,6 +25,28 @@ import { describe, expect, it } from 'vitest';
 import { normalizeCallOccurrences } from '../helpers/normalizeCallOccurrences.js';
 import { noPolicyStream } from './noPolicyStream.scenario.js';
 
+/**
+ * The last scenario runs a Sequence. Check its single additional event, then
+ * compare every preceding byte with the historical fixture and hashes.
+ */
+async function historicalEvents(legacy: boolean) {
+  const events = JSON.parse(await noPolicyStream(legacy));
+  expect(events.at(-2)?.type).toBe('agentfootprint.composition.exit');
+  expect(events.at(-1)).toMatchObject({
+    type: 'agentfootprint.runner.outcome',
+    payload: {
+      schemaVersion: 1,
+      status: 'completed',
+      question: 'compose',
+      answer: 'step one',
+      chart: { id: 'sequence', digest: expect.stringMatching(/^[0-9a-f]{64}$/) },
+      models: [{ provider: 'mock', model: 'm' }],
+    },
+    meta: { runId: 'run#3' },
+  });
+  return normalizeCallOccurrences(events.slice(0, -1));
+}
+
 /** Check the exact settled deliveries before reconstructing the provider
  * chunks for the historical pin. No other event or metadata may move. */
 function priorTokens(events: { type: string; payload: Record<string, unknown>; meta: unknown }[]) {
@@ -173,12 +195,12 @@ describe('no policy preserves the whole stream with native run identity', () => 
         runId: 'run#2',
       },
     });
-    const observed = normalizeCallOccurrences(JSON.parse(await noPolicyStream(true)));
+    const observed = await historicalEvents(true);
     expect(JSON.stringify(observed, null, 1)).toBe(JSON.stringify(events, null, 1));
   });
 
   it('pins the whole stream with the default answer assessment', async () => {
-    const observed = normalizeCallOccurrences(JSON.parse(await noPolicyStream(false)));
+    const observed = await historicalEvents(false);
     const settled = JSON.stringify(observed, null, 1);
     expect(createHash('sha256').update(settled).digest('hex')).toBe(
       '9a33e2d0a9578a2157bc762b371e9870a9e5463e26eb782c489d28c08c3b7606',

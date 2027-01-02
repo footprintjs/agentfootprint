@@ -1,4 +1,4 @@
-# Use a flowchart as a runner
+**Map** — Use a flowchart as a runner
 
 The runner opens one native execution. Its chart gives the supplied flowchart a
 message, then returns the selected answer. A parent mounts this same chart through

@@ -1,6 +1,6 @@
 import type { FlowChartBuilder, TypedScope } from 'footprintjs';
 import { isFlowchartMemory } from '../../memory/flowchart/definition.js';
-import { commitTurn, turnStores } from '../../memory/flowchart/turns.js';
+import { commitTurn, turnStores } from '../../memory/flowchart/writeClock.js';
 import type { AgentState } from './types.js';
 import { unwrapMemoryFlowChart } from '../../memory/define.js';
 import { mountDefinitionWrite } from '../../memory/wire/mountMemoryPipeline.js';

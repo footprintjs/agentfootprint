@@ -23,6 +23,7 @@ import { workflow, Workflow } from '../../../src/core-flow/Workflow.js';
 import { Sequence } from '../../../src/core-flow/Sequence.js';
 import { LLMCall } from '../../../src/core/LLMCall.js';
 import { Agent } from '../../../src/core/Agent.js';
+import { readOuterRun, recordRun } from '../../../src/observe.js';
 import { RunnerBase } from '../../../src/core/RunnerBase.js';
 import { isPaused, pauseHere, type RunnerPauseOutcome } from '../../../src/core/pause.js';
 import type { LLMProvider, LLMRequest, LLMResponse } from '../../../src/provider-contract/types.js';
@@ -98,6 +99,22 @@ function echoProvider(tag: string): LLMProvider {
 }
 
 describe('workflow — data flows through the steps in order', () => {
+  it('keeps a paused property in application data distinct from a native pause', async () => {
+    const value = { paused: true, orderId: 'test' };
+    const only = new Step<{ message: string }, typeof value>('status', () => value);
+    const runner = workflow(only);
+    const recorder = recordRun(runner);
+    try {
+      expect(await runner.run({ message: 'order?' })).toEqual({ message: 'order?', ...value });
+      const result = await readOuterRun(recorder.toRecording());
+      expect(result?.status).toBe('completed');
+      expect(result).not.toHaveProperty('answer');
+    } finally {
+      recorder.stop();
+      await runner.shutdown();
+    }
+  });
+
   it('runs a single step', async () => {
     const only = new Step<{ message: string }, string>('only', (i) => `saw:${i.message}`);
 

@@ -1,4 +1,4 @@
-# Caller-built memory
+**Map** — Caller-built memory
 
 The definition gives the original read and write charts to the normal Agent mounts.
 Its rule name goes in the recorded memory row as `retrieval`. The read mapper checks

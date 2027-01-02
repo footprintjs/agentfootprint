@@ -11,7 +11,7 @@ interface Declaration {
   readonly agent?: true;
   readonly model?: () => Model;
   readonly graph?: GraphSetup;
-  readonly custom?: true;
+  readonly custom?: boolean;
   readonly version?: string;
 }
 
@@ -26,7 +26,7 @@ type Step = FlowChart['buildTimeStructure'];
 
 /** Follow real mounts. A repeated mount counts twice, a loop reference never
  * executes an extra model at build time. */
-function mounted(root: Step) {
+function mounted(root: Step, checkPolicy: boolean) {
   const members: object[] = [];
   const pending = [root];
   const seen = new Set<object>();
@@ -36,6 +36,11 @@ function mounted(root: Step) {
     seen.add(step);
     if (step.next) pending.push(step.next);
     if (step.children) pending.push(...step.children.slice().reverse());
+    if (checkPolicy && step.isLazy && !step.subflowStructure) {
+      throw new TypeError(
+        'Cannot determine the redaction policy of a lazy mount. Mount a built chart before using flowchartAsMemory or flowchartAsRunner.',
+      );
+    }
     const child = step.subflowStructure;
     if (!child) continue;
     const member = owners.get(child);
@@ -49,38 +54,39 @@ interface Setup {
   readonly models: readonly (() => Model)[];
   readonly graphs: readonly GraphSetup[];
 }
-const setups = new WeakMap<object, Setup>();
+const setups = new WeakMap<object, () => Setup>();
 
 /** No controller functions, policies or provider objects enter the record. */
 export function bindSetup(owner: object, spec: FlowChart) {
   const root = spec.buildTimeStructure;
   const current = declarations.get(owner);
-  const members = mounted(root);
-  if (current?.custom) {
-    adoptMemberRedaction(owner, [owner, ...members]);
-  }
-  const graphs: GraphSetup[] = [];
-  if (current?.graph)
-    graphs.push({
-      nodes: current.graph.nodes.map(({ id }) => ({ id })),
-      edges: current.graph.edges.map(({ from, to }) => ({ from, to })),
-    });
-  const models = current?.model ? [current.model] : [];
-  for (const member of members) {
-    const setup = setups.get(member);
-    if (setup) {
-      models.push(...setup.models);
-      graphs.push(...setup.graphs);
-    }
-  }
-  setups.set(owner, { models, graphs });
-  owners.set(root, owner);
-  const graph = current?.graph ? graphs[0] : undefined;
+  const checked = current?.custom ? mounted(root, true) : undefined;
+  if (checked?.length) adoptMemberRedaction(owner, [owner, ...checked]);
+  const graph = current?.graph && {
+    nodes: current.graph.nodes.map(({ id }) => ({ id })),
+    edges: current.graph.edges.map(({ from, to }) => ({ from, to })),
+  };
   const terminal = graph?.nodes.filter(({ id }) => !graph.edges.some((edge) => edge.from === id));
+  // Ordinary builders attach the native topology by reference. Walk it only
+  // when an observer actually requests evidence, and at most once per runner.
+  let resolved: Setup | undefined;
+  function resolve(): Setup {
+    if (resolved) return resolved;
+    const models = current?.model ? [current.model] : [];
+    const graphs: GraphSetup[] = graph ? [graph] : [];
+    for (const member of checked ?? mounted(root, false)) {
+      const child = setups.get(member)?.();
+      if (!child) continue;
+      models.push(...child.models);
+      graphs.push(...child.graphs);
+    }
+    return (resolved = { models, graphs });
+  }
+  setups.set(owner, resolve);
+  owners.set(root, owner);
   return {
     agent: current?.agent,
-    models,
-    graphs,
+    resolve,
     version: current?.version,
     graph: !!graph,
     finalNode: terminal?.length === 1 ? terminal[0].id : undefined,

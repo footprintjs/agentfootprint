@@ -5,7 +5,8 @@ import type { RunnerOutcomePayload } from '../events/types.js';
 import { chartDigest } from '../lib/chartDigest.js';
 import { libraryVersion } from '../lib/libraryVersion.js';
 import { SERVED_PLACEHOLDER } from '../redaction/placeholder.js';
-import { isPaused } from './pause.js';
+import { admitLeg, originalQuestion, textAt } from './outerRun/leg.js';
+export { keepPausedQuestion } from './outerRun/leg.js';
 import { bindSetup } from './outerRun/declarations.js';
 export { declareSetup } from './outerRun/declarations.js';
 
@@ -13,15 +14,10 @@ const type = 'agentfootprint.runner.outcome';
 type Status = RunnerOutcomePayload['status'];
 export type ObserveOuter = (
   entry: RunEntry,
+  invocation: object,
 ) =>
   | ((context: RunContext, protectedRun: boolean, failed: boolean, value: unknown) => Promise<void>)
   | undefined;
-
-function textAt(value: unknown, key: string) {
-  if (!value || typeof value !== 'object') return undefined;
-  const text: unknown = Object.getOwnPropertyDescriptor(value, key)?.value;
-  return typeof text === 'string' ? text : undefined;
-}
 
 /** Invoked only for the owner of a native admission, never at a mounted stage.
  * Capture input at entry. Use the actual settled return, never state or the last token. */
@@ -35,22 +31,15 @@ export function outerObserver(
   if (setup.agent) return undefined;
   const name = textAt(runner, 'name') ?? id;
   let fingerprint: Promise<string | undefined> | undefined;
-  return (entry) => {
+  return (entry, invocation) => {
+    const question = originalQuestion(entry);
+    const leg = admitLeg(invocation, question);
     if (!dispatcher.hasListenersFor(type)) return undefined;
-    const input =
-      entry.kind === 'run'
-        ? entry.options?.input
-        : entry.mode === 'fresh'
-        ? entry.checkpoint.sharedState
-        : undefined;
-    const question =
-      entry.kind === 'run'
-        ? textAt(input, 'message')
-        : textAt(input, 'userMessage') ?? textAt(input, 'message');
-    const models = setup.models.map((model) => model());
-    fingerprint ??= chartDigest(spec.buildTimeStructure, setup.graphs).catch(() => undefined);
+    const declared = setup.resolve();
+    const models = declared.models.map((model) => model());
+    fingerprint ??= chartDigest(spec.buildTimeStructure, declared.graphs).catch(() => undefined);
     return async (context, protectedRun, failed, value) => {
-      const status: Status = failed ? 'failed' : isPaused(value) ? 'paused' : 'completed';
+      const status: Status = failed ? 'failed' : leg.paused ? 'paused' : 'completed';
       const answer = setup.graph
         ? setup.finalNode !== undefined
           ? textAt(value, setup.finalNode)

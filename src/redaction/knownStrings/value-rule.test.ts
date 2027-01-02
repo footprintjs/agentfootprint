@@ -265,6 +265,7 @@ describe('the parts of the rule', () => {
   it('the library words are the code’s own types — event types, statuses, verdicts, fixed sentences', () => {
     for (const type of ALL_EVENT_TYPES) {
       const scoped =
+        type === 'agentfootprint.runner.outcome' ||
         type === 'agentfootprint.stream.inner_tool_start' ||
         type === 'agentfootprint.stream.inner_tool_end';
       expect(LIBRARY_WORDS[type], type).toBe(scoped ? undefined : true);

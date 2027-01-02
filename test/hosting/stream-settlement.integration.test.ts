@@ -420,7 +420,10 @@ describe('toSSE on native compositions', () => {
       if (mode === 'start') expectAll(observed, format);
       else expectDefault(observed, format, shape.legacyFirstStepOnly);
       if (mode === 'start' && format === 'full' && shape.legacyFirstStepOnly) {
-        expect(observed.events.at(-1)?.type).toBe(EXIT);
+        expect(observed.events.slice(-2).map((e) => e.type)).toEqual([
+          EXIT,
+          'agentfootprint.runner.outcome',
+        ]);
       }
       if (mode === 'default' && format === 'text' && shape.legacyFirstStepOnly) {
         expect(observed.chunks).toEqual(['First answer.']);
