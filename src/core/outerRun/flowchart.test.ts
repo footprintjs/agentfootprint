@@ -1,5 +1,5 @@
 import { flowChart } from 'footprintjs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { flowchartAsRunner, isPaused } from '../../index.js';
 import { buildRecordingEnvelope, recordRun, readOuterRun } from '../../observe.js';
 
@@ -24,7 +24,7 @@ describe('saved flowchart outcome', () => {
       const outcome = saved.events.find((e) => e.type === 'agentfootprint.runner.outcome');
       expect(outcome?.payload).toMatchObject({ status: 'completed', redacted: true });
       expect(JSON.stringify(outcome)).not.toContain('secret answer');
-      expect(await readOuterRun(saved)).not.toHaveProperty('answer');
+      expect(await readOuterRun(saved)).toMatchObject({ redacted: true, answer: '[REDACTED]' });
     } finally {
       recorder.stop();
       await mine.shutdown();
@@ -79,7 +79,12 @@ describe('saved flowchart outcome', () => {
       try {
         await expect(mine.run({ message })).rejects.toThrow();
         const saved = await readOuterRun(recorder.toRecording());
-        expect(saved).toMatchObject({ status: 'failed', question: message, chart: identity });
+        expect(saved).toMatchObject({
+          status: 'failed',
+          durationMs: expect.any(Number),
+          question: message,
+          chart: identity,
+        });
         expect(saved).not.toHaveProperty('answer');
       } finally {
         recorder.stop();
@@ -115,16 +120,27 @@ describe('saved flowchart outcome', () => {
       const paused = await readOuterRun(
         buildRecordingEnvelope(recorder, { run: { complete: false } }),
       );
-      expect(paused).toMatchObject({ status: 'paused', question: message });
+      expect(paused).toMatchObject({
+        status: 'paused',
+        durationMs: expect.any(Number),
+        question: message,
+      });
       expect(paused).not.toHaveProperty('answer');
       recorder.stop();
       const continuation = recordRun(mine);
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 86400000);
       try {
         await mine.resume(result.checkpoint, 'Friday');
         expect(
           await readOuterRun(buildRecordingEnvelope(continuation, { run: { complete: true } })),
-        ).toMatchObject({ status: 'completed', question: message, answer: 'Friday' });
+        ).toMatchObject({
+          status: 'completed',
+          durationMs: 0,
+          question: message,
+          answer: 'Friday',
+        });
       } finally {
+        clock.mockRestore();
         continuation.stop();
       }
     } finally {

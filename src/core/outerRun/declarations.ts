@@ -9,7 +9,9 @@ interface GraphSetup {
 }
 interface Declaration {
   readonly agent?: true;
-  readonly model?: () => Model;
+  readonly model?: () => Omit<Model, 'at'>;
+  /** The only mount whose text is returned unchanged by a composition. */
+  readonly terminal?: string;
   readonly graph?: GraphSetup;
   readonly custom?: boolean;
   readonly version?: string;
@@ -27,15 +29,21 @@ type Step = FlowChart['buildTimeStructure'];
 /** Follow real mounts. A repeated mount counts twice, a loop reference never
  * executes an extra model at build time. */
 function mounted(root: Step, checkPolicy: boolean) {
-  const members: object[] = [];
-  const pending = [root];
+  const members: { member: object; path: string[] }[] = [];
+  const pending = [{ step: root, path: [] as string[] }];
   const seen = new Set<object>();
   while (pending.length) {
-    const step = pending.pop();
+    const { step, path } = pending.pop()!;
     if (!step || seen.has(step)) continue;
     seen.add(step);
-    if (step.next) pending.push(step.next);
-    if (step.children) pending.push(...step.children.slice().reverse());
+    if (step.next) pending.push({ step: step.next, path });
+    if (step.children)
+      pending.push(
+        ...step.children
+          .slice()
+          .reverse()
+          .map((step) => ({ step, path })),
+      );
     if (checkPolicy && step.isLazy && !step.subflowStructure) {
       throw new TypeError(
         'Cannot determine the redaction policy of a lazy mount. Mount a built chart before using flowchartAsMemory or flowchartAsRunner.',
@@ -44,14 +52,16 @@ function mounted(root: Step, checkPolicy: boolean) {
     const child = step.subflowStructure;
     if (!child) continue;
     const member = owners.get(child);
-    if (member) members.push(member);
-    else pending.push(child);
+    const mount = [...path, step.subflowId ?? step.id];
+    if (member) members.push({ member, path: mount });
+    else pending.push({ step: child, path: mount });
   }
   return members;
 }
 
 interface Setup {
-  readonly models: readonly (() => Model)[];
+  readonly terminal?: readonly string[];
+  readonly models: readonly { path: readonly string[]; read: NonNullable<Declaration['model']> }[];
   readonly graphs: readonly GraphSetup[];
 }
 const setups = new WeakMap<object, () => Setup>();
@@ -61,26 +71,33 @@ export function bindSetup(owner: object, spec: FlowChart) {
   const root = spec.buildTimeStructure;
   const current = declarations.get(owner);
   const checked = current?.custom ? mounted(root, true) : undefined;
-  if (checked?.length) adoptMemberRedaction(owner, [owner, ...checked]);
+  if (checked?.length) adoptMemberRedaction(owner, [owner, ...checked.map(({ member }) => member)]);
   const graph = current?.graph && {
     nodes: current.graph.nodes.map(({ id }) => ({ id })),
     edges: current.graph.edges.map(({ from, to }) => ({ from, to })),
   };
   const terminal = graph?.nodes.filter(({ id }) => !graph.edges.some((edge) => edge.from === id));
+  const finalNode = terminal?.length === 1 ? terminal[0].id : undefined;
   // Ordinary builders attach the native topology by reference. Walk it only
   // when an observer actually requests evidence, and at most once per runner.
   let resolved: Setup | undefined;
   function resolve(): Setup {
     if (resolved) return resolved;
-    const models = current?.model ? [current.model] : [];
+    const models: Setup['models'][number][] = current?.model
+      ? [{ path: [], read: current.model }]
+      : [];
+    let finalAgent: readonly string[] | undefined = current?.agent ? [] : undefined;
     const graphs: GraphSetup[] = graph ? [graph] : [];
-    for (const member of checked ?? mounted(root, false)) {
+    for (const { member, path } of checked ?? mounted(root, false)) {
       const child = setups.get(member)?.();
       if (!child) continue;
-      models.push(...child.models);
+      for (const model of child.models)
+        models.push({ path: [...path, ...model.path], read: model.read });
+      if (path.length === 1 && path[0] === (current?.terminal ?? finalNode) && child.terminal)
+        finalAgent = [...path, ...child.terminal];
       graphs.push(...child.graphs);
     }
-    return (resolved = { models, graphs });
+    return (resolved = { models, graphs, terminal: finalAgent });
   }
   setups.set(owner, resolve);
   owners.set(root, owner);
@@ -89,6 +106,6 @@ export function bindSetup(owner: object, spec: FlowChart) {
     resolve,
     version: current?.version,
     graph: !!graph,
-    finalNode: terminal?.length === 1 ? terminal[0].id : undefined,
+    finalNode,
   };
 }

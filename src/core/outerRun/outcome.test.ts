@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { defineTool } from '../../tools/tools.js';
+import { readOuterRun } from '../../observe.js';
+import { Loop } from '../../core-flow/Loop.js';
+import { Sequence } from '../../core-flow/Sequence.js';
 import { Agent } from '../Agent.js';
 import { LLMCall } from '../LLMCall.js';
 import { graph } from '../../core-flow/Graph.js';
@@ -43,6 +47,7 @@ describe('outer execution evidence', () => {
     const record = await outcome(workflow(a, call('reviewer')));
     expect(record).toMatchObject({
       schemaVersion: 1,
+      durationMs: expect.any(Number),
       status: 'completed',
       question,
       answer: '24 December',
@@ -50,9 +55,13 @@ describe('outer execution evidence', () => {
         id: 'workflow',
         name: 'Workflow',
         version: expect.any(String),
+        digestOf: 'agentfootprint.chart-structure.v1',
         digest: expect.stringMatching(/^[0-9a-f]{64}$/),
       },
-      models: [{ model: 'writer' }, { model: 'reviewer' }],
+      models: [
+        { at: 'step-1', model: 'writer' },
+        { at: 'step-2', model: 'reviewer' },
+      ],
     });
   });
   it('records the configured model for a single call and keeps the first question', async () => {
@@ -61,7 +70,7 @@ describe('outer execution evidence', () => {
     expect(first).toMatchObject({
       question,
       answer: '24 December',
-      models: [{ provider: 'mock', model: 'only' }],
+      models: [{ at: '.', provider: 'mock', model: 'only' }],
     });
     expect((await outcome(runner)).chart).toEqual(first.chart);
   });
@@ -78,6 +87,7 @@ describe('outer execution evidence', () => {
     expect(first.chart.digest).toBe((await outcome(wire('a'))).chart.digest);
     expect(first.chart.digest).not.toBe((await outcome(wire('b'))).chart.digest);
     expect(first.answer).toBeUndefined();
+    expect(first.noAnswer).toBe('several-ends');
     expect(
       (await outcome(graph({ nodes: [{ id: 'n', runner: call('one') }], edges: [] }))).answer,
     ).toBe('24 December');
@@ -86,7 +96,74 @@ describe('outer execution evidence', () => {
     const small = call('small');
     const big = call('big');
     const result = await outcome(workflow(small, big, small));
-    expect(result.models?.map((model) => model.model)).toEqual(['small', 'big', 'small']);
+    expect(result.models?.map(({ at, model }) => [at, model])).toEqual([
+      ['step-1', 'small'],
+      ['step-2', 'big'],
+      ['step-3', 'small'],
+    ]);
+    const nested = await outcome(
+      graph({ nodes: [{ id: 'n', runner: workflow(big, small) }], edges: [] }),
+    );
+    expect(nested.models?.map(({ at }) => at)).toEqual(['n/step-1', 'n/step-2']);
+  });
+  it.each(['workflow', 'graph', 'loop', 'sequence'])(
+    'keeps the actual final prose before a %s note',
+    async (kind) => {
+      const prose = 'My heading\\n\\n---\\n\\nThere are 4242 open orders.';
+      const agent = Agent.create({
+        model: 'writer',
+        provider: mock({
+          thinkingMs: 0,
+          chunkDelayMs: 0,
+          replies: [
+            { content: '', toolCalls: [{ id: 'c1', name: 'lookup', args: {} }] },
+            prose + '  ',
+          ],
+        }),
+      })
+        .tool(
+          defineTool({
+            name: 'lookup',
+            description: 'Orders',
+            inputSchema: { type: 'object', properties: {} },
+            execute: async () => 'orders: 12 open',
+          }),
+        )
+        .namesAndNumbersFromEvidence({ posture: 'assist' })
+        .answerLayer({ standingLine: true })
+        .build();
+      const runner =
+        kind === 'workflow'
+          ? workflow(call('one'), agent)
+          : kind === 'sequence'
+          ? Sequence.create().step('member', agent).build()
+          : kind === 'loop'
+          ? Loop.create().repeat(agent).times(1).build()
+          : graph({ nodes: [{ id: 'shop', runner: agent }], edges: [] });
+      const recorder = recordRun(runner);
+      try {
+        const delivered = await runner.run({ message: 'How many orders?' });
+        const record = await readOuterRun(JSON.parse(JSON.stringify(recorder.toRecording())));
+        expect(record?.answer).toBe(
+          typeof delivered === 'string'
+            ? delivered
+            : 'shop' in delivered
+            ? delivered.shop
+            : undefined,
+        );
+        expect(record?.answer?.length).toBeGreaterThan(prose.length);
+        expect(record?.ownAnswer).toBe(prose);
+      } finally {
+        recorder.stop();
+        await runner.shutdown();
+      }
+    },
+  );
+  it('keeps a separator inside an unmodified answer', async () => {
+    const reply = 'a\\n\\n---\\n\\nb';
+    const record = await outcome(workflow(call('one'), call('two', reply)));
+    expect(record.answer).toBe(reply);
+    expect(record).not.toHaveProperty('ownAnswer');
   });
   it('does not add an outcome to ordinary agents', async () => {
     const a = Agent.create({
@@ -104,7 +181,7 @@ describe('outer execution evidence', () => {
       .system('x')
       .build();
     const result = await outcome(workflow(call('private call'), a));
-    expect(result.redacted).toBe(true);
+    expect(result).toMatchObject({ redacted: true, question: '[REDACTED]', answer: '[REDACTED]' });
     expect(JSON.stringify(result)).not.toContain('private');
     expect(JSON.stringify(result)).not.toContain(question);
   });

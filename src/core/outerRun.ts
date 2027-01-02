@@ -2,11 +2,11 @@ import type { FlowChart, RunEntry } from 'footprintjs';
 import { buildEventMeta, type RunContext } from '../bridge/eventMeta.js';
 import type { EventDispatcher } from '../events/dispatcher.js';
 import type { RunnerOutcomePayload } from '../events/types.js';
-import { chartDigest } from '../lib/chartDigest.js';
+import { chartDigest, DIGEST_OF } from '../lib/chartDigest.js';
 import { libraryVersion } from '../lib/libraryVersion.js';
-import { SERVED_PLACEHOLDER } from '../redaction/placeholder.js';
+import { withheldOutcome } from '../lib/withheldOutcome.js';
 import { admitLeg, originalQuestion, textAt } from './outerRun/leg.js';
-export { keepPausedQuestion } from './outerRun/leg.js';
+export { keepPausedQuestion, bindTerminal, captureTerminal } from './outerRun/leg.js';
 import { bindSetup } from './outerRun/declarations.js';
 export { declareSetup } from './outerRun/declarations.js';
 
@@ -36,7 +36,12 @@ export function outerObserver(
     const leg = admitLeg(invocation, question);
     if (!dispatcher.hasListenersFor(type)) return undefined;
     const declared = setup.resolve();
-    const models = declared.models.map((model) => model());
+    const models = declared.models.map(({ path, read }) => ({
+      at: path.join('/') || '.',
+      ...read(),
+    }));
+    if (declared.terminal?.every((id) => !id.includes('/')))
+      leg.finalPath = declared.terminal.join('/');
     fingerprint ??= chartDigest(spec.buildTimeStructure, declared.graphs).catch(() => undefined);
     return async (context, protectedRun, failed, value) => {
       const status: Status = failed ? 'failed' : leg.paused ? 'paused' : 'completed';
@@ -47,21 +52,31 @@ export function outerObserver(
         : typeof value === 'string'
         ? value
         : undefined;
+      const durationMs = Math.max(0, Date.now() - context.runStartMs);
       const digest = await fingerprint;
+      const ownAnswer =
+        leg.captured && leg.captured.delivered === answer ? leg.captured.prose : undefined;
+      const noAnswer = setup.graph && setup.finalNode === undefined ? 'several-ends' : 'not-text';
       const payload: RunnerOutcomePayload = protectedRun
-        ? { schemaVersion: 1, status, redacted: true, chart: { id: SERVED_PLACEHOLDER } }
+        ? withheldOutcome(
+            status,
+            durationMs,
+            status === 'completed' && !answer?.trim() ? noAnswer : undefined,
+          )
         : {
             schemaVersion: 1,
             status,
+            durationMs,
             chart: {
               id,
               name,
               version: setup.version ?? libraryVersion(),
-              ...(digest && { digest }),
+              ...(digest && { digest, digestOf: DIGEST_OF }),
             },
             models,
             ...(question !== undefined && { question }),
-            ...(status === 'completed' && answer?.trim() && { answer }),
+            ...(status === 'completed' &&
+              (answer?.trim() ? { answer, ...(ownAnswer && { ownAnswer }) } : { noAnswer })),
           };
       dispatcher.dispatch({
         type,

@@ -324,8 +324,11 @@ const CANARY_PAYLOAD: {
     status: 'completed',
     question: leaf(c, 'question'),
     answer: leaf(c, 'answer'),
-    chart: { id: 'chart', name: 'Review', version: 'v1', digest: 'd' },
-    models: [{ provider: 'mock', model: 'offline', modelOverrides: ['configure'] }],
+    durationMs: 10,
+    ownAnswer: leaf(c, 'ownAnswer'),
+    noAnswer: 'not-text',
+    chart: { id: 'chart', name: 'Review', version: 'v1', digest: 'd', digestOf: 'v1' },
+    models: [{ at: '.', provider: 'mock', model: 'offline', modelOverrides: ['configure'] }],
     redacted: true,
   }),
   'agentfootprint.agent.evidence_checked': (c) => ({

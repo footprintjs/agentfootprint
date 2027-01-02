@@ -13,6 +13,9 @@ that prefix for application conversations or corpora. The store needs consistent
 list, get and conditional write support. Serialize turns for a given conversation.
 A conflicting marker fails the run and cannot undo a caller's write.
 
+A reader without a store or writer defaults to external lookup (rag). A store or writer
+selects conversation memory. An explicit flavor wins in either case.
+
 Readers see `messages` on each visit. Writers receive the history in `messages`
 and the accepted turn in `newMessages`. A new visit receives no previous handover. Private chart
 fields stay local to their chart.

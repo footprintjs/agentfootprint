@@ -41,6 +41,7 @@ describe('readOuterRun', () => {
     expect(result).toMatchObject({
       schemaVersion: 1,
       status: 'completed',
+      durationMs: expect.any(Number),
       question: 'When?',
       answer: '24 December',
       chart: {
@@ -48,7 +49,7 @@ describe('readOuterRun', () => {
         version: saved.producer.agentfootprintVersion,
         digest: expect.stringMatching(/^[a-f0-9]{64}$/),
       },
-      models: [{ provider: 'mock', model: 'small' }],
+      models: [{ at: '.', provider: 'mock', model: 'small' }],
     });
     expect(result?.chart).not.toHaveProperty('name');
     const bare = await readOuterRun(saved.recording);
@@ -79,8 +80,7 @@ describe('readOuterRun', () => {
   it('distinguishes a protected result from literal placeholder text', async () => {
     const hidden = await readOuterRun(await save(agent('private note', true)));
     expect(hidden).toMatchObject({ status: 'completed', redacted: true });
-    expect(hidden).not.toHaveProperty('answer');
-    expect(hidden).not.toHaveProperty('question');
+    expect(hidden).toMatchObject({ question: '[REDACTED]', answer: '[REDACTED]' });
     expect(JSON.stringify(hidden)).not.toContain('private note');
     expect((await readOuterRun(await save(agent('REDACTED'))))?.answer).toBe('REDACTED');
   });
@@ -133,6 +133,9 @@ describe('readOuterRun', () => {
     ).toBeUndefined();
     for (const patch of [
       { payload: { ...last.payload, schemaVersion: 2 } },
+      { payload: { ...last.payload, durationMs: -1 } },
+      { payload: { ...last.payload, noAnswer: 'not-text' } },
+      { payload: { ...last.payload, ownAnswer: 'final' } },
       { meta: { ...last.meta, subflowPath: ['child'] } },
     ]) {
       const changed = { ...last, ...patch };

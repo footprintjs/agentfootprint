@@ -75,7 +75,7 @@ export function flowchartAsMemory<
     read: brandPipeline(read),
     ...(write !== undefined && { write: brandPipeline(write) }),
     timing: timing ?? MEMORY_TIMING.TURN_START,
-    flavor: flavor ?? 'memory',
+    flavor: flavor ?? (write === undefined && store === undefined ? 'rag' : 'memory'),
     ...(description !== undefined && { description }),
     ...(corpus !== undefined && { corpus }),
     ...(store !== undefined && { store }),

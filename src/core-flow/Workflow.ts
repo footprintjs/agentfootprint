@@ -63,6 +63,7 @@
  * ```
  */
 
+import { declareSetup } from '../core/outerRun.js';
 import {
   flowChart,
   type FlowChart,
@@ -164,6 +165,7 @@ export class Workflow<TIn extends object = object, TOut = unknown> extends Runne
     // It hands the run it serves to its members (`core/memberRun.ts`).
     readsParentRun(this);
     // Eager chart construction — see `RunnerBase.initChart` JSDoc.
+    declareSetup(this, { terminal: 'step-' + steps.length });
     this.initChart(() => this.buildChart(), {
       runnerId: this.id,
       compositionPath: [`Workflow:${this.id}`],

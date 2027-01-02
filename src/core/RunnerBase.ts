@@ -1,6 +1,6 @@
 /** Shared native execution adapter, serving, recorders and subscriptions for runners. */
 
-import { outerObserver, keepPausedQuestion } from './outerRun.js';
+import { bindTerminal, outerObserver, keepPausedQuestion } from './outerRun.js';
 import { compositionRecorders } from './runRecorders.js';
 import type {
   CombinedRecorder,
@@ -250,7 +250,12 @@ export abstract class RunnerBase<
         attachments: recorders.map((recorder) => ({ recorder })),
         onOrigin: () => this.bindRunServing(invocation),
       },
-      binding: { bindScope: redaction.bindScope },
+      binding: {
+        bindScope(scope, context, clones) {
+          redaction.bindScope(scope, context, clones);
+          bindTerminal(invocation, scope, context.runtimeStageId);
+        },
+      },
     };
   }
 

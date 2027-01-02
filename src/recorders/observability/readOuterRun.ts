@@ -23,7 +23,7 @@ import { outerEvidence } from './readOuterRun/evidence.js';
  * @example
  * ```ts
  * const result = await readOuterRun(recorder.toRecording());
- * if (result?.status === 'completed' && result.answer !== undefined) {
+ * if (result?.status === 'completed' && !result.redacted && result.answer !== undefined) {
  *   console.log(result.chart.id, result.answer);
  * }
  * ```

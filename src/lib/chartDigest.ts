@@ -1,5 +1,7 @@
 import { savedChartDigest } from 'foottrace/cause';
 
+export const DIGEST_OF = 'agentfootprint.chart-structure.v1';
+
 /** Use the same Foottrace binding on a live blueprint and its saved JSON form.
  * Keep only structural properties. Descriptions and a step's captured values
  * can contain user prose and are not step identity. */

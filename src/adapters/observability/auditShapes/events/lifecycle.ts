@@ -23,17 +23,22 @@ export function lifecycleShapes() {
     'agentfootprint.runner.outcome': eventShape<'agentfootprint.runner.outcome'>({
       schemaVersion: num,
       status: oneOf('completed', 'failed', 'paused'),
+      durationMs: num,
       question: charsMarker,
       answer: charsMarker,
+      ownAnswer: charsMarker,
+      noAnswer: oneOf('several-ends', 'not-text'),
       redacted: bool,
       chart: shapeOf<At<PayloadOf<'agentfootprint.runner.outcome'>, 'chart'>>({
         id: str,
         name: str,
         version: str,
         digest: str,
+        digestOf: str,
       }),
       models: listOf(
         shapeOf<ItemOf<At<PayloadOf<'agentfootprint.runner.outcome'>, 'models'>>>({
+          at: str,
           provider: str,
           model: str,
           modelOverrides: listOf(str),

@@ -206,15 +206,23 @@ export interface EventMeta {
 export interface RunnerOutcomePayload {
   readonly schemaVersion: 1;
   readonly status: 'completed' | 'paused' | 'failed';
+  /** Wall time of this leg only. Old Agent turns may lack a duration. */
+  readonly durationMs?: number;
   readonly question?: string;
   readonly answer?: string;
+  /** Delivered prose before a verified framework addition, only if different. */
+  readonly ownAnswer?: string;
+  readonly noAnswer?: 'several-ends' | 'not-text';
   readonly chart: {
     readonly id: string;
     readonly name?: string;
     readonly version?: string;
     readonly digest?: string;
+    readonly digestOf?: string;
   };
   readonly models?: readonly {
+    /** Slash-separated mount path. A root model is at a single dot. */
+    readonly at: string;
     readonly provider?: string;
     readonly model: string;
     readonly modelOverrides?: readonly string[];

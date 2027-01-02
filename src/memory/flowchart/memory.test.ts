@@ -4,7 +4,12 @@ import { Agent } from '../../core/Agent.js';
 import { mock } from '../../llm-providers.js';
 import { compareStrategyArms, manifestFromEvents } from '../../context-bisect/index.js';
 import type { AgentfootprintEvent } from '../../events/registry.js';
-import { flowchartAsMemory, mockEmbedder, type MemoryState } from '../../doors/memory.js';
+import {
+  flowchartAsMemory,
+  InMemoryStore,
+  mockEmbedder,
+  type MemoryState,
+} from '../../doors/memory.js';
 
 const quiet = { thinkingMs: 0, chunkDelayMs: 0 };
 const id = 'notes';
@@ -67,6 +72,16 @@ it('keeps native memory steps and passes the selected note to the provider', asy
   } finally {
     await agent.shutdown();
   }
+});
+
+it('labels stateless lookups as sources unless the caller chooses otherwise', () => {
+  const lookup = { id, name, read };
+  const store = new InMemoryStore();
+  expect(flowchartAsMemory(lookup).flavor).toBe('rag');
+  expect(flowchartAsMemory({ ...lookup, store }).flavor).toBe('memory');
+  expect(flowchartAsMemory({ ...lookup, write: read }).flavor).toBe('memory');
+  expect(flowchartAsMemory({ ...lookup, flavor: 'memory' }).flavor).toBe('memory');
+  expect(flowchartAsMemory({ ...lookup, store, flavor: 'rag' }).flavor).toBe('rag');
 });
 
 it('refuses invalid definitions at registration', () => {

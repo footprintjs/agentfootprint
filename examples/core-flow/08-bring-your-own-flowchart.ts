@@ -72,7 +72,7 @@ function memory(name: 'newest' | 'same-words') {
     },
     'pick',
   ).build();
-  return flowchartAsMemory({ id: 'notes', name, read, flavor: 'rag' });
+  return flowchartAsMemory({ id: 'notes', name, read });
 }
 // #endregion memory
 
@@ -134,7 +134,9 @@ export async function run() {
           (e) => e.type === 'agentfootprint.agent.run_configured',
         );
         assert(configured?.type === 'agentfootprint.agent.run_configured');
-        const rule = configured.payload.memories.find((entry) => entry.id === 'notes')?.retrieval;
+        const row = configured.payload.memories.find((entry) => entry.id === 'notes');
+        assert.equal(row?.flavor, 'rag');
+        const rule = row?.retrieval;
         assert.equal(rule, name);
         const result = await readOuterRun(saved);
         assert.equal(result?.question, message);

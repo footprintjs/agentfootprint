@@ -1,3 +1,4 @@
+import { captureTerminal } from '../../../outerRun.js';
 import type { TypedScope } from 'footprintjs';
 import { emitTurnEnd, typedEmit } from '../../../../recorders/core/typedEmit.js';
 import { deliveredNegativesOf } from '../../negativeClaims/delivery.js';
@@ -86,6 +87,7 @@ export const captureTurnPayload = (
   answerAssessment?: AnswerAssessmentData,
   turn: FinalTurn = ORDINARY,
   standing?: StandingLineEvidence,
+  original: string | null = answer,
 ): void => {
   const iteration = scope.iteration;
   const delivered = capturedAnswerOf(scope, answer, turn.stateProvenWindow === true);
@@ -111,6 +113,7 @@ export const captureTurnPayload = (
   // Value-conditional and projected (never the whole committed record): a turn
   // that finished normally emits the exact payload it always did.
   const cut = scope.stoppedEarly;
+  if (!refused && (!cut || cut.wrappedUp === true)) captureTerminal(scope, delivered, original);
   const attached = SCRIPTS.get(scope);
   const negatives = deliveredNegativesOf(scope, commitValidated);
   emitTurnEnd(scope, {

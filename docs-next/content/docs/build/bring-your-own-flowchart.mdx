@@ -44,7 +44,8 @@ and record each decision, start with `runbookAsTool`.
 ## As memory
 
 Replace the rule that picks notes. The shop notes come from a shared reference
-list. Setting `flavor: 'rag'` tells a reader they did not come from a previous turn. The last message carries the current question at turn
+list. A read-only lookup like this one records the notes as retrieved sources.
+The last message carries the current question at turn
 start. You can extend `MemoryState` with your own fields for intermediate results.
 
 <CodeFile path="examples/core-flow/08-bring-your-own-flowchart.ts" region="memory" />
@@ -63,8 +64,11 @@ This is the name checked by `compareStrategyArms`.
   including zero, in `memoryHandoverCount_notes` for this example. This counts the messages
   handed over. Use `system` for notes. A `user` note may be deferred after the customer's
   question or a tool result. Check `messagesDelivery.deferred` to see what was held back.
-- The defaults are `timing: 'turn-start'` and `flavor: 'memory'`. Use `'every-iteration'` to
-  check again after a tool call. Use `flavor: 'rag'` for retrieved sources. As in
+- Without a writer or store the default is `flavor: 'rag'` for outside sources. Add a
+  `write` chart or a `store` and it defaults to `'memory'` for conversation history.
+  Set `flavor` explicitly to override either default.
+- The default timing is `'turn-start'`. Use `'every-iteration'` to
+  check again after a tool call. As in
   `defineMemory`, `description` describes the memory and `corpus` selects a shared collection.
 - An optional `write` chart receives `newMessages` and `turnNumber`. With a writable
   `store` and a stable conversation identity, successive writes see 1, 2 and so on,
@@ -102,9 +106,12 @@ Use a separate recorder for each run. Pass a saved recording or its envelope to
 | Field | Meaning |
 | --- | --- |
 | `status` | `completed`, `paused` or `failed` |
-| `question`, `answer` | Incoming text and delivered text. A graph needs a single final node with a text result. |
-| `chart` | `id`, `name`, `version` and a Foottrace `digest` of the steps and connections |
-| `models` | Models configured for the run, including mounted runners. A branch can be configured without being visited. |
+| `durationMs` | Elapsed milliseconds for this run or resume. Waiting for a reply between them is excluded. |
+| `question`, `answer` | Original question, including on a pause or failure, and the exact text delivered on completion. |
+| `ownAnswer` | The part before an added framework note, only when a final Agent can identify that part and it differs. A custom selector owns all the text it returns. |
+| `noAnswer` | A completed graph with several final nodes reports `several-ends`. Other completed results without one nonblank text reply report `not-text`. |
+| `chart` | `id`, `name`, `version` and a Foottrace `digest` of the steps and connections. Compare digests only when `digestOf` agrees (currently `agentfootprint.chart-structure.v1`). |
+| `models` | One row per configured model, in chart order. The `at` path is `.` for the root or a mount such as `step-1` or `shop/step-2`. Repeated mounts count separately. A branch can be configured without being visited. |
 
 The result type is `RunnerOutcomePayload`, exported from `agentfootprint/observe`.
 The reader uses the root `agentfootprint.runner.outcome` event (schema version 1).
@@ -117,6 +124,8 @@ When comparing versions of a child chart whose steps are identical, record that 
 directly so you can check its declared version.
 
 Compare only completed runs with a visible question, answer and the expected
-configuration. Skip missing results, withheld fields and `redacted` results.
+configuration. Skip missing results and results with `redacted: true`. Protected
+text is shown as `[REDACTED]`. A literal reply containing that word alone
+does not mark a run as protected.
 The reader does not guess an answer from an inner reply. An envelope also lets it
 check for dropped events. A bare recording cannot establish completeness on its own.

@@ -17,6 +17,7 @@
  * wall-clock limit and an exit predicate.
  */
 
+import { declareSetup } from '../core/outerRun.js';
 import {
   flowChart,
   type FlowChart,
@@ -149,6 +150,7 @@ export class Loop extends RunnerBase<LoopInput, LoopOutput, GroupValues> {
     // It hands the run it serves to its members (`core/memberRun.ts`).
     readsParentRun(this);
     // Eager chart construction — see `RunnerBase.initChart` JSDoc.
+    declareSetup(this, { terminal: 'body' });
     this.initChart(() => this.buildChart(), {
       runnerId: this.id,
       compositionPath: [`Loop:${this.id}`],
