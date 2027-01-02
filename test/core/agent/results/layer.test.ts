@@ -278,7 +278,7 @@ describe('a result that declares its period — one verdict per call', () => {
     expect(periodRows(agent).map((r) => r.verdict)).toEqual(['covered']);
     const standing = (await agent.assessment())!;
     expect(standing.reasons).toEqual([]);
-    expect(standing.standing).toBe('consistent');
+    expect(standing.standing).toBe('not-assessed');
     expect(standing.checked.map((c) => c.check)).toContain('result-period');
   });
 

@@ -290,6 +290,7 @@ async function prove(
 }
 
 function checkSurfaces(proof: Proof, reasons: readonly AssessmentReason[]) {
+  expect.soft(proof.eventAssessment.ruleVersion, 'answer standing rule').toBe(2);
   expect.soft(proof.eventAssessment.reasons, 'answer.assessed').toEqual(reasons);
   expect.soft(proof.turnEnd.answerAssessment, 'turn_end assessment').toEqual(proof.eventAssessment);
   expect.soft(assessmentDataOf(proof.saved), 'saved assessment').toEqual(proof.eventAssessment);
@@ -345,10 +346,14 @@ describe('result witness privacy through a live answer', () => {
     if (typed) expect(rewritten.returned).toBe(TYPED_BODY);
     else if (nativeDeclarations.has(reason))
       expect(rewritten.returned).toMatch(/^Here is what I can report\.\n\n---\n\nNot sure — /);
-    else
-      expect(rewritten.returned).toMatch(
-        /^Here is what I can report\.\n\n---\n\nConsistent with the run's record — /,
+    else {
+      expect(rewritten.eventAssessment.standing).toBe('not-assessed');
+      expect(rewritten.eventAssessment.checked.some(({ ran }) => ran > 0)).toBe(true);
+      expect(rewritten.eventAssessment).not.toHaveProperty('compared');
+      expect(rewritten.returned).toBe(
+        `${BODY}\n\n---\n\nNot assessed — checks ran, but they did not compare every value in this answer.`,
       );
+    }
     if (columns.has(reason)) {
       for (const governed of [denied, rewritten]) {
         expect(governed.recording.snapshot.sharedState.findingsLedger).toEqual(

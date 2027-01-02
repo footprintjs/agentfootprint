@@ -10,12 +10,16 @@ describe('Known covers exactly the positive comparisons', () => {
     'shows only the checked field for %j',
     async (extra) => {
       const answer = { tempF: 72, ...extra };
-      const validate = vi.fn(() => ({
+      const validate = vi.fn((candidate: unknown) => ({
         checks: [
           {
             id: 'temperature',
             path: '/tempF',
-            disposition: 'checked-pass' as const,
+            comparedWith: { call: 'station-1', shows: 'support' as const },
+            disposition:
+              (candidate as typeof answer).tempF === 72
+                ? ('checked-pass' as const)
+                : ('checked-fail' as const),
             reason: 'matches-served',
           },
         ],
@@ -64,6 +68,17 @@ describe('Known covers exactly the positive comparisons', () => {
           expect(replay.support).toBeUndefined();
           return;
         }
+        if ('rain' in extra) {
+          // The agent row sees agreement, but the host compared only temperature.
+          expect(replay.standing).toBe('not-assessed');
+          expect(live?.standing).toBe('not-assessed');
+          expect(replay.support).toBeUndefined();
+          expect(
+            knownScope(agent.answerValidation(), agent.answerValidation()!.candidateDigest!).scope
+              ?.fields,
+          ).toEqual([{ field: 'tempF', sources: ['application'], checkIndexes: [0] }]);
+          return;
+        }
         expect(replay.standing).toBe('known');
         const scope = replay.support?.scope;
         expect(scope).toEqual(live?.support?.scope);
@@ -93,7 +108,12 @@ describe('Known covers exactly the positive comparisons', () => {
       '/declined',
       '/redacted',
     ];
-    const rows = paths.map((path) => ({ id: 'rule', path, disposition: 'checked-pass' as const }));
+    const rows = paths.map((path) => ({
+      id: 'rule',
+      path,
+      disposition: 'checked-pass' as const,
+      comparison: { basis: 'record', shows: 'support' } as const,
+    }));
     const labelled = labelSupport(
       rows,
       {
@@ -141,6 +161,10 @@ describe('Known covers exactly the positive comparisons', () => {
       { ...check, supportSource: 'served' },
       { ...check, path: '[REDACTED]' },
       Object.defineProperty({ ...check }, 'path', { get: read }),
+      Object.defineProperty({ ...check }, 'comparison', { get: read }),
+      { ...check, comparison: Object.defineProperty({ basis: 'record' }, 'shows', { get: read }) },
+      { ...check, comparison: undefined },
+      { ...check, comparison: { basis: 'record', shows: 'no-disagreement' } },
     ])
       expect(knownScope({ ...report, toolFieldSource: 'served', checks: [row] }, digest)).toEqual(
         {},

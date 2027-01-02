@@ -4,7 +4,7 @@ title: AnswerVerificationSetup<T>
 
 # Interface: AnswerVerificationSetup\<T\>
 
-Defined in: [src/answer-validation/verification/types.ts:44](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/types.ts#L44)
+Defined in: [src/answer-validation/verification/types.ts:48](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/types.ts#L48)
 
 Host policy for a single structured answer. Use non-sensitive identifiers and reason codes.
 Change revision whenever the evidence, authority or comparison semantics change.
@@ -23,7 +23,7 @@ Authorization and admission must return true synchronously. Check the occurrence
 
 > `readonly` `optional` **base?**: [`AnswerValidationOptions`](/docs/api/interfaces/AnswerValidationOptions)\<`T`\>
 
-Defined in: [src/answer-validation/verification/types.ts:57](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/types.ts#L57)
+Defined in: [src/answer-validation/verification/types.ts:61](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/types.ts#L61)
 
 ***
 
@@ -31,7 +31,7 @@ Defined in: [src/answer-validation/verification/types.ts:57](https://github.com/
 
 > `readonly` `optional` **closed?**: `boolean`
 
-Defined in: [src/answer-validation/verification/types.ts:64](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/types.ts#L64)
+Defined in: [src/answer-validation/verification/types.ts:68](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/types.ts#L68)
 
 When true, a top-level answer field that no obligation names and no base check
 compared leaves the report unverified (`undeclared-field`), so an answer carrying
@@ -45,7 +45,7 @@ Default false.
 
 > `readonly` **obligations**: readonly `Obligation`[]
 
-Defined in: [src/answer-validation/verification/types.ts:47](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/types.ts#L47)
+Defined in: [src/answer-validation/verification/types.ts:51](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/types.ts#L51)
 
 ***
 
@@ -53,7 +53,7 @@ Defined in: [src/answer-validation/verification/types.ts:47](https://github.com/
 
 > `readonly` **revision**: `string`
 
-Defined in: [src/answer-validation/verification/types.ts:46](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/types.ts#L46)
+Defined in: [src/answer-validation/verification/types.ts:50](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/types.ts#L50)
 
 ***
 
@@ -61,7 +61,7 @@ Defined in: [src/answer-validation/verification/types.ts:46](https://github.com/
 
 > `readonly` **routes**: readonly `Route`[]
 
-Defined in: [src/answer-validation/verification/types.ts:48](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/types.ts#L48)
+Defined in: [src/answer-validation/verification/types.ts:52](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/types.ts#L52)
 
 ***
 
@@ -69,7 +69,7 @@ Defined in: [src/answer-validation/verification/types.ts:48](https://github.com/
 
 > `readonly` **task**: `string`
 
-Defined in: [src/answer-validation/verification/types.ts:45](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/types.ts#L45)
+Defined in: [src/answer-validation/verification/types.ts:49](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/types.ts#L49)
 
 ***
 
@@ -77,7 +77,7 @@ Defined in: [src/answer-validation/verification/types.ts:45](https://github.com/
 
 > `readonly` **verifiers**: readonly `Verifier`[]
 
-Defined in: [src/answer-validation/verification/types.ts:49](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/types.ts#L49)
+Defined in: [src/answer-validation/verification/types.ts:53](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/types.ts#L53)
 
 ## Methods
 
@@ -85,7 +85,7 @@ Defined in: [src/answer-validation/verification/types.ts:49](https://github.com/
 
 > **admit**(`input`, `proposed`): `boolean`
 
-Defined in: [src/answer-validation/verification/types.ts:56](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/types.ts#L56)
+Defined in: [src/answer-validation/verification/types.ts:60](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/types.ts#L60)
 
 #### Parameters
 
@@ -107,7 +107,7 @@ Defined in: [src/answer-validation/verification/types.ts:56](https://github.com/
 
 > **allowed**(`obligation`, `occurrence?`): `boolean`
 
-Defined in: [src/answer-validation/verification/types.ts:51](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/types.ts#L51)
+Defined in: [src/answer-validation/verification/types.ts:55](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/types.ts#L55)
 
 Host authority remains independent of a verifier's proposed result.
 
@@ -131,7 +131,7 @@ Host authority remains independent of a verifier's proposed result.
 
 > **read**(`obligation`, `context`): `Witness` \| `Promise`\<`Witness` \| `undefined`\> \| `undefined`
 
-Defined in: [src/answer-validation/verification/types.ts:52](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/types.ts#L52)
+Defined in: [src/answer-validation/verification/types.ts:56](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/verification/types.ts#L56)
 
 #### Parameters
 

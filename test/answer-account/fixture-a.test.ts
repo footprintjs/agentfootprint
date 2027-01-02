@@ -159,8 +159,12 @@ describe('fixture A with a recorded entry and the app’s declarations', () => {
   });
 
   it('REGRESSION — the account, its text and its show-me map are byte-stable', () => {
+    // Verify the new version separately. This archived run carried no label.
+    const { ruleVersion, ...standing } = account.facts.standing;
+    expect(ruleVersion).toBe(2);
+    expect(standing).not.toHaveProperty('original');
     golden('turn2.A.txt', dump(account));
-    golden('turn2.A.account.json', account);
+    golden('turn2.A.account.json', { ...account, facts: { ...account.facts, standing } });
     golden('turn2.A.shown.json', showLeaves(account, rec, HOST_APP_DECLARATIONS));
   });
 });

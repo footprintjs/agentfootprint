@@ -21,8 +21,8 @@
  *   - a third turn re-uses the answer and cites it (`source: 'turn'`): it is the
  *     person's earlier answer, so the call runs without asking again.
  *
- * A pass keeps a reason from firing and supports nothing: the first answer's
- * standing reads "consistent with the record", never "known".
+ * The quote establishes the requested search period. The first answer's
+ * claim about errors remains unassessed.
  *
  * `.inputsLayer({ argumentSources: true })` plants `_findings` — with `from` alone —
  * on the ruled tool only; `.findings({ argumentSources: true })` arms the same
@@ -184,7 +184,7 @@ export async function run(input: string): Promise<string> {
   console.log('turn 2:', second);
   console.log('turn 3:', third);
 
-  check(standing.standing === 'consistent', 'a checked quote to read "consistent", never "known"');
+  check(standing.standing === 'not-assessed', 'a checked quote to leave the answer unassessed');
   check(
     rows[0]?.source === 'said' && rows[0]?.matched === 'phrase',
     'the phrase to check the quote',

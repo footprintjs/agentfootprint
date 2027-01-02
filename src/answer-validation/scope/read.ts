@@ -1,4 +1,5 @@
 /** Rebuild the scope of Known from the positive rows in this report only. */
+import { creditOf, type AdmittedCheck } from './comparison.js';
 import { isPlaceholder } from '../../redaction/marker.js';
 import { comparisonSource, displayField, type SupportSource } from './fields.js';
 
@@ -53,6 +54,7 @@ export function knownScope(report: unknown, digest: string): { scope?: KnownScop
     if (typeof id !== 'string' || !id || isPlaceholder(id) || id.startsWith('agent:')) continue;
     if (own(row, 'disposition') !== 'checked-pass') continue;
     const field = displayField(own(row, 'path'));
+    if (!field || creditOf(row as AdmittedCheck, '/' + field) !== 'support') continue;
     const category = own(row, 'supportSource');
     const via =
       category === 'application'

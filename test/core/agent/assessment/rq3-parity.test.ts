@@ -69,7 +69,7 @@ import type { AnswerAssessment } from '../../../../src/observe.js';
 import type { Recording } from '../../../../src/recorders/observability/recordRun.js';
 
 type Rq3 = 'ASKED' | 'NOT-COVERED' | 'DECLARED-ABSENT' | 'FOUND' | 'UNKNOWN';
-type Difference = 'entity-scope' | 'last-lookup' | 'pause-kind';
+type Difference = 'no-answer-comparison' | 'entity-scope' | 'last-lookup' | 'pause-kind';
 
 // ── the oracle: RQ3, transcribed over recorded EVENTS only ──────────────────
 
@@ -268,7 +268,8 @@ const CASES: readonly Case[] = [
     tools: { find_vms: () => rows(3) },
     calls: [{ tool: 'find_vms', entity: 'host-9' }],
     rq3: 'FOUND',
-    fold: 'FOUND',
+    fold: 'UNKNOWN',
+    difference: 'no-answer-comparison',
   },
   {
     id: 'D7 a described result with facts (the rows key declared once, read by both)',
@@ -284,7 +285,8 @@ const CASES: readonly Case[] = [
     },
     calls: [{ tool: 'backup_runs', entity: 'host-9' }],
     rq3: 'FOUND',
-    fold: 'FOUND',
+    fold: 'UNKNOWN',
+    difference: 'no-answer-comparison',
   },
   {
     id: 'D8 absent first, then rows, for the same entity',
@@ -400,7 +402,8 @@ const CASES: readonly Case[] = [
     tools: { find_vms: () => rows(2) },
     calls: [{ tool: 'find_vms', entity: 'host-9' }],
     rq3: 'FOUND',
-    fold: 'FOUND',
+    fold: 'UNKNOWN',
+    difference: 'no-answer-comparison',
   },
   {
     id: 'P6 a refusal → an error with its problem text only',
@@ -504,7 +507,9 @@ describe('PARITY — the fold against the registered RQ3 rule, over recorded run
     // fold says more than RQ3 — not sure, or ask — it may over-report, it never hides.
     for (const t of turns.filter((x) => x.c.difference !== undefined)) {
       expect(t.fold, t.c.id).not.toBe(t.rq3);
-      expect(['not-sure', 'ask'], t.c.id).toContain(t.assessment.standing);
+      if (t.c.difference === 'no-answer-comparison') {
+        expect(t.assessment.standing, t.c.id).toBe('not-assessed');
+      } else expect(['not-sure', 'ask'], t.c.id).toContain(t.assessment.standing);
     }
   });
 
@@ -519,22 +524,24 @@ describe('PARITY — the fold against the registered RQ3 rule, over recorded run
       'DECLARED-ABSENT': { ASKED: 0, 'NOT-COVERED': 0, 'DECLARED-ABSENT': 3, FOUND: 0, UNKNOWN: 0 },
       // Four FOUND turns the fold reads as more: the two entity-scope cases and last-lookup (not
       // sure), and pause-kind (ask — the turn ended in an askHuman question, so no answer exists).
-      FOUND: { ASKED: 1, 'NOT-COVERED': 1, 'DECLARED-ABSENT': 2, FOUND: 3, UNKNOWN: 0 },
+      FOUND: { ASKED: 1, 'NOT-COVERED': 1, 'DECLARED-ABSENT': 2, FOUND: 0, UNKNOWN: 3 },
       UNKNOWN: { ASKED: 0, 'NOT-COVERED': 0, 'DECLARED-ABSENT': 0, FOUND: 0, UNKNOWN: 6 },
     });
   });
 
   it('FOUND is never "known": no membership pass supports it', () => {
-    for (const t of turns.filter((x) => x.rq3 === 'FOUND' && x.fold === 'FOUND')) {
-      expect(t.assessment.assessment, t.c.id).toBe('unrefuted');
-      expect(t.assessment.standing, t.c.id).toBe('consistent');
+    const finds = turns.filter((x) => x.c.difference === 'no-answer-comparison');
+    expect(finds).toHaveLength(3);
+    for (const t of finds) {
+      expect(t.assessment.assessment, t.c.id).toBe('not-applicable');
+      expect(t.assessment.standing, t.c.id).toBe('not-assessed');
     }
   });
 
-  it('PLAIN: the share RQ3 calls UNKNOWN equals the share the fold says the record cannot vouch for', () => {
+  it('PLAIN: the share RQ3 calls UNKNOWN excludes a lookup with no answer comparison', () => {
     const plain = turns.filter((t) => t.c.arm === 'PLAIN');
     const share = (ok: (t: Turn) => boolean) => plain.filter(ok).length / plain.length;
-    expect(share((t) => t.fold === 'UNKNOWN')).toBe(share((t) => t.rq3 === 'UNKNOWN'));
+    expect(share((t) => t.fold === 'UNKNOWN')).toBe(1);
     // The registered PLAIN rule (≥ 80% UNKNOWN) is over the study's own case mix; on this bank's
     // PLAIN turns, 6 of 7 (the one exception returned rows).
     expect(share((t) => t.rq3 === 'UNKNOWN')).toBeCloseTo(6 / 7, 10);

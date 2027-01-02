@@ -23,6 +23,13 @@ describe('pre-answer obligation selection', () => {
     const pin = verificationPin(selected);
     expect(pin).toMatch(/^[a-f0-9]{64}$/);
     expect(verificationPin(resolveAnswerValidation({ ...config }))).toBe(pin);
+    for (const verifier of [
+      { ...plugin, shows: 'no-disagreement' as const },
+      { ...plugin, whole: true as const },
+    ]) {
+      const changed = routeVerification(setup({ verifiers: [verifier] }));
+      expect(verificationPin(resolveAnswerValidation(changed))).not.toBe(pin);
+    }
     expect(() => resolveAnswerValidation({ ...config, mode: 'enforce' })).toThrow();
     expect(() => resolveAnswerValidation({ ...config, requiredPaths: ['/other'] })).toThrow();
     expect(() => routeVerification(setup({ base: config }))).toThrow();
@@ -74,7 +81,13 @@ describe('pre-answer obligation selection', () => {
     expect(result.report.status).toBe('unverified');
   });
   it('retains an existing veto, missing comparison or unreachable row even beside a positive result', async () => {
-    for (const failure of ['checked-fail', 'unreachable', 'not-applicable'] as const) {
+    // A shape-only pass does not meet the base policy's independent requirement.
+    for (const failure of [
+      'checked-fail',
+      'unreachable',
+      'not-applicable',
+      'checked-pass',
+    ] as const) {
       const result = await execute({
         base: {
           id: 'base',
@@ -89,3 +102,34 @@ describe('pre-answer obligation selection', () => {
     }
   });
 });
+
+it.each([true, false])(
+  'honors the base comparison scope before a routed check, whole=%s',
+  async (whole) => {
+    const result = await execute({
+      base: {
+        id: 'base',
+        version: '1',
+        requiredPaths: [row.path],
+        validate: (candidate) => ({
+          checks: [
+            {
+              id: 'object',
+              path: '/data',
+              disposition:
+                JSON.stringify((candidate as { data: unknown }).data) === '{"~a/b":8}'
+                  ? 'checked-pass'
+                  : 'checked-fail',
+              comparedWith: {
+                record: 'confirmed-data',
+                shows: 'support',
+                ...(whole && { whole: true as const }),
+              },
+            },
+          ],
+        }),
+      },
+    });
+    expect(result.report.status).toBe(whole ? 'passed' : 'unverified');
+  },
+);

@@ -58,6 +58,7 @@ function assessmentAtEnd(
   const event = events.assessed[index];
   expect(event, `assessment event ${index + 1}`).toBeDefined();
   const { turn: _turn, iteration: _iteration, ...projection } = event!;
+  expect(projection.ruleVersion).toBe(2);
   expect(events.turnEnd[index]?.finalContent).toBe(text);
   expect(events.turnEnd[index]?.answerAssessment).toEqual(projection);
   return event!;
@@ -72,6 +73,7 @@ describe('SCENARIO — the answer standing defaults to warnings only', () => {
     expect(assessmentAtEnd(events, ANSWER)).toEqual({
       turn: 1,
       iteration: 1,
+      ruleVersion: 2,
       assessment: 'not-applicable',
       standing: 'not-assessed',
       reasons: [],

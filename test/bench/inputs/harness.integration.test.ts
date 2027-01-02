@@ -88,11 +88,11 @@ describe('INTEGRATION — each provoking shape lands in its class on a real run'
         }),
       ]);
       expect(left.row.answer).toMatchObject({ statesRan: false, factsExpected: 2, factsFound: 2 });
-      // The rows came back non-empty and nothing was declared: consistent with the record — the
-      // standing a default nobody chose cannot move until the inputs layer files its row.
+      // The rows came back non-empty. No comparison covers the prose answer,
+      // and the unarmed inputs layer recorded no warning about the default.
       expect(left.row.standing).toEqual({
-        standing: 'consistent',
-        assessment: 'unrefuted',
+        standing: 'not-assessed',
+        assessment: 'not-applicable',
         reasons: [],
       });
 

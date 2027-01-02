@@ -119,6 +119,7 @@ describe('IMPORT-GRAPH FENCE', () => {
       'core/agent/arguments/serve.ts', // facade for serve/assumed.ts · assumedLinesFor — the ONE reading of this turn's assumed values
       'core/agent/assessment/assess.ts', // assessAnswer — the ONE fold of the answer's standing
       'core/agent/assessment/compose.ts', // standingLineOf + its inputs — the ONE composer of the standing line
+      'core/agent/assessment/recorded.ts', // original standing with its rule and owning turn
       'core/agent/assessment/sources.ts', // unplacedEvidenceKind reads the standing witness's retained address
       'core/agent/emptiness.ts', // readEmptiness / rowsAtProblem — the ONE emptiness reader
       'core/agent/evidence/limits.ts', // MAX_REPORTED_VALUES — the event's cap, a leaf

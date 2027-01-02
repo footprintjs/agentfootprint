@@ -277,7 +277,9 @@ function priorAssessment(assessment: ReturnType<typeof assessAnswer> | undefined
     });
     return { ...reason, source: { ...source, calls } };
   });
-  return { ...assessment, reasons };
+  const { ruleVersion, ...previous } = assessment;
+  expect(ruleVersion).toBe(2);
+  return { ...previous, reasons };
 }
 
 it.each(SEEDS)(
@@ -303,13 +305,17 @@ it.each(SEEDS)(
         });
         const owners = GAP_CLAUSES[seed]?.[captures.length];
         const { limitsBlock } = account.facts;
+        const { ruleVersion, ...standing } = account.facts.standing;
+        expect(ruleVersion).toBe(2);
+        expect(standing).not.toHaveProperty('original');
         // The exact warning and reason detail are asserted before projecting the
         // original account and assessment shape for the historical digest.
-        captures.push({
+        const prior = {
           account: {
             ...account,
             facts: {
               ...account.facts,
+              standing,
               limitsBlock: { ...limitsBlock, value: priorWarning(limitsBlock.value, owners) },
             },
             templates: { ...account.templates, version: 18 },
@@ -317,7 +323,58 @@ it.each(SEEDS)(
           answer: priorWarning(typeof result === 'string' ? result : 'paused', owners),
           recordedAssessment: priorAssessment(assessAnswer(recording)),
           liveAssessment: priorAssessment(await agent.assessment()),
-        });
+        };
+        // Seed 1 alone has readable results, no warning and no answer comparison.
+        // Check all changed fields before reconstructing the old label for its digest.
+        if (seed === 1) {
+          const line =
+            'Not assessed — checks ran, but they did not compare every value in this answer.';
+          expect(prior.answer).toBe(`Inventory reviewed.\n\n---\n\n${line}`);
+          expect(prior.account.facts.limitsBlock.value).toBe(line);
+          expect(standing).toEqual({
+            value: 'not-assessed',
+            status: 'not-applicable',
+            source: 'library',
+            pointers: [],
+          });
+          const lines = prior.account.rows.find((row) => row.id === 'how-sure')!.lines;
+          const text =
+            "Not assessed — this record's committed state holds no verdict the standing can rest on.";
+          expect(lines[0]).toEqual({
+            text,
+            parts: [{ text }],
+            template: { id: 'howSure.standing.notAssessed', version: 1 },
+            vars: {},
+            status: 'not-applicable',
+            source: 'library',
+            pointers: [],
+          });
+          expect(lines[1].template.id).toBe('howSure.check.resultShape');
+          for (const result of [prior.liveAssessment, prior.recordedAssessment]) {
+            expect(result).toMatchObject({
+              assessment: 'not-applicable',
+              standing: 'not-assessed',
+            });
+            Object.assign(result, { assessment: 'unrefuted', standing: 'consistent' });
+          }
+          const oldLine =
+            "Consistent with the run's record — 1 check ran and did not fire: what came back. This is not a verification.";
+          prior.answer = `Inventory reviewed.\n\n---\n\n${oldLine}`;
+          prior.account.facts.limitsBlock.value = oldLine;
+          const pointers = lines[1].pointers;
+          Object.assign(standing, { value: 'consistent', status: 'recorded', pointers });
+          const oldText =
+            "Consistent with the run's record — 1 check ran and none fired. This is not a verification.";
+          Object.assign(lines[0], {
+            text: oldText,
+            parts: [{ text: oldText }],
+            template: { id: 'howSure.standing.consistent', version: 1 },
+            vars: { n: { value: 1, source: 'library' } },
+            status: 'recorded',
+            pointers,
+          });
+        }
+        captures.push(prior);
         return result;
       } finally {
         recorder.stop();

@@ -13,6 +13,7 @@
  * only, own run only).
  */
 
+import type { AnswerAssessment } from '../core/agent/assessment/types.js';
 import type { ReportedToolStatus } from '../semantics/toolOutcome.js';
 
 /**
@@ -434,13 +435,16 @@ export interface AnswerFacts {
   /**
    * The answer's standing, folded from the run's committed state by the one
    * fold (`core/agent/assessment/assess.ts` · `assessAnswer`) — the owner's
-   * words: `known` · `consistent` (checks ran, none fired — never "verified") ·
+   * words: `known` · `consistent` (all values compared without disagreement) ·
    * `not-sure` · `ask` (the run paused on a question for a person) ·
-   * `not-assessed` (nothing on the record could be checked). `not-recorded`,
+   * `not-assessed` (the comparisons were incomplete or absent). `not-recorded`,
    * with no word, when the recording carries no committed state, or shows no
    * answer (no `turn_end`) and no pause — there is no answer to rate.
+   * `ruleVersion` identifies the current reading. A differing recorded decision
+   * or version appears separately in `original` and cannot support this verdict.
    */
-  readonly standing: AccountFact<'known' | 'consistent' | 'not-sure' | 'ask' | 'not-assessed'>;
+  readonly standing: AccountFact<AnswerAssessment['standing']> &
+    Pick<AnswerAssessment, 'ruleVersion' | 'original'>;
   /**
    * The library-appended section of a PROSE answer, when the framework added
    * one: the limits block (`.limitsTravelWithTheAnswer()`), the "Assumed"

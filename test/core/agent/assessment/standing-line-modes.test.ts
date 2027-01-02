@@ -208,12 +208,15 @@ describe('SCENARIO — every mode × every standing a delivered prose answer can
         const store = new InMemoryStore();
         const r = await runOnce(agentFor(scene, line, { store }));
         const standing = (r.assessed[0] as { standing: Standing }).standing;
-        expect(standing).toBe(scene);
+        const expected = scene === 'consistent' ? 'not-assessed' : scene;
+        expect(standing).toBe(expected);
         const when: StandingLineWhen =
           line === true ? 'always' : (line as { when: StandingLineWhen }).when;
         const model = SCENES[scene].answer;
-        if (SAID[when][scene]) {
-          expect(r.text.startsWith(`${model}${LINE}${STANDING_LINE_OPENINGS[scene]}`)).toBe(true);
+        if (SAID[when][expected]) {
+          expect(r.text.startsWith(`${model}${LINE}${STANDING_LINE_OPENINGS[expected]}`)).toBe(
+            true,
+          );
         } else {
           // No line, nothing else to append: the model's words, byte for byte — no separator.
           expect(r.text).toBe(model);
@@ -229,11 +232,11 @@ describe('SCENARIO — every mode × every standing a delivered prose answer can
         expect(r.agent.checkpoint()?.history.at(-1)?.content).toBe(r.text);
         const saved = JSON.stringify((await store.list(IDENTITY)).entries);
         expect(saved).toContain(JSON.stringify(r.text));
-        if (!SAID[when][scene]) expect(saved).not.toContain(STANDING_LINE_OPENINGS[scene]);
+        if (!SAID[when][expected]) expect(saved).not.toContain(STANDING_LINE_OPENINGS[expected]);
         // The answer account splits the same way: the model's own words, and what was appended.
         const account = accountForAnswer(r.recording);
         expect(account.answer.value).toBe(model);
-        if (SAID[when][scene])
+        if (SAID[when][expected])
           expect(r.text).toBe(`${model}${LINE}${account.facts.limitsBlock.value}`);
         else expect(account.facts.limitsBlock.value).toBeNull();
       });
@@ -363,7 +366,7 @@ describe('BOUNDARY — the limits block is independent of the mode', () => {
     );
     expect(quiet.text).toBe(noLayerLine.text);
     expect(quiet.text).toContain(`${LINE}Coverage of this answer`);
-    expect(quiet.text).not.toContain(STANDING_LINE_OPENINGS.consistent);
+    expect(quiet.text).not.toContain(STANDING_LINE_OPENINGS['not-assessed']);
   });
 
   it('the same answer under always: the line opens the section and the block follows it', async () => {
@@ -372,7 +375,7 @@ describe('BOUNDARY — the limits block is independent of the mode', () => {
       agentFor('consistent', { when: 'not-sure-or-ask' }, { limits: true, execute: declaring }),
     );
     const [model, section] = said.text.split(LINE);
-    expect(section!.startsWith(STANDING_LINE_OPENINGS.consistent)).toBe(true);
+    expect(section!.startsWith(STANDING_LINE_OPENINGS['not-assessed'])).toBe(true);
     // Take the line off and the rest is the quiet answer, byte for byte.
     const line = section!.split('\n\n')[0]!;
     expect(`${model}${LINE}${section!.slice(line.length + 2)}`).toBe(quiet.text);

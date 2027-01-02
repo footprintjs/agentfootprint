@@ -51,6 +51,7 @@ describe.each(['default', 'explicit', 'filtered'] as const)(
         expect.objectContaining({
           turn: 1,
           iteration: 2,
+          ruleVersion: 2,
           assessment: 'unknown',
           standing: 'not-sure',
           reasons: ['work-not-finished'],
@@ -60,6 +61,7 @@ describe.each(['default', 'explicit', 'filtered'] as const)(
         {
           text: expected,
           assessment: {
+            ruleVersion: 2,
             assessment: assessed[0]!.assessment,
             standing: assessed[0]!.standing,
             reasons: assessed[0]!.reasons,

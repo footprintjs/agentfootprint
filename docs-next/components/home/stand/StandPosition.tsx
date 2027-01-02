@@ -9,8 +9,8 @@ const QUESTIONS = [
     q: 'When a check passes, does it call the answer verified?',
     a: (
       <>
-        No. The line reads &ldquo;This is not a verification.&rdquo; Only a check you wrote can reach known, and the
-        library cannot see how it decided.
+        A bare pass cannot verify the answer. Consistent means every value was compared without disagreement.
+        Known requires enforcing checks that cite evidence supporting each value.
       </>
     ),
   },

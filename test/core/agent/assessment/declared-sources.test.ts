@@ -60,7 +60,7 @@ function state(...rows: ReturnType<typeof row>[]): State {
 }
 
 describe('UNIT — the declared-sources rows, reason by reason', () => {
-  it('a traced source fires nothing and supports nothing: consistent, never known', () => {
+  it('a traced source fires nothing and supports nothing: unassessed', () => {
     for (const source of [
       { source: 'said', matched: 'quote', claimed: 'user' },
       { source: 'said', matched: 'phrase', claimed: 'user' },
@@ -70,8 +70,8 @@ describe('UNIT — the declared-sources rows, reason by reason', () => {
     ]) {
       const a = run(state(row({ value: '7d', ...source })));
       expect(a.reasons).toEqual([]);
-      expect(a.assessment).toBe('unrefuted');
-      expect(a.standing).toBe('consistent');
+      expect(a.assessment).toBe('not-applicable');
+      expect(a.standing).toBe('not-assessed');
       expect(a.support).toBeUndefined();
     }
   });
@@ -190,7 +190,7 @@ describe('UNIT — the declared-sources rows, reason by reason', () => {
       ],
       findingsLedger: rows,
     });
-    expect(run(turnTwo(onAnswer())).standing).toBe('consistent');
+    expect(run(turnTwo(onAnswer())).standing).toBe('not-assessed');
     expect(reasons(turnTwo(onAnswer()))).toEqual([]);
     // …it IS this turn's when it names a result of this turn itself,
     expect(

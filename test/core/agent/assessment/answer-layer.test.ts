@@ -14,10 +14,10 @@
  *   - SCENARIO    — real agents on the mock provider: the event and
  *                   `turn_end.answerAssessment` carry the same projection; the
  *                   run constant; the gate's clean pass filed as a `grounded`
- *                   row (after a revision too) and folded as "consistent"; a
+ *                   row (after a revision too) and folded as "not assessed"; a
  *                   stepped skill's accepted / cut-short verdicts filed as
  *                   `steps-unfinished` rows and folded as "not sure"; a passed
- *                   enforce `.answerValidation()` folds "known"; a typed answer
+ *                   enforced comparison with support folds "known"; a typed answer
  *                   still parses; both chart shapes; a stepped skill beside the
  *                   evidence gate files ONE witness, for the answer that stands
  *                   (a draft the gate sends back files none — both deciders);
@@ -305,10 +305,11 @@ describe('UNIT — the fold reads the witness rows', () => {
       afterRevision: false,
     });
 
-  it('a clean gate pass of THIS turn: the check ran — "consistent", never "known"', () => {
+  it('records a clean name and number check without crediting a comparison', () => {
     const a = assessAnswer(state([grounded(2)]));
-    expect(a.assessment).toBe('unrefuted');
-    expect(a.standing).toBe('consistent');
+    expect(a.assessment).toBe('not-applicable');
+    expect(a.standing).toBe('not-assessed');
+    expect(a.compared).toBeUndefined();
     expect(a.support).toBeUndefined();
     expect(a.checked).toEqual([
       {
@@ -383,11 +384,18 @@ describe('UNIT — the standing as data and as one line', () => {
     ...over,
   });
 
-  it('the projection carries the value, the words, the reason kinds and the checks — no witness, no digest', () => {
+  it('retains a legacy pass as a check and keeps its original standing separate', () => {
+    const legacy = {
+      assessment: 'known',
+      standing: 'known',
+      reasons: [],
+      checked: [{ layer: 4, check: 'answer-checks', ran: 1, of: 1 }],
+    };
     const a = assessAnswer({
       snapshot: {
         sharedState: {
           history: [],
+          answerAssessment: legacy,
           answerValidation: {
             status: 'passed',
             mode: 'enforce',
@@ -396,10 +404,13 @@ describe('UNIT — the standing as data and as one line', () => {
         },
       },
     });
+    expect(a.original).toEqual({ ruleVersion: 1, assessment: 'known', standing: 'known' });
+    expect(legacy).not.toHaveProperty('ruleVersion');
     const d = assessmentDataOf(a);
     expect(d).toEqual({
-      assessment: 'known',
-      standing: 'known',
+      ruleVersion: 2,
+      assessment: 'not-applicable',
+      standing: 'not-assessed',
       reasons: [],
       checked: [{ layer: 4, check: 'answer-checks', ran: 1, of: 1 }],
     });
@@ -546,7 +557,7 @@ describe('SCENARIO — the standing as data, from a real run', () => {
     });
   }
 
-  it('the gate’s clean pass is filed as a `grounded` row and folds "consistent" — never "known"', async () => {
+  it('files a grounded row and keeps the unsupported prose unassessed', async () => {
     const agent = Agent.create({
       provider: mock({
         replies: [
@@ -572,7 +583,12 @@ describe('SCENARIO — the standing as data, from a real run', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ kind: 'grounded', turn: 1, posture: 'guard' });
     expect(rows[0]!.afterRevision).toBeUndefined();
-    expect(assessed[0]).toMatchObject({ assessment: 'unrefuted', standing: 'consistent' });
+    expect(assessed[0]).toMatchObject({
+      ruleVersion: 2,
+      assessment: 'not-applicable',
+      standing: 'not-assessed',
+    });
+    expect(assessed[0]).not.toHaveProperty('compared');
     expect(assessed[0]!.checked).toContainEqual({
       layer: 4,
       check: 'names-and-numbers',
@@ -581,7 +597,7 @@ describe('SCENARIO — the standing as data, from a real run', () => {
     });
   });
 
-  it('after the one revision: the grounded row says so, and the fold still reads "consistent"', async () => {
+  it('retains a grounded revision without upgrading a names-only check', async () => {
     const agent = Agent.create({
       provider: mock({
         replies: [
@@ -608,7 +624,8 @@ describe('SCENARIO — the standing as data, from a real run', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ afterRevision: true });
     expect(assessed).toHaveLength(1); // one event per ANSWER — the draft sent back files none
-    expect(assessed[0]).toMatchObject({ standing: 'consistent' });
+    expect(assessed[0]).toMatchObject({ ruleVersion: 2, standing: 'not-assessed' });
+    expect(assessed[0]).not.toHaveProperty('compared');
     expect(assessmentDataOf(assessAnswer(recording))).toEqual(
       (({ turn: _t, iteration: _i, ...rest }) => rest)(assessed[0]!),
     );
@@ -673,25 +690,56 @@ describe('SCENARIO — the standing as data, from a real run', () => {
     expect(JSON.stringify(assessed)).not.toContain('refund the charge');
   });
 
-  it('a passed enforce answer check folds "known" — the one tie check this version reads', async () => {
-    const agent = Agent.create({
-      provider: mock({ replies: [{ content: '{"ok":true}' }] }),
-      model: 'mock',
-    })
-      .outputSchema({ parse: (value: unknown) => value })
-      .answerValidation({
-        id: 'ok-check',
-        version: '1',
-        validate() {
-          return { checks: [{ id: 'ok', disposition: 'checked-pass' }] };
-        },
+  it.each([
+    { mode: 'enforce', shows: undefined, assessment: 'not-applicable', standing: 'not-assessed' },
+    { mode: 'enforce', shows: 'support', assessment: 'known', standing: 'known' },
+    { mode: 'observe', shows: 'support', assessment: 'unrefuted', standing: 'consistent' },
+    { mode: 'enforce', shows: 'no-disagreement', assessment: 'unrefuted', standing: 'consistent' },
+  ] as const)(
+    'binds $mode and $shows to $standing on the live and reopened answer',
+    async ({ mode, shows, assessment, standing }) => {
+      const record = { ok: true };
+      const agent = Agent.create({
+        provider: mock({ replies: [{ content: '{"ok":true}' }] }),
+        model: 'mock',
       })
-      .answerLayer()
-      .build();
-    const { assessed, recording } = await runOnce(agent, 'is it ok?');
-    expect(assessed[0]).toMatchObject({ assessment: 'known', standing: 'known' });
-    expect(assessmentDataOf(assessAnswer(recording)).standing).toBe('known');
-  });
+        .outputSchema({ parse: (value: unknown) => value as { ok: boolean } })
+        .answerValidation<{ ok: boolean }>({
+          id: 'ok-check',
+          version: '1',
+          mode,
+          validate(candidate) {
+            const pass = shows ? candidate.ok === record.ok : typeof candidate.ok === 'boolean';
+            return {
+              checks: [
+                {
+                  id: 'ok',
+                  path: '/ok',
+                  disposition: pass ? 'checked-pass' : 'checked-fail',
+                  ...(shows && { comparedWith: { record: 'health-check', shows } }),
+                },
+              ],
+            };
+          },
+        })
+        .answerLayer()
+        .build();
+      const { assessed, turnEnds, recording } = await runOnce(agent, 'is it ok?');
+      const expected = {
+        ruleVersion: 2,
+        assessment,
+        standing,
+        ...(shows && { compared: true }),
+        reasons: [],
+        checked: [{ layer: 4, check: 'answer-checks', ran: 1, of: 1 }],
+      };
+      expect(assessed).toEqual([{ turn: 1, iteration: 1, ...expected }]);
+      expect(turnEnds.at(-1)?.answerAssessment).toEqual(expected);
+      expect(assessmentDataOf(assessAnswer(recording))).toEqual(expected);
+      expect(assessmentDataOf((await agent.assessment())!)).toEqual(expected);
+      expect(JSON.stringify(assessed)).not.toContain('health-check');
+    },
+  );
 
   it('a typed answer is never touched: it still parses, and the standing rides beside it', async () => {
     const parser = {
@@ -1135,7 +1183,10 @@ describe('BOUNDARY — a continued conversation', () => {
       .build();
     const first = capture(agent);
     await agent.run({ message: 'which ports are logged in?' });
-    expect(first.assessed.at(-1)).toMatchObject({ turn: 1, standing: 'consistent' });
+    expect(first.assessed.at(-1)).toMatchObject({ turn: 1, standing: 'not-assessed' });
+    expect(first.assessed.at(-1)!.checked).toContainEqual(
+      expect.objectContaining({ check: 'names-and-numbers', ran: 1 }),
+    );
     const cp = agent.checkpoint();
     expect(cp).toBeDefined();
     await agent.run({ message: 'anything else?', continueFrom: cp! });
@@ -1389,7 +1440,7 @@ describe('SECURITY — the standing as data carries no value', () => {
     expect(payloads).not.toContain('findingsLedger');
     for (const p of assessed) {
       expect(Object.keys(p).sort()).toEqual(
-        ['assessment', 'checked', 'iteration', 'reasons', 'standing', 'turn'].sort(),
+        ['assessment', 'checked', 'iteration', 'reasons', 'ruleVersion', 'standing', 'turn'].sort(),
       );
     }
   });

@@ -4,7 +4,7 @@ title: AnswerToolCall
 
 # Interface: AnswerToolCall
 
-Defined in: [src/answer-validation/types.ts:64](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L64)
+Defined in: [src/answer-validation/types.ts:66](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L66)
 
 One tool call of THIS run, as the loop reported it on `stream.tool_end`.
 Names and ids only: arguments and results are never in it. The call's
@@ -16,7 +16,7 @@ result message carries the same `callId` (`LLMMessage.toolCallId`).
 
 > `readonly` **callId**: `string`
 
-Defined in: [src/answer-validation/types.ts:67](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L67)
+Defined in: [src/answer-validation/types.ts:69](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L69)
 
 ***
 
@@ -24,7 +24,7 @@ Defined in: [src/answer-validation/types.ts:67](https://github.com/footprintjs/a
 
 > `readonly` **name**: `string`
 
-Defined in: [src/answer-validation/types.ts:66](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L66)
+Defined in: [src/answer-validation/types.ts:68](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L68)
 
 The tool name the model called (a registered name, or an unknown one it made up).
 
@@ -34,7 +34,7 @@ The tool name the model called (a registered name, or an unknown one it made up)
 
 > `readonly` **outcome**: `"error"` \| `"ok"` \| `"not-run"`
 
-Defined in: [src/answer-validation/types.ts:79](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L79)
+Defined in: [src/answer-validation/types.ts:81](https://github.com/footprintjs/agentfootprint/blob/main/src/answer-validation/types.ts#L81)
 
 `ok`: the tool ran and returned — including a call that paused for a
 person, whose answer on `resume()` is its result. `error`: the tool ran,

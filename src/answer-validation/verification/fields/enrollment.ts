@@ -49,12 +49,20 @@ export function checkProjection(setup: Setup) {
     issued.get(setup.verifiers);
   if (
     original &&
-    (Object.keys(original) as (keyof Setup)[]).some((key) => original[key] !== setup[key])
+    (Object.keys(original) as (keyof Setup)[]).some((key) => {
+      // A host reader may still opt into an open plan. This only changes
+      // the treatment of extra fields. It cannot change a comparison.
+      if (key === 'closed' && sources.has(original.read) && !projections.has(original.read))
+        return false;
+      return original[key] !== setup[key];
+    })
   )
     throw new Error(
       observations.has(original.read)
         ? 'An observation verification plan cannot be changed.'
-        : 'A served verification plan cannot be changed.',
+        : projections.has(original.read)
+        ? 'A served verification plan cannot be changed.'
+        : 'A host verification plan cannot be changed.',
     );
 }
 
@@ -68,8 +76,9 @@ export function comparesToolEvidence(reader: object, id: string): boolean {
   );
 }
 
-export function noteHostReader(reader: object, mode: 'parent' | 'tool') {
-  sources.set(reader, mode === 'tool' ? 'host-read' : 'parent-read');
+export function noteHostReader<T>(setup: VerificationSetup<T>, mode: 'parent' | 'tool') {
+  seal(setup);
+  sources.set(setup.read, mode === 'tool' ? 'host-read' : 'parent-read');
 }
 
 export function fieldSourceLabel(validate: object) {

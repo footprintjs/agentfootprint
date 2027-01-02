@@ -25,7 +25,14 @@ const both: Plan = {
   items: [temperature, rain],
 };
 const complete = { tempF: 0, rain: false };
-const pass: AnswerCheck = { id: 'precipitation', path: '/rain', disposition: 'checked-pass' };
+// The host's stored station record is independent of the tool-call prerequisite.
+const reading = { record: 'station-snapshot', shows: 'support' } as const;
+const pass: AnswerCheck = {
+  id: 'precipitation',
+  path: '/rain',
+  disposition: 'checked-pass',
+  comparedWith: reading,
+};
 const subject = 'private-station';
 const unknown = { kind: 'unknown', reason: 'private explanation' };
 
@@ -92,9 +99,10 @@ async function run(draft: Record<string, unknown>, opts: Options = {}) {
             {
               id: 'temperature',
               path: '/tempF',
-              disposition: v.tempF === 0 ? 'checked-pass' : 'checked-fail',
+              comparedWith: reading,
+              disposition: v.tempF === complete.tempF ? 'checked-pass' : 'checked-fail',
             },
-            ...(opts.checks ?? (v.rain === false ? [pass] : [])),
+            ...(opts.checks ?? (v.rain === complete.rain ? [pass] : [])),
           ],
         };
       },
@@ -249,7 +257,9 @@ describe('one trusted list and the typed answer this turn actually delivers', ()
     [],
     [{ ...pass, id: 'other' }],
     [{ ...pass, path: '/tempF' }],
-    [{ ...pass, disposition: 'not-applicable' }],
+    [{ id: pass.id, path: pass.path, disposition: 'not-applicable' }],
+    [{ id: pass.id, path: pass.path, disposition: 'checked-pass' }],
+    [{ ...pass, comparedWith: { ...reading, shows: 'no-disagreement' } }],
   ] as const)(
     'requires an exact app comparison even when a tool agrees, case %#',
     async (...checks) => {
@@ -270,7 +280,9 @@ describe('one trusted list and the typed answer this turn actually delivers', ()
     });
   });
   it('requires positive no-match evidence on a successful lookup, separate from omission', async () => {
-    const checks = [{ ...pass, disposition: 'not-applicable', lookup: 'no-match' }] as const;
+    const checks = [
+      { id: pass.id, path: pass.path, disposition: 'not-applicable', lookup: 'no-match' },
+    ] as const;
     const r = await run({ tempF: 0 }, { lookup: 'empty', checks });
     expect(r.rain).toMatchObject({ status: 'omitted', lookup: 'no-match' });
     expect((await run({ tempF: 0 }, { lookup: 'empty' })).rain?.lookup).toBe('returned');

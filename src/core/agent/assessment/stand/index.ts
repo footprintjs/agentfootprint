@@ -2,7 +2,7 @@ import { reasonEntry } from '../reasons.js';
 import type { AnswerAssessment } from '../types.js';
 import { decide, type Visit } from './chart.js';
 
-type Summary = Pick<AnswerAssessment, 'reasons' | 'support' | 'checked' | 'keptOut'>;
+type Summary = Pick<AnswerAssessment, 'reasons' | 'support' | 'checked' | 'keptOut' | 'compared'>;
 
 /** The assessment owns the evidence. STAND consumes only decisions about it. */
 export function standingFor(summary: Summary, path?: Visit[]) {
@@ -21,7 +21,7 @@ export function standingFor(summary: Summary, path?: Visit[]) {
         return summary.support !== undefined;
       },
       get ran() {
-        return summary.checked.some((check) => check.ran > 0);
+        return summary.compared === true;
       },
     },
     path,

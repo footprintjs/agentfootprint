@@ -201,13 +201,13 @@ describe('served tool field verification through Agent', () => {
     },
   );
 
-  it('groups checks per field, including the target and the original policy', async () => {
+  it('groups value comparisons per field without crediting a range check', async () => {
     const { saved, read } = await run();
     const before = read.mock.calls.length;
     const { scope } = assessAnswer(saved).support!;
     expect(scope?.fields).toEqual([
-      { field: 'tempF', sources: ['application', 'served'], checkIndexes: [0, 2] },
       { field: 'city', sources: ['served', 'target'], checkIndexes: [1, 5] },
+      { field: 'tempF', sources: ['served'], checkIndexes: [2] },
     ]);
     expect(scope?.summary).toContain('the tool message sent to the model');
     expect(JSON.stringify(scope)).not.toMatch(/72|Boston|location/);
@@ -216,9 +216,9 @@ describe('served tool field verification through Agent', () => {
       answer: { ...reading, tempF: 75 },
       policy: { projection: undefined, target: undefined },
     });
-    expect(assessAnswer(host.saved).support?.scope?.fields[0].sources).toEqual([
-      'application',
-      'host-read',
+    expect(assessAnswer(host.saved).support?.scope?.fields).toEqual([
+      { field: 'city', sources: ['host-read'], checkIndexes: [1] },
+      { field: 'tempF', sources: ['host-read'], checkIndexes: [2] },
     ]);
     const rewrite = await run({ result: { ...reading, tempF: 75 }, rewriteResult: reading });
     expect(assessAnswer(rewrite.saved).support?.scope?.summary).toContain('rewritten tool message');

@@ -1,3 +1,5 @@
+import { draftCredit } from '../../answer-validation/scope/coverage.js';
+import { coversRequest } from '../../answer-validation/requestedFacts/record.js';
 import { checkedValues } from './values.js';
 import { observationSupport } from '../../answer-validation/verification/observation/support.js';
 import type { AnswerAssessment } from '../../core/agent/assessment/types.js';
@@ -23,7 +25,7 @@ export interface AnswerDeliveryOptions {
   readonly authorizeField?: (field: string) => RequestedFactDisplay | undefined;
   /** Optional, separately authorized explanations for a settled reply. */
   readonly whatWasChecked?: import('./notes.js').CheckNotesOptions;
-  /** Separately authorize settled, consistent prose for human review. Default off. */
+  /** Separately authorize settled prose after a successful lookup for human review. Default off. */
   readonly reviewProse?: (settled: string) => boolean;
   /** Cancels delivery. Supply the same signal to the invocation to stop execution. */
   readonly signal?: AbortSignal;
@@ -65,9 +67,12 @@ export function decideDelivery(
   if (!assessment || !content) return withheld;
   if (assessment.standing === 'ask') return { kind: 'ask' };
   const strict = options.mode === 'strict';
+  const quiet = !assessment.reasons.length && !assessment.keptOut?.length;
   if (!report) {
     return !strict &&
-      assessment.standing === 'consistent' &&
+      quiet &&
+      assessment.checked.some((c) => c.ran > 0) &&
+      assessment.checked.some((c) => c.of > 0 && c.check === 'result-shape') &&
       options.reviewProse?.(content) === true
       ? review(content)
       : withheld;
@@ -82,7 +87,10 @@ export function decideDelivery(
   )
     return withheld;
   const supported =
-    report.status === 'passed' && report.unreachable === 0 && assessment.standing === 'known';
+    quiet &&
+    report.mode === 'enforce' &&
+    draftCredit(report) === 'support' &&
+    assessment.standing === 'known';
   // Even a complete match to the primary source can leave the asserted
   // value in doubt. Permission to describe a comparison never resolves it.
   const limited = report.checks.some((row) => observationSupport(row) === 'attributed');
@@ -93,7 +101,11 @@ export function decideDelivery(
     if (!parts?.length) return withheld;
     const text = parts.map((item) => item.text).join(' ');
     if (
-      supported &&
+      quiet &&
+      report.mode === 'enforce' &&
+      report.status === 'passed' &&
+      report.unreachable === 0 &&
+      coversRequest(report) &&
       !limited &&
       report.requestedFacts.status === 'covered' &&
       parts.length === report.requestedFacts.count &&

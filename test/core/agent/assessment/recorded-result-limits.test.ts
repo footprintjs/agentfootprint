@@ -123,6 +123,7 @@ async function replay(
     const saved = JSON.parse(JSON.stringify(recording.toRecording()));
     const folded = assessAnswer(saved);
     const assessment = assessmentDataOf(folded);
+    expect(assessment.ruleVersion).toBe(2);
     const account = accountForAnswer(saved);
     expect(account.answer.value).toBe(answer);
     const warning = account.facts.limitsBlock.value;

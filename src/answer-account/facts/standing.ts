@@ -9,6 +9,7 @@ import {
 
 import { assumedLinesFor } from '../../core/agent/arguments/serve.js';
 import { foldState } from '../../core/agent/assessment/assess.js';
+import { withOriginal } from '../../core/agent/assessment/recorded.js';
 import {
   assessmentDataFrom,
   assumedValuesSourceOf,
@@ -389,12 +390,15 @@ export function standingLines(
         ctx.say('howSure.standing.known', { pointers: [stateAt('answerValidation', 'status')] }),
       );
       break;
+    case 'not-assessed':
     case 'consistent':
       lines.push(
-        ctx.say('howSure.standing.consistent', {
-          vars: { n: n(ran.length) },
-          pointers: pointersOf(ran.flatMap((c) => c.witness)),
-        }),
+        a.standing === 'not-assessed'
+          ? ctx.say('howSure.standing.notAssessed', { status: 'not-applicable' })
+          : ctx.say('howSure.standing.consistent', {
+              vars: { n: n(ran.length) },
+              pointers: pointersOf(ran.flatMap((c) => c.witness)),
+            }),
         ...ran.map((c) =>
           ctx.say(CHECK_LINES[c.check], {
             vars: { ran: n(c.ran), of: n(c.of) },
@@ -480,9 +484,6 @@ export function standingLines(
         }),
       );
       break;
-    case 'not-assessed':
-      lines.push(ctx.say('howSure.standing.notAssessed', { status: 'not-applicable' }));
-      break;
   }
   // A fact lists at most MAX_CALLS pointers (law 8, the `limitsData`
   // precedent): one per witness row would grow with the record. The lines
@@ -494,10 +495,13 @@ export function standingLines(
       ? pointersOf(ran.flatMap((c) => c.witness))
       : reasonPointers
   ).slice(0, MAX_CALLS);
+  const { ruleVersion, original } = withOriginal(a, state, ctx.view.events);
   return {
     lines,
     fact: {
       value: a.standing,
+      ruleVersion,
+      ...(original && { original }),
       source: 'library',
       status: a.standing === 'not-assessed' ? 'not-applicable' : 'recorded',
       pointers: factPointers,

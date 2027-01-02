@@ -123,6 +123,7 @@ async function run({
               {
                 id: 'calendar',
                 path: '/day',
+                comparedWith: { call: 'other', shows: 'support' },
                 disposition:
                   (value as typeof draft).day === 'Monday' ? 'checked-pass' : 'checked-fail',
               },

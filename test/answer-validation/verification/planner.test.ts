@@ -35,6 +35,7 @@ const catalog: VerificationCatalog = {
     })),
     verifiers: checks.map(({ scope }) => ({
       key: scope + '@1',
+      shows: 'support',
       reasons: ['equal', 'mismatch'],
       compare: ({ value, evidence }) => {
         const rows = evidence.data as number[];

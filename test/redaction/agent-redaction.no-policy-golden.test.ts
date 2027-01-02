@@ -179,7 +179,21 @@ describe('no policy preserves the whole stream with native run identity', () => 
 
   it('pins the whole stream with the default answer assessment', async () => {
     const observed = normalizeCallOccurrences(JSON.parse(await noPolicyStream(false)));
-    const settled = JSON.stringify(observed, null, 1);
+    // Keep the full historical byte pin after accounting for the rule
+    // version in the assessment event and on each of the two answers.
+    const events = JSON.parse(JSON.stringify(observed)) as {
+      type: string;
+      payload: { ruleVersion?: number; answerAssessment?: { ruleVersion?: number } };
+    }[];
+    const labels = events.flatMap(({ payload }) =>
+      payload.answerAssessment ? [payload.answerAssessment] : [],
+    );
+    expect(labels.map((label) => label.ruleVersion)).toEqual([2, 2]);
+    for (const label of labels) delete label.ruleVersion;
+    const assessmentEvents = events.filter((e) => e.type === 'agentfootprint.answer.assessed');
+    expect(assessmentEvents.map((e) => e.payload.ruleVersion)).toEqual([2]);
+    for (const e of assessmentEvents) delete e.payload.ruleVersion;
+    const settled = JSON.stringify(events, null, 1);
     expect(createHash('sha256').update(settled).digest('hex')).toBe(
       '9a33e2d0a9578a2157bc762b371e9870a9e5463e26eb782c489d28c08c3b7606',
     );

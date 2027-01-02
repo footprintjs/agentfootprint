@@ -10,10 +10,9 @@
  *     event: the value, its word, the reason kinds, the checks that ran —
  *     never a value from the answer;
  *   - two committed witness rows the Route decider files while the layer is
- *     armed: the evidence gate's clean pass (`grounded` — the names-and-numbers
- *     check RAN, which lifts an answer from "not assessed" to "consistent",
- *     never to "known") and an answer given before a skill's declared steps
- *     finished (`steps-unfinished`);
+ *     armed: the evidence gate's clean pass (`grounded` records that the
+ *     names-and-numbers check ran, leaving the prose unassessed) and an
+ *     answer given before a skill's declared steps finished (`steps-unfinished`)
  *   - under its own arm, `{ standingLine: true }`, ONE line appended to a prose
  *     answer. The layer never edits the model's words; the line comes after
  *     the separator.
@@ -118,7 +117,13 @@ export async function run(input: string): Promise<string> {
     'the line after the separator',
   );
   check(silent.text.startsWith('No ports on switch A are down.'), 'the model’s words untouched');
-  check(rows.standing === 'consistent', 'grounded rows to read "consistent" — never "known"');
+  check(rows.standing === 'not-assessed', 'matching names and numbers to leave prose unassessed');
+  check(
+    rows.text.endsWith(
+      '\n\n---\n\nNot assessed — checks ran, but they did not compare every value in this answer.',
+    ),
+    'the standing line to explain the missing comparison',
+  );
   return `${silent.standing} · ${rows.standing}`;
 }
 

@@ -103,6 +103,7 @@ function atMostOneWitnessPerTurn(agent: Agent): void {
 async function holdsTheLaw(agent: Agent, l: Leg): Promise<AnswerAssessmentData> {
   expect(l.assessed).toHaveLength(1);
   const inRun = inRunOf(l.assessed[0]!);
+  expect(inRun.ruleVersion).toBe(2);
   expect(l.turnEnds.at(-1)!.answerAssessment).toEqual(inRun);
   expect(assessmentDataOf(assessAnswer(l.recording))).toEqual(inRun);
   const live = await agent.assessment();
@@ -239,7 +240,9 @@ describe('SCENARIO — the law across a continued conversation', () => {
       agent.run({ message: 'and now?', continueFrom: agent.checkpoint()! }),
     );
     const s2 = await holdsTheLaw(agent, t2);
-    expect(s2.standing).toBe('consistent');
+    expect(s2.standing).toBe('not-assessed');
+    expect(s2.checked).toContainEqual(expect.objectContaining({ check: 'result-shape', ran: 1 }));
+    expect(s2.compared).toBeUndefined();
     expect(t2.assessed[0]!.turn).toBe(2);
     const t3 = await leg(agent, () =>
       agent.run({ message: 'sure?', continueFrom: agent.checkpoint()! }),
@@ -248,6 +251,7 @@ describe('SCENARIO — the law across a continued conversation', () => {
     expect(t3.assessed[0]!.turn).toBe(3);
     // Turn 3 called no tool: nothing on ITS record could be checked.
     expect(s3.standing).toBe('not-assessed');
+    expect(s3.checked).toEqual([]);
   });
 });
 
@@ -301,7 +305,11 @@ describe('SCENARIO — the law across the evidence gate’s one revision', () =>
       .build();
     const l = await leg(agent, () => agent.run({ message: 'which ports are logged in?' }));
     const s = await holdsTheLaw(agent, l);
-    expect(s.standing).toBe('consistent');
+    expect(s.standing).toBe('not-assessed');
+    expect(s.checked).toContainEqual(
+      expect.objectContaining({ check: 'names-and-numbers', ran: 1 }),
+    );
+    expect(s.compared).toBeUndefined();
   });
 
   it('a revision that still fabricates: flagged, and the law holds on the flag', async () => {
@@ -364,11 +372,12 @@ describe("SCENARIO — the law with code in an answer (`code: 'match'`)", () => 
     return rows;
   };
 
-  it('a matched block: the check ran, nothing fired — consistent, and the law holds', async () => {
+  it('a matched block records the script check without crediting the answer text', async () => {
     const agent = scriptAgent([`Total 3600.\n\n${fenced(PROGRAM)}`]);
     const l = await leg(agent, () => agent.run({ message: 'total?' }));
     const s = await holdsTheLaw(agent, l);
-    expect(s.standing).toBe('consistent');
+    expect(s.standing).toBe('not-assessed');
+    expect(s.compared).toBeUndefined();
     expect(s.checked.map((c) => c.check)).toContain('script-match');
     expect(shownRowsOfOneAnswer(agent)).toHaveLength(1);
   });

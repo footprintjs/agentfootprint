@@ -106,10 +106,10 @@ export const LETTERS: readonly Letter[] = [
         href: INTEGRITY,
       },
       {
-        name: 'The same verdict later',
+        name: 'Reading an older run',
         api: 'assessAnswer(recording)',
-        product: 'The saved record gives the same standing as the live run.',
-        technical: 'One pure fold over committed rows, with no clock, network or model.',
+        product: 'Keep the original label. A fresh assessment can differ.',
+        technical: 'A fresh assessment uses the current rule. An unversioned label uses the old rule.',
       },
     ],
   },
@@ -124,19 +124,19 @@ export const LETTERS: readonly Letter[] = [
     letter: 'N',
     verb: 'Name the standing',
     design: 'Conclude · Fold',
-    line: 'One of five words, with its reason. Not a percentage.',
+    line: 'Version 23 assesses the whole draft. A pending question or a warning takes priority.',
     tiles: [
       {
         name: 'Known',
         effect: 'word',
-        product: 'A check you wrote passed for this answer. The library cannot see how your check decided.',
-        technical: 'Needs a passed enforcing answerValidation report. Never known from silence.',
+        product: 'Enforcing checks support every value and name the evidence for each.',
+        technical: 'A type check or a pass without evidence cannot establish support.',
       },
       {
         name: 'Consistent',
         effect: 'word',
-        product: 'Checks ran and found nothing wrong. The library says this is not a verification.',
-        technical: 'unrefuted. A membership pass keeps a reason from firing and supports nothing.',
+        product: 'Every value was compared and none disagreed. This alone cannot verify the answer.',
+        technical: 'An observing check can establish agreement. Finding the same numbers in prose cannot.',
       },
       {
         name: 'Not sure',
@@ -153,8 +153,8 @@ export const LETTERS: readonly Letter[] = [
       {
         name: 'Not assessed',
         effect: 'word',
-        product: 'Nothing could be checked.',
-        technical: 'not-applicable. A different state from a clean result.',
+        product: 'The record was withheld or the checks did not compare every value.',
+        technical: 'Checks that ran still appear in the record even when their coverage is incomplete.',
       },
     ],
   },
@@ -288,7 +288,7 @@ export const PLACES: readonly Place[] = [
       { check: 'Code shown', api: 'Tool.script', compares: 'Code in the answer against the program submitted', decides: 'Code', then: 'Marked unmatched.' },
       { check: 'Steps left undone', api: 'skill steps', compares: 'The answer against a skill’s declared steps', decides: 'Code', then: 'A reason on the standing.' },
       { check: '“Not found” stretched too far', api: '.negativeClaims()', compares: '“None” against what the search covered', decides: 'Code', then: 'Opt-in and unmeasured. Not recommended yet.' },
-      { check: 'Your own rule', api: '.answerValidation()', compares: 'Anything you write', decides: 'Your code', then: 'Enforce withholds. Observe records. The only path to known.' },
+      { check: 'Your own rule', api: '.answerValidation()', compares: 'Anything you write', decides: 'Your code', then: 'Enforce withholds on failure. Observe records. Known requires cited support for every value.' },
     ],
   },
 ];
@@ -315,9 +315,9 @@ export const LEAVES: readonly { readonly path: string; readonly when: string; re
 /* ── where it stops, and what nobody has measured ─────────────────────────── */
 
 export const STOPS: readonly { readonly name: string; readonly text: string }[] = [
-  { name: 'A silent model', text: 'Checks on what the model declares run only when it declares. A model that says nothing reads consistent.' },
+  { name: 'A silent model', text: 'If the model declares no claims, checks on those claims cannot establish agreement.' },
   { name: 'Trusted tools', text: 'A tool’s declarations are trusted. A tool that misstates what it searched gets an honest-looking standing.' },
-  { name: 'Your own check', text: 'It can call a model, and the library cannot see how it decided. A stub that always passes still reads known.' },
+  { name: 'Your own check', text: 'A bare pass cannot earn Known. The library still depends on your app to compare the evidence honestly.' },
   { name: 'Rewrites', text: 'Under guard or a schema retry the new answer is the model’s. Only the re-check is code.' },
   { name: 'Findings that stay notes', text: 'An empty lookup, evidence from an earlier turn and a tool offered with nothing behind it mark a place to look. They never move the word, which can still read consistent or not assessed.' },
   { name: 'Opt-in', text: 'Almost every check is opt-in, and a tool that marks nothing gets compared with nothing.' },

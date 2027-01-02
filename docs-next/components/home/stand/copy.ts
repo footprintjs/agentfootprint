@@ -22,10 +22,13 @@ export const REAL = {
   withheld: "The answer was withheld: answer validation 'refund' did not pass (failed).",
   notSure:
     'Not sure — a tool said there is ground it did not check or cannot cover (did not check “card network reports”); a tool said nothing matched.',
+  // Typed answers keep their JSON intact. These lines come from the saved answer account.
+  known: "Known — the app's answer checks passed this exact answer.",
   consistent:
-    "Consistent with the run's record — 2 checks ran and none fired: what came back · names and numbers. This is not a verification.",
+    "Consistent with the run's record — 2 checks ran and none fired. This is not a verification.",
   consistentOneCheck:
-    "Consistent with the run's record — 1 check ran and did not fire: what came back. This is not a verification.",
+    "Consistent with the run's record — 1 check ran and none fired. This is not a verification.",
+  incomplete: 'Not assessed — checks ran, but they did not compare every value in this answer.',
   notAssessed: 'Not assessed — no check applied to this answer.',
   ask: 'Which order should I check?',
   invented: 'Not sure — names or numbers in the answer appear in no tool result.',
@@ -43,7 +46,7 @@ export const REAL = {
 export const CASES = {
   contradicted: { order: 'A-1042', status: 'completed', reason: 'the bank settled it' },
   known: { order: 'A-1042', status: 'pending' },
-  consistent: 'Your refund on order A-1042 is pending.',
+  matchingProse: 'Your refund on order A-1042 is pending.',
   notAssessed: 'Refunds usually take five days.',
   invented: 'Your refund RF-90417 went through.',
   limit: 'Your refund is pending because the bank asked for more documents.',
@@ -265,7 +268,7 @@ export const COPY: Readonly<Record<ViewKey, ViewCopy>> = {
       },
       named: {
         h: 'Read from the record.',
-        s: 'Never from how sure the model sounded. The saved record gives the same standing later.',
+        s: 'The original label stays on the record. A fresh assessment can differ when the rule changes.',
       },
       d: {
         h: 'Decide what happens.',
@@ -281,7 +284,7 @@ export const COPY: Readonly<Record<ViewKey, ViewCopy>> = {
       },
       limit: {
         h: 'The record is not the world.',
-        s: 'A false sentence built from real values can pass. Honest, here, means a claim stays within its evidence, not that it is true.',
+        s: 'The order is pending. Nothing here says the bank asked for documents. The answer goes out marked Not assessed.',
       },
       chain: {
         h: 'Each step makes the next one possible.',
@@ -303,11 +306,11 @@ export const COPY: Readonly<Record<ViewKey, ViewCopy>> = {
       unmarkedSlot: 'no tool marked this',
       tracks: ['Flag it', 'One more turn', 'Ask the person', 'Withhold it'],
       glosses: {
-        known: 'Known: a check you wrote passed for this answer.',
-        consistent: 'Consistent: nothing in the record contradicts it, and nothing proved it either.',
+        known: 'Known. Your enforcing checks support both fields with evidence from the refund lookup.',
+        consistent: 'Consistent. The same two fields agree with the lookup. The app claims only agreement.',
         notSure: 'Not sure: the bank search found nothing and left ground unchecked, so the whole answer is marked.',
         ask: 'Ask: two orders are open, and only the customer can say which.',
-        notAssessed: 'Not assessed: no tool ran, so there was nothing to compare it with.',
+        notAssessed: 'Not assessed. No check compared this answer with the record.',
       },
     },
   },
@@ -359,7 +362,7 @@ export const COPY: Readonly<Record<ViewKey, ViewCopy>> = {
       },
       named: {
         h: 'Read from the record.',
-        s: 'Rows, not events, and never the model’s confidence. The live fold and the saved fold matched byte for byte.',
+        s: 'Replay keeps a differing original label alongside the fresh assessment and identifies each rule version.',
       },
       d: {
         h: 'Decide what happens.',
@@ -375,7 +378,7 @@ export const COPY: Readonly<Record<ViewKey, ViewCopy>> = {
       },
       limit: {
         h: 'The record is not the world.',
-        s: 'Tool declarations are trusted inputs. The check measures claims within evidence, not truth, and a false sentence built from real values can pass.',
+        s: 'Matching names and numbers cannot establish why the refund is pending. The reason goes out unchecked, so the whole answer reads Not assessed.',
       },
       chain: {
         h: 'Each step makes the next one possible.',
@@ -416,11 +419,11 @@ export const COPY: Readonly<Record<ViewKey, ViewCopy>> = {
       unmarkedSlot: 'no reading',
       tracks: ['assist', 'guard', 'askOrAssume', 'enforce'],
       glosses: {
-        known: 'known: a passed enforcing answerValidation report on a typed answer.',
-        consistent: 'consistent: checks ran and none fired. A membership pass refutes and never supports.',
+        known: 'Known. Enforced comparisons support /order and /status against a successful call.',
+        consistent: 'Consistent. Both fields were compared with shows set to no-disagreement.',
         notSure: 'not sure: search_bank returned absent(), and its reasons are on the standing.',
         ask: 'ask: askOrAssume paused the run before the tool ran.',
-        notAssessed: 'not assessed: no tool ran, so no check applied.',
+        notAssessed: 'Not assessed. A missing or partial comparison leaves the draft unassessed.',
       },
     },
   },
@@ -472,7 +475,7 @@ export const COPY: Readonly<Record<ViewKey, ViewCopy>> = {
       },
       named: {
         h: 'Read from the record.',
-        s: 'A confident tone earns nothing. The same record gives the same standing when someone asks later.',
+        s: 'Keep the original decision when a later review uses a different rule.',
       },
       d: {
         h: 'Decide what happens.',
@@ -488,7 +491,7 @@ export const COPY: Readonly<Record<ViewKey, ViewCopy>> = {
       },
       limit: {
         h: 'The record is not the world.',
-        s: 'This shows what the answer rests on. It does not prove the answer true, and it is not a compliance claim.',
+        s: 'The refund is pending. The record gives no reason to tell the customer that the bank needs documents.',
       },
       chain: {
         h: 'Each step makes the next one possible.',
@@ -511,11 +514,11 @@ export const COPY: Readonly<Record<ViewKey, ViewCopy>> = {
       unmarkedSlot: 'nothing to compare',
       tracks: ['Flag for review', 'Let it correct once', 'Ask the customer', 'Block it'],
       glosses: {
-        known: 'Known: your own rule was applied and held.',
-        consistent: 'Consistent: nothing contradicts it, and nothing proves it either.',
+        known: 'Known. Your checks cite evidence for both the order and the refund status.',
+        consistent: 'Consistent. Both fields agree with the lookup. That alone cannot verify the answer.',
         notSure: 'Not sure: someone should look before relying on this.',
         ask: 'Ask: the agent stopped instead of guessing.',
-        notAssessed: 'Not assessed: this answer has no support on record either way.',
+        notAssessed: 'Not assessed. The checks did not cover the whole answer.',
       },
     },
   },

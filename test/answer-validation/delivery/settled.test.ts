@@ -74,6 +74,7 @@ function readings(provisional = false, strict = false, mask?: string) {
           {
             id: 'latency',
             path: '/peak',
+            comparedWith: { call: 'reading', shows: 'support' },
             disposition: (value as { peak: number }).peak === 535 ? 'checked-pass' : 'checked-fail',
           },
           { id: 'cpu', path: '/cpu', disposition: 'not-applicable' },

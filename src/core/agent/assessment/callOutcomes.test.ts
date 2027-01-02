@@ -235,7 +235,7 @@ describe('the standing for a committed call outcome', () => {
     const run = await leg(agent);
     expectOutcome(run.history, 'read-1');
     expect(JSON.stringify(run.assessment)).toBe(
-      '{"assessment":"not-applicable","standing":"not-assessed","reasons":[],' +
+      '{"assessment":"not-applicable","standing":"not-assessed","ruleVersion":2,"reasons":[],' +
         '"checked":[{"layer":3,"check":"tool-coverage","ran":0,"of":1,"witness":[]},' +
         '{"layer":3,"check":"result-shape","ran":0,"of":1,"witness":[]}],"turnFrom":"person"}',
     );

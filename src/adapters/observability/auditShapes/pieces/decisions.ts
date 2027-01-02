@@ -96,6 +96,8 @@ export const boundAnswerReview = shapeOf<
 export const boundAnswerAssessment = shapeOf<
   At<PayloadOf<'agentfootprint.agent.turn_end'>, 'answerAssessment'>
 >({
+  ruleVersion: num,
+  compared: bool,
   assessment: oneOf('known', 'not-applicable', 'unknown', 'unrefuted'),
   standing: oneOf('ask', 'consistent', 'known', 'not-assessed', 'not-sure'),
   reasons: boundAssessmentReasons,

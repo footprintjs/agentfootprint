@@ -27,7 +27,7 @@ const WITHHELD = `${BODY}\n\n---\n\nNot sure — ${WITHHELD_CLAUSE}.`;
 const DROP = '1 result from this turn was dropped from the conversation before the answer.';
 const DROPPED = `${BODY}\n\n---\n\nNot sure — ${DROP}`;
 const WITHHELD_AND_DROPPED = `${BODY}\n\n---\n\nNot sure — ${WITHHELD_CLAUSE}; ${DROP}`;
-const CONSISTENT = `${BODY}\n\n---\n\nConsistent with the run's record — 1 check ran and did not fire: what came back. This is not a verification.`;
+const CHECKED_LOOKUP = `${BODY}\n\n---\n\nNot assessed — checks ran, but they did not compare every value in this answer.`;
 const NOTICE = 'The archive is unavailable.';
 const OVERSIZED_RESULT = 'x'.repeat(150);
 const PROMPT = 'Read the fixture archive and the live index.';
@@ -214,7 +214,7 @@ describe('standing when a previously withheld result leaves history', () => {
             : WITHHELD
           : dropped
           ? DROPPED
-          : CONSISTENT;
+          : CHECKED_LOOKUP;
         expect.soft(first, 'delivered standing').toBe(firstAnswer);
         if (blocks) {
           expect
@@ -232,7 +232,7 @@ describe('standing when a previously withheld result leaves history', () => {
         const nextAssessment = observation.read();
         expect(nextAssessment.turn).toBe(2);
         expect(execute.mock.calls.at(-1)?.[0].host).toBe('follow-up');
-        expect(next).toBe(CONSISTENT);
+        expect(next).toBe(CHECKED_LOOKUP);
         expect(nextAssessment.liveData.reasons).toEqual([]);
         expect(assessmentDataOf(nextAssessment.saved)).toEqual(nextAssessment.liveData);
       } finally {
@@ -431,7 +431,7 @@ describe('standing when a previously withheld result leaves history', () => {
 
       expect(
         await next.agent.run({ message: 'Read the follow-up index.', continueFrom: checkpoint }),
-      ).toBe(CONSISTENT);
+      ).toBe(CHECKED_LOOKUP);
       const newTurn = continued.read();
       expect(newTurn.turn).toBe(2);
       expect(newTurn.liveData.reasons).toEqual([]);

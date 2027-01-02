@@ -46,6 +46,7 @@
  * account says the record shows no answer.
  */
 
+import { withOriginal } from './recorded.js';
 import { savedParserHistory } from '../../../answer-validation/parserHistory.js';
 import type { OmissionCheck } from '../honesty/sourceOmission.js';
 import { foldState } from './chart.js';
@@ -120,7 +121,7 @@ export function assessAnswer(
   const state = stateOf(record);
   // A placeholder is a kept-out value only in a snapshot served under a policy
   // (`redaction/marker.ts`); a checkpoint is never served.
-  return withReview(
+  const result = withReview(
     foldState(
       state,
       declarations,
@@ -132,6 +133,7 @@ export function assessAnswer(
     ),
     state,
   );
+  return withOriginal(result, state, record.events);
 }
 
 /**

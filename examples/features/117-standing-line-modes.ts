@@ -2,15 +2,14 @@
  * 117 — say the standing line only when it matters: `standingLine: { when }`.
  *
  * `.answerLayer({ standingLine: true })` appends one line to EVERY prose
- * answer — "Consistent with the run's record — …" included, which readers
- * learn to skip. `{ when: 'not-sure-or-ask' }` says the line only for "not
+ * answer, including "Not assessed" when a lookup returned rows without a
+ * full comparison. `{ when: 'not-sure-or-ask' }` says the line only for "not
  * sure" and "ask" (`'unless-consistent'` leaves out only "consistent").
  *
  * The mode decides the LINE, nothing else: the standing still travels as data
  * on `turn_end.answerAssessment`, the limits block is appended whether or not
- * the line is, and memory keeps exactly the answer that was delivered. No line
- * is never a check — it means no reason fired, which includes "nothing could
- * be checked". The data still tells those apart.
+ * the line is, and memory keeps exactly the answer that was delivered. An
+ * answer without a line can still be unassessed. Read the data to tell.
  *
  * Run:  npm run example examples/features/117-standing-line-modes.ts
  */
@@ -24,8 +23,8 @@ export const meta: ExampleMeta = {
   title: 'Say the standing line only when it matters — standingLine: { when }',
   group: 'features',
   description:
-    'With { when: "not-sure-or-ask" } a consistent answer gets no line while a not-sure answer ' +
-    'does; the standing still travels as data on turn_end in every mode.',
+    'With { when: "not-sure-or-ask" } an unassessed answer gets no line and a not-sure answer ' +
+    'gets a warning. The standing still travels as data on turn_end in every mode.',
   defaultInput: 'Which ports on switch A are down?',
   // Scripted on purpose: the standing is pinned, which a live model would not reproduce.
   providerSlots: [],
@@ -81,7 +80,7 @@ export async function run(input: string): Promise<string> {
   console.log(`${rows.standing} → ${rows.text}`);
   console.log(`${empty.standing} → ${empty.text}`);
 
-  check(rows.standing === 'consistent', 'rows to read "consistent"');
+  check(rows.standing === 'not-assessed', 'a lookup alone to leave the prose unassessed');
   check(rows.text === 'Port eth1/7 on switch A is down.', 'no line, and no separator, for it');
   check(empty.standing === 'not-sure', 'a bare [] to read "not sure"');
   check(

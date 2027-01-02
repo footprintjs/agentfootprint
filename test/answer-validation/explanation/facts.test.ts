@@ -114,12 +114,18 @@ async function trial(opts: Trial = {}) {
           {
             id: temp.checkId,
             path: '/tempF',
+            comparedWith: { record: 'midday-reading', shows: 'support' },
             disposition:
               (v as { tempF: unknown }).tempF === temperature ? 'checked-pass' : 'checked-fail',
           },
         ];
         if (answer === false && outcomes.includes('returned'))
-          checks.push({ id: rain.checkId, path: '/rain', disposition: 'checked-pass' });
+          checks.push({
+            id: rain.checkId,
+            path: '/rain',
+            comparedWith: { record: 'rain-reading', shows: 'support' },
+            disposition: (v as { rain: unknown }).rain === false ? 'checked-pass' : 'checked-fail',
+          });
         else if (opts.noMatch)
           checks.push({
             id: rain.checkId,
@@ -128,7 +134,14 @@ async function trial(opts: Trial = {}) {
             lookup: 'no-match',
           });
         if (opts.periodCheck)
-          checks.push({ id: 'at-noon', path: '/rain', disposition: opts.periodCheck });
+          checks.push({
+            id: 'at-noon',
+            path: '/rain',
+            disposition: opts.periodCheck,
+            ...(opts.periodCheck === 'checked-pass' && {
+              comparedWith: { record: 'reading-time', shows: 'support' as const },
+            }),
+          });
         if (opts.scopeCheck)
           checks.push({ id: 'subject', path: '/rain', disposition: opts.scopeCheck });
         return { checks };

@@ -26,6 +26,7 @@ const policy: AnswerVerificationSetup = {
     {
       key: 'integer@1',
       reasons: ['equal', 'different'],
+      shows: 'support',
       compare({ value, evidence }) {
         return value === evidence.data
           ? { disposition: 'checked-pass', reason: 'equal' }

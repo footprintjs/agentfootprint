@@ -1,5 +1,9 @@
 import { fieldGrants, type checkNotes } from './notes.js';
+import { ownData } from '../../lib/boundedJson.js';
+import { isSaidByPerson } from '../../lib/saidByPerson.js';
 import { stableJson } from '../../lib/stableJson.js';
+import type { LLMMessage } from '../../provider-contract/types.js';
+import { assessAnswer } from '../../time-travel/assessAnswer.js';
 import type { AnswerValidationReport } from '../../answer-validation/types.js';
 import type { Agent } from '../../core/Agent.js';
 import { isInputPause, isPaused } from '../../core/pause.js';
@@ -9,6 +13,25 @@ import {
   type AnswerDelivery,
   type AnswerDeliveryOptions,
 } from './decision.js';
+
+// A field mask inside history need not change a check count. Compare the
+// current turn's calls and results, leaving unrelated fields and prior turns out.
+function retainedLookups(history: unknown, live: readonly LLMMessage[]): boolean {
+  if (!Array.isArray(history)) return false;
+  let found = false;
+  for (let i = live.length - 1; i >= 0; i--) {
+    const message = live[i];
+    if (isSaidByPerson(message)) break;
+    const result = message.role === 'tool';
+    if (!result && !message.toolCalls?.length) continue;
+    const saved = ownData(history[i]);
+    if (saved.role !== message.role) return false;
+    const bytes = stableJson(result ? message : message.toolCalls);
+    if (!bytes || bytes !== stableJson(result ? saved : saved.toolCalls)) return false;
+    if (result) found = true;
+  }
+  return found;
+}
 
 export function prepareDelivery(
   agent: Agent,
@@ -39,7 +62,8 @@ export function prepareDelivery(
       if (policy.allowed() !== true) return withheld;
       // The public run result is caller data. Require the same bytes and
       // checks in the served record, including after redaction.
-      const state = agent.getLastSnapshot()?.sharedState;
+      const served = agent.getLastSnapshot();
+      const state = served?.sharedState;
       const checkpoint = agent.checkpoint();
       const reply = checkpoint?.history.at(-1);
       if (
@@ -58,6 +82,18 @@ export function prepareDelivery(
         if (!retained || !live || !retained.candidateDigest || snapshot !== stableJson(live))
           return withheld;
       } else if (state.answerGuarantee !== 'none') return withheld;
+      else if (policy.reviewProse && policy.mode !== 'strict') {
+        // assessment() reads live state. Require its checks to survive
+        // redaction before even passing the answer to the review callback.
+        if (!retainedLookups(state.history, checkpoint.history)) return withheld;
+        const saved = assessAnswer({ snapshot: served });
+        if (
+          saved.keptOut?.length ||
+          saved.reasons.length ||
+          stableJson(saved.checked) !== stableJson(assessment?.checked)
+        )
+          return withheld;
+      }
       const render = () => {
         const grants = fieldGrants(policy.authorizeField);
         const result = decideDelivery(

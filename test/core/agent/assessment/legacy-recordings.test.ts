@@ -20,8 +20,11 @@ const reasonChanges: Readonly<Record<string, string>> = {
 it.each(Object.entries(recordings))('reads the pre-occurrence recording for %s', (name, row) => {
   const assessed = assessAnswer(row.recording);
   const replacement = reasonChanges[name];
-  const expected =
-    replacement === undefined ? row.verdict : { ...row.verdict, reasons: [replacement] };
+  // Historical FOUND cases only establish that a lookup returned rows.
+  const expected = {
+    standing: row.verdict.standing === 'consistent' ? 'not-assessed' : row.verdict.standing,
+    reasons: replacement === undefined ? row.verdict.reasons : [replacement],
+  };
   const reasons = assessed.reasons.map(({ reason }) => reason).sort();
   expect({ standing: assessed.standing, reasons }).toEqual(expected);
   if (replacement === 'result-withheld') {

@@ -161,7 +161,8 @@ number is never looked up, so an invented `999` clears the evidence row.
 
 **No agent row is ever `checked-pass`.** The agent's checks can withhold an
 answer and never verify one, so only the host's own checks make a report
-`passed` — which the standing fold reads as "known". `validate.ts` enforces it:
+`passed`. Known also requires an enforcing comparison supporting every draft
+value. Shape checks never establish that support. In `validate.ts`,
 a row that claims to pass is refused as `agent-check-error`, like a throw.
 
 Rows never carry a value from the answer or a tool result — counts and the
@@ -216,7 +217,9 @@ does not compare values or inspect prose.
 
 Declare `requiredPaths` to require comparisons on selected fields. Each entry is
 a non-root JSON Pointer into the canonical candidate. The application's check
-must report that exact path and a checked-pass or checked-fail disposition.
+must compare that value, naming its evidence in `comparedWith` for a pass.
+A check that compares a whole container may declare `whole: true` to cover
+its descendants. A parent type check cannot cover any of them.
 A missing field or skipped comparison leaves the path unverified. The report
 lists the missing paths, and enforce mode withholds the reply. An explicit
 contradiction still makes the result failed.
