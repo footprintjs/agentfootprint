@@ -29,6 +29,8 @@ export interface StageCap {
 
 export interface StageStop {
   readonly label: string;
+  /** What a screen reader hears, when the label alone says too little (a number, say). */
+  readonly name?: string;
   readonly at: number;
   readonly letter: boolean;
 }
@@ -136,7 +138,7 @@ export function FilmStage<L>(props: {
                 className={`sf-stop${stop.letter ? ' is-letter' : ''}`}
                 data-at={stop.at}
                 style={{ left: `${((stop.at / props.end) * 100).toFixed(2)}%` }}
-                aria-label={`Jump to ${stop.label}`}
+                aria-label={`Jump to ${stop.name ?? stop.label}`}
               >
                 <span>{stop.label}</span>
               </button>

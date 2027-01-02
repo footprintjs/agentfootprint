@@ -400,7 +400,7 @@ test('search engines get a title and description that fit, a share image with a 
   assert.ok(SITE.description.length <= 160, `site description is ${SITE.description.length}`);
   assert.ok(SITE.ogImage.endsWith('.png'));
   assert.ok(existsSync(new URL('../../app/og.png/route.tsx', import.meta.url)));
-  for (const page of ['features', 'how-it-stands', 'how-we-debug', 'how-to-build', 'engineering', 'security', 'context-engineering']) {
+  for (const page of ['features', 'how-it-works', 'how-it-stands', 'how-we-debug', 'how-to-build', 'engineering', 'security', 'context-engineering']) {
     const text = readFileSync(new URL(`../../app/(home)/${page}/page.tsx`, import.meta.url), 'utf8');
     const title = /const (?:TITLE|title) =\s*'([^']*)'/.exec(text)?.[1] ?? '';
     const description = /const (?:DESCRIPTION|DESC|description) =\s*'([^']*)'/.exec(text)?.[1] ?? '';

@@ -1,0 +1,476 @@
+/**
+ * The data behind /how-it-works. It runs five small agents with a scripted mock
+ * model against the library in this repository and keeps what the page shows:
+ * the record entries in write order, the stage that wrote each one, what the
+ * model saw before each call, the app's field plan and its decisions, the
+ * standing with its reasons, what the caller got back and the answer account.
+ *
+ * Nothing on the page is typed by hand. `npm run gen:how-it-works` writes the
+ * fixture, and `scripts/test/how-it-works.test.mts` runs this again and fails
+ * when one value differs.
+ */
+import { createRequire } from 'node:module';
+import { Agent, absent, defineTool, toolFieldVerification } from 'agentfootprint';
+import { accountForAnswer, assessAnswer, recordRun } from 'agentfootprint/observe';
+import { mock } from 'agentfootprint/providers';
+import { answerFoldReads } from '../../../src/core/agent/honesty/answerFoldReads.js';
+import {
+  RUN_IDS,
+  type EntryFrom,
+  type FieldPlan,
+  type HowItWorksData,
+  type HowRun,
+  type ModelCall,
+  type RecordEntry,
+  type RunId,
+} from '../../components/home/how-it-works/types.ts';
+
+export { RUN_IDS };
+export const QUESTION = 'Weather in SF?';
+/** Runs a–c: the scripted model says these words every time. Only the tool changes. */
+export const ANSWER = 'It is sunny and 72F in SF.';
+
+/** Runs d and e: the tool returns fields, and the app checks the answer's fields against them. */
+const READING = { city: 'SF', tempF: 72 } as const;
+const FIELD_ANSWER: Record<'d' | 'e', string> = {
+  d: JSON.stringify(READING),
+  e: JSON.stringify({ ...READING, tempF: 75 }),
+};
+const FIELDS = [
+  { key: 'city', kind: 'text' },
+  { key: 'tempF', kind: 'measurement' },
+] as const;
+/** The app's own check. Enforcement needs one beside the routed field checks. */
+const APP_CHECK = { validator: 'weather-app', id: 'weather-app:city-asked' } as const;
+
+const TOOL_RESULT: Record<RunId, HowRun['tool']> = {
+  a: { kind: 'returned', text: 'SF: sunny, 72F' },
+  b: { kind: 'threw', text: 'weather service down' },
+  c: { kind: 'absent', text: 'checked station SFO; did not check station OAK' },
+  d: { kind: 'returned', text: JSON.stringify(READING) },
+  e: { kind: 'returned', text: JSON.stringify(READING) },
+};
+
+const fieldRun = (run: RunId): run is 'd' | 'e' => run === 'd' || run === 'e';
+
+function fail(message: string): never {
+  throw new Error(`how-it-works: ${message}`);
+}
+
+/** Long text is cut for the page. The record keeps all of it. */
+const clip = (text: string, max = 120) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+
+function show(value: unknown): string {
+  if (typeof value === 'string') return clip(value);
+  if (Array.isArray(value)) return clip(value.map((v) => show(v)).join(', '));
+  if (value && typeof value === 'object') {
+    const call = value as { name?: unknown; args?: unknown; what?: unknown };
+    if (typeof call.what === 'string') return clip(call.what);
+    if (typeof call.name === 'string') return clip(`${call.name}(${JSON.stringify(call.args ?? {})})`);
+    return clip(JSON.stringify(value));
+  }
+  return String(value);
+}
+
+/* Ids, hashes and links carry no meaning for a reader. */
+const HIDDEN = new Set(['callOccurrenceKey', 'toolCallId', 'iteration', 'id', 'version']);
+
+function fieldsOf(value: unknown, keep?: readonly string[]): readonly (readonly [string, string])[] {
+  if (!value || typeof value !== 'object') return [['value', show(value)]];
+  return Object.entries(value as Record<string, unknown>)
+    .filter(([k, v]) => (keep ? keep.includes(k) : !HIDDEN.has(k)))
+    .filter(([, v]) => v !== '' && !(Array.isArray(v) && v.length === 0))
+    .map(([k, v]) => [k, show(v)] as const);
+}
+
+function fromOf(key: string, value: unknown): EntryFrom {
+  if (key === 'coverageDeclared') return 'tool-declaration';
+  if (key === 'history') {
+    const role = (value as { role?: string }).role;
+    if (role === 'user') return 'person';
+    if (role === 'assistant') return 'model';
+    if (role === 'tool') return 'tool';
+    fail(`history entry with role ${String(role)}`);
+  }
+  return 'framework';
+}
+
+interface Bundle {
+  readonly stageId: string;
+  readonly runtimeStageId: string;
+  readonly overwrite?: Record<string, unknown>;
+  readonly trace?: readonly { readonly path: string; readonly verb: string }[];
+}
+
+interface Report {
+  readonly mode: string;
+  readonly status: string;
+  readonly checks: readonly { id: string; path?: string; disposition: string; reason?: string }[];
+}
+
+/**
+ * Walks the commit log once and names the commit behind each line the page
+ * shows. Fails loudly if the log and the final state disagree, so a change in
+ * the record's encoding cannot turn into a wrong page.
+ */
+function entriesOf(
+  log: readonly Bundle[],
+  state: Record<string, unknown>,
+  readList: readonly string[],
+): RecordEntry[] {
+  const lengths = new Map<string, number>();
+  const out: RecordEntry[] = [];
+  const at = (bundle: Bundle, commit: number) => ({
+    stage: bundle.stageId,
+    runtimeStageId: bundle.runtimeStageId,
+    log: 'run' as const,
+    commit,
+  });
+  log.forEach((bundle, commit) => {
+    for (const { path, verb } of bundle.trace ?? []) {
+      const written = bundle.overwrite?.[path];
+      /* The plan's digest: written before the model runs, so a later step cannot swap the plan. */
+      if (path === 'verificationPlanPin') {
+        out.push({ id: path, key: path, ...at(bundle, commit), from: 'app', read: false, fields: [['digest', clip(String(written), 18)]] });
+        continue;
+      }
+      if (!readList.includes(path)) continue;
+      if (path === 'answerValidation') {
+        const report = written as Report;
+        if (JSON.stringify(report) !== JSON.stringify(state[path])) fail('answerValidation changed after it was written');
+        out.push({ id: path, key: path, ...at(bundle, commit), from: 'framework', read: true, fields: fieldsOf(report, ['mode', 'status', 'checked', 'failed', 'unreachable']) });
+        report.checks.forEach((row, index) => {
+          const app = row.id === APP_CHECK.id;
+          if (!app && !FIELDS.some((field) => `/${field.key}` === row.path)) fail(`an unexpected check row ${row.id}`);
+          out.push({
+            id: `${path}.checks[${index}]`,
+            key: path,
+            ...at(bundle, commit),
+            from: app ? 'app' : 'verifier',
+            read: true,
+            fields: fieldsOf(row, ['id', 'path', 'disposition', 'reason']),
+          });
+        });
+        continue;
+      }
+      if (!Array.isArray(written)) continue;
+      const before = lengths.get(path) ?? 0;
+      const start = verb === 'append' ? before : 0;
+      const end = start + written.length;
+      if (verb !== 'append' && verb !== 'set') fail(`${path} written with ${verb}`);
+      lengths.set(path, end);
+      const final = state[path];
+      if (!Array.isArray(final)) fail(`${path} is not an array at the end of the run`);
+      for (let index = Math.max(start, before); index < end; index++) {
+        const value = final[index];
+        if (JSON.stringify(value) !== JSON.stringify(written[index - start])) {
+          fail(`${path}[${index}] in the final state differs from what commit ${commit} wrote`);
+        }
+        out.push({ id: `${path}[${index}]`, key: path, ...at(bundle, commit), from: fromOf(path, value), read: true, fields: fieldsOf(value) });
+      }
+    }
+  });
+  for (const [key, length] of lengths) {
+    if ((state[key] as unknown[]).length !== length) fail(`${key} has entries no commit wrote`);
+  }
+  return out;
+}
+
+/** Final's own log: one stage per field decision, each pointing at its row in the report. */
+function verifierStepsOf(subflows: Record<string, { treeContext?: { history?: Bundle[] } }>): RecordEntry[] {
+  const finals = Object.keys(subflows).filter((key) => /^final#\d+$/.test(key));
+  if (finals.length > 1) fail('more than one Final in one turn');
+  const log = finals[0] ? subflows[finals[0]]?.treeContext?.history ?? [] : [];
+  return log.flatMap((bundle, commit) => {
+    const decision = bundle.overwrite?.standVerifierDecision as
+      | { slot: number; checkIndex: number | null }
+      | undefined;
+    if (!decision) return [];
+    const stage = bundle.runtimeStageId.split('/').pop()?.split('#')[0] ?? '';
+    return [
+      {
+        id: stage,
+        key: 'standVerifierDecision',
+        stage,
+        runtimeStageId: bundle.runtimeStageId,
+        log: 'final' as const,
+        commit,
+        from: 'framework' as const,
+        read: false,
+        fields: [
+          ['slot', String(decision.slot)],
+          ['checkIndex', String(decision.checkIndex)],
+        ],
+        ...(decision.checkIndex === null ? {} : { points: `answerValidation.checks[${decision.checkIndex}]` }),
+      },
+    ];
+  });
+}
+
+interface RecordedEvent {
+  readonly type: string;
+  readonly payload: Record<string, unknown>;
+  readonly meta?: { readonly runtimeStageId?: string };
+}
+
+function callsOf(events: readonly RecordedEvent[]): ModelCall[] {
+  const calls: ModelCall[] = [];
+  let messages: { source: string; text: string }[] = [];
+  let activated = 0;
+  for (const { type, payload } of events) {
+    if (type === 'agentfootprint.context.evaluated') {
+      messages = [];
+      activated = Number(payload.activeCount ?? 0);
+    }
+    if (type === 'agentfootprint.context.injected' && payload.slot === 'messages') {
+      messages.push({ source: String(payload.source), text: clip(String(payload.contentSummary ?? ''), 80) });
+    }
+    if (type === 'agentfootprint.stream.llm_start') {
+      const tools = (payload.tools as { name: string }[] | undefined) ?? [];
+      if (messages.length !== payload.messagesCount) fail('a call’s messages do not match its count');
+      calls.push({
+        iteration: Number(payload.iteration),
+        instructionsChars: Number(payload.systemPromptChars ?? 0),
+        messages,
+        tools: tools.map((tool) => tool.name),
+        activated,
+      });
+    }
+  }
+  return calls;
+}
+
+function resolveWitness(
+  witness: { kind: string; index?: number; key?: string; path: string },
+  entries: readonly RecordEntry[],
+): { entry: string; path: string } {
+  const pointer = witness.path.split('/').filter(Boolean);
+  let id: string;
+  if (witness.kind === 'history') id = `history[${witness.index}]`;
+  else if (witness.kind === 'state' && entries.some((entry) => entry.id === witness.key)) id = String(witness.key);
+  else if (witness.kind === 'state') id = `${witness.key}[${pointer.shift()}]`;
+  else fail(`a reason points at a ${witness.kind}`);
+  if (!entries.some((entry) => entry.id === id)) fail(`a reason points at ${id}, which is not on the page`);
+  return { entry: id, path: witness.kind === 'state' ? `/${pointer.join('/')}` : witness.path };
+}
+
+const SEPARATOR = '\n\n---\n\n';
+
+/**
+ * Four more tools every agent registers beside weather. The scripted model never calls them; they are here so the
+ * record shows what "by default every registered tool is sent" means: each call offers the model all five.
+ */
+export const OTHER_TOOLS = [
+  { name: 'search', description: 'Search the web', key: 'query' },
+  { name: 'files', description: 'Read a file', key: 'path' },
+  { name: 'calendar', description: 'List calendar events for a day', key: 'day' },
+  { name: 'notes', description: 'Read saved notes', key: 'topic' },
+] as const;
+const otherTools = () =>
+  OTHER_TOOLS.map(({ name, description, key }) =>
+    defineTool({
+      name,
+      description,
+      inputSchema: { type: 'object', properties: { [key]: { type: 'string' } } },
+      execute: () => {
+        throw new Error(`${name} is never called in these runs`);
+      },
+    }),
+  );
+
+function build(run: RunId) {
+  let issued: string | undefined;
+  const tool = defineTool({
+    name: 'weather',
+    description: 'Current weather for a city',
+    inputSchema: { type: 'object', properties: { city: { type: 'string' } } },
+    execute: (_args, ctx) => {
+      issued = ctx.toolCallId;
+      if (run === 'a') return TOOL_RESULT.a.text;
+      if (run === 'b') throw new Error(TOOL_RESULT.b.text);
+      if (run === 'c') {
+        return absent({ what: 'current weather for SF', checked: ['station SFO'], notChecked: ['station OAK'] });
+      }
+      return READING;
+    },
+  });
+  const provider = mock({
+    replies: [
+      { toolCalls: [{ id: 'call-1', name: 'weather', args: { city: 'SF' } }] },
+      { content: fieldRun(run) ? FIELD_ANSWER[run] : ANSWER },
+    ],
+  });
+  const builder = otherTools().reduce((agent, other) => agent.tool(other), Agent.create({ provider, model: 'mock' }).tool(tool));
+  if (!fieldRun(run)) return builder.answerLayer({ standingLine: true }).build();
+
+  /* Declared before the model answers: which fields, what kind, and where the evidence is. */
+  const revision = 'weather-1';
+  const plan = toolFieldVerification({
+    task: 'weather',
+    revision,
+    source: { mode: 'tool', name: 'weather' },
+    fields: FIELDS.map((field) => ({ ...field })),
+    allowed: (id) => issued !== undefined && (id === undefined || id === issued),
+    read: (occurrence) => (occurrence === issued ? { occurrence, revision, values: READING } : undefined),
+  });
+  return builder
+    .outputSchema({
+      parse(value) {
+        const { city, tempF } = value as { city?: unknown; tempF?: unknown };
+        if (typeof city !== 'string' || typeof tempF !== 'number' || !Number.isFinite(tempF)) {
+          throw new Error('Expected { city, tempF }.');
+        }
+        return { city, tempF };
+      },
+    })
+    .answerVerification({
+      ...plan,
+      /* Enforcement comes from the app's own policy; the field checks alone only observe. */
+      base: {
+        id: APP_CHECK.validator,
+        version: '1',
+        mode: 'enforce',
+        validate: (answer) => ({
+          checks: [
+            {
+              id: APP_CHECK.id,
+              path: '/city',
+              disposition: (answer as { city?: string }).city === READING.city ? 'checked-pass' : 'checked-fail',
+            },
+          ],
+        }),
+      },
+    })
+    /* The standing line would change the bytes the answer checks judged, so the library refuses it here. */
+    .answerLayer()
+    .build();
+}
+
+function planOf(run: RunId, report: Report | undefined): FieldPlan | undefined {
+  if (!fieldRun(run)) return undefined;
+  if (!report) fail('a field run without its answer checks');
+  const app = report.checks.find((row) => row.id === APP_CHECK.id);
+  if (!app) fail('the app’s own check is missing from the report');
+  return {
+    mode: report.mode,
+    appCheck: `${APP_CHECK.id}: ${app.disposition}`,
+    fields: FIELDS.map(({ key, kind }) => {
+      const row = report.checks.find((check) => check.path === `/${key}` && check.id !== APP_CHECK.id);
+      if (!row) fail(`no decision for ${key}`);
+      return {
+        key,
+        kind,
+        algorithm: row.id.slice(row.id.indexOf(':') + 1),
+        decision: row.disposition,
+        reason: row.reason ?? '',
+      };
+    }),
+  };
+}
+
+async function recordOne(run: RunId): Promise<HowRun> {
+  const readList = answerFoldReads({
+    tools: true,
+    evidenceGate: false,
+    answerValidation: fieldRun(run),
+    inputs: false,
+    toolMiddleware: false,
+  });
+  const agent = build(run);
+  const recorder = recordRun(agent);
+  let delivered: string;
+  let withheld = false;
+  try {
+    const result: unknown = await agent.run({ message: QUESTION });
+    /* A typed answer comes back parsed; the page shows it as the JSON it is. */
+    delivered = typeof result === 'string' ? result : JSON.stringify(result);
+  } catch (error) {
+    /* An enforced check that fails withholds the answer: the caller gets this instead. */
+    if (!fieldRun(run)) throw error;
+    delivered = (error as Error).message;
+    withheld = true;
+  }
+  const live = await agent.assessment();
+  /* What a saved file holds: plain JSON, read again with no agent around. */
+  const recording = JSON.parse(JSON.stringify(recorder.toRecording()));
+  recorder.stop();
+  await agent.shutdown?.();
+  const later = assessAnswer(recording);
+  const snapshot = recording.snapshot as {
+    commitLog: Bundle[];
+    sharedState: Record<string, unknown>;
+    subflowResults?: Record<string, { treeContext?: { history?: Bundle[] } }>;
+  };
+  const events = recording.events as RecordedEvent[];
+  const entries = [
+    ...entriesOf(snapshot.commitLog, snapshot.sharedState, readList),
+    ...verifierStepsOf(snapshot.subflowResults ?? {}),
+  ];
+  for (const entry of entries) {
+    if (entry.points && !entries.some((other) => other.id === entry.points)) fail(`${entry.id} points nowhere`);
+  }
+  const flags = readList
+    .filter((key) => key !== 'answerValidation')
+    .filter((key) => key in snapshot.sharedState && !Array.isArray(snapshot.sharedState[key]))
+    .map((key) => [key, JSON.stringify(snapshot.sharedState[key])] as const);
+
+  const answerEvent = events.find(
+    (e) => e.type === 'agentfootprint.stream.llm_end' && e.payload.toolCallCount === 0,
+  );
+  if (!answerEvent) fail('no final model answer in the recording');
+  /* The model's words as call-llm committed them. With answer checks on, the stream holds them back. */
+  const answerText = snapshot.sharedState.llmLatestContent;
+  if (typeof answerText !== 'string' || !answerText) fail('no committed model answer');
+  const heldBack = answerEvent.payload.contentWithheld === true;
+  if (!heldBack && answerEvent.payload.content !== answerText) fail('the streamed answer differs from the committed one');
+  const answerStage = [...snapshot.commitLog].reverse().find((b) => b.trace?.some((t) => t.path === 'llmLatestContent'))?.stageId;
+  if (!answerStage) fail('no stage wrote the model answer');
+  const [deliveredAnswer, standingLine] = delivered.split(SEPARATOR);
+  if (!withheld && deliveredAnswer !== answerText) fail('the delivered answer is not the model’s answer');
+  if (withheld && delivered.includes(answerText)) fail('a withheld answer reached the caller');
+
+  return {
+    id: run,
+    tool: TOOL_RESULT[run],
+    calls: callsOf(events),
+    entries,
+    flags,
+    ...(fieldRun(run) ? { plan: planOf(run, snapshot.sharedState.answerValidation as Report | undefined) } : {}),
+    answer: { text: answerText, stage: answerStage, heldBack },
+    delivered,
+    withheld,
+    standingLine: withheld ? '' : standingLine ?? '',
+    standing: later.standing,
+    ...(later.support ? { support: later.support.kind } : {}),
+    reasons: later.reasons.map(({ reason, witness }) => {
+      const first = witness[0];
+      if (!first) fail(`reason ${reason} has no witness`);
+      return { reason, ...resolveWitness(first as never, entries) };
+    }),
+    checks: later.checked.map(({ check, ran, of }) => ({ check, ran, of })),
+    liveStanding: live?.standing ?? null,
+    account: accountForAnswer(recording).rows.map((row) => ({
+      id: row.id,
+      heading: row.heading.text,
+      lines: row.lines.map((line) => ({
+        text: line.text,
+        source: line.source,
+        status: line.status,
+        item: line.item === true,
+      })),
+    })),
+  };
+}
+
+/** The version of the library that ran, read from the installed package. */
+function libraryVersion(): string {
+  const require = createRequire(import.meta.url);
+  const { version } = require('agentfootprint/package.json') as { version: string };
+  return version;
+}
+
+export async function recordHowItWorks(): Promise<HowItWorksData> {
+  const runs = {} as Record<RunId, HowRun>;
+  for (const run of RUN_IDS) runs[run] = await recordOne(run);
+  return { recordedWith: `agentfootprint ${libraryVersion()}`, question: QUESTION, runs };
+}

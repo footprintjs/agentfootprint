@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "gen:api": "node ../scripts/gen-fumadocs-api.mjs",
+    "gen:how-it-works": "tsx scripts/how-it-works/gen.mts --write",
     "check:api": "node ../scripts/gen-fumadocs-api.mjs && git -C .. diff --exit-code -- docs-next/content/docs/api",
     "check:links": "node ../scripts/check-doc-links.mjs --strict",
     "check:site-budget": "node scripts/check-site-budget.mjs out",
@@ -20,7 +21,7 @@
     "postbuild": "npm run prune:export && node scripts/api-redirects.mjs out",
     "start": "next start",
     "postinstall": "fumadocs-mdx",
-    "check:browser-demos": "tsx --test lib/browser-library-aliases.test.mjs scripts/test/stand-film.test.mts scripts/test/site-samples.test.mts scripts/test/browser-highlighter.test.mts scripts/test/browser-library-aliases.test.mjs scripts/test/answer-check-demo.test.mts scripts/test/demo-package-boundary.test.mjs"
+    "check:browser-demos": "tsx --test lib/browser-library-aliases.test.mjs scripts/test/stand-film.test.mts scripts/test/site-samples.test.mts scripts/test/browser-highlighter.test.mts scripts/test/browser-library-aliases.test.mjs scripts/test/answer-check-demo.test.mts scripts/test/how-it-works.test.mts scripts/test/demo-package-boundary.test.mjs"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.3.1",
@@ -38,11 +39,13 @@
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "tailwindcss": "^4.3.1",
+    "three": "^0.187.0",
     "twoslash": "^0.3.8",
     "typescript": "^6.0.3",
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@types/three": "^0.187.0",
     "tsx": "^4.19.2"
   }
 }

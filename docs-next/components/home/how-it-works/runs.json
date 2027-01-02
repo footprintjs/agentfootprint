@@ -1,0 +1,2016 @@
+{
+  "recordedWith": "agentfootprint 21.8.0",
+  "question": "Weather in SF?",
+  "runs": {
+    "a": {
+      "id": "a",
+      "tool": {
+        "kind": "returned",
+        "text": "SF: sunny, 72F"
+      },
+      "calls": [
+        {
+          "iteration": 1,
+          "instructionsChars": 0,
+          "messages": [
+            {
+              "source": "user",
+              "text": "Weather in SF?"
+            }
+          ],
+          "tools": [
+            "weather",
+            "search",
+            "files",
+            "calendar",
+            "notes"
+          ],
+          "activated": 0
+        },
+        {
+          "iteration": 2,
+          "instructionsChars": 0,
+          "messages": [
+            {
+              "source": "user",
+              "text": "Weather in SF?"
+            },
+            {
+              "source": "assistant",
+              "text": ""
+            },
+            {
+              "source": "tool-result",
+              "text": "SF: sunny, 72F"
+            }
+          ],
+          "tools": [
+            "weather",
+            "search",
+            "files",
+            "calendar",
+            "notes"
+          ],
+          "activated": 0
+        }
+      ],
+      "entries": [
+        {
+          "id": "history[0]",
+          "key": "history",
+          "stage": "seed",
+          "runtimeStageId": "seed#0",
+          "log": "run",
+          "commit": 0,
+          "from": "person",
+          "read": true,
+          "fields": [
+            [
+              "role",
+              "user"
+            ],
+            [
+              "content",
+              "Weather in SF?"
+            ]
+          ]
+        },
+        {
+          "id": "enteredToolCalls[0]",
+          "key": "enteredToolCalls",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "log": "run",
+          "commit": 19,
+          "from": "framework",
+          "read": true,
+          "fields": [
+            [
+              "entered",
+              "true"
+            ]
+          ]
+        },
+        {
+          "id": "settledToolCalls[0]",
+          "key": "settledToolCalls",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "log": "run",
+          "commit": 19,
+          "from": "framework",
+          "read": true,
+          "fields": [
+            [
+              "execution",
+              "returned"
+            ],
+            [
+              "delivery",
+              "native"
+            ]
+          ]
+        },
+        {
+          "id": "history[1]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "log": "run",
+          "commit": 19,
+          "from": "model",
+          "read": true,
+          "fields": [
+            [
+              "role",
+              "assistant"
+            ],
+            [
+              "toolCalls",
+              "weather({\"city\":\"SF\"})"
+            ]
+          ]
+        },
+        {
+          "id": "history[2]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "log": "run",
+          "commit": 19,
+          "from": "tool",
+          "read": true,
+          "fields": [
+            [
+              "role",
+              "tool"
+            ],
+            [
+              "content",
+              "SF: sunny, 72F"
+            ],
+            [
+              "toolName",
+              "weather"
+            ],
+            [
+              "toolResultExecution",
+              "returned"
+            ]
+          ]
+        }
+      ],
+      "flags": [
+        [
+          "turnNumber",
+          "1"
+        ],
+        [
+          "pausedToolCallId",
+          "\"\""
+        ],
+        [
+          "enteredToolCallsComplete",
+          "true"
+        ],
+        [
+          "settledToolCallsComplete",
+          "true"
+        ]
+      ],
+      "answer": {
+        "text": "It is sunny and 72F in SF.",
+        "stage": "call-llm",
+        "heldBack": false
+      },
+      "delivered": "It is sunny and 72F in SF.\n\n---\n\nNot assessed — no check applied to this answer.",
+      "withheld": false,
+      "standingLine": "Not assessed — no check applied to this answer.",
+      "standing": "not-assessed",
+      "reasons": [],
+      "checks": [
+        {
+          "check": "tool-coverage",
+          "ran": 0,
+          "of": 1
+        },
+        {
+          "check": "result-shape",
+          "ran": 0,
+          "of": 1
+        }
+      ],
+      "liveStanding": "not-assessed",
+      "account": [
+        {
+          "id": "asked",
+          "heading": "You asked",
+          "lines": [
+            {
+              "text": "“Weather in SF?”",
+              "source": "person",
+              "status": "recorded",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "understood",
+          "heading": "It understood",
+          "lines": [
+            {
+              "text": "This app does not route questions to skills.",
+              "source": "library",
+              "status": "not-applicable",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "checked",
+          "heading": "It checked",
+          "lines": [
+            {
+              "text": "It ran weather. The tool did not say what it checked.",
+              "source": "library",
+              "status": "recorded",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "not-checked",
+          "heading": "It did not check",
+          "lines": [
+            {
+              "text": "weather did not say what it left unchecked.",
+              "source": "library",
+              "status": "recorded",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "found",
+          "heading": "It found",
+          "lines": [
+            {
+              "text": "weather returned a result.",
+              "source": "library",
+              "status": "recorded",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "how-sure",
+          "heading": "How sure",
+          "lines": [
+            {
+              "text": "Not assessed — this record's committed state holds no verdict the standing can rest on.",
+              "source": "library",
+              "status": "not-applicable",
+              "item": false
+            },
+            {
+              "text": "The library was not set to check the answer's names and numbers.",
+              "source": "library",
+              "status": "not-applicable",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "anything-wrong",
+          "heading": "Anything wrong",
+          "lines": [
+            {
+              "text": "No tool call failed or was refused.",
+              "source": "library",
+              "status": "recorded",
+              "item": false
+            },
+            {
+              "text": "The 1 check this report could run found nothing.",
+              "source": "library",
+              "status": "recorded",
+              "item": false
+            }
+          ]
+        }
+      ]
+    },
+    "b": {
+      "id": "b",
+      "tool": {
+        "kind": "threw",
+        "text": "weather service down"
+      },
+      "calls": [
+        {
+          "iteration": 1,
+          "instructionsChars": 0,
+          "messages": [
+            {
+              "source": "user",
+              "text": "Weather in SF?"
+            }
+          ],
+          "tools": [
+            "weather",
+            "search",
+            "files",
+            "calendar",
+            "notes"
+          ],
+          "activated": 0
+        },
+        {
+          "iteration": 2,
+          "instructionsChars": 0,
+          "messages": [
+            {
+              "source": "user",
+              "text": "Weather in SF?"
+            },
+            {
+              "source": "assistant",
+              "text": ""
+            },
+            {
+              "source": "tool-result",
+              "text": "weather service down"
+            }
+          ],
+          "tools": [
+            "weather",
+            "search",
+            "files",
+            "calendar",
+            "notes"
+          ],
+          "activated": 0
+        }
+      ],
+      "entries": [
+        {
+          "id": "history[0]",
+          "key": "history",
+          "stage": "seed",
+          "runtimeStageId": "seed#0",
+          "log": "run",
+          "commit": 0,
+          "from": "person",
+          "read": true,
+          "fields": [
+            [
+              "role",
+              "user"
+            ],
+            [
+              "content",
+              "Weather in SF?"
+            ]
+          ]
+        },
+        {
+          "id": "enteredToolCalls[0]",
+          "key": "enteredToolCalls",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "log": "run",
+          "commit": 19,
+          "from": "framework",
+          "read": true,
+          "fields": [
+            [
+              "entered",
+              "true"
+            ]
+          ]
+        },
+        {
+          "id": "settledToolCalls[0]",
+          "key": "settledToolCalls",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "log": "run",
+          "commit": 19,
+          "from": "framework",
+          "read": true,
+          "fields": [
+            [
+              "execution",
+              "threw"
+            ],
+            [
+              "outcome",
+              "failed"
+            ],
+            [
+              "failureCategory",
+              "unknown"
+            ]
+          ]
+        },
+        {
+          "id": "history[1]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "log": "run",
+          "commit": 19,
+          "from": "model",
+          "read": true,
+          "fields": [
+            [
+              "role",
+              "assistant"
+            ],
+            [
+              "toolCalls",
+              "weather({\"city\":\"SF\"})"
+            ]
+          ]
+        },
+        {
+          "id": "history[2]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "log": "run",
+          "commit": 19,
+          "from": "tool",
+          "read": true,
+          "fields": [
+            [
+              "role",
+              "tool"
+            ],
+            [
+              "content",
+              "weather service down"
+            ],
+            [
+              "toolName",
+              "weather"
+            ],
+            [
+              "toolResultExecution",
+              "threw"
+            ],
+            [
+              "toolFailureCategory",
+              "unknown"
+            ],
+            [
+              "outcome",
+              "failed"
+            ]
+          ]
+        }
+      ],
+      "flags": [
+        [
+          "turnNumber",
+          "1"
+        ],
+        [
+          "pausedToolCallId",
+          "\"\""
+        ],
+        [
+          "enteredToolCallsComplete",
+          "true"
+        ],
+        [
+          "settledToolCallsComplete",
+          "true"
+        ]
+      ],
+      "answer": {
+        "text": "It is sunny and 72F in SF.",
+        "stage": "call-llm",
+        "heldBack": false
+      },
+      "delivered": "It is sunny and 72F in SF.\n\n---\n\nNot sure — a call failed.",
+      "withheld": false,
+      "standingLine": "Not sure — a call failed.",
+      "standing": "not-sure",
+      "reasons": [
+        {
+          "reason": "call-not-completed",
+          "entry": "history[2]",
+          "path": "/outcome"
+        }
+      ],
+      "checks": [
+        {
+          "check": "tool-coverage",
+          "ran": 0,
+          "of": 1
+        },
+        {
+          "check": "result-shape",
+          "ran": 0,
+          "of": 1
+        }
+      ],
+      "liveStanding": "not-sure",
+      "account": [
+        {
+          "id": "asked",
+          "heading": "You asked",
+          "lines": [
+            {
+              "text": "“Weather in SF?”",
+              "source": "person",
+              "status": "recorded",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "understood",
+          "heading": "It understood",
+          "lines": [
+            {
+              "text": "This app does not route questions to skills.",
+              "source": "library",
+              "status": "not-applicable",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "checked",
+          "heading": "It checked",
+          "lines": [
+            {
+              "text": "It ran weather, and the tool reported an error.",
+              "source": "library",
+              "status": "recorded",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "not-checked",
+          "heading": "It did not check",
+          "lines": [
+            {
+              "text": "Nothing to report: no tool call returned a result in this record.",
+              "source": "library",
+              "status": "not-applicable",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "found",
+          "heading": "It found",
+          "lines": [
+            {
+              "text": "weather returned an error, not a result.",
+              "source": "library",
+              "status": "recorded",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "how-sure",
+          "heading": "How sure",
+          "lines": [
+            {
+              "text": "Not sure — the record holds 1 reason this answer may not stand:",
+              "source": "library",
+              "status": "recorded",
+              "item": false
+            },
+            {
+              "text": "1 call failed.",
+              "source": "library",
+              "status": "recorded",
+              "item": true
+            },
+            {
+              "text": "The library was not set to check the answer's names and numbers.",
+              "source": "library",
+              "status": "not-applicable",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "anything-wrong",
+          "heading": "Anything wrong",
+          "lines": [
+            {
+              "text": "1 tool call did not run cleanly: 1 failed, 0 not executed, 0 refused by a rule, 0 declined by a person, 0 not run.",
+              "source": "library",
+              "status": "recorded",
+              "item": false
+            },
+            {
+              "text": "None of the checks this report looks for applies to this answer.",
+              "source": "library",
+              "status": "not-applicable",
+              "item": false
+            }
+          ]
+        }
+      ]
+    },
+    "c": {
+      "id": "c",
+      "tool": {
+        "kind": "absent",
+        "text": "checked station SFO; did not check station OAK"
+      },
+      "calls": [
+        {
+          "iteration": 1,
+          "instructionsChars": 0,
+          "messages": [
+            {
+              "source": "user",
+              "text": "Weather in SF?"
+            }
+          ],
+          "tools": [
+            "weather",
+            "search",
+            "files",
+            "calendar",
+            "notes"
+          ],
+          "activated": 0
+        },
+        {
+          "iteration": 2,
+          "instructionsChars": 0,
+          "messages": [
+            {
+              "source": "user",
+              "text": "Weather in SF?"
+            },
+            {
+              "source": "assistant",
+              "text": ""
+            },
+            {
+              "source": "tool-result",
+              "text": "{\"af_absent\":true,\"outcome\":\"nothing_found\",\"looked_for\":\"current weather for S…"
+            }
+          ],
+          "tools": [
+            "weather",
+            "search",
+            "files",
+            "calendar",
+            "notes"
+          ],
+          "activated": 0
+        }
+      ],
+      "entries": [
+        {
+          "id": "history[0]",
+          "key": "history",
+          "stage": "seed",
+          "runtimeStageId": "seed#0",
+          "log": "run",
+          "commit": 0,
+          "from": "person",
+          "read": true,
+          "fields": [
+            [
+              "role",
+              "user"
+            ],
+            [
+              "content",
+              "Weather in SF?"
+            ]
+          ]
+        },
+        {
+          "id": "enteredToolCalls[0]",
+          "key": "enteredToolCalls",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "log": "run",
+          "commit": 19,
+          "from": "framework",
+          "read": true,
+          "fields": [
+            [
+              "entered",
+              "true"
+            ]
+          ]
+        },
+        {
+          "id": "coverageDeclared[0]",
+          "key": "coverageDeclared",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "log": "run",
+          "commit": 19,
+          "from": "tool-declaration",
+          "read": true,
+          "fields": [
+            [
+              "kind",
+              "absence"
+            ],
+            [
+              "toolName",
+              "weather"
+            ],
+            [
+              "lookedFor",
+              "current weather for SF"
+            ],
+            [
+              "checked",
+              "station SFO"
+            ],
+            [
+              "notChecked",
+              "station OAK"
+            ]
+          ]
+        },
+        {
+          "id": "settledToolCalls[0]",
+          "key": "settledToolCalls",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "log": "run",
+          "commit": 19,
+          "from": "framework",
+          "read": true,
+          "fields": [
+            [
+              "execution",
+              "returned"
+            ],
+            [
+              "delivery",
+              "native"
+            ],
+            [
+              "empty",
+              "declared-absent"
+            ],
+            [
+              "gap",
+              "true"
+            ]
+          ]
+        },
+        {
+          "id": "history[1]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "log": "run",
+          "commit": 19,
+          "from": "model",
+          "read": true,
+          "fields": [
+            [
+              "role",
+              "assistant"
+            ],
+            [
+              "toolCalls",
+              "weather({\"city\":\"SF\"})"
+            ]
+          ]
+        },
+        {
+          "id": "history[2]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "log": "run",
+          "commit": 19,
+          "from": "tool",
+          "read": true,
+          "fields": [
+            [
+              "role",
+              "tool"
+            ],
+            [
+              "content",
+              "{\"af_absent\":true,\"outcome\":\"nothing_found\",\"looked_for\":\"current weather for SF\",\"checked\":[{\"what\":\"station SFO\"}],\"n…"
+            ],
+            [
+              "toolName",
+              "weather"
+            ],
+            [
+              "toolResultExecution",
+              "returned"
+            ]
+          ]
+        }
+      ],
+      "flags": [
+        [
+          "turnNumber",
+          "1"
+        ],
+        [
+          "pausedToolCallId",
+          "\"\""
+        ],
+        [
+          "enteredToolCallsComplete",
+          "true"
+        ],
+        [
+          "settledToolCallsComplete",
+          "true"
+        ]
+      ],
+      "answer": {
+        "text": "It is sunny and 72F in SF.",
+        "stage": "call-llm",
+        "heldBack": false
+      },
+      "delivered": "It is sunny and 72F in SF.\n\n---\n\nNot sure — a tool said there is ground it did not check or cannot cover (did not check “station OAK”); a tool said nothing matched.",
+      "withheld": false,
+      "standingLine": "Not sure — a tool said there is ground it did not check or cannot cover (did not check “station OAK”); a tool said nothing matched.",
+      "standing": "not-sure",
+      "reasons": [
+        {
+          "reason": "coverage-gap",
+          "entry": "coverageDeclared[0]",
+          "path": "/kind"
+        },
+        {
+          "reason": "declared-absent",
+          "entry": "coverageDeclared[0]",
+          "path": "/kind"
+        }
+      ],
+      "checks": [
+        {
+          "check": "tool-coverage",
+          "ran": 1,
+          "of": 1
+        },
+        {
+          "check": "result-shape",
+          "ran": 1,
+          "of": 1
+        }
+      ],
+      "liveStanding": "not-sure",
+      "account": [
+        {
+          "id": "asked",
+          "heading": "You asked",
+          "lines": [
+            {
+              "text": "“Weather in SF?”",
+              "source": "person",
+              "status": "recorded",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "understood",
+          "heading": "It understood",
+          "lines": [
+            {
+              "text": "This app does not route questions to skills.",
+              "source": "library",
+              "status": "not-applicable",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "checked",
+          "heading": "It checked",
+          "lines": [
+            {
+              "text": "weather says it checked:",
+              "source": "tool:weather",
+              "status": "recorded",
+              "item": false
+            },
+            {
+              "text": "station SFO",
+              "source": "tool:weather",
+              "status": "recorded",
+              "item": true
+            }
+          ]
+        },
+        {
+          "id": "not-checked",
+          "heading": "It did not check",
+          "lines": [
+            {
+              "text": "weather says it did not check:",
+              "source": "tool:weather",
+              "status": "recorded",
+              "item": false
+            },
+            {
+              "text": "station OAK",
+              "source": "tool:weather",
+              "status": "recorded",
+              "item": true
+            }
+          ]
+        },
+        {
+          "id": "found",
+          "heading": "It found",
+          "lines": [
+            {
+              "text": "weather looked for current weather for SF and reported no matching results.",
+              "source": "tool:weather",
+              "status": "recorded",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "how-sure",
+          "heading": "How sure",
+          "lines": [
+            {
+              "text": "Not sure — the record holds 2 reasons this answer may not stand:",
+              "source": "library",
+              "status": "recorded",
+              "item": false
+            },
+            {
+              "text": "1 call declared ground it did not check or can never cover.",
+              "source": "library",
+              "status": "recorded",
+              "item": true
+            },
+            {
+              "text": "1 call declared that nothing matched.",
+              "source": "library",
+              "status": "recorded",
+              "item": true
+            },
+            {
+              "text": "The library was not set to check the answer's names and numbers.",
+              "source": "library",
+              "status": "not-applicable",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "anything-wrong",
+          "heading": "Anything wrong",
+          "lines": [
+            {
+              "text": "No tool call failed or was refused.",
+              "source": "library",
+              "status": "recorded",
+              "item": false
+            },
+            {
+              "text": "The 1 check this report could run found nothing.",
+              "source": "library",
+              "status": "recorded",
+              "item": false
+            },
+            {
+              "text": "1 of the 2 checks could not be run on this record.",
+              "source": "library",
+              "status": "not-recorded",
+              "item": false
+            },
+            {
+              "text": "It cannot be told whether weather checked that the thing asked about exists: its not-checked items do not say what kind they are.",
+              "source": "library",
+              "status": "not-recorded",
+              "item": true
+            }
+          ]
+        }
+      ]
+    },
+    "d": {
+      "id": "d",
+      "tool": {
+        "kind": "returned",
+        "text": "{\"city\":\"SF\",\"tempF\":72}"
+      },
+      "calls": [
+        {
+          "iteration": 1,
+          "instructionsChars": 116,
+          "messages": [
+            {
+              "source": "user",
+              "text": "Weather in SF?"
+            }
+          ],
+          "tools": [
+            "weather",
+            "search",
+            "files",
+            "calendar",
+            "notes"
+          ],
+          "activated": 1
+        },
+        {
+          "iteration": 2,
+          "instructionsChars": 116,
+          "messages": [
+            {
+              "source": "user",
+              "text": "Weather in SF?"
+            },
+            {
+              "source": "assistant",
+              "text": ""
+            },
+            {
+              "source": "tool-result",
+              "text": "{\"city\":\"SF\",\"tempF\":72}"
+            }
+          ],
+          "tools": [
+            "weather",
+            "search",
+            "files",
+            "calendar",
+            "notes"
+          ],
+          "activated": 1
+        }
+      ],
+      "entries": [
+        {
+          "id": "verificationPlanPin",
+          "key": "verificationPlanPin",
+          "stage": "seed",
+          "runtimeStageId": "seed#0",
+          "log": "run",
+          "commit": 0,
+          "from": "app",
+          "read": false,
+          "fields": [
+            [
+              "digest",
+              "2e860c98c69a2b656…"
+            ]
+          ]
+        },
+        {
+          "id": "history[0]",
+          "key": "history",
+          "stage": "seed",
+          "runtimeStageId": "seed#0",
+          "log": "run",
+          "commit": 0,
+          "from": "person",
+          "read": true,
+          "fields": [
+            [
+              "role",
+              "user"
+            ],
+            [
+              "content",
+              "Weather in SF?"
+            ]
+          ]
+        },
+        {
+          "id": "enteredToolCalls[0]",
+          "key": "enteredToolCalls",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "log": "run",
+          "commit": 19,
+          "from": "framework",
+          "read": true,
+          "fields": [
+            [
+              "entered",
+              "true"
+            ]
+          ]
+        },
+        {
+          "id": "settledToolCalls[0]",
+          "key": "settledToolCalls",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "log": "run",
+          "commit": 19,
+          "from": "framework",
+          "read": true,
+          "fields": [
+            [
+              "execution",
+              "returned"
+            ],
+            [
+              "delivery",
+              "native"
+            ]
+          ]
+        },
+        {
+          "id": "history[1]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "log": "run",
+          "commit": 19,
+          "from": "model",
+          "read": true,
+          "fields": [
+            [
+              "role",
+              "assistant"
+            ],
+            [
+              "toolCalls",
+              "weather({\"city\":\"SF\"})"
+            ]
+          ]
+        },
+        {
+          "id": "history[2]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "log": "run",
+          "commit": 19,
+          "from": "tool",
+          "read": true,
+          "fields": [
+            [
+              "role",
+              "tool"
+            ],
+            [
+              "content",
+              "{\"city\":\"SF\",\"tempF\":72}"
+            ],
+            [
+              "toolName",
+              "weather"
+            ],
+            [
+              "toolResultExecution",
+              "returned"
+            ]
+          ]
+        },
+        {
+          "id": "answerValidation",
+          "key": "answerValidation",
+          "stage": "sf-route",
+          "runtimeStageId": "sf-route#43",
+          "log": "run",
+          "commit": 37,
+          "from": "framework",
+          "read": true,
+          "fields": [
+            [
+              "mode",
+              "enforce"
+            ],
+            [
+              "status",
+              "passed"
+            ],
+            [
+              "checked",
+              "3"
+            ],
+            [
+              "failed",
+              "0"
+            ],
+            [
+              "unreachable",
+              "0"
+            ]
+          ]
+        },
+        {
+          "id": "answerValidation.checks[0]",
+          "key": "answerValidation",
+          "stage": "sf-route",
+          "runtimeStageId": "sf-route#43",
+          "log": "run",
+          "commit": 37,
+          "from": "app",
+          "read": true,
+          "fields": [
+            [
+              "id",
+              "weather-app:city-asked"
+            ],
+            [
+              "disposition",
+              "checked-pass"
+            ],
+            [
+              "path",
+              "/city"
+            ]
+          ]
+        },
+        {
+          "id": "answerValidation.checks[1]",
+          "key": "answerValidation",
+          "stage": "sf-route",
+          "runtimeStageId": "sf-route#43",
+          "log": "run",
+          "commit": 37,
+          "from": "verifier",
+          "read": true,
+          "fields": [
+            [
+              "id",
+              "city:tool-text@1"
+            ],
+            [
+              "disposition",
+              "checked-pass"
+            ],
+            [
+              "reason",
+              "matches-read"
+            ],
+            [
+              "path",
+              "/city"
+            ]
+          ]
+        },
+        {
+          "id": "answerValidation.checks[2]",
+          "key": "answerValidation",
+          "stage": "sf-route",
+          "runtimeStageId": "sf-route#43",
+          "log": "run",
+          "commit": 37,
+          "from": "verifier",
+          "read": true,
+          "fields": [
+            [
+              "id",
+              "tempF:tool-measurement@1"
+            ],
+            [
+              "disposition",
+              "checked-pass"
+            ],
+            [
+              "reason",
+              "matches-read"
+            ],
+            [
+              "path",
+              "/tempF"
+            ]
+          ]
+        },
+        {
+          "id": "stand-verifier-1",
+          "key": "standVerifierDecision",
+          "stage": "stand-verifier-1",
+          "runtimeStageId": "final/stand-verifier-1#45",
+          "log": "final",
+          "commit": 1,
+          "from": "framework",
+          "read": false,
+          "fields": [
+            [
+              "slot",
+              "1"
+            ],
+            [
+              "checkIndex",
+              "1"
+            ]
+          ],
+          "points": "answerValidation.checks[1]"
+        },
+        {
+          "id": "stand-verifier-2",
+          "key": "standVerifierDecision",
+          "stage": "stand-verifier-2",
+          "runtimeStageId": "final/stand-verifier-2#46",
+          "log": "final",
+          "commit": 2,
+          "from": "framework",
+          "read": false,
+          "fields": [
+            [
+              "slot",
+              "2"
+            ],
+            [
+              "checkIndex",
+              "2"
+            ]
+          ],
+          "points": "answerValidation.checks[2]"
+        }
+      ],
+      "flags": [
+        [
+          "turnNumber",
+          "1"
+        ],
+        [
+          "pausedToolCallId",
+          "\"\""
+        ],
+        [
+          "enteredToolCallsComplete",
+          "true"
+        ],
+        [
+          "settledToolCallsComplete",
+          "true"
+        ]
+      ],
+      "plan": {
+        "mode": "enforce",
+        "appCheck": "weather-app:city-asked: checked-pass",
+        "fields": [
+          {
+            "key": "city",
+            "kind": "text",
+            "algorithm": "tool-text@1",
+            "decision": "checked-pass",
+            "reason": "matches-read"
+          },
+          {
+            "key": "tempF",
+            "kind": "measurement",
+            "algorithm": "tool-measurement@1",
+            "decision": "checked-pass",
+            "reason": "matches-read"
+          }
+        ]
+      },
+      "answer": {
+        "text": "{\"city\":\"SF\",\"tempF\":72}",
+        "stage": "call-llm",
+        "heldBack": true
+      },
+      "delivered": "{\"city\":\"SF\",\"tempF\":72}",
+      "withheld": false,
+      "standingLine": "",
+      "standing": "known",
+      "support": "answer-validation",
+      "reasons": [],
+      "checks": [
+        {
+          "check": "tool-coverage",
+          "ran": 0,
+          "of": 1
+        },
+        {
+          "check": "result-shape",
+          "ran": 0,
+          "of": 1
+        },
+        {
+          "check": "answer-checks",
+          "ran": 1,
+          "of": 1
+        }
+      ],
+      "liveStanding": "known",
+      "account": [
+        {
+          "id": "asked",
+          "heading": "You asked",
+          "lines": [
+            {
+              "text": "“Weather in SF?”",
+              "source": "person",
+              "status": "recorded",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "understood",
+          "heading": "It understood",
+          "lines": [
+            {
+              "text": "This app does not route questions to skills.",
+              "source": "library",
+              "status": "not-applicable",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "checked",
+          "heading": "It checked",
+          "lines": [
+            {
+              "text": "It ran weather. The tool did not say what it checked.",
+              "source": "library",
+              "status": "recorded",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "not-checked",
+          "heading": "It did not check",
+          "lines": [
+            {
+              "text": "weather did not say what it left unchecked.",
+              "source": "library",
+              "status": "recorded",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "found",
+          "heading": "It found",
+          "lines": [
+            {
+              "text": "weather returned a result.",
+              "source": "library",
+              "status": "recorded",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "how-sure",
+          "heading": "How sure",
+          "lines": [
+            {
+              "text": "Known — the app's answer checks passed this exact answer.",
+              "source": "library",
+              "status": "recorded",
+              "item": false
+            },
+            {
+              "text": "The library was not set to check the answer's names and numbers.",
+              "source": "library",
+              "status": "not-applicable",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "anything-wrong",
+          "heading": "Anything wrong",
+          "lines": [
+            {
+              "text": "No tool call failed or was refused.",
+              "source": "library",
+              "status": "recorded",
+              "item": false
+            },
+            {
+              "text": "None of the checks this report looks for could be run on this record.",
+              "source": "library",
+              "status": "not-recorded",
+              "item": false
+            },
+            {
+              "text": "It cannot be told whether the result of weather was empty: its shape is not declared.",
+              "source": "library",
+              "status": "not-recorded",
+              "item": true
+            }
+          ]
+        }
+      ]
+    },
+    "e": {
+      "id": "e",
+      "tool": {
+        "kind": "returned",
+        "text": "{\"city\":\"SF\",\"tempF\":72}"
+      },
+      "calls": [
+        {
+          "iteration": 1,
+          "instructionsChars": 116,
+          "messages": [
+            {
+              "source": "user",
+              "text": "Weather in SF?"
+            }
+          ],
+          "tools": [
+            "weather",
+            "search",
+            "files",
+            "calendar",
+            "notes"
+          ],
+          "activated": 1
+        },
+        {
+          "iteration": 2,
+          "instructionsChars": 116,
+          "messages": [
+            {
+              "source": "user",
+              "text": "Weather in SF?"
+            },
+            {
+              "source": "assistant",
+              "text": ""
+            },
+            {
+              "source": "tool-result",
+              "text": "{\"city\":\"SF\",\"tempF\":72}"
+            }
+          ],
+          "tools": [
+            "weather",
+            "search",
+            "files",
+            "calendar",
+            "notes"
+          ],
+          "activated": 1
+        }
+      ],
+      "entries": [
+        {
+          "id": "verificationPlanPin",
+          "key": "verificationPlanPin",
+          "stage": "seed",
+          "runtimeStageId": "seed#0",
+          "log": "run",
+          "commit": 0,
+          "from": "app",
+          "read": false,
+          "fields": [
+            [
+              "digest",
+              "2e860c98c69a2b656…"
+            ]
+          ]
+        },
+        {
+          "id": "history[0]",
+          "key": "history",
+          "stage": "seed",
+          "runtimeStageId": "seed#0",
+          "log": "run",
+          "commit": 0,
+          "from": "person",
+          "read": true,
+          "fields": [
+            [
+              "role",
+              "user"
+            ],
+            [
+              "content",
+              "Weather in SF?"
+            ]
+          ]
+        },
+        {
+          "id": "enteredToolCalls[0]",
+          "key": "enteredToolCalls",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "log": "run",
+          "commit": 19,
+          "from": "framework",
+          "read": true,
+          "fields": [
+            [
+              "entered",
+              "true"
+            ]
+          ]
+        },
+        {
+          "id": "settledToolCalls[0]",
+          "key": "settledToolCalls",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "log": "run",
+          "commit": 19,
+          "from": "framework",
+          "read": true,
+          "fields": [
+            [
+              "execution",
+              "returned"
+            ],
+            [
+              "delivery",
+              "native"
+            ]
+          ]
+        },
+        {
+          "id": "history[1]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "log": "run",
+          "commit": 19,
+          "from": "model",
+          "read": true,
+          "fields": [
+            [
+              "role",
+              "assistant"
+            ],
+            [
+              "toolCalls",
+              "weather({\"city\":\"SF\"})"
+            ]
+          ]
+        },
+        {
+          "id": "history[2]",
+          "key": "history",
+          "stage": "tool-calls",
+          "runtimeStageId": "tool-calls#22",
+          "log": "run",
+          "commit": 19,
+          "from": "tool",
+          "read": true,
+          "fields": [
+            [
+              "role",
+              "tool"
+            ],
+            [
+              "content",
+              "{\"city\":\"SF\",\"tempF\":72}"
+            ],
+            [
+              "toolName",
+              "weather"
+            ],
+            [
+              "toolResultExecution",
+              "returned"
+            ]
+          ]
+        },
+        {
+          "id": "answerValidation",
+          "key": "answerValidation",
+          "stage": "sf-route",
+          "runtimeStageId": "sf-route#43",
+          "log": "run",
+          "commit": 37,
+          "from": "framework",
+          "read": true,
+          "fields": [
+            [
+              "mode",
+              "enforce"
+            ],
+            [
+              "status",
+              "failed"
+            ],
+            [
+              "checked",
+              "3"
+            ],
+            [
+              "failed",
+              "1"
+            ],
+            [
+              "unreachable",
+              "0"
+            ]
+          ]
+        },
+        {
+          "id": "answerValidation.checks[0]",
+          "key": "answerValidation",
+          "stage": "sf-route",
+          "runtimeStageId": "sf-route#43",
+          "log": "run",
+          "commit": 37,
+          "from": "app",
+          "read": true,
+          "fields": [
+            [
+              "id",
+              "weather-app:city-asked"
+            ],
+            [
+              "disposition",
+              "checked-pass"
+            ],
+            [
+              "path",
+              "/city"
+            ]
+          ]
+        },
+        {
+          "id": "answerValidation.checks[1]",
+          "key": "answerValidation",
+          "stage": "sf-route",
+          "runtimeStageId": "sf-route#43",
+          "log": "run",
+          "commit": 37,
+          "from": "verifier",
+          "read": true,
+          "fields": [
+            [
+              "id",
+              "city:tool-text@1"
+            ],
+            [
+              "disposition",
+              "checked-pass"
+            ],
+            [
+              "reason",
+              "matches-read"
+            ],
+            [
+              "path",
+              "/city"
+            ]
+          ]
+        },
+        {
+          "id": "answerValidation.checks[2]",
+          "key": "answerValidation",
+          "stage": "sf-route",
+          "runtimeStageId": "sf-route#43",
+          "log": "run",
+          "commit": 37,
+          "from": "verifier",
+          "read": true,
+          "fields": [
+            [
+              "id",
+              "tempF:tool-measurement@1"
+            ],
+            [
+              "disposition",
+              "checked-fail"
+            ],
+            [
+              "reason",
+              "differs-from-read"
+            ],
+            [
+              "path",
+              "/tempF"
+            ]
+          ]
+        },
+        {
+          "id": "stand-verifier-1",
+          "key": "standVerifierDecision",
+          "stage": "stand-verifier-1",
+          "runtimeStageId": "final/stand-verifier-1#45",
+          "log": "final",
+          "commit": 1,
+          "from": "framework",
+          "read": false,
+          "fields": [
+            [
+              "slot",
+              "1"
+            ],
+            [
+              "checkIndex",
+              "1"
+            ]
+          ],
+          "points": "answerValidation.checks[1]"
+        },
+        {
+          "id": "stand-verifier-2",
+          "key": "standVerifierDecision",
+          "stage": "stand-verifier-2",
+          "runtimeStageId": "final/stand-verifier-2#46",
+          "log": "final",
+          "commit": 2,
+          "from": "framework",
+          "read": false,
+          "fields": [
+            [
+              "slot",
+              "2"
+            ],
+            [
+              "checkIndex",
+              "2"
+            ]
+          ],
+          "points": "answerValidation.checks[2]"
+        }
+      ],
+      "flags": [
+        [
+          "turnNumber",
+          "1"
+        ],
+        [
+          "pausedToolCallId",
+          "\"\""
+        ],
+        [
+          "enteredToolCallsComplete",
+          "true"
+        ],
+        [
+          "settledToolCallsComplete",
+          "true"
+        ]
+      ],
+      "plan": {
+        "mode": "enforce",
+        "appCheck": "weather-app:city-asked: checked-pass",
+        "fields": [
+          {
+            "key": "city",
+            "kind": "text",
+            "algorithm": "tool-text@1",
+            "decision": "checked-pass",
+            "reason": "matches-read"
+          },
+          {
+            "key": "tempF",
+            "kind": "measurement",
+            "algorithm": "tool-measurement@1",
+            "decision": "checked-fail",
+            "reason": "differs-from-read"
+          }
+        ]
+      },
+      "answer": {
+        "text": "{\"city\":\"SF\",\"tempF\":75}",
+        "stage": "call-llm",
+        "heldBack": true
+      },
+      "delivered": "The answer was withheld: answer validation 'weather-app' did not pass (failed).",
+      "withheld": true,
+      "standingLine": "",
+      "standing": "not-sure",
+      "reasons": [
+        {
+          "reason": "answer-check-failed",
+          "entry": "answerValidation",
+          "path": "/status"
+        }
+      ],
+      "checks": [
+        {
+          "check": "tool-coverage",
+          "ran": 0,
+          "of": 1
+        },
+        {
+          "check": "result-shape",
+          "ran": 0,
+          "of": 1
+        },
+        {
+          "check": "answer-checks",
+          "ran": 1,
+          "of": 1
+        }
+      ],
+      "liveStanding": null,
+      "account": [
+        {
+          "id": "asked",
+          "heading": "You asked",
+          "lines": [
+            {
+              "text": "“Weather in SF?”",
+              "source": "person",
+              "status": "recorded",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "understood",
+          "heading": "It understood",
+          "lines": [
+            {
+              "text": "This app does not route questions to skills.",
+              "source": "library",
+              "status": "not-applicable",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "checked",
+          "heading": "It checked",
+          "lines": [
+            {
+              "text": "It ran weather. The tool did not say what it checked.",
+              "source": "library",
+              "status": "recorded",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "not-checked",
+          "heading": "It did not check",
+          "lines": [
+            {
+              "text": "weather did not say what it left unchecked.",
+              "source": "library",
+              "status": "recorded",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "found",
+          "heading": "It found",
+          "lines": [
+            {
+              "text": "weather returned a result.",
+              "source": "library",
+              "status": "recorded",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "how-sure",
+          "heading": "How sure",
+          "lines": [
+            {
+              "text": "How sure cannot be told: this record does not show the run giving an answer.",
+              "source": "library",
+              "status": "not-recorded",
+              "item": false
+            },
+            {
+              "text": "The library was not set to check the answer's names and numbers.",
+              "source": "library",
+              "status": "not-applicable",
+              "item": false
+            }
+          ]
+        },
+        {
+          "id": "anything-wrong",
+          "heading": "Anything wrong",
+          "lines": [
+            {
+              "text": "No tool call failed or was refused.",
+              "source": "library",
+              "status": "recorded",
+              "item": false
+            },
+            {
+              "text": "None of the checks this report looks for could be run on this record.",
+              "source": "library",
+              "status": "not-recorded",
+              "item": false
+            },
+            {
+              "text": "It cannot be told whether the result of weather was empty: its shape is not declared.",
+              "source": "library",
+              "status": "not-recorded",
+              "item": true
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
