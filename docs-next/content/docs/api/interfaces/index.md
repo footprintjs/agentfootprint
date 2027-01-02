@@ -2,7 +2,7 @@
 title: Interfaces
 ---
 
-483 exported from `agentfootprint`.
+484 exported from `agentfootprint`.
 
 [Scope event payloads](/docs/api/interfaces/scope-events) · [Flow event payloads](/docs/api/interfaces/flow-events)
 
@@ -184,6 +184,7 @@ title: Interfaces
 - [`FindingReviewRecord`](/docs/api/interfaces/FindingReviewRecord)
 - [`FindingsDeclaration`](/docs/api/interfaces/FindingsDeclaration)
 - [`FlowBreakEvent`](/docs/api/interfaces/flow-events#interface-flowbreakevent)
+- [`FlowchartAsRunnerOptions`](/docs/api/interfaces/FlowchartAsRunnerOptions)
 - [`FlowchartAsToolOptions`](/docs/api/interfaces/FlowchartAsToolOptions)
 - [`FlowchartHandle`](/docs/api/interfaces/FlowchartHandle)
 - [`FlowchartOptions`](/docs/api/interfaces/FlowchartOptions)

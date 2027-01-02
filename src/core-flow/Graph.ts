@@ -110,6 +110,7 @@
  * ```
  */
 
+import { declareSetup } from '../core/outerRun.js';
 import { assertUnreservedSubflowSegment } from '../lib/conventions.js';
 import {
   flowChart,
@@ -420,9 +421,8 @@ export class Graph extends RunnerBase<GraphInput, GraphOutput, GraphRunValues> {
       opts.nodes.map((n) => n.runner),
     );
 
-    // It hands the run it serves to its members (`core/memberRun.ts`).
     readsParentRun(this);
-    // Eager chart construction — see `RunnerBase.initChart` JSDoc.
+    declareSetup(this, { graph: opts });
     this.initChart(() => this.buildChart(), {
       runnerId: this.id,
       compositionPath: [`Graph:${this.id}`],

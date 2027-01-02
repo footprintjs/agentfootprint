@@ -5,6 +5,10 @@ type AgentConstructorInputs = Parameters<typeof configureAgent> extends [
 ]
   ? Inputs
   : never;
+import { isFlowchartMemory } from '../../../../memory/flowchart/definition.js';
+import { declareSetup } from '../../../outerRun.js';
+import { modelSources } from '../integrity/owner.js';
+import { configuredModel } from '../../runManifest.js';
 import { ValidationPrecheck } from '../../stages/validationCandidate.js';
 import { openServedRun } from '../../../../answer-validation/verification/fields/live.js';
 import { configureAgent } from '../configuration/configure.js';
@@ -54,6 +58,11 @@ export function initializeAgent(
     };
   });
   configureAgent(this.configuration, this.runner, ...args);
+  declareSetup(this.runner, {
+    agent: true,
+    custom: this.configuration.memories.some(isFlowchartMemory),
+    model: () => configuredModel(modelSources(this.configuration)),
+  });
 
   // Build the chart once. Private executable tool catalogs and their domain
   // handlers are initialized in the actual native component, shared with

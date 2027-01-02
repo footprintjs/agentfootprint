@@ -6,7 +6,7 @@ title: UntilGuard
 
 > **UntilGuard** = (`ctx`) => `boolean`
 
-Defined in: [src/core-flow/Loop.ts:101](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L101)
+Defined in: [src/core-flow/Loop.ts:102](https://github.com/footprintjs/agentfootprint/blob/main/src/core-flow/Loop.ts#L102)
 
 Predicate evaluated AFTER each body iteration. Return true to exit the loop.
 

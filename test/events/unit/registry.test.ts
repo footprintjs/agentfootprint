@@ -259,7 +259,8 @@ describe('event registry — names + exhaustiveness', () => {
     // +1 context.recorded: explicit opt-in complete logical-call context.
     // +1 skill.step_held: a step's tool declared failure or unfinished work.
     // +1 memory.write_outcome: acknowledgment of a settled host reply per writer.
-    expect(ALL_EVENT_TYPES.length).toBe(135);
+    // +1 runner.outcome: one public result per outer non-Agent leg.
+    expect(ALL_EVENT_TYPES.length).toBe(136);
   });
 
   it('every entry in ALL_EVENT_TYPES is a key of AgentfootprintEventMap', () => {

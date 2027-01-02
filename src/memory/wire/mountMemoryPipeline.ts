@@ -34,6 +34,8 @@
  *     — memory isn't tied to Agent conceptually.
  */
 import type { FlowChartBuilder, NativeMappingBinding } from 'footprintjs';
+import { ArrayMergeMode } from 'footprintjs/advanced';
+import { handoverCount } from '../flowchart/handover.js';
 import type { MemoryPipeline } from '../pipeline/types.js';
 
 /**
@@ -155,6 +157,15 @@ export function mountMemoryRead<ParentState>(
   builder: FlowChartBuilder<ParentState>,
   config: MountMemoryPipelineConfig<ParentState>,
 ): FlowChartBuilder<ParentState> {
+  return mountDefinitionRead(builder, config);
+}
+
+/** @internal The checked handover belongs only to caller-built memories. */
+export function mountDefinitionRead<ParentState>(
+  builder: FlowChartBuilder<ParentState>,
+  config: MountMemoryPipelineConfig<ParentState>,
+  checkedId?: string,
+): FlowChartBuilder<ParentState> {
   const identityKey = config.identityKey ?? DEFAULTS.identityKey;
   const turnNumberKey = config.turnNumberKey ?? DEFAULTS.turnNumberKey;
   const contextTokensKey = config.contextTokensKey ?? DEFAULTS.contextTokensKey;
@@ -180,8 +191,11 @@ export function mountMemoryRead<ParentState>(
       messages: parentState.messages ?? parentState.history ?? [],
       newMessages: [], // write side unused in read subflow
     }),
+    // A new visit replaces the previous list, even when it returned no notes.
+    ...(checkedId !== undefined && { arrayMerge: ArrayMergeMode.Replace }),
     outputMapper: (subflowState: Record<string, unknown>) => ({
       [injectionKey]: subflowState.formatted,
+      ...(checkedId !== undefined && handoverCount(checkedId, subflowState.formatted)),
       ...(recallOutcomesKey !== undefined && {
         [recallOutcomesKey]: subflowState.recallOutcomes ?? [],
       }),
@@ -210,6 +224,15 @@ export function mountMemoryWrite<ParentState>(
   builder: FlowChartBuilder<ParentState>,
   config: MountMemoryPipelineConfig<ParentState>,
 ): FlowChartBuilder<ParentState> {
+  return mountDefinitionWrite(builder, config);
+}
+
+/** @internal Preserve the original argument shape on existing writer mounts. */
+export function mountDefinitionWrite<ParentState>(
+  builder: FlowChartBuilder<ParentState>,
+  config: MountMemoryPipelineConfig<ParentState>,
+  includeMessages = false,
+): FlowChartBuilder<ParentState> {
   if (!config.pipeline.write) return builder;
 
   const identityKey = config.identityKey ?? DEFAULTS.identityKey;
@@ -226,6 +249,7 @@ export function mountMemoryWrite<ParentState>(
       turnNumber: parentState[turnNumberKey],
       contextTokensRemaining: parentState[contextTokensKey] ?? 0,
       newMessages: parentState[newMessagesKey] ?? [],
+      ...(includeMessages && { messages: parentState.messages ?? parentState.history ?? [] }),
       // Evidence bridge (#5): harvested run evidence for causal writeSnapshot.
       // Closure-delivered (no PARENT-scope write) — note it DOES land in the
       // write subflow's own tracked scope/commit log, like newMessages; the

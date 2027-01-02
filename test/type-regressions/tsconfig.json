@@ -3,6 +3,11 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
+    "paths": {
+      "agentfootprint": ["../../src/index.ts"],
+      "agentfootprint/memory": ["../../src/doors/memory.ts"],
+      "agentfootprint/providers": ["../../src/doors/providers.ts"]
+    },
     "esModuleInterop": true,
     "strict": true,
     "skipLibCheck": true,

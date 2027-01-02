@@ -699,11 +699,9 @@ function buildCausalPipeline(options: DefineCausalOptions): MemoryPipeline {
 // ─── Helpers ───────────────────────────────────────────────────────
 
 /**
- * The factory hands back an opaque `ReadonlyMemoryFlowChart<T>` brand
- * to keep consumers from reaching into the FlowChart shape directly —
- * step-4's `Agent.memory()` is the only place that unwraps it.
+ * Both memory factories use the same opaque boundary. @internal
  */
-function brandPipeline<T>(fc: unknown): ReadonlyMemoryFlowChart<T> {
+export function brandPipeline<T>(fc: unknown): ReadonlyMemoryFlowChart<T> {
   return fc as ReadonlyMemoryFlowChart<T>;
 }
 

@@ -16,6 +16,8 @@ import {
 } from 'footprintjs';
 import { createTypedScopeFactory } from 'footprintjs/advanced';
 
+import type { ObserveOuter } from './outerRun.js';
+import type { RunnerCoreValues } from './runnerCoreValues.js';
 import type { RunContext } from '../bridge/eventMeta.js';
 import { keepSignInLinks } from './pausedSignInLink.js';
 import { nativeEntryFor } from './runEntry.js';
@@ -175,6 +177,7 @@ export class RunnerExecution<T> {
     private readonly initialize: () => T,
     options?: FlowChartExecutorOptions,
     installComponent?: RunnerComponentInstaller<T>,
+    private readonly observe?: ObserveOuter,
   ) {
     this.defaults = Object.freeze({
       ...defaults,
@@ -220,6 +223,7 @@ export class RunnerExecution<T> {
   withRun<R>(body: (invocation: RunnerInvocation<T>) => R | Promise<R>): Promise<R> {
     const prior: { previous: RunnerSelection<T> | undefined } = { previous: this.selected() };
     let resumed: ResumeFollower | undefined;
+    let publish: ((failed: boolean, value: unknown) => Promise<void>) | undefined;
     /** What `body` made of this leg, once it returned. */
     let made: { readonly value: R } | undefined;
     const leased = this.lifecycle.withRun(async (run) => {
@@ -246,6 +250,7 @@ export class RunnerExecution<T> {
           // Every runner resumes from a checkpoint it is given (`mode: 'fresh'`).
           if (entry.kind === 'resume' && entry.mode === 'fresh')
             resumed = followResume(entry.checkpoint);
+          const outcome = this.observe?.(entry, invocation);
           const links = keepSignInLinks();
           run.onFinalize(() => links.end());
           const execution = run.execute(nativeEntryFor(links.takeOff(entry)), {
@@ -257,6 +262,16 @@ export class RunnerExecution<T> {
                   entry.kind === 'run' ? { kind: 'run' } : { kind: 'resume', mode: entry.mode },
                 bindScope: binding?.bindScope,
               });
+              if (outcome) {
+                const context = contextOf(origin, metadata);
+                publish = (failed, value) =>
+                  outcome(
+                    context,
+                    (values.value as RunnerCoreValues).redaction?.serving.active() ?? true,
+                    failed,
+                    value,
+                  );
+              }
               this.byOrigin.set(origin, values);
               this.metadataByOrigin.set(origin, metadata);
               resumed?.begin(origin.runId);
@@ -278,10 +293,23 @@ export class RunnerExecution<T> {
     });
     // To the engine a resume that came too early is a failed run, so its lease rejects although `body` returned
     // the question again (`signInStillOpen.ts`).
-    return leased.catch((error: unknown) => {
+    const result = leased.catch((error: unknown) => {
       if (made !== undefined && resumed?.cameTooEarly(error) === true) return made.value;
       throw errorForCaller(error);
     });
+    // A mount never admits another root. Keep observation outside the lease
+    // so a failure in a native finalizer cannot be filed as success.
+    if (!this.observe) return result;
+    return result.then(
+      async (value) => {
+        await publish?.(false, value);
+        return value;
+      },
+      async (error: unknown) => {
+        await publish?.(true, undefined);
+        throw error;
+      },
+    );
   }
 
   /** One component's values, including internal charts; independent mounts do not share. */

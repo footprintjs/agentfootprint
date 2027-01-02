@@ -148,8 +148,7 @@ export interface LoadRelevantConfig {
  * that wire differently.
  */
 function defaultQueryFrom(scope: TypedScope<MemoryState>): string {
-  const scopeAny = scope as unknown as { messages?: readonly Message[] };
-  const incoming = scopeAny.messages ?? [];
+  const incoming = scope.messages ?? [];
   const source: readonly Message[] =
     incoming.length > 0 ? incoming : ((scope.newMessages ?? []) as readonly Message[]);
 

@@ -10,6 +10,7 @@
  * Emits:   agentfootprint.composition.enter / exit (via compositionRecorder).
  */
 
+import { declareSetup } from '../core/outerRun.js';
 import { flowChart, type FlowChart, type FlowchartCheckpoint, type TypedScope } from 'footprintjs';
 import type { RunOptions } from '../core/runner.js';
 import type { StructureRecorder } from 'footprintjs';
@@ -132,6 +133,7 @@ export class Sequence extends RunnerBase<SequenceInput, SequenceOutput, GroupVal
     // It hands the run it serves to its members (`core/memberRun.ts`).
     readsParentRun(this);
     // Eager chart construction — see `RunnerBase.initChart` JSDoc.
+    declareSetup(this, { terminal: 'step-' + steps[steps.length - 1].id });
     this.initChart(() => this.buildChart(), {
       runnerId: this.id,
       compositionPath: [`Sequence:${this.id}`],

@@ -2,7 +2,7 @@
 title: Functions
 ---
 
-182 exported from `agentfootprint`.
+183 exported from `agentfootprint`.
 
 - [`absenceSignalOf`](/docs/api/functions/absenceSignalOf)
 - [`absent`](/docs/api/functions/absent)
@@ -68,6 +68,7 @@ title: Functions
 - [`extractCommentaryVars`](/docs/api/functions/extractCommentaryVars)
 - [`fileArtifacts`](/docs/api/functions/fileArtifacts)
 - [`findEvidence`](/docs/api/functions/findEvidence)
+- [`flowchartAsRunner`](/docs/api/functions/flowchartAsRunner)
 - [`flowchartAsTool`](/docs/api/functions/flowchartAsTool)
 - [`foldedMessages`](/docs/api/functions/foldedMessages)
 - [`foldedSpanFor`](/docs/api/functions/foldedSpanFor)

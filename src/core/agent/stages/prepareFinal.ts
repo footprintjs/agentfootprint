@@ -51,20 +51,12 @@ export type { FinalStageArms, DisplayNameOf } from './finalStageContract.js';
 
 const prepareFinal = (scope: TypedScope<AgentState>, turn = ORDINARY): void => {
   const scripts = scriptTextOf(scope);
+  const prose = scope.llmLatestContent;
   const answer =
     scripts === ''
-      ? scope.llmLatestContent
-      : composeAnswerWithCoverage(
-          scope.llmLatestContent,
-          [],
-          '',
-          '',
-          undefined,
-          undefined,
-          undefined,
-          scripts,
-        );
-  captureTurnPayload(scope, answer, false, undefined, undefined, turn);
+      ? prose
+      : composeAnswerWithCoverage(prose, [], '', '', undefined, undefined, undefined, scripts);
+  captureTurnPayload(scope, answer, false, undefined, undefined, turn, undefined, prose);
 };
 export const prepareFinalStage = (scope: TypedScope<AgentState>): void => prepareFinal(scope);
 
@@ -173,10 +165,11 @@ const prepareFinalWithLimits = (
 ): void => {
   const declared = scope.coverageDeclared;
   const scripts = scriptTextOf(scope);
+  const prose = scope.llmLatestContent;
   const answer =
     (declared !== undefined && declared.length > 0) || scripts !== ''
       ? composeAnswerWithCoverage(
-          scope.llmLatestContent,
+          prose,
           declared ?? [],
           '',
           '',
@@ -185,8 +178,8 @@ const prepareFinalWithLimits = (
           displayNameOf,
           scripts,
         )
-      : scope.llmLatestContent;
-  captureTurnPayload(scope, answer, false, undefined, undefined, turn);
+      : prose;
+  captureTurnPayload(scope, answer, false, undefined, undefined, turn, undefined, prose);
 };
 export const prepareFinalWithLimitsStage = (scope: TypedScope<AgentState>): void =>
   prepareFinalWithLimits(scope);
@@ -223,10 +216,11 @@ const prepareFinalWithLimitsInZone = async (
   const declared = scope.coverageDeclared ?? [];
   const time = await timeLinesOf(scope);
   const scripts = scriptTextOf(scope);
+  const prose = scope.llmLatestContent;
   const answer =
     declared.length > 0 || time !== undefined || scripts !== ''
       ? composeAnswerWithCoverage(
-          scope.llmLatestContent,
+          prose,
           declared,
           '',
           '',
@@ -235,8 +229,8 @@ const prepareFinalWithLimitsInZone = async (
           displayNameOf,
           scripts,
         )
-      : scope.llmLatestContent;
-  captureTurnPayload(scope, answer, false, undefined, undefined, turn);
+      : prose;
+  captureTurnPayload(scope, answer, false, undefined, undefined, turn, undefined, prose);
 };
 export const prepareFinalWithLimitsInZoneStage = (scope: TypedScope<AgentState>): Promise<void> =>
   prepareFinalWithLimitsInZone(scope);
@@ -286,10 +280,11 @@ export function prepareFinalWithLimitsAndAssumedStage(
     );
     const time = inZone ? await timeLinesOf(scope) : undefined;
     const scripts = scriptTextOf(scope);
+    const prose = scope.llmLatestContent;
     const answer =
       declared.length > 0 || assumed !== '' || time !== undefined || scripts !== ''
         ? composeAnswerWithCoverage(
-            scope.llmLatestContent,
+            prose,
             declared,
             assumed,
             '',
@@ -300,8 +295,8 @@ export function prepareFinalWithLimitsAndAssumedStage(
             displayNameOf,
             scripts,
           )
-        : scope.llmLatestContent;
-    captureTurnPayload(scope, answer, false, undefined, undefined, turn);
+        : prose;
+    captureTurnPayload(scope, answer, false, undefined, undefined, turn, undefined, prose);
   };
 }
 type BoundFinalStageArms = Omit<FinalStageArms, 'displayNameOfFor'> & {
@@ -473,10 +468,13 @@ export function prepareFinalWithAnswerLayerStage(
     // disclaimer. Withhold the whole free-form draft, retaining the exact
     // candidate only in the run record. Typed and validated bytes have
     // their own delivery contracts above.
-    const prose =
+    const { prose, original } =
       'answerExecutionClaims' in scope && scope.answerExecutionClaims?.operational !== undefined
-        ? reviewOperationalAnswer(scope.answerExecutionClaims.operational, line !== '')
-        : scope.llmLatestContent;
+        ? {
+            prose: reviewOperationalAnswer(scope.answerExecutionClaims.operational, line !== ''),
+            original: false,
+          }
+        : { prose: scope.llmLatestContent, original: true };
     const declared = o.limits ? scope.coverageDeclared ?? [] : [];
     let assumed = '';
     // The "Assumed" block when no line names the assumed values: the line arm is
@@ -510,6 +508,15 @@ export function prepareFinalWithAnswerLayerStage(
             scripts,
           )
         : prose;
-    captureTurnPayload(scope, answer, false, undefined, assessed, turn, standing);
+    captureTurnPayload(
+      scope,
+      answer,
+      false,
+      undefined,
+      assessed,
+      turn,
+      standing,
+      original ? prose : null,
+    );
   };
 }

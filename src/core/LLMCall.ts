@@ -1,3 +1,4 @@
+import { declareSetup } from './outerRun.js';
 import { LLMCallBuilder } from './LLMCall/builder.js';
 import { SUBFLOW_IDS } from '../lib/conventions.js';
 import { buildCallChart } from './LLMCall/chart.js';
@@ -131,6 +132,7 @@ export class LLMCall extends RunnerBase<LLMCallInput, LLMCallOutput> {
     // exactly N times (N = node count) per LLMCall, and reference-equality memos
     // on `getSpec()` work. Subsequent `getSpec()` calls return the
     // cached chart; each `run()` reuses it in a fresh executor.
+    declareSetup(this, { model: () => ({ provider: this.provider.name, model: this.model }) });
     this.initChart(() => this.buildChart() as FlowChart, {
       runnerId: this.id,
       compositionPath: [`LLMCall:${this.id}`],

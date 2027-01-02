@@ -173,7 +173,7 @@ export {
   type ContextInjectedListener,
 } from './recorders/core/contextEngineering.js';
 
-// Runner interface + base
+export { flowchartAsRunner, type FlowchartAsRunnerOptions } from './core/flowchartAsRunner.js';
 export type { EmittedEvent, EnableNamespace, Runner } from './core/runner.js';
 export { RunnerBase, type RunnerCoreValues } from './core/RunnerBase.js';
 export type { RunnerInvocation, RunnerSelection, RunnerMetadata } from './core/runnerExecution.js';

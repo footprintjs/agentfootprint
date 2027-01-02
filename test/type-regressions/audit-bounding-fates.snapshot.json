@@ -976,6 +976,25 @@
     "retriesSpent": "kept",
     "stage": "kept"
   },
+  "agentfootprint.runner.outcome": {
+    "answer": "chars",
+    "chart.digest": "kept",
+    "chart.digestOf": "kept",
+    "chart.id": "kept",
+    "chart.name": "kept",
+    "chart.version": "kept",
+    "durationMs": "kept",
+    "models[].at": "kept",
+    "models[].model": "kept",
+    "models[].modelOverrides[]": "kept",
+    "models[].provider": "kept",
+    "noAnswer": "kept",
+    "ownAnswer": "chars",
+    "question": "chars",
+    "redacted": "kept",
+    "schemaVersion": "kept",
+    "status": "kept"
+  },
   "agentfootprint.skill.activated": {
     "injectedSystemPromptChars": "kept",
     "injectedTools[]": "kept",

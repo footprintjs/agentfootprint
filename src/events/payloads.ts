@@ -8,6 +8,7 @@
  * Emits:   (types only).
  */
 
+export type { RunnerOutcomePayload } from './types.js';
 export type {
   CompositionEnterPayload,
   CompositionExitPayload,

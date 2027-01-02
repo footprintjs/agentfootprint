@@ -1,5 +1,6 @@
 // ─── Every event name, once: `agentfootprint.<domain>.<action>` ─────────
 export const EVENT_NAMES = {
+  runner: { outcome: 'agentfootprint.runner.outcome' },
   composition: {
     enter: 'agentfootprint.composition.enter',
     exit: 'agentfootprint.composition.exit',

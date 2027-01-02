@@ -1,0 +1,131 @@
+---
+title: Bring your own flowchart
+description: Swap one memory rule or run an entire flowchart, then check which version answered the question.
+---
+
+When a customer asks when a refund was sent, the newest shop note might be about parking.
+Try a second rule that looks for the subject of the question. Keep the shop notes, model,
+instructions and questions the same.
+
+| What do you want to change? | Use |
+| --- | --- |
+| Give the agent a lookup it can choose to call | `flowchartAsTool` |
+| Pick the notes the model sees before it answers | `flowchartAsMemory` |
+| Decide how the whole question is answered | `flowchartAsRunner` |
+
+Run all six memory cases from the repository root. The mock model repeats the note it received.
+This checks the wiring on three examples. It cannot establish which rule works better in general.
+
+```sh
+npx tsx examples/core-flow/08-bring-your-own-flowchart.ts
+```
+
+The examples use these imports and a small lookup function.
+
+```ts
+import { flowChart } from 'footprintjs';
+import { Agent, flowchartAsTool, flowchartAsRunner } from 'agentfootprint';
+import { flowchartAsMemory, type MemoryState } from 'agentfootprint/memory';
+import { readOuterRun, recordRun } from 'agentfootprint/observe';
+
+const notes = ['Refund sent Friday.', 'Bank closed Monday.', 'Parking opens at eight.'];
+```
+
+<CodeFile path="examples/core-flow/08-bring-your-own-flowchart.ts" region="lookup" />
+
+## As a tool
+
+Wrap an existing chart when the agent should decide whether to call it. Register the
+result with `.tool(tool)`. For a new procedure where you want to name the rule version
+and record each decision, start with `runbookAsTool`.
+
+<CodeFile path="examples/core-flow/08-bring-your-own-flowchart.ts" region="tool" />
+
+## As memory
+
+Replace the rule that picks notes. The shop notes come from a shared reference
+list. A read-only lookup like this one records the notes as retrieved sources.
+The last message carries the current question at turn
+start. You can extend `MemoryState` with your own fields for intermediate results.
+
+<CodeFile path="examples/core-flow/08-bring-your-own-flowchart.ts" region="memory" />
+
+Keep the same provider and change only `name` between `'newest'` and `'same-words'`.
+
+<CodeFile path="examples/core-flow/08-bring-your-own-flowchart.ts" region="agent" />
+
+Give the memory a stable `id`. Give each rule a distinct `name`. Check the row with that
+`id` in `agentfootprint.agent.run_configured` under `memories[].retrieval`.
+This is the name checked by `compareStrategyArms`.
+
+- Write `formatted` on every path. Each item needs a role (`system`, `user` or `assistant`)
+  and nonblank text in `content`. A missing or malformed value stops the run before the model call.
+- Write `formatted = []` when no note fits. The shared state records the latest count,
+  including zero, in `memoryHandoverCount_notes` for this example. This counts the messages
+  handed over. Use `system` for notes. A `user` note may be deferred after the customer's
+  question or a tool result. Check `messagesDelivery.deferred` to see what was held back.
+- Without a writer or store the default is `flavor: 'rag'` for outside sources. Add a
+  `write` chart or a `store` and it defaults to `'memory'` for conversation history.
+  Set `flavor` explicitly to override either default.
+- The default timing is `'turn-start'`. Use `'every-iteration'` to
+  check again after a tool call. As in
+  `defineMemory`, `description` describes the memory and `corpus` selects a shared collection.
+- An optional `write` chart receives `newMessages` and `turnNumber`. With a writable
+  `store` and a stable conversation identity, successive writes see 1, 2 and so on,
+  even if you keep notes elsewhere. The store reserves conversation IDs beginning
+  with `__agentfootprint_flowchart_turn_v1__:` for turn counters. Run one turn at a time.
+  Without a store, history can advance the number. Each fresh call without history sees 1.
+
+## As the whole runner
+
+Use this when your code should control the answer. The exported
+`FlowchartAsRunnerOptions` type describes the chart, identity and selector. The chart receives `{ message }`.
+Write the answer on the scope and let the last step finish without returning a value.
+An explicit return replaces the state at a native chart boundary.
+
+<CodeFile path="examples/core-flow/08-bring-your-own-flowchart.ts" region="runner" />
+
+The selector supplies the text to `run`, `workflow`, `Sequence`, `Loop` and downstream
+graph nodes. Missing or blank text fails the run. A graph still returns a map such
+as `{ mine: 'Refund sent Friday.' }`. Mounted agents and model calls keep their own events.
+When you mount an Agent yourself with its `getSpec()` chart, its input mapper must
+supply the conversation identity, just as in any hand-written chart.
+Both adapters need built charts at registration. Resolve lazy mounts first so that
+the parent can apply each mounted runner's redaction policy before the first step.
+Include custom fields that hold sensitive text in that policy. For example, if you
+copy a reply into a field called `draft`, use `conversationRedaction({ keys: ['draft'] })`
+from `agentfootprint/security` on the Agent. A policy cannot infer your field names.
+
+## Check what ran
+
+Use a separate recorder for each run. Pass a saved recording or its envelope to
+`await readOuterRun(saved)` for every runner, including an ordinary Agent.
+
+<CodeFile path="examples/core-flow/08-bring-your-own-flowchart.ts" region="record" />
+
+| Field | Meaning |
+| --- | --- |
+| `status` | `completed`, `paused` or `failed` |
+| `durationMs` | Elapsed milliseconds for this run or resume. Waiting for a reply between them is excluded. |
+| `question`, `answer` | Original question, including on a pause or failure, and the exact text delivered on completion. |
+| `ownAnswer` | The part before an added framework note, only when a final Agent can identify that part and it differs. A custom selector owns all the text it returns. |
+| `noAnswer` | A completed graph with several final nodes reports `several-ends`. Other completed results without one nonblank text reply report `not-text`. |
+| `chart` | `id`, `name`, `version` and a Foottrace `digest` of the steps and connections. Compare digests only when `digestOf` agrees (currently `agentfootprint.chart-structure.v1`). |
+| `models` | One row per configured model, in chart order. The `at` path is `.` for the root or a mount such as `step-1` or `shop/step-2`. Repeated mounts count separately. A parallel model that combines replies appears last at `merge`. A branch can be configured without being visited. |
+
+The result type is `RunnerOutcomePayload`, exported from `agentfootprint/observe`.
+The reader uses the root `agentfootprint.runner.outcome` event (schema version 1).
+An ordinary Agent keeps its existing recording format. The reader uses its setup and
+turn events and saved structure. Its display name can be absent. For the library
+version, save an envelope. Built-in runners use the library version. Change your
+own version when you change code inside a step, since the structural fingerprint
+does not identify function bodies. A composition reports its own version.
+When comparing versions of a child chart whose steps are identical, record that runner
+directly so you can check its declared version.
+
+Compare only completed runs with a visible question, answer and the expected
+configuration. Skip missing results and results with `redacted: true`. Protected
+text is shown as `[REDACTED]`. A literal reply containing that word alone
+does not mark a run as protected.
+The reader does not guess an answer from an inner reply. An envelope also lets it
+check for dropped events. A bare recording cannot establish completeness on its own.

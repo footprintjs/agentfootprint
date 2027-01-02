@@ -139,10 +139,7 @@ export function emitRunManifest(
     type,
     payload: buildRunManifest({
       agentId: this.runner.id,
-      providerName: this.configuration.provider.name,
-      model: this.configuration.model,
-      hasRunConfig: this.configuration.runConfigFn !== undefined,
-      hasSkillBrains: this.configuration.skillBrains !== undefined,
+      ...modelSources(this.configuration),
       ...(this.configuration.cacheUnsupported !== undefined && {
         cacheUnsupported: this.configuration.cacheUnsupported,
       }),
@@ -219,4 +216,14 @@ export function emitSkillGraphDeclared(
     payload: this.configuration.skillGraphDeclared,
     meta: buildEventMeta({ runtimeStageId: GRAPH_DECLARED_STAGE_ID }, context),
   });
+}
+
+/** The configured model and the mechanisms allowed to override it. */
+export function modelSources(configuration: AgentContext['configuration']) {
+  return {
+    providerName: configuration.provider.name,
+    model: configuration.model,
+    hasRunConfig: configuration.runConfigFn !== undefined,
+    hasSkillBrains: configuration.skillBrains !== undefined,
+  };
 }

@@ -93,6 +93,7 @@ export const EVENT_CONTENT = {
   'agentfootprint.checkin.request': 'shape',
   // composition.*
   'agentfootprint.composition.branch_complete': 'structure',
+  'agentfootprint.runner.outcome': 'shape',
   'agentfootprint.composition.enter': 'structure',
   'agentfootprint.composition.exit': 'structure',
   'agentfootprint.composition.fork_start': 'structure',
@@ -318,6 +319,18 @@ const guard = (canary: string, at: string) => ({
 const CANARY_PAYLOAD: {
   readonly [T in ShapeEvent]-?: (canary: string) => DeepRequired<PayloadOf<T>>;
 } = {
+  'agentfootprint.runner.outcome': (c) => ({
+    schemaVersion: 1,
+    status: 'completed',
+    question: leaf(c, 'question'),
+    answer: leaf(c, 'answer'),
+    durationMs: 10,
+    ownAnswer: leaf(c, 'ownAnswer'),
+    noAnswer: 'not-text',
+    chart: { id: 'chart', name: 'Review', version: 'v1', digest: 'd', digestOf: 'v1' },
+    models: [{ at: '.', provider: 'mock', model: 'offline', modelOverrides: ['configure'] }],
+    redacted: true,
+  }),
   'agentfootprint.agent.evidence_checked': (c) => ({
     iteration: 2,
     posture: 'guard',

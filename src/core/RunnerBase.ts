@@ -1,5 +1,6 @@
 /** Shared native execution adapter, serving, recorders and subscriptions for runners. */
 
+import { bindTerminal, outerObserver, keepPausedQuestion } from './outerRun.js';
 import { compositionRecorders } from './runRecorders.js';
 import type {
   CombinedRecorder,
@@ -249,7 +250,7 @@ export abstract class RunnerBase<
         attachments: recorders.map((recorder) => ({ recorder })),
         onOrigin: () => this.bindRunServing(invocation),
       },
-      binding: { bindScope: redaction.bindScope },
+      binding: { bindScope: bindTerminal(invocation, redaction.bindScope) },
     };
   }
 
@@ -459,12 +460,8 @@ export abstract class RunnerBase<
    * to be immutable post-construction. Each `run()` reuses the same
    * chart in a fresh `FlowChartExecutor`.
    *
-   * Implementation invariant (per footprintjs inventor review):
-   * each attached `StructureRecorder` fires exactly N times per
-   * construction (N = node count). Two `getSpec()` calls return the
-   * same `FlowChart` object reference. `_mergeStageMap` collision
-   * guards never see false-positives because each child runner's
-   * stage functions are created once and reused.
+   * Structure recorders fire once per node at construction. Reusing the same
+   * chart and stage functions preserves identity across mounts.
    */
   protected initChart(
     builder: () => FlowChart,
@@ -488,6 +485,7 @@ export abstract class RunnerBase<
       execution.initialize,
       execution.options,
       execution.componentSetup,
+      outerObserver(this, this.chart, execution.runnerId, this.dispatcher),
     );
     // A stage that runs outside this runner's runs (its chart mounted into an
     // executor the app built) serves its events under what this runner
@@ -523,12 +521,8 @@ export abstract class RunnerBase<
   // ─── Pause/resume utilities (shared by every concrete runner) ───
 
   /**
-   * Inspect an executor result. On pause, emits `pause.request` and returns
-   * a `RunnerPauseOutcome`. Otherwise returns `undefined` and the subclass
-   * continues its normal result-shape handling (string, BranchResults, Error).
-   *
-   * Subclasses call this BEFORE their own type checks, so pause is never
-   * misinterpreted as "unexpected result shape".
+   * Test for a native pause before interpreting application data.
+   * Emit the pause request only for a confirmed stop.
    */
   protected detectPause(
     invocation: RunnerInvocation<TValues>,
@@ -541,7 +535,11 @@ export abstract class RunnerBase<
       throw new TypeError('The native paused result has no checkpoint');
     // Only the caller gets the link of a sign-in question (`pausedSignInLink.ts`).
     const asked = giveLinksBack(invocation.context().runId, result.checkpoint);
-    const checkpoint = checkpointWithPrivateRun(asked, invocation.value.redaction);
+    const checkpoint = keepPausedQuestion(
+      invocation,
+      checkpointWithPrivateRun(asked, invocation.value.redaction),
+      invocation.value.redaction?.serving,
+    );
 
     const pauseData =
       checkpoint.pauseData !== undefined
