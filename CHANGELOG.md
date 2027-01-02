@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [22.6.0] - 2027-01-02
+
+### Added
+
+- **Bring your own flowchart as memory or as a complete runner.** Use `flowchartAsMemory` to swap a named memory rule and catch missing messages before calling the model. Use `flowchartAsRunner` to pass the selected answer to other steps. `readOuterRun` reads the question, delivered answer, chart identity and configured models from a saved run when available. The library supplies `messages` on `MemoryState`. If you construct that state by hand in a test, include `messages: []` or the conversation you want to test.
+
 ## [22.5.2] - 2026-12-31
 
 ### Fixed

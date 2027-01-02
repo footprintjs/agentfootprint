@@ -22,6 +22,9 @@ not in this table, search `src/index.ts` for the nearest noun before writing cod
 
 | If you are about to build… | It is | Where | Since |
 |---|---|---|---|
+| Mount a named flowchart for reading and writing memory | `flowchartAsMemory` | `src/memory/flowchart/definition.ts` | 22.6.0 |
+| Run a flowchart as a composable text runner | `flowchartAsRunner` | `src/core/flowchartAsRunner.ts` | 22.6.0 |
+| Read the outer question, answer, chart and models from a recording | `readOuterRun` | `src/recorders/observability/readOuterRun.ts` | 22.6.0 |
 | a flow stops before its next step when a sign-in is missing — an agent whose model was told "a person must sign in" and answered anyway does not hand that answer on, by itself or in any flow: the run ends with the error that names the service and the tool and has the link for the person; the link is in no record, event or printed error | `CredentialConsentRequiredError` + `Agent.create({ onAuthorizationRequired: 'tell-model' })` | `src/core/agent/missingSignIn.ts` | 22.4.0 |
 | a sign-in question waits until the sign-in is done — resumed too early (the person clicked "done" first), no tool, no model call and no next step of a flow runs, and the same question comes back with a new link; when the credential provider is down, `resume()` rejects and the question stays open; a "no" ends it: the call does not run and the model reads that the person declined | `{ approved: false }` + `ERR_SIGN_IN_STILL_OPEN` + `ERR_SIGN_IN_NOT_CHECKED` | `src/core/signInStillOpen.ts` | 22.3.0 |
 | a saved pause for a missing detail or a sign-in runs its waiting call ONCE — a second resume of the same checkpoint (a second click, a retry, another server) is refused, so one saved pause cannot pay twice; once per ledger | `ResumeDecisionError` (`gate`) + `Agent.create({ decisionLedger })` | `src/core/consentRequest.ts` | 22.2.0 |
