@@ -28,12 +28,13 @@ export function textAt(value: unknown, key: string) {
 }
 
 export function originalQuestion(entry: RunEntry): string | undefined {
-  const state =
-    entry.kind === 'resume' && entry.mode === 'fresh' ? entry.checkpoint.sharedState : undefined;
+  const checkpoint =
+    entry.kind === 'resume' && entry.mode === 'fresh' ? entry.checkpoint : undefined;
+  const state = checkpoint?.sharedState;
   const question =
     entry.kind === 'run'
       ? field(entry.options?.input, 'message')
-      : field(state, key) ??
+      : field(checkpoint, key) ??
         field(state, 'userMessage') ??
         field(field(state, 'graphInput'), 'message');
   return typeof question === 'string' ? question : undefined;
@@ -56,7 +57,7 @@ export function keepPausedQuestion(
     field(field(checkpoint.sharedState, 'graphInput'), 'message') === leg.question
   )
     return checkpoint;
-  return withCheckpointData(checkpoint, {
-    sharedState: withCheckpointData(checkpoint.sharedState, { [key]: leg.question }),
-  });
+  // Keep this on the caller's private checkpoint. Replaying it as chart
+  // state would put it in the next snapshot, even under a stricter policy.
+  return withCheckpointData(checkpoint, { [key]: leg.question });
 }
