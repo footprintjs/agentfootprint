@@ -69,7 +69,8 @@ async function observe(
   };
   const options = {
     format,
-    heartbeatMs: 50,
+    // Exercise a heartbeat queued while the slow reader is deliberately stopped.
+    heartbeatMs: slow ? 1 : 50,
     filter,
     ...(mode === 'start' && { start }),
   };
@@ -91,8 +92,13 @@ async function observe(
     if (owner === undefined) throw new Error('The stream did not start its native invocation');
     const [outcome] = await Promise.allSettled([owner.value]);
     if (mode === 'default') await runner.drainObservers?.();
-    drained = true;
     backlog.resolve();
+    // The stalled reader can still have heartbeats queued before settlement.
+    // Drain that queue through the microtask checkpoint before using a new
+    // heartbeat to detect an open stream. The iterator must still end on its
+    // own and deliver every event, including the final runner outcome.
+    if (slow) await new Promise<void>((resolve) => setImmediate(resolve));
+    drained = true;
     const stream = await reading;
     // Count late events for expectations only after the opted-in stream has actually ended.
     await runner.drainObservers?.();
